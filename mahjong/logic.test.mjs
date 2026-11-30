@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { analyzeHand, dangerOf, reviewDiscard, shanten, ukeire, waitsOf } from './logic.js';
+import { evaluateWin, payment } from './score.js';
+import { EAST, KINDS, doraOf, parseTiles, toCounts } from './tiles.js';
+
+const counts = (text) => toCounts(parseTiles(text));
+const none = () => new Array(KINDS).fill(0);
+const ctxOf = (over = {}) => ({
+    tsumo: false,
+    riichi: false,
+    ippatsu: false,
+    last: false,
+    dealer: false,
+    seatWind: EAST + 2,
+    roundWind: EAST,
+    dora: [],
+    ura: [],
+    ...over,
+});
+
+test('シャンテン数はアガリで-1、テンパイで0、バラバラなら大きい', () => {
+    assert.equal(shanten(counts('123m456p789s11z222z')), -1);
+    assert.equal(shanten(counts('123m456p789s1z222z')), 0);
+    assert.equal(shanten(counts('147m258p369s1234z')), 6);
+});
+
+test('七対子と国士無双もシャンテン数に数える', () => {
+    assert.equal(shanten(counts('1122m3344p5566s7z')), 0);
+    assert.equal(shanten(counts('19m19p19s1234567z')), 0);
+});
+
+test('受け入れは手牌と見えている牌を除いた残り枚数で数える', () => {
+    const c = counts('23m456p789s111z22z');
+    const visible = none();
+    visible[0] = 2;
+    const u = ukeire(c, visible);
+    assert.deepEqual(u.tiles.map((x) => x.tile), [0, 3]);
+    assert.equal(u.total, 2 + 4);
+});
+
+test('両面待ちは2種類の牌で待つ', () => {
+    assert.deepEqual(waitsOf(counts('23m456p789s111z22z')), [0, 3]);
+});
+
+test('孤立した字牌があれば、それを切るのを最善とする', () => {
+    const c = counts('23m456p789s11z22z7z');
+    c[5]++;
+    const a = analyzeHand(c, { visible: none(), threats: [], yakuhai: new Set() });
+    assert.equal(a.best.tile, 33);
+});
+
+test('リーチ者がいて手が遠いときは、現物を切ってオリるのを最善とする', () => {
+    const c = counts('159m159p159s12345z');
+    const a = analyzeHand(c, { visible: none(), threats: [new Set([8])], yakuhai: new Set() });
+    assert.equal(a.fold, true);
+    assert.equal(a.best.tile, 8);
+    assert.equal(a.best.danger.level, 0);
+});
+
+test('スジは無スジより危険度が低い', () => {
+    const safe = new Set([3]);
+    const seen = none();
+    assert.ok(dangerOf(0, [safe], seen).level < dangerOf(1, [safe], seen).level);
+    assert.ok(dangerOf(6, [safe], seen).level < dangerOf(4, [safe], seen).level);
+});
+
+test('受け入れの少ない打牌には、最善手との差を伝える', () => {
+    const c = counts('23m456p789s11z22z7z');
+    c[5]++;
+    const a = analyzeHand(c, { visible: none(), threats: [], yakuhai: new Set() });
+    assert.equal(reviewDiscard(a, a.best.tile).grade, 'best');
+    assert.equal(reviewDiscard(a, 1).grade, 'miss');
+});
+
+test('平和ツモは20符で、門前清自摸和と断幺九も付く', () => {
+    const r = evaluateWin(counts('234m456p678s22m567s'), ctxOf({ tsumo: true, winTile: 18 + 4 }));
+    const names = r.yaku.map(([n]) => n);
+    assert.ok(names.includes('平和'));
+    assert.ok(names.includes('門前清自摸和'));
+    assert.equal(r.fu, 20);
+    assert.equal(r.han, 3);
+});
+
+test('役がなければアガれない', () => {
+    const r = evaluateWin(counts('123m456p789s11z22z2z'), ctxOf({ winTile: 28 }));
+    assert.equal(r, null);
+});
+
+test('リーチがあれば役なしの形でもアガれる', () => {
+    const r = evaluateWin(counts('123m456p789s11z222z'), ctxOf({ winTile: 28, riichi: true }));
+    assert.ok(r);
+    assert.ok(r.yaku.some(([n]) => n === 'リーチ'));
+});
+
+test('七対子は25符2翻', () => {
+    const r = evaluateWin(counts('1122m3344p5566s77z'), ctxOf({ winTile: 33 }));
+    assert.equal(r.fu, 25);
+    assert.ok(r.yaku.some(([n]) => n === '七対子'));
+});
+
+test('点数は符と翻から計算し、5翻以上は満貫になる', () => {
+    assert.equal(payment(1, 30, false).ron, 1000);
+    assert.equal(payment(2, 40, false).ron, 2600);
+    assert.equal(payment(2, 30, true).ron, 2900);
+    assert.equal(payment(5, 30, false).ron, 8000);
+    assert.equal(payment(4, 40, false).label, '満貫');
+});
+
+test('ドラ表示牌の次の牌がドラになる', () => {
+    assert.equal(doraOf(8), 0);
+    assert.equal(doraOf(30), 27);
+    assert.equal(doraOf(33), 31);
+});
+
+test('九蓮宝燈・緑一色は役満、三色同刻は2翻の役になる', () => {
+    assert.equal(evaluateWin(counts('11123456789999m'), ctxOf({ winTile: 8 })).yaku[0][0], '九蓮宝燈');
+    assert.equal(evaluateWin(counts('234s234s666s888s66z'), ctxOf({ winTile: 32 })).yaku[0][0], '緑一色');
+    const r = evaluateWin(counts('222m222p222s345m99s'), ctxOf({ winTile: 26 }));
+    assert.ok(r.yaku.some(([n]) => n === '三色同刻'));
+});
+
+test('切る牌は河に出るので、受け入れの残り枚数に数えない', () => {
+    const c = counts('11m456p789s111z22z3m');
+    c[0]++;
+    const a = analyzeHand(c, { visible: none(), threats: [], yakuhai: new Set() });
+    const cut1m = a.cands.find((x) => x.tile === 0);
+    assert.equal(cut1m.tiles.find((x) => x.tile === 0).left, 1);
+});

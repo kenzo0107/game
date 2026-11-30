@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f3b2e">
+    <title>麻雀せんせい</title>
+    <script src="../shared/audio-session.js"></script>
+    <script src="../shared/no-zoom.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="hud">
+        <div><span class="label">局</span><b id="round">東1局</b></div>
+        <div><span class="label">残り</span><b id="wall">70</b></div>
+        <div class="dora"><span class="label">ドラ表示</span><span id="dora"></span></div>
+        <div><span class="label">一致率</span><b id="rate">-</b></div>
+        <button type="button" id="hint" class="toggle" aria-pressed="true">ヒント ON</button>
+    </header>
+
+    <main class="table">
+        <section class="opponents" id="opponents"></section>
+        <section class="seat me">
+            <div class="seat-head" id="me-head"></div>
+            <div class="river" id="me-river"></div>
+        </section>
+
+        <section class="teacher" aria-live="polite">
+            <div class="avatar" aria-hidden="true">👩‍🏫</div>
+            <div class="bubble">
+                <p class="review" id="review" hidden></p>
+                <p class="tip" id="tip"></p>
+                <div class="detail" id="detail"></div>
+            </div>
+        </section>
+
+        <section class="hand-area">
+            <div class="actions" id="actions"></div>
+            <div class="hand" id="hand"></div>
+            <p class="legend">牌の下: <span class="g best">★最善</span> <span class="g good">好</span> <span class="g ok">可</span> <span class="g bad">悪</span> ・数字は切った後の受け入れ枚数 ・戻=手が遅れる ・上の線は危険度</p>
+        </section>
+    </main>
+
+    <div class="overlay" id="overlay">
+        <div class="panel">
+            <h1 id="overlay-title">麻雀せんせい</h1>
+            <div id="overlay-body">
+                <p>せんせいが となりで ずっと教えてくれる麻雀です。</p>
+                <ul>
+                    <li>牌を<b>1回タップ</b>すると、それを切ったらどうなるかを先生が説明</li>
+                    <li><b>もう1回タップ</b>で切る</li>
+                    <li>牌の下の <b>★</b> が先生のおすすめ。数字は「次に手が進む牌の残り枚数」</li>
+                    <li>誰かがリーチすると、牌の上に<b>危険度</b>（緑=安全・黄=注意・赤=危険）</li>
+                </ul>
+                <p class="small">東風戦・鳴きなし（門前のみ）・赤ドラなし・CPU 3人と対局</p>
+            </div>
+            <button type="button" id="start" class="primary">対局開始</button>
+        </div>
+    </div>
+
+    <script type="module" src="game.js"></script>
+</body>
+</html>
