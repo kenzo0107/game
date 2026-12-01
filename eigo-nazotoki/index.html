@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1b6fb3">
+    <title>えいごで なぞとき</title>
+    <!-- 他のゲームと違い shared/audio-session.js を読まないのは、iOS で再生専用の playback にするとマイク入力 (音声認識) と共存できないおそれがあるため -->
+    <script src="../shared/no-zoom.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="sea">
+    <header class="hud">
+        <button type="button" id="home" class="chip" aria-label="さいしょに もどる">🏠</button>
+        <div class="place" id="place"></div>
+        <div class="stars" aria-label="はなせた かず">⭐ <b id="stars">0</b></div>
+        <button type="button" id="notebook-open" class="chip">📒 <span id="clue-count">0</span></button>
+        <button type="button" id="ja-toggle" class="chip" aria-pressed="true">にほんご</button>
+    </header>
+
+    <main class="stage">
+        <section class="talk" aria-live="polite">
+            <div class="speaker">
+                <div class="face" id="face" aria-hidden="true"></div>
+                <div class="name" id="name"></div>
+            </div>
+            <div class="bubble">
+                <p class="en" id="line-en"></p>
+                <p class="ja" id="line-ja"></p>
+                <div class="replay">
+                    <button type="button" id="replay" class="chip">🔈 もういちど</button>
+                    <button type="button" id="replay-slow" class="chip">🐢 ゆっくり</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="answer">
+            <p class="prompt" id="prompt">どれかを えいごで いってみよう！</p>
+            <ul class="choices" id="choices"></ul>
+            <button type="button" id="mic" class="mic">
+                <span class="mic-icon" aria-hidden="true">🎤</span>
+                <span id="mic-label">おして はなす</span>
+            </button>
+            <p class="heard" id="heard"></p>
+        </section>
+    </main>
+
+    <dialog class="sheet" id="notebook">
+        <h2>📒 てがかり ノート</h2>
+        <ul id="clues"></ul>
+        <p class="empty" id="clues-empty">まだ なにも ないよ。 みんなに はなしかけてみよう。</p>
+        <button type="button" class="primary" id="notebook-close">とじる</button>
+    </dialog>
+
+    <div class="overlay" id="overlay">
+        <div class="panel" id="panel"></div>
+    </div>
+
+    <script type="module" src="game.js"></script>
+</body>
+</html>

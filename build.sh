@@ -20,6 +20,7 @@ GAMES=(
   "hoshi-kuttsuke|static|ほしくっつけ|パズル|おなじ ほしを ぶつけると くっついて おおきく なるよ。ほしくずから はじめて、めざせ たいよう！"
   "gyugyu-bus|static|ぎゅうぎゅうバス|パズル|バスを タップして のりばへ だそう。ぐるぐる あるく おきゃくさんが おなじ いろの バスに のって、まんいんに なったら しゅっぱつ！"
   "mahjong|static|麻雀せんせい|テーブル|せんせいが となりで ずっと おしえてくれる 麻雀。どの牌を切ると 手がどう進むか、どれが危ないかが ひとめで わかるよ。"
+  "eigo-nazotoki|static|えいごで なぞとき|えいかいわ アドベンチャー|しまや まちの ひとたちに えいごで はなしかけて、たからさがしや はんにんさがしに ちょうせん！🎤 で こえに だすと ⭐ が もらえるよ。"
 )
 
 TOOLS_DIR="tools"
@@ -107,6 +108,9 @@ for entry in "${GAMES[@]}"; do
       mkdir -p "$dest"
       cp "$name"/*.html "$dest/"
       find "$name" -maxdepth 1 \( -name '*.js' -o -name '*.css' \) -exec cp {} "$dest/" \;
+      if [[ -d "$name/art" ]]; then
+        rsync -a --include='*/' --include='*.png' --include='*.webp' --exclude='*' "$name/art/" "$dest/art/"
+      fi
       minify_assets "$dest"
       ;;
     *)
