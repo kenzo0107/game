@@ -10,27 +10,25 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="sea">
-    <header class="hud">
-        <button type="button" id="home" class="chip" aria-label="さいしょに もどる">🏠</button>
-        <div class="place" id="place"></div>
-        <div class="stars" aria-label="はなせた かず">⭐ <b id="stars">0</b></div>
-        <button type="button" id="notebook-open" class="chip">📒 <span id="clue-count">0</span></button>
-        <button type="button" id="ja-toggle" class="chip" aria-pressed="true">にほんご</button>
+    <header class="scene">
+        <nav class="hud">
+            <button type="button" id="home" class="chip icon" aria-label="さいしょに もどる">🏠</button>
+            <div class="chip place" id="place"></div>
+            <div class="chip stars" aria-label="はなせた かず">⭐ <b id="stars">0</b></div>
+            <button type="button" id="notebook-open" class="chip">📒 <b id="clue-count">0</b></button>
+            <button type="button" id="ja-toggle" class="chip toggle" aria-pressed="true">にほんご</button>
+        </nav>
+        <div class="face" id="face" aria-hidden="true"></div>
     </header>
 
     <main class="stage">
-        <section class="talk" aria-live="polite">
-            <div class="speaker">
-                <div class="face" id="face" aria-hidden="true"></div>
-                <div class="name" id="name"></div>
-            </div>
-            <div class="bubble">
-                <p class="en" id="line-en"></p>
-                <p class="ja" id="line-ja"></p>
-                <div class="replay">
-                    <button type="button" id="replay" class="chip">🔈 もういちど</button>
-                    <button type="button" id="replay-slow" class="chip">🐢 ゆっくり</button>
-                </div>
+        <section class="bubble" aria-live="polite">
+            <div class="name" id="name"></div>
+            <p class="en" id="line-en"></p>
+            <p class="ja" id="line-ja"></p>
+            <div class="replay">
+                <button type="button" id="replay" class="chip again">🔈 もういちど</button>
+                <button type="button" id="replay-slow" class="chip slow">🐢 ゆっくり</button>
             </div>
         </section>
 
