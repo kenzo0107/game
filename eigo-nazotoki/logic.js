@@ -92,24 +92,29 @@ export function validateScenario(scenario) {
 // macOS は Albert や Bubbles などの効果音的な声も en-US として返し、名前順で先頭に来るため、先頭の声をそのまま使うと聞き取りにくい
 const NOVELTY_VOICES = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|wobble|fred|good news|grandma|grandpa|jester|junior|kathy|organ|superstar|ralph|trinoids|whisper|zarvox|rocko)\b/i;
 const CLEAR_VOICES = /^(samantha|ava|allison|susan|zoe|nicky|evan|nathan|joelle|noelle|tom|alex)\b|microsoft (aria|jenny|guy|ana)/i;
+const FEMALE_VOICES = /^(samantha|ava|allison|susan|zoe|nicky|joelle|noelle|karen|moira|tessa|victoria|google us english(?! male))\b|microsoft (aria|jenny|ana)/i;
+const MALE_VOICES = /^(evan|nathan|tom|alex|daniel|aaron|eddy|reed|rishi|google (us|uk) english male)\b|microsoft (guy|davis)/i;
 
 const voiceLang = (v) => v.lang.replace('_', '-');
 
-function voiceScore(v) {
+function voiceScore(v, gender) {
     if (!voiceLang(v).startsWith('en') || NOVELTY_VOICES.test(v.name)) return -1;
     let score = voiceLang(v) === 'en-US' ? 10 : 0;
     if (/premium/i.test(v.name)) score += 50;
     if (/enhanced|natural|neural/i.test(v.name)) score += 40;
-    if (/^google us english/i.test(v.name)) score += 45;
+    if (/^google (us|uk) english/i.test(v.name)) score += 45;
     if (CLEAR_VOICES.test(v.name)) score += 30;
-    return score;
+    const [wanted, unwanted] = gender === 'male' ? [MALE_VOICES, FEMALE_VOICES] : [FEMALE_VOICES, MALE_VOICES];
+    if (gender && wanted.test(v.name)) score += 100;
+    if (gender && unwanted.test(v.name)) score -= 100;
+    return Math.max(score, 0);
 }
 
-export function pickVoice(voices) {
+export function pickVoice(voices, { gender = null } = {}) {
     let best = null;
     let bestScore = -1;
     for (const v of voices) {
-        const score = voiceScore(v);
+        const score = voiceScore(v, gender);
         if (score > bestScore) [best, bestScore] = [v, score];
     }
     return best;

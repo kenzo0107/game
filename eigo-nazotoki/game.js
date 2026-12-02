@@ -33,6 +33,7 @@ let state = null;
 const node = () => state.scenario.nodes[state.nodeId];
 const portrait = (who) => `<img src="art/people/${who}.webp" alt="">`;
 const speakerOf = (n) => state.scenario.characters[n.who];
+const voiceOf = ({ pitch = 1, gender = null, pace = 1 }) => ({ pitch, gender, pace });
 const quiet = () => state && !state.busy && !state.listening;
 // ホームや やりなおしの あとに、前の会話の待ち時間が明けて進んでしまわないよう、待つ前と同じ会話の途中かを確かめる
 const stillAt = (s, nodeId) => state === s && s.nodeId === nodeId;
@@ -155,7 +156,7 @@ function speakLine(slow = false) {
     const id = ++speakingId;
     el.face.classList.add('speaking');
     // もういちど を押すと前の発話が後から終わるので、最後に始めた発話の終わりでだけ口を閉じる
-    return say(node().en, { slow, pitch: speakerOf(node()).pitch ?? 1 }).finally(() => id === speakingId && el.face.classList.remove('speaking'));
+    return say(node().en, { slow, ...voiceOf(speakerOf(node())) }).finally(() => id === speakingId && el.face.classList.remove('speaking'));
 }
 
 function renderChoices() {

@@ -7,9 +7,9 @@ const treasure = {
     emoji: '🏝️',
     start: 'hello',
     characters: {
-        polly: { name: 'Polly', pitch: 1.2 },
+        polly: { name: 'Polly', pitch: 1.35, gender: 'female' },
         momo: { name: 'Momo', pitch: 1.15 },
-        sam: { name: 'Mr. Sam', pitch: 0.85 },
+        sam: { name: 'Mr. Sam', pitch: 0.6, gender: 'male', pace: 0.85 },
         rose: { name: 'Granny Rose', pitch: 0.95 },
     },
     places: {

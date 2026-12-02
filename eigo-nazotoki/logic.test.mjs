@@ -100,6 +100,22 @@ test('高品質な声があれば優先する', () => {
     assert.equal(pickVoice([voice('Daniel', 'en_GB'), voice('Albert')]).name, 'Daniel');
 });
 
+test('女の子の声を頼まれたら、男性の声より女性の声を選ぶ', () => {
+    const voices = [voice('Google US English Male'), voice('Alex'), voice('Daniel', 'en_GB'), voice('Samantha')];
+    assert.equal(pickVoice(voices, { gender: 'female' }).name, 'Samantha');
+    assert.equal(pickVoice([voice('Alex'), voice('Ava (Premium)')], { gender: 'female' }).name, 'Ava (Premium)');
+});
+
+test('おじいさんの声を頼まれたら、女性の声より男性の声を選ぶ', () => {
+    const voices = [voice('Samantha'), voice('Google US English'), voice('Daniel', 'en_GB'), voice('Alex')];
+    assert.equal(pickVoice(voices, { gender: 'male' }).name, 'Alex');
+    assert.equal(pickVoice([voice('Samantha'), voice('Eddy'), voice('Google UK English Male', 'en-GB')], { gender: 'male' }).name, 'Google UK English Male');
+});
+
+test('女性の声がなくても、英語の声があれば選ぶ', () => {
+    assert.equal(pickVoice([voice('Alex')], { gender: 'female' }).name, 'Alex');
+});
+
 test('英語の声が使えないときは選ばない', () => {
     assert.equal(pickVoice([voice('Kyoko', 'ja-JP'), voice('Bubbles')]), null);
     assert.equal(pickVoice([]), null);

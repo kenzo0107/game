@@ -8,9 +8,10 @@ const SLOW_RATE = 0.6;
 export const canListen = Boolean(Recognition);
 export const canSpeak = Boolean(synth);
 
-let voice = null;
+let voices = {};
 const refreshVoice = () => {
-    voice = pickVoice(synth.getVoices());
+    const all = synth.getVoices();
+    voices = { any: pickVoice(all), female: pickVoice(all, { gender: 'female' }), male: pickVoice(all, { gender: 'male' }) };
 };
 if (canSpeak) {
     refreshVoice();
@@ -21,14 +22,15 @@ if (canSpeak) {
 const fallbackMs = (text, rate) => (text.length * 90) / rate + 1500;
 let current = null;
 
-export function say(text, { slow = false, pitch = 1 } = {}) {
+export function say(text, { slow = false, pitch = 1, gender = null, pace = 1 } = {}) {
     if (!canSpeak) return Promise.resolve();
     synth.cancel();
     return new Promise((resolve) => {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'en-US';
+        const voice = voices[gender] ?? voices.any;
         if (voice) u.voice = voice;
-        u.rate = slow ? SLOW_RATE : NORMAL_RATE;
+        u.rate = (slow ? SLOW_RATE : NORMAL_RATE) * pace;
         u.pitch = pitch;
         const timer = setTimeout(done, fallbackMs(text, u.rate));
         function done() {
