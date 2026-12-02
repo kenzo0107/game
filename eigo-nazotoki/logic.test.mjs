@@ -50,6 +50,16 @@ for (const s of SCENARIOS) {
 }
 
 for (const s of SCENARIOS) {
+    test(`${s.title}: 小学1年生が 1語だけで こたえられる`, () => {
+        const long = Object.values(s.nodes)
+            .flatMap((n) => n.choices ?? [])
+            .map((c) => c.en)
+            .filter((en) => en.trim().split(/\s+/).length > 1);
+        assert.deepEqual(long, []);
+    });
+}
+
+for (const s of SCENARIOS) {
     test(`${s.title}: 登場人物と場所の絵が そろっている`, () => {
         const art = (path) => new URL(`./art/${path}`, import.meta.url);
         const missing = [
