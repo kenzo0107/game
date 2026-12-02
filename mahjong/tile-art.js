@@ -1,63 +1,81 @@
-const RED = '#c8282d';
-const GREEN = '#1d7a44';
-const BLUE = '#1f4fa8';
-const INK = '#1b1b1b';
+const RED = '#b8161d';
+const NAVY = '#1c2766';
+const GREEN = '#0d6a3c';
+const GOLD = '#e0b52a';
+const PAPER = '#ffffff';
 const SERIF = "'Hiragino Mincho ProN','Yu Mincho','Noto Serif JP',serif";
-const KANJI_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九'];
+const KANJI_NUM = ['一', '二', '三', '四', '伍', '六', '七', '八', '九'];
 
 const text = (x, y, size, color, s, weight = 700) =>
     `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" font-family="${SERIF}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central">${s}</text>`;
 
 function man(n) {
-    return text(15, 12, 13, INK, KANJI_NUM[n - 1]) + text(15, 29, 15, RED, '萬');
+    return text(15, 11, 12, NAVY, KANJI_NUM[n - 1], 800) + text(15, 28, 16, RED, '萬', 800);
 }
 
-const dot = ([x, y, r, c]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * 0.62}" fill="#fbf8ee"/><circle cx="${x}" cy="${y}" r="${r * 0.3}" fill="${c}"/>`;
+const dot = ([x, y, r, c]) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/><circle cx="${x}" cy="${y}" r="${r * 0.62}" fill="none" stroke="${PAPER}" stroke-opacity="0.55" stroke-width="${r * 0.14}" stroke-dasharray="${r * 0.34} ${r * 0.2}"/><circle cx="${x}" cy="${y}" r="${r * 0.22}" fill="${PAPER}" fill-opacity="0.6"/>`;
 
 const PIN = {
-    1: [],
-    2: [[15, 11, 6.5, GREEN], [15, 29, 6.5, BLUE]],
-    3: [[8, 8, 5, BLUE], [15, 20, 5, RED], [22, 32, 5, GREEN]],
-    4: [[9, 11, 5, BLUE], [21, 11, 5, GREEN], [9, 29, 5, GREEN], [21, 29, 5, BLUE]],
-    5: [[8, 9, 4.8, BLUE], [22, 9, 4.8, GREEN], [15, 20, 4.8, RED], [8, 31, 4.8, GREEN], [22, 31, 4.8, BLUE]],
-    6: [[9, 8, 4.4, GREEN], [21, 8, 4.4, GREEN], [9, 22, 4.4, RED], [21, 22, 4.4, RED], [9, 32, 4.4, RED], [21, 32, 4.4, RED]],
-    7: [[7, 6, 3.9, GREEN], [15, 10, 3.9, GREEN], [23, 14, 3.9, GREEN], [9, 24, 3.9, RED], [21, 24, 3.9, RED], [9, 33, 3.9, RED], [21, 33, 3.9, RED]],
-    8: [6, 15, 24, 33].flatMap((y) => [[9, y, 4, BLUE], [21, y, 4, BLUE]]),
-    9: [[9, BLUE], [20, RED], [31, GREEN]].flatMap(([y, c]) => [7, 15, 23].map((x) => [x, y, 3.9, c])),
+    2: [[15, 11, 6.8, NAVY], [15, 29, 6.8, NAVY]],
+    3: [[8, 8.5, 5.6, NAVY], [15, 20, 5.6, RED], [22, 31.5, 5.6, NAVY]],
+    4: [[8.5, 11, 5.4, NAVY], [21.5, 11, 5.4, NAVY], [8.5, 29, 5.4, NAVY], [21.5, 29, 5.4, NAVY]],
+    5: [[8, 9, 5, NAVY], [22, 9, 5, NAVY], [15, 20, 5, RED], [8, 31, 5, NAVY], [22, 31, 5, NAVY]],
+    6: [[9.5, 8, 4.6, NAVY], [20.5, 8, 4.6, NAVY], [9.5, 22.5, 4.6, RED], [20.5, 22.5, 4.6, RED], [9.5, 32.5, 4.6, RED], [20.5, 32.5, 4.6, RED]],
+    7: [[6.5, 5.5, 4.1, NAVY], [15, 8.5, 4.1, NAVY], [23.5, 11.5, 4.1, NAVY], [9.5, 23, 4.5, RED], [20.5, 23, 4.5, RED], [9.5, 33, 4.5, RED], [20.5, 33, 4.5, RED]],
+    8: [5.5, 15, 24.5, 34].flatMap((y) => [[9, y, 4.5, NAVY], [21, y, 4.5, NAVY]]),
+    9: [[7, NAVY], [20, RED], [33, NAVY]].flatMap(([y, c]) => [6, 15, 24].map((x) => [x, y, 4.4, c])),
 };
 
 function pin(n) {
     if (n === 1) {
-        return `<circle cx="15" cy="20" r="12" fill="${GREEN}"/><circle cx="15" cy="20" r="9.5" fill="#fbf8ee"/><circle cx="15" cy="20" r="8" fill="${RED}"/><circle cx="15" cy="20" r="5" fill="#fbf8ee"/><circle cx="15" cy="20" r="3" fill="${BLUE}"/>`;
+        const petals = Array.from({ length: 10 }, (_, i) => {
+            const a = (i * Math.PI) / 5;
+            return `<circle cx="${(15 + 7 * Math.cos(a)).toFixed(2)}" cy="${(20 + 7 * Math.sin(a)).toFixed(2)}" r="1.6" fill="${PAPER}" fill-opacity="0.55"/>`;
+        }).join('');
+        return `<circle cx="15" cy="20" r="12.5" fill="${NAVY}"/><circle cx="15" cy="20" r="10.6" fill="none" stroke="${PAPER}" stroke-opacity="0.45" stroke-width="0.8"/>${petals}<circle cx="15" cy="20" r="4" fill="${PAPER}" fill-opacity="0.5"/><circle cx="15" cy="20" r="2.4" fill="${NAVY}"/>`;
     }
     return PIN[n].map(dot).join('');
 }
 
-const stick = ([x, y, h, c]) =>
-    `<rect x="${x - 1.9}" y="${y - h / 2}" width="3.8" height="${h}" rx="1.9" fill="${c}"/><line x1="${x - 1.9}" x2="${x + 1.9}" y1="${y}" y2="${y}" stroke="#fbf8ee" stroke-width="0.9"/>`;
-
-const SOU = {
-    2: [[15, 11, 13, GREEN], [15, 29, 13, BLUE]],
-    3: [[15, 11, 13, GREEN], [9, 29, 13, BLUE], [21, 29, 13, BLUE]],
-    4: [[9, 11, 13, GREEN], [21, 11, 13, BLUE], [9, 29, 13, BLUE], [21, 29, 13, GREEN]],
-    5: [[8, 11, 13, GREEN], [22, 11, 13, BLUE], [15, 20, 13, RED], [8, 29, 13, BLUE], [22, 29, 13, GREEN]],
-    6: [7, 15, 23].flatMap((x) => [[x, 11, 13, GREEN], [x, 29, 13, BLUE]]),
-    7: [[15, 7, 10, RED], ...[7, 15, 23].flatMap((x) => [[x, 21, 9, GREEN], [x, 33, 9, BLUE]])],
-    8: [6, 12, 18, 24].flatMap((x) => [[x, 11, 13, GREEN], [x, 29, 13, GREEN]]),
-    9: [[7, GREEN], [15, RED], [23, BLUE]].flatMap(([x, c]) => [7, 20, 33].map((y) => [x, y, 10, c])),
+const stick = ([x, y, h, c, rot = 0]) => {
+    const top = y - h / 2;
+    const node = (ny) => `<rect x="${x - 2.3}" y="${ny - 0.8}" width="4.6" height="1.6" rx="0.8" fill="${c}"/>`;
+    return `<g transform="rotate(${rot} ${x} ${y})"><rect x="${x - 1.5}" y="${top}" width="3" height="${h}" rx="1" fill="${c}"/>${node(top + 0.8)}${node(y)}${node(top + h - 0.8)}<path d="M${x} ${top + 2.4}V${y - 1.4}M${x} ${y + 1.4}V${top + h - 2.4}" stroke="${PAPER}" stroke-opacity="0.6" stroke-width="0.7" stroke-linecap="round"/></g>`;
 };
 
-function sou(n) {
-    if (n === 1) {
-        return `<path d="M15 33 L7 37 L10 30 L5 28 L11 26 Z" fill="${BLUE}"/><path d="M15 33 L23 37 L20 30 L25 28 L19 26 Z" fill="${BLUE}"/><ellipse cx="15" cy="23" rx="6" ry="9" fill="${GREEN}"/><ellipse cx="15" cy="25" rx="3" ry="5" fill="${RED}"/><circle cx="15" cy="10" r="4.5" fill="${GREEN}"/><circle cx="16.5" cy="9" r="1.2" fill="#fbf8ee"/><path d="M19 10 L23 11 L19 12 Z" fill="${RED}"/><path d="M14 5.5 L13 2 M15.5 5.5 L16 2" stroke="${RED}" stroke-width="1.2" stroke-linecap="round"/>`;
-    }
-    return SOU[n].map(stick).join('');
+const TILT = 18;
+const SOU = {
+    2: [[15, 11, 14, NAVY], [15, 29, 14, NAVY]],
+    3: [[15, 11, 14, NAVY], [8.5, 29, 14, NAVY], [21.5, 29, 14, NAVY]],
+    4: [[9, 11, 14, NAVY], [21, 11, 14, NAVY], [9, 29, 14, NAVY], [21, 29, 14, NAVY]],
+    5: [[7.5, 11, 14, NAVY], [22.5, 11, 14, NAVY], [15, 20, 14, RED], [7.5, 29, 14, NAVY], [22.5, 29, 14, NAVY]],
+    6: [7, 15, 23].flatMap((x) => [[x, 11, 14, NAVY], [x, 29, 14, NAVY]]),
+    7: [[15, 7, 10, RED], ...[7, 15, 23].flatMap((x) => [[x, 21.5, 10, NAVY], [x, 33, 10, NAVY]])],
+    8: [5.5, 12, 18, 24.5].flatMap((x, i) => {
+        const w = i % 2 === 0 ? -TILT : TILT;
+        return [[x, 11, 14, NAVY, w], [x, 29, 14, NAVY, -w]];
+    }),
+    9: [[7, NAVY], [15, RED], [23, NAVY]].flatMap(([x, c]) => [7.5, 20, 32.5].map((y) => [x, y, 10.5, c])),
+};
+
+function peacock() {
+    const feathers = [-46, -31, -15, 15, 31, 46]
+        .map((a, i) => `<ellipse cx="15" cy="11" rx="2" ry="8" fill="${i % 3 === 1 ? NAVY : GREEN}" transform="rotate(${a} 15 24)"/>`)
+        .join('');
+    return `${feathers}<ellipse cx="15" cy="11" rx="2.4" ry="9" fill="${GOLD}"/><ellipse cx="15" cy="11" rx="0.9" ry="6" fill="${NAVY}"/>
+        <path d="M8 27 Q15 21 22 27 Q15 31 8 27Z" fill="${GREEN}"/><ellipse cx="15" cy="30" rx="3.2" ry="4.2" fill="${RED}"/>
+        <circle cx="15" cy="24.5" r="2" fill="${RED}"/><path d="M13 35 L11 38 M17 35 L19 38" stroke="${RED}" stroke-width="1.2" stroke-linecap="round"/>`;
 }
 
-const HONOR = { 27: ['東', INK], 28: ['南', INK], 29: ['西', INK], 30: ['北', INK], 32: ['發', GREEN], 33: ['中', RED] };
+function sou(n) {
+    return n === 1 ? peacock() : SOU[n].map(stick).join('');
+}
+
+const HONOR = { 27: ['東', NAVY], 28: ['南', NAVY], 29: ['西', NAVY], 30: ['北', NAVY], 32: ['發', GREEN], 33: ['中', RED] };
 
 function honor(t) {
-    if (t === 31) return `<rect x="6" y="7" width="18" height="26" rx="2" fill="none" stroke="${BLUE}" stroke-width="2"/>`;
+    if (t === 31) return '';
     const [s, c] = HONOR[t];
     return text(15, 20.5, 22, c, s, 800);
 }
