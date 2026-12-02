@@ -1,4 +1,6 @@
-import { KINDS, isHonor, isTerminal, isYaochu, numOf, tileName } from './tiles.js';
+import { KINDS, isHonor, isTerminal, isYaochu, numOf, suitOf, tileName } from './tiles.js';
+
+export const SUIT_NAMES = ['萬子', '筒子', '索子'];
 
 const cache = new Map();
 const CACHE_LIMIT = 300000;
@@ -270,7 +272,7 @@ export function situationTip({ analysis, turn, threatNames, hasYakuDama }) {
     if (threatNames.length > 0) {
         const who = threatNames.join('と');
         if (analysis.fold) {
-            return `${who}がリーチ。あなたは${s}シャンテンで勝ち目が薄いので「ベタオリ」がおすすめ。安全な順は 現物 → 字牌（見えている枚数が多いもの）→ スジ。牌の上の色が危険度です。`;
+            return `${who}がリーチ。あなたは${s}シャンテンで勝ち目が薄いので「ベタオリ」がおすすめ。安全な順は 現物 → 字牌（見えている枚数が多いもの）→ スジ。手牌の色が危険度です（緑=安全・黄=注意・赤=危険）。`;
         }
         return `${who}がリーチ。手が進んでいるので押してもよい場面。ただし危険度が赤い牌は放銃（相手に振り込むこと）に注意。`;
     }
@@ -282,4 +284,50 @@ export function situationTip({ analysis, turn, threatNames, hasYakuDama }) {
     if (s === 1) return '1シャンテン。あと1枚でテンパイ。受け入れ枚数（★の牌）が最も多くなる切り方を選びましょう。';
     if (turn < 6) return '序盤は孤立した字牌・端の牌（1・9）から切り、真ん中の牌（3〜7）を残すのが基本です。';
     return `${s}シャンテン。2枚の組み合わせ（ターツ）を大事にして、孤立牌から整理しましょう。`;
+}
+
+const READ_MIN_DISCARDS = 5;
+export const isMiddle = (t) => !isHonor(t) && numOf(t) >= 3 && numOf(t) <= 7;
+
+export function readRiver(tiles) {
+    if (tiles.length < READ_MIN_DISCARDS) return [];
+    const reads = [];
+    const early = tiles.slice(0, 6);
+    const perSuit = [0, 1, 2].map((s) => tiles.filter((t) => !isHonor(t) && suitOf(t) === s).length);
+    const numbers = perSuit.reduce((a, b) => a + b, 0);
+    const fewest = Math.min(...perSuit);
+    const kept = perSuit.indexOf(fewest);
+    if ((fewest === 0 && numbers >= 8) || (fewest === 1 && numbers >= 12)) {
+        const suit = SUIT_NAMES[kept];
+        const why = fewest === 0 ? `${suit}を1枚も切っていない` : `${suit}を1枚しか切っていない`;
+        reads.push({ aim: `${suit}の染め手（混一色・清一色）`, why, danger: `${suit}と字牌` });
+    }
+    if (early.filter(isYaochu).length >= early.length - 1) {
+        reads.push({ aim: 'タンヤオ（2〜8だけの手）', why: '最初に1・9・字牌ばかり切っている', danger: '3〜7の数牌' });
+    }
+    if (early.filter(isMiddle).length >= 4) {
+        const kokushi = tiles.length >= 8 && tiles.every((t) => !isYaochu(t));
+        reads.push({
+            aim: kokushi ? '国士無双' : '1・9・字牌を使う手（チャンタ・国士無双）',
+            why: kokushi ? '1・9・字牌を1枚も切っていない' : '序盤から真ん中の牌を切っている',
+            danger: '1・9・字牌',
+        });
+    }
+    if (tiles.length >= 8 && tiles.every((t) => !isHonor(t)) && fewest > 0) {
+        reads.push({ aim: '字牌を使う手（役牌・七対子）', why: '字牌を1枚も切っていない', danger: '字牌' });
+    }
+    return reads;
+}
+
+export function handTraits(c13) {
+    const s = shanten(c13);
+    const traits = [s === 0 ? `テンパイ（待ち ${waitsOf(c13).map(tileName).join(' ')}）` : `${s}シャンテン`];
+    if (c13.every((n, t) => n === 0 || !isYaochu(t))) traits.push('タンヤオ形');
+    const perSuit = [0, 1, 2].map((su) => c13.slice(su * 9, su * 9 + 9).reduce((a, b) => a + b, 0));
+    const honors = c13.slice(27).reduce((a, b) => a + b, 0);
+    const main = perSuit.indexOf(Math.max(...perSuit));
+    if (perSuit[main] + honors === 13) traits.push(`${SUIT_NAMES[main]}の染め手`);
+    const honorPairs = c13.flatMap((n, t) => (isHonor(t) && n >= 2 ? [tileName(t)] : []));
+    if (honorPairs.length) traits.push(`字牌の対子 ${honorPairs.join(' ')}`);
+    return traits;
 }

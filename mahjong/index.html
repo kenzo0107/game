@@ -19,42 +19,57 @@
     </header>
 
     <main class="table">
-        <section class="opponents" id="opponents"></section>
-        <section class="seat me">
-            <div class="seat-head" id="me-head"></div>
-            <div class="river" id="me-river"></div>
+        <section class="board" aria-label="麻雀卓">
+            <div class="board-tiles" id="board"></div>
+            <div class="hand" id="hand"></div>
         </section>
 
-        <section class="teacher" aria-live="polite">
-            <div class="avatar" aria-hidden="true">👩‍🏫</div>
-            <div class="bubble">
-                <p class="review" id="review" hidden></p>
-                <p class="tip" id="tip"></p>
-                <div class="detail" id="detail"></div>
+        <section class="info">
+            <div class="tabs" role="tablist">
+                <button type="button" role="tab" data-tab="teacher">先生</button>
+                <button type="button" role="tab" data-tab="flow">場の流れ<span class="dot" id="flow-dot" hidden></span></button>
+                <button type="button" role="tab" data-tab="tile">この牌</button>
             </div>
+            <div class="tab-body teacher" id="tab-teacher" role="tabpanel" aria-live="polite">
+                <img class="sensei" src="art/sensei-stand.webp" alt="さとう先生" width="334" height="480">
+                <div class="bubble">
+                    <p class="review" id="review" hidden></p>
+                    <p class="tip" id="tip"></p>
+                    <div class="detail" id="detail"></div>
+                    <p class="legend">牌の下: <span class="g best">★最善</span> <span class="g good">好</span> <span class="g ok">可</span> <span class="g bad">悪</span> ・数字は切った後の受け入れ枚数 ・戻=手が遅れる ・リーチ者がいる時の手牌の色は危険度（緑=安全・黄=注意・赤=危険）</p>
+                </div>
+            </div>
+            <div class="tab-body" id="tab-flow" role="tabpanel" hidden><div class="flow" id="flow"></div></div>
+            <div class="tab-body" id="tab-tile" role="tabpanel" hidden><div class="inspect" id="inspect"></div></div>
         </section>
 
         <section class="hand-area">
-            <div class="actions" id="actions"></div>
-            <div class="hand" id="hand"></div>
-            <p class="legend">牌の下: <span class="g best">★最善</span> <span class="g good">好</span> <span class="g ok">可</span> <span class="g bad">悪</span> ・数字は切った後の受け入れ枚数 ・戻=手が遅れる ・上の線は危険度</p>
+            <div class="hand-top">
+                <p class="pick-line" id="pick" hidden></p>
+                <div class="actions" id="actions"></div>
+            </div>
         </section>
     </main>
 
-    <div class="overlay" id="overlay">
+    <div class="overlay title-screen" id="overlay">
         <div class="panel">
+            <img class="title-art" id="title-art" src="art/sensei.webp" alt="さとう先生" width="596" height="720">
             <h1 id="overlay-title">麻雀せんせい</h1>
             <div id="overlay-body">
-                <p>せんせいが となりで ずっと教えてくれる麻雀です。</p>
-                <ul>
-                    <li>牌を<b>1回タップ</b>すると、それを切ったらどうなるかを先生が説明</li>
-                    <li><b>もう1回タップ</b>で切る</li>
-                    <li>牌の下の <b>★</b> が先生のおすすめ。数字は「次に手が進む牌の残り枚数」</li>
-                    <li>誰かがリーチすると、牌の上に<b>危険度</b>（緑=安全・黄=注意・赤=危険）</li>
-                </ul>
-                <p class="small">東風戦・鳴きなし（門前のみ）・赤ドラなし・CPU 3人と対局</p>
+                <p>さとう先生が となりで ずっと教えてくれる麻雀です。</p>
+                <details class="howto">
+                    <summary>あそびかた</summary>
+                    <ul>
+                        <li>牌を<b>1回タップ</b>すると、「この牌」タブにその牌の情報と切った後の待ちの広さが出ます。河にある同じ牌は青くなります</li>
+                        <li><b>もう1回タップ</b>で切る</li>
+                        <li>牌の下の <b>★</b> が先生のおすすめ。数字は「次に手が進む牌の残り枚数」</li>
+                        <li>「場の流れ」タブに、捨て牌から読んだ<b>相手の狙い</b>とこの先の予想。局が終わると相手の手牌で答え合わせ</li>
+                        <li>誰かがリーチすると、手牌の<b>色で危険度</b>（緑=安全・黄=注意・赤=危険）</li>
+                    </ul>
+                    <p class="small">東風戦・鳴きなし（門前のみ）・赤ドラなし・CPU 3人と対局</p>
+                </details>
             </div>
-            <button type="button" id="start" class="primary">対局開始</button>
+            <button type="button" id="start" class="primary" disabled>スタート</button>
         </div>
     </div>
 

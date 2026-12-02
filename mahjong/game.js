@@ -1,9 +1,11 @@
-import { analyzeHand, dangerOf, reviewDiscard, shanten, situationTip, waitsOf } from './logic.js';
+import { explainDiscard, inspectTile, riichiWaitRead, tableFlow } from './insight.js';
+import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, situationTip, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, createRng, createWall, doraOf, tileName, toCounts } from './tiles.js';
-import { renderActions, renderHand, renderTable, renderTeacher, resultHtml, showOverlay } from './view.js';
+import { bindRiverReview, renderActions, renderFlow, renderHand, renderInspect, renderPick, renderTable, renderTabs, renderTeacher, resultHtml, showOverlay } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
+const CPU_SEATS = [1, 2, 3];
 const WIND_NAMES = ['東', '南', '西', '北'];
 const START_SCORE = 25000;
 const ROUNDS = 4;
@@ -14,7 +16,7 @@ const sortTiles = (a) => a.sort((x, y) => x - y);
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, selected: null, riichiMode: false, review: null, tip: '', ronChoice: null };
+const ui = { resolve: null, analysis: null, selected: null, riichiMode: false, review: null, tip: '', ronChoice: null, tab: 'teacher' };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -69,19 +71,76 @@ function viewState() {
         lastDiscard: K.lastDiscard,
         names: NAMES,
         windName: (p) => WIND_NAMES[seatWind(p) - EAST],
+        hands: K.hands,
+        drawn: K.drawn,
+        doraTiles: K.dora.map(doraOf),
     };
 }
 
+const readsOf = (p) => readRiver(K.rivers[p].map((d) => d.tile));
+
+function waitReads() {
+    const seen = handCounts(0).map((n, t) => n + visibleFor()[t]);
+    return CPU_SEATS.filter((p) => K.riichi[p]).map((p) => riichiWaitRead({ name: NAMES[p], river: K.rivers[p], passed: K.passed[p], seen }));
+}
+
+function tilesLeft(t) {
+    return 4 - handCounts(0)[t] - visibleFor()[t];
+}
+
+function inspectState() {
+    const rivers = K.rivers.map((r) => r.map((d) => d.tile));
+    return {
+        c14: handCounts(0),
+        analysis: ui.analysis,
+        rivers,
+        safe: rivers.map((r, q) => new Set([...r, ...K.passed[q]])),
+        doraIndicators: K.dora,
+        doraSet: new Set(K.dora.map(doraOf)),
+        yakuhai: yakuhaiOf(0),
+        names: NAMES,
+        riichi: K.riichi,
+        wallCount: K.wall.length,
+    };
+}
+
+function revealHands(except) {
+    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: K.hands[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
+}
+
 function render() {
-    renderTable(viewState());
-    renderTeacher({ review: ui.review, tip: ui.tip, analysis: ui.analysis, selected: ui.selected, hint: game.hint });
+    const view = viewState();
     const myTurn = ui.resolve !== null;
+    const recommend = myTurn && !K.riichi[0];
+    renderTable({ ...view, selected: myTurn ? ui.selected : null });
+    renderFlow(
+        tableFlow({
+            names: NAMES,
+            rivers: K.rivers.map((r) => r.map((d) => d.tile)),
+            riichi: K.riichi,
+            wallCount: K.wall.length,
+            myShanten: myTurn ? ui.analysis.bestShanten : shanten(toCounts(K.hands[0])),
+        }),
+        view.windName,
+        waitReads(),
+    );
+    renderTabs(ui.tab);
+    renderTeacher({ review: ui.review, tip: ui.tip, analysis: ui.analysis, selected: ui.selected, hint: game.hint });
+    renderPick(ui.analysis, recommend && game.hint && ui.selected === null);
+    const inspecting = myTurn && game.hint && ui.selected !== null;
+    renderInspect(inspecting ? inspectTile(ui.selected, inspectState()) : null, () => {
+        ui.selected = null;
+        ui.tab = 'teacher';
+        render();
+    });
     renderHand({
         tiles: K.hands[0],
         drawn: K.drawn[0],
         analysis: myTurn ? ui.analysis : null,
         selected: ui.selected,
+        selectedLeft: myTurn && ui.selected !== null ? tilesLeft(ui.selected) : null,
         hint: game.hint,
+        recommend,
         doraSet: new Set(K.dora.map(doraOf)),
         enabled: (t, isDrawn) => {
             if (!myTurn) return false;
@@ -128,6 +187,7 @@ function onTap(t, isDrawn) {
         return;
     }
     ui.selected = t;
+    ui.tab = 'tile';
     render();
 }
 
@@ -140,7 +200,8 @@ function discardByPlayer(t) {
     }
     ui.lastDanger = ui.analysis.cands.find((c) => c.tile === t).danger;
     if (K.riichi[0] && ui.analysis.agari) K.riichiFuriten[0] = true;
-    finishTurn({ type: 'discard', tile: t, riichi: ui.riichiMode });
+    const why = explainDiscard({ tile: t, analysis: ui.analysis, inRiichi: K.riichi[0], declaring: ui.riichiMode, threatNames: threatNames(0) });
+    finishTurn({ type: 'discard', tile: t, riichi: ui.riichiMode, why, review: K.riichi[0] ? null : review.text });
 }
 
 function finishTurn(action) {
@@ -148,6 +209,7 @@ function finishTurn(action) {
     ui.resolve = null;
     ui.selected = null;
     ui.riichiMode = false;
+    if (ui.tab === 'tile') ui.tab = 'teacher';
     resolve(action);
 }
 
@@ -180,20 +242,24 @@ async function cpuTurn(p) {
     await sleep(CPU_DELAY_MS);
     const c = handCounts(p);
     if (shanten(c) === -1) return { type: 'tsumo' };
-    if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p] };
+    if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], why: explainDiscard({ inRiichi: true }) };
     const a = analyzeHand(c, ctxFor(p));
     const riichi = a.best.shanten === 0 && !a.fold && game.scores[p] >= 1000 && K.wall.length >= 4;
-    return { type: 'discard', tile: a.best.tile, riichi };
+    const why = explainDiscard({ tile: a.best.tile, analysis: a, inRiichi: false, declaring: riichi, threatNames: threatNames(p) });
+    return { type: 'discard', tile: a.best.tile, riichi, why };
 }
 
-function discard(p, tile, riichi) {
+const threatNames = (p) => [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => NAMES[q]);
+
+function discard(p, tile, riichi, why, review) {
+    const note = { turn: K.rivers[p].length + 1, hand: [...K.hands[p]], drawn: K.drawn[p], tsumogiri: tile === K.drawn[p], why, review };
     const all = handCounts(p);
     all[tile]--;
     K.hands[p] = sortTiles(all.flatMap((n, t) => Array(n).fill(t)));
     K.drawn[p] = null;
     if (K.riichi[p]) K.ippatsu[p] = false;
     K.tempFuriten[p] = false;
-    K.rivers[p].push({ tile, riichi });
+    K.rivers[p].push({ tile, riichi, note });
     K.lastDiscard = { p, i: K.rivers[p].length - 1 };
     for (let q = 0; q < 4; q++) if (q !== p && K.riichi[q]) K.passed[q].add(tile);
 }
@@ -264,8 +330,8 @@ async function playKyoku() {
         if (p !== 0) render();
         const action = p === 0 ? await playerTurn() : await cpuTurn(p);
         if (action.type === 'tsumo') return { draw: false, renchan: await settleWin(p, null, K.drawn[p]) };
-        discard(p, action.tile, action.riichi);
-        if (p !== 0 && action.riichi) ui.review = { grade: 'miss', text: `⚠ ${NAMES[p]}がリーチ！ ここからは危険度（牌の上の線）に注目。` };
+        discard(p, action.tile, action.riichi, action.why, action.review);
+        if (p !== 0 && action.riichi) ui.review = { grade: 'miss', text: `⚠ ${NAMES[p]}がリーチ！ ここからは手牌の色（緑=安全・黄=注意・赤=危険）に注目。` };
         render();
         const ron = await findRon(p, action.tile);
         if (ron) {
@@ -324,11 +390,13 @@ async function settleWin(winner, from, winTile, ronResult) {
     const lines = [tsumo ? `${NAMES[winner]}のツモ！` : `${NAMES[winner]}のロン！（${NAMES[from]}から）`];
     if (bonus) lines.push(`本場・供託リーチ棒で +${bonus.toLocaleString()}点`);
     render();
-    await showOverlay(
+    const closed = showOverlay(
         tsumo ? 'ツモ' : 'ロン',
-        resultHtml({ tiles: handTiles, winTile, result, lines, lesson: winLesson(winner, from, result) }),
+        resultHtml({ tiles: handTiles, winTile, result, lines, lesson: winLesson(winner, from, result), reveal: revealHands(winner), rivers: K.rivers, names: NAMES }),
         '次の局へ',
     );
+    bindRiverReview(K.rivers, NAMES);
+    await closed;
     return winner === dealer;
 }
 
@@ -344,11 +412,13 @@ async function exhaustiveDraw() {
         ? 'テンパイで流局すると、ノーテンの人から点数（ノーテン罰符）がもらえます。'
         : '流局時にノーテンだと罰符を払います。終盤は形式テンパイ（役がなくてもテンパイ）を目指すのも手。';
     render();
-    await showOverlay(
+    const closed = showOverlay(
         '流局',
-        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson }),
+        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson, reveal: revealHands(null), rivers: K.rivers, names: NAMES }),
         '次の局へ',
     );
+    bindRiverReview(K.rivers, NAMES);
+    await closed;
     return tenpai.includes(game.dealer);
 }
 
@@ -384,7 +454,17 @@ document.getElementById('hint').addEventListener('click', (e) => {
     if (K) render();
 });
 
+document.querySelectorAll('.tabs [role=tab]').forEach((el) => {
+    el.addEventListener('click', () => {
+        ui.tab = el.dataset.tab;
+        if (K) render();
+        else renderTabs(ui.tab);
+    });
+});
+renderTabs(ui.tab);
+
 document.getElementById('start').onclick = async () => {
     document.getElementById('overlay').hidden = true;
     for (;;) await playGame();
 };
+document.getElementById('start').disabled = false;

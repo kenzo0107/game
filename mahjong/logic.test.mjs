@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { analyzeHand, dangerOf, reviewDiscard, shanten, ukeire, waitsOf } from './logic.js';
+import { analyzeHand, dangerOf, handTraits, readRiver, reviewDiscard, shanten, ukeire, waitsOf } from './logic.js';
 import { evaluateWin, payment } from './score.js';
 import { EAST, KINDS, doraOf, parseTiles, toCounts } from './tiles.js';
 
@@ -127,3 +127,30 @@ test('切る牌は河に出るので、受け入れの残り枚数に数えな�
     const cut1m = a.cands.find((x) => x.tile === 0);
     assert.equal(cut1m.tiles.find((x) => x.tile === 0).left, 1);
 });
+
+test('捨て牌が少ないうちは相手の狙いを読まない', () => {
+    assert.deepEqual(readRiver(parseTiles('19m1z2z')), []);
+});
+
+test('1色だけ切っていない相手は染め手と読むが、数牌が少ないうちはたまたまの偏りとみなす', () => {
+    const aim = '筒子の染め手（混一色・清一色）';
+    assert.ok(!readRiver(parseTiles('37m258s1z')).some((r) => r.aim === aim));
+    assert.ok(readRiver(parseTiles('3467m2558s1z')).some((r) => r.aim === aim));
+    assert.ok(readRiver(parseTiles('234567m1p234558s')).some((r) => r.why === '筒子を1枚しか切っていない'));
+});
+
+test('序盤に1・9・字牌ばかり切る相手はタンヤオと読む', () => {
+    const aims = readRiver(parseTiles('1m9p1s4z7z5z')).map((r) => r.aim);
+    assert.ok(aims.includes('タンヤオ（2〜8だけの手）'));
+});
+
+test('序盤から真ん中の牌を切る相手はチャンタ・国士と読み、1・9・字牌を切らなければ国士無双と読む', () => {
+    assert.ok(readRiver(parseTiles('45m56p37s1z')).some((r) => r.aim.startsWith('1・9・字牌を使う手')));
+    assert.ok(readRiver(parseTiles('456m56p378s')).some((r) => r.aim === '国士無双'));
+});
+
+test('局の終わりに相手の手牌の特徴をまとめる', () => {
+    assert.deepEqual(handTraits(counts('234m345p567s2288s')), ['テンパイ（待ち 2索 8索）', 'タンヤオ形']);
+    assert.deepEqual(handTraits(counts('123456789p11z55z')), ['テンパイ（待ち 東 白）', '筒子の染め手', '字牌の対子 東 白']);
+});
+
