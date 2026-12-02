@@ -63,7 +63,7 @@ for (const s of SCENARIOS) {
     test(`${s.title}: 登場人物と場所の絵が そろっている`, () => {
         const art = (path) => new URL(`./art/${path}`, import.meta.url);
         const missing = [
-            ...Object.keys(s.characters).flatMap((who) => [`people/${who}.png`, `people/${who}-talk.png`]),
+            ...Object.keys(s.characters).map((who) => `people/${who}.webp`),
             ...Object.values(s.places).map((place) => `places/${place.theme}.webp`),
         ].filter((path) => !existsSync(art(path)));
         assert.deepEqual(missing, []);

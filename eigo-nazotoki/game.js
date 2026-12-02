@@ -31,7 +31,7 @@ const el = {
 let state = null;
 
 const node = () => state.scenario.nodes[state.nodeId];
-const portrait = (who) => `<img src="art/people/${who}.png" alt=""><img class="mouth" src="art/people/${who}-talk.png" alt="">`;
+const portrait = (who) => `<img src="art/people/${who}.webp" alt="">`;
 const speakerOf = (n) => state.scenario.characters[n.who];
 const quiet = () => state && !state.busy && !state.listening;
 // ホームや やりなおしの あとに、前の会話の待ち時間が明けて進んでしまわないよう、待つ前と同じ会話の途中かを確かめる
@@ -98,11 +98,10 @@ function showMenu() {
                     <span class="big" aria-hidden="true">${s.emoji}</span>
                     <span class="title">${s.title}${cleared.has(s.id) ? ' <span class="medal">🏅 クリア</span>' : ''}</span>
                     <span class="lead">${s.lead}</span>
-                    <span class="cast">${Object.keys(s.characters).map((who) => `<img src="art/people/${who}.png" alt="">`).join('')}</span>
+                    <span class="cast">${Object.keys(s.characters).map((who) => `<img src="art/people/${who}.webp" alt="">`).join('')}</span>
                 </button>`,
             ).join('')}
-        </div>
-        <p class="credit">イラスト: <a href="https://kenney.nl" target="_blank" rel="noopener">Kenney</a> (CC0)</p>`;
+        </div>`;
     el.panel.querySelectorAll('.scenario').forEach((b) => b.addEventListener('click', () => start(SCENARIOS[Number(b.dataset.index)])));
     el.overlay.hidden = false;
 }
