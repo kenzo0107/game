@@ -187,6 +187,12 @@ const chip = ({ text, tone }) => `<span class="chip ${tone}">${text}</span>`;
 
 const tenpaiText = ({ eta, verdict }) => (eta === 0 ? `<b>${verdict}</b><br>` : '');
 
+function progressLabel(shanten) {
+    if (shanten === 0) return '待ち';
+    if (shanten === 1) return '引けばテンパイ';
+    return `手が進む牌<br><small>テンパイまであと${shanten}枚</small>`;
+}
+
 export function renderPreview(info, onClose) {
     const box = $('preview');
     box.hidden = !info;
@@ -199,7 +205,7 @@ export function renderPreview(info, onClose) {
     box.innerHTML = `
         <button type="button" class="pv-close" aria-label="閉じる">×</button>
         <p class="pv-head">${chip(forecast.compare)}</p>
-        <div class="pv-row"><span class="pv-label">${cand.shanten === 0 ? '待ち' : '手が進む牌'}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
+        <div class="pv-row"><span class="pv-label">${progressLabel(cand.shanten)}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
         <p class="pv-row why">${tenpaiText(forecast)}手の方向: ${direction.join(' ／ ')}</p>`;
     box.querySelector('.pv-close').addEventListener('click', onClose);
 }
