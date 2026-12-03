@@ -140,7 +140,9 @@ function placeHud() {
     pin($('hud').querySelector('.mid'), $('board').querySelector('.center'));
     placeBesideHand($('hud').querySelector('.tag.p3'), $('board').querySelector('.seat-hand.p3'), base, -1);
     placeBesideHand($('hud').querySelector('.tag.p1'), $('board').querySelector('.seat-hand.p1'), base, 1);
-    placeAboveHand($('hud').querySelector('.tag.p2'), $('board').querySelector('.seat-hand.p2'), base);
+    /* スマホは卓を画面の上端まで広げるため、対面の名札を手牌の上ではなく横に置く */
+    if (touchLayout.matches) placeBesideHand($('hud').querySelector('.tag.p2'), $('board').querySelector('.seat-hand.p2'), base, 1);
+    else placeAboveHand($('hud').querySelector('.tag.p2'), $('board').querySelector('.seat-hand.p2'), base);
 }
 
 function placeBesideHand(tag, hand, base, dir) {
