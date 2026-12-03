@@ -10,7 +10,7 @@ const WIND_NAMES = ['東', '南', '西', '北'];
 const START_SCORE = 25000;
 const ROUNDS = 4;
 const CPU_DELAY_MS = 450;
-const RIICHI_CALL_MS = 1400;
+const RIICHI_CALL_MS = 900;
 const WIN_CALL_MS = 1900;
 const HAND_FALL_MS = 700;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

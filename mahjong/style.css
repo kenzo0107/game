@@ -847,6 +847,23 @@ body {
     border: 2px solid #ffd76a;
 }
 
+.call.riichi {
+    padding: 3px 28px 4px;
+}
+
+.call.riichi b {
+    font-size: 30px;
+}
+
+.call.riichi span {
+    font-size: 12px;
+}
+
+.call.riichi .face {
+    width: 24px;
+    height: 24px;
+}
+
 .call.show {
     animation: call-in var(--call-ms, 1.4s) ease-out both;
 }
