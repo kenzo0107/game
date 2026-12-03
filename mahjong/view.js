@@ -146,21 +146,25 @@ function placeHud() {
     if (touchLayout.matches) keepRightTagClearOfPreview(base);
 }
 
-/* 画面幅の狭いスマホでは「切ると」の欄が読める幅を保つため右の相手の名札の位置まで張り出す。
-   欄を狭めると牌が読めなくなるので、名札を手牌の上端へ上げ、欄はその下に収める */
+/* 右の相手の手牌は「切ると」の欄と同じ右の列にあり、名札を外側に出すと欄に隠れる。
+   欄を狭めると牌が読めなくなるので、名札を手牌の内側へ移し、それでも重なる狭い機種では手牌の上端へ上げて欄をその下に収める */
 function keepRightTagClearOfPreview(base) {
     const table = document.querySelector('.table');
     const tag = $('hud').querySelector('.tag.p1');
-    if (tag.getBoundingClientRect().right <= previewLeft()) {
-        table.style.removeProperty('--pv-top');
-        return;
-    }
-    const tiles = [...$('board').querySelectorAll('.seat-hand.p1 .tile')].map((t) => t.getBoundingClientRect());
-    const handTop = Math.min(...tiles.map((r) => r.top));
-    tag.style.top = `${handTop - 2 - tag.offsetHeight / 2 - base.top}px`;
+    const hand = $('board').querySelector('.seat-hand.p1');
+    const left = previewLeft();
+    table.style.removeProperty('--pv-top');
+    if (tag.getBoundingClientRect().right <= left) return;
+    placeBesideHand(tag, hand, base, -1);
+    if (tag.getBoundingClientRect().right <= left) return;
+    const handTop = Math.min(...[...hand.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect().top));
+    tag.style.top = `${Math.max(handTop - 2 - tag.offsetHeight / 2, tagMinCenter(tag)) - base.top}px`;
     const areaTop = table.getBoundingClientRect().top + parseFloat(getComputedStyle(table).paddingTop);
     table.style.setProperty('--pv-top', `${tag.getBoundingClientRect().bottom + 4 - areaTop}px`);
 }
+
+/* リーチの札は名札の上にはみ出すので、その分も画面の上端から離す */
+const tagMinCenter = (tag) => tag.offsetHeight / 2 + 10;
 
 function previewLeft() {
     const box = $('preview');
@@ -178,7 +182,7 @@ function placeBesideHand(tag, hand, base, dir) {
     const half = tag.offsetWidth / 2;
     const x = Math.min(Math.max(edge - base.left + dir * (half + 1), half), base.width - half);
     tag.style.left = `${x}px`;
-    tag.style.top = `${middle - base.top}px`;
+    tag.style.top = `${Math.max(middle, tagMinCenter(tag)) - base.top}px`;
 }
 
 function placeAboveHand(tag, hand, base) {

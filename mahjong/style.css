@@ -1902,7 +1902,7 @@ p.pv-row {
         --hand-w: min(calc((100cqw - 40px) / 14.8), 60px);
         /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する。
            手牌は卓の手前に重ねて卓を大きくするが、自分の河の3段目にかからない深さ（.board の下の margin）までにとどめる */
-        --board-size: min(calc(105cqh - var(--hand-w) * 1.43 - 10px), calc(66cqw - 16px), 430px);
+        --board-size: min(calc(105cqh - var(--hand-w) * 1.43 - 16px), calc(66cqw - 16px), 430px);
         display: grid;
         grid-template:
             'top . preview' auto
@@ -1935,15 +1935,16 @@ p.pv-row {
         grid-area: 1 / 1 / 4 / 4;
         align-self: center;
         --size: var(--board-size);
-        /* 卓の大きさは画面の高さで決まるため、河の段の余白を3段ぶんまで詰め、浮いた高さを牌の大きさに回す */
-        --d: calc(var(--rv) * 4.5);
-        --rw: calc((var(--size) - 6px) / 18.7);
-        /* 卓が画面幅いっぱいなので、左右の相手の手牌を画面の端まで離さず正方形の少し外に置く */
-        --spread: calc((var(--size) + 24px) / 2 - var(--in) / 2 - var(--wb) + var(--rw) * 1.5);
+        /* 卓の大きさは画面の高さで決まるため、河の段の余白と上下の壁の幅を詰め、浮いた高さを牌の大きさに回す */
+        --d: calc(var(--rv) * 4.2);
+        --wb: calc(var(--rw) * 0.9);
+        --rw: calc((var(--size) - 6px) / 17.1);
+        /* 卓が画面幅いっぱいなので、左右の相手の手牌は画面の端まで離さず、左右の空いたフェルトの内側寄りに置く */
+        --spread: calc((var(--size) + 24px) / 2 - var(--in) / 2 - var(--wb) + var(--rw) * 3.5);
         --hw: min(calc((var(--size) - 8px) / 14.6), 38px);
         --hand-area: 4px;
         width: auto;
-        margin: 2px 0 -14px;
+        margin: 0 0 -8px;
     }
 
     .board::before {
