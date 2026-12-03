@@ -1920,8 +1920,11 @@ p.pv-row {
         grid-area: 1 / 1 / 4 / 4;
         align-self: center;
         --size: var(--board-size);
-        /* 卓が画面幅いっぱいなので、左右の相手の手牌を画面の端まで離さず正方形のすぐ外に置く */
-        --spread: calc((var(--size) + 24px) / 2 - var(--in) / 2 - var(--wb) - 6px);
+        /* 卓の大きさは画面の高さで決まるため、河の段の余白を3段ぶんまで詰め、浮いた高さを牌の大きさに回す */
+        --d: calc(var(--rv) * 4.5);
+        --rw: calc((var(--size) - 6px) / 18.7);
+        /* 卓が画面幅いっぱいなので、左右の相手の手牌を画面の端まで離さず正方形の少し外に置く */
+        --spread: calc((var(--size) + 24px) / 2 - var(--in) / 2 - var(--wb) + var(--rw) * 1.5);
         --hw: min(calc((var(--size) - 8px) / 14.6), 38px);
         --hand-area: 4px;
         width: auto;
@@ -1930,6 +1933,12 @@ p.pv-row {
 
     .board::before {
         display: none;
+    }
+
+    /* 対面の伏せた手牌は牌の厚みが下へ伸びて河の3段目にかかるため、画面上端の空きへ上げる。
+       アガりで倒した手牌は背が高く、上げると画面の外に出るので上げない */
+    .seat-hand.p2:not(:has(.open)) {
+        translate: 0 calc(var(--wb) * -0.7);
     }
 
     .board-tiles {
@@ -1943,12 +1952,13 @@ p.pv-row {
         display: none;
     }
 
-    /* 幅の狭い機種では右の列に収まらないため、卓の右端に少し重ねてでも読める幅を保つ */
+    /* 幅の狭い機種では右の列に収まらないため、卓の右端に少し重ねてでも読める幅を保つ。
+       右の列の内側はナナの名札が張り出すので、その分だけ幅を空ける */
     .preview {
         grid-area: preview;
         align-self: end;
         justify-self: end;
-        width: max(100%, 200px);
+        width: max(calc(100% - 36px), 190px);
         max-height: 100%;
         overflow-y: auto;
         margin-bottom: 4px;
