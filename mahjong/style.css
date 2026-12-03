@@ -2008,14 +2008,13 @@ p.pv-row {
         display: none;
     }
 
-    /* 幅の狭い機種では右の列に収まらないため、卓の右端に少し重ねてでも読める幅を保つ。
-       右の列の内側はナナの名札が張り出すので、その分だけ幅を空ける */
+    /* 幅の狭い機種では右の列に収まらないため、卓の右端に少し重ねてでも読める幅を保つ */
     .preview {
         grid-area: preview;
         align-self: end;
         justify-self: end;
         width: max(calc(100% - 36px), 190px);
-        max-height: calc(100% - var(--pv-top, 0px));
+        max-height: 100%;
         overflow-y: auto;
         margin-bottom: 4px;
         padding: 4px 6px 5px;

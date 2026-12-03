@@ -143,37 +143,10 @@ function placeHud() {
     /* スマホは卓を画面の上端まで広げるため、対面の名札を手牌の上ではなく横に置く */
     if (touchLayout.matches) placeBesideHand($('hud').querySelector('.tag.p2'), $('board').querySelector('.seat-hand.p2'), base, 1);
     else placeAboveHand($('hud').querySelector('.tag.p2'), $('board').querySelector('.seat-hand.p2'), base);
-    if (touchLayout.matches) keepRightTagClearOfPreview(base);
-}
-
-/* 右の相手の手牌は「切ると」の欄と同じ右の列にあり、名札を外側に出すと欄に隠れる。
-   欄を狭めると牌が読めなくなるので、名札を手牌の内側へ移し、それでも重なる狭い機種では手牌の上端へ上げて欄をその下に収める */
-function keepRightTagClearOfPreview(base) {
-    const table = document.querySelector('.table');
-    const tag = $('hud').querySelector('.tag.p1');
-    const hand = $('board').querySelector('.seat-hand.p1');
-    const left = previewLeft();
-    table.style.removeProperty('--pv-top');
-    if (tag.getBoundingClientRect().right <= left) return;
-    placeBesideHand(tag, hand, base, -1);
-    if (tag.getBoundingClientRect().right <= left) return;
-    const handTop = Math.min(...[...hand.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect().top));
-    tag.style.top = `${Math.max(handTop - 2 - tag.offsetHeight / 2, tagMinCenter(tag)) - base.top}px`;
-    const areaTop = table.getBoundingClientRect().top + parseFloat(getComputedStyle(table).paddingTop);
-    table.style.setProperty('--pv-top', `${tag.getBoundingClientRect().bottom + 4 - areaTop}px`);
 }
 
 /* リーチの札は名札の上にはみ出すので、その分も画面の上端から離す */
 const tagMinCenter = (tag) => tag.offsetHeight / 2 + 10;
-
-function previewLeft() {
-    const box = $('preview');
-    const hidden = box.hidden;
-    box.hidden = false;
-    const left = box.getBoundingClientRect().left;
-    box.hidden = hidden;
-    return left;
-}
 
 function placeBesideHand(tag, hand, base, dir) {
     const tiles = [...hand.querySelectorAll('.tile')].map((t) => t.getBoundingClientRect());
