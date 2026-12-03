@@ -215,10 +215,21 @@ function badgeText(c, analysis) {
     return `${c.grade === 'best' ? '★' : ''}${c.total}`;
 }
 
+function advanceText(c, baseShanten) {
+    if (baseShanten === null || c.shanten >= baseShanten) return null;
+    return c.shanten === 0 ? 'テンパイ' : '進む';
+}
+
+function topTag(c, hint, baseShanten, left) {
+    const advance = c && hint ? advanceText(c, baseShanten) : null;
+    const text = [advance, left !== null ? `残り${left}` : null].filter(Boolean).join('・');
+    return text ? `<span class="left-tag ${advance ? 'advance' : ''}">${text}</span>` : '';
+}
+
 const safetyVars = (safety) => safety.map((x) => `--s${x.seat}:var(--risk-${x.label.tone});`).join('');
 const safetyText = (safety) => safety.map((x) => `${x.name}に${x.label.text}（${x.reason}）`).join('、');
 
-export function renderHand({ tiles, drawn, analysis, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false }) {
+export function renderHand({ tiles, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false }) {
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
@@ -234,7 +245,7 @@ export function renderHand({ tiles, drawn, analysis, selected, selectedLeft, saf
             const judged = raised === i && safety;
             const judgeAttrs = judged ? `aria-label="${tileName(t)}。${safetyText(safety)}"` : '';
             return `<button type="button" style="--i:${i};${judged ? safetyVars(safety) : ''}" ${judgeAttrs} class="slot ${isDrawn ? 'drawn' : ''} ${raised === i ? 'selected' : ''} ${judged ? 'judged' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
-                ${raised === i && selectedLeft !== null ? `<span class="left-tag">残り${selectedLeft}</span>` : ''}
+                ${topTag(c, hint, baseShanten, raised === i ? selectedLeft : null)}
                 ${tileHtml(t, `${doraSet.has(t) ? 'dora-mark' : ''} ${danger && hint ? `risk-${danger.tone}` : ''}`)}
                 ${badge}
             </button>`;

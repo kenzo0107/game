@@ -1266,6 +1266,10 @@ body {
     border-radius: 4px;
 }
 
+.left-tag.advance {
+    background: #d9480f;
+}
+
 .slot.drawn {
     margin-left: 8px;
 }

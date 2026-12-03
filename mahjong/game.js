@@ -19,7 +19,7 @@ const sortTiles = (a) => a.sort((x, y) => x - y);
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, selected: null, riichiMode: false, ronChoice: null, open: null };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, open: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -123,6 +123,7 @@ function render() {
         drawn: ui.open?.p === 0 ? ui.open.winTile : K.drawn[0],
         open: ui.open?.p === 0,
         analysis: myTurn ? ui.analysis : null,
+        baseShanten: ui.baseShanten,
         selected: ui.selected,
         selectedLeft: myTurn && ui.selected !== null ? tilesLeft(ui.selected) : null,
         safety: info?.safety,
@@ -200,6 +201,7 @@ function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
         ui.analysis = analyzeHand(handCounts(0), ctxFor(0));
+        ui.baseShanten = shanten(toCounts(K.hands[0]));
         render();
         if (K.riichi[0] && !ui.analysis.agari) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0]), 700);
     });
