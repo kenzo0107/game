@@ -23,6 +23,9 @@
     --good: #9be36b;
     --ok: #ffd84a;
     --bad: #ff5d5d;
+    --gold: linear-gradient(135deg, #fff6d2 0%, #f4c84e 28%, #a8711a 52%, #f6d675 74%, #fff1bd 100%);
+    --gold-glow: rgba(255, 204, 92, 0.45);
+    --night: radial-gradient(ellipse 90% 45% at 50% -5%, rgba(255, 210, 120, 0.2), transparent 70%), radial-gradient(ellipse 80% 50% at 50% 105%, rgba(30, 200, 150, 0.16), transparent 70%), repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.018) 0 2px, transparent 2px 14px), linear-gradient(#0c2230, #07141c 55%, #040b10);
 }
 
 html,
@@ -33,6 +36,8 @@ body {
 }
 
 body {
+    /* 縦持ちのスマホでは landscape.js が body を回すため、vw/vh ではなく body を基準に寸法を決める */
+    container-type: size;
     height: 100dvh;
     display: flex;
     flex-direction: column;
@@ -40,48 +45,23 @@ body {
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
     font-family: system-ui, -apple-system, 'Hiragino Sans', sans-serif;
     color: var(--text);
-    background: radial-gradient(circle at 50% 30%, var(--felt-light), var(--felt) 75%);
+    background: var(--night);
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
 }
 
-.label {
-    display: block;
-    font-size: 10px;
-    color: var(--muted);
-}
-
-.hud {
-    display: flex;
-    align-items: center;
-    flex: none;
-    gap: 12px;
-    width: 100%;
-    max-width: 560px;
-    padding: 6px 12px 2px;
-}
-
-.hud b {
-    font-size: 15px;
-    color: var(--yellow);
-}
-
-.hud .dora {
-    display: flex;
-    flex-direction: column;
-}
-
 .toggle {
-    margin-left: auto;
-    padding: 6px 10px;
+    padding: 4px 7px;
     font: inherit;
-    font-size: 12px;
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    font-size: 10px;
+    font-weight: 700;
+    color: #ffe6a0;
+    background: rgba(6, 16, 22, 0.9);
+    border: 1px solid rgba(255, 215, 120, 0.6);
     border-radius: 999px;
+    box-shadow: 0 0 8px var(--gold-glow);
 }
 
 .toggle[aria-pressed='false'] {
@@ -102,32 +82,36 @@ body {
 .board {
     --rx: 0;
     --ry: 1;
-    --size: min(calc(100vw - 16px), calc(100dvh - 320px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 430px);
-    --rw: calc((var(--size) - 6px) / 17.8);
-    --c: calc(var(--rw) * 6.6);
-    --d: calc(var(--rw) * 4.2);
+    --size: min(calc(100cqw - 16px), calc(100cqh - 370px), 430px);
+    --rw: calc((var(--size) - 6px) / 20);
+    --rv: calc(var(--rw) * 1.075);
+    /* 中央の箱は四家の点数を載せるため少し広げる。これ以上広げると3段目の河が左右の壁に重なる */
+    --c: calc(var(--rv) * 5.8);
+    --d: calc(var(--rv) * 5.3);
     --wb: calc(var(--rw) * 1.4);
     --in: calc(var(--c) + var(--d) * 2);
-    --hw: calc((var(--in) + var(--wb) * 2 - 36px) / 14);
+    --ox: calc(50% - var(--in) / 2 - var(--wb));
+    --spread: calc(var(--ox) - 6px);
+    --hw: min(calc((100cqw - 32px) / 14), 38px);
+    --felt: calc(var(--in) + var(--wb));
+    --hand-area: calc(var(--hw) * 1.36 + 30px);
+    --plane: calc(var(--felt) + var(--hand-area));
     position: relative;
     flex: none;
-    width: calc(var(--in) + var(--wb) * 2);
-    height: calc(var(--in) + var(--wb) + var(--hw) * 1.36 + 30px);
-    margin: 0 auto;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(circle at 50% 45%, #2a7a5b, #1a5a43 55%, #124232);
-    border: 3px solid #6b4423;
-    border-radius: 10px;
-    box-shadow: 0 0 0 2px #3a2210, 0 0 0 4px #8a5a2e, 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 0 22px rgba(0, 0, 0, 0.45);
+    width: calc(100% + 12px);
+    height: var(--plane);
+    margin: 5px -6px 0;
 }
 
 .river {
     position: absolute;
-    left: calc(var(--wb) + var(--d));
+    left: calc(var(--ox) + var(--wb) + var(--d));
     top: calc(var(--wb) + var(--d) + var(--c));
     display: flex;
     flex-direction: column;
     gap: 1px;
     width: var(--c);
+    --rh: calc(var(--rv) * 1.36);
     height: var(--d);
     padding-top: 3px;
     transform-origin: 50% calc(var(--c) / -2);
@@ -153,20 +137,92 @@ body {
 
 .board-tiles {
     position: absolute;
+    inset: auto 0 0;
+    height: var(--plane);
+    background: radial-gradient(ellipse 65% 55% at 50% 38%, rgba(255, 250, 220, 0.12), transparent 70%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='2' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.3 0 0 0 -0.68'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.42 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"), radial-gradient(ellipse 75% 60% at 50% 42%, #1f9270, #137053 55%, #0b4a38);
+    border: 2px solid #120a04;
+    border-radius: 10px;
+    box-shadow: 0 0 0 1px #c9a45a, inset 0 0 0 1px rgba(0, 0, 0, 0.55), inset 0 4px 7px rgba(0, 0, 0, 0.5), inset 0 -2px 4px rgba(0, 0, 0, 0.3), inset 0 0 36px rgba(0, 0, 0, 0.45);
+}
+
+.seams,
+.seams .lift {
+    position: absolute;
     inset: 0;
+    pointer-events: none;
+}
+
+.seams {
+    --sq: calc(var(--in) + var(--wb) * 2);
+    left: calc(50% - var(--sq) / 2);
+    width: var(--sq);
+    height: var(--sq);
+    --groove: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+/* 配牌時に山がせり上がる四辺の口と、牌を落とす中央の蓋の継ぎ目。牌の下に敷くため河より先に描く */
+.seams .lid,
+.seams .lift::before {
+    position: absolute;
+    content: '';
+    border-radius: 2px;
+    box-shadow: var(--groove);
+}
+
+.seams .lid {
+    --lid: calc(var(--c) + var(--rv) * 1.4);
+    left: calc(50% - var(--lid) / 2);
+    top: calc(50% - var(--lid) / 2);
+    width: var(--lid);
+    height: var(--lid);
+    border-radius: 4px;
+}
+
+.seams .lift::before {
+    left: 7%;
+    right: 7%;
+    bottom: calc(var(--wb) * 0.2);
+    height: calc(var(--wb) * 0.6);
+}
+
+.seams .lift.p1 {
+    rotate: -90deg;
+}
+
+.seams .lift.p2 {
+    rotate: 180deg;
+}
+
+.seams .lift.p3 {
+    rotate: 90deg;
+}
+
+/* .board-tiles 自身の枠を太くすると中の牌の位置計算がずれるため、木枠は外側に別の層として敷く */
+.board::before {
+    position: absolute;
+    inset: auto -8px -8px;
+    height: calc(var(--plane) + 16px);
+    content: '';
+    background: repeating-linear-gradient(93deg, rgba(255, 225, 180, 0.05) 0 1px, transparent 1px 4px, rgba(0, 0, 0, 0.06) 4px 5px, transparent 5px 9px), linear-gradient(#8a5528, #5c3414 45%, #3a1f0a);
+    border-radius: 16px;
+    box-shadow: inset 0 1px 0 rgba(255, 215, 160, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.55), 0 0 18px var(--gold-glow), 0 16px 30px rgba(0, 0, 0, 0.65);
 }
 
 .board .hand {
     --w: var(--hw);
     position: absolute;
+    gap: 1px;
     right: 0;
     bottom: 3px;
     left: 0;
 }
 
 .seat-hand {
+    --lift: 3;
+    --side: #e9e2cf;
+    --thick: 0.8;
     position: absolute;
-    left: var(--wb);
+    left: calc(var(--ox) + var(--wb));
     top: calc(var(--wb) + var(--in));
     display: flex;
     align-items: flex-start;
@@ -179,10 +235,14 @@ body {
 .seat-hand.p1 {
     --rx: -1;
     --ry: 0;
+    left: calc(var(--ox) + var(--wb) + var(--spread));
     transform: rotate(-90deg);
 }
 
 .seat-hand.p2 {
+    --lift: 11;
+    --side: #c8952e;
+    --thick: 0.62;
     --rx: 0;
     --ry: -1;
     transform: rotate(180deg);
@@ -191,6 +251,7 @@ body {
 .seat-hand.p3 {
     --rx: 1;
     --ry: 0;
+    left: calc(var(--ox) + var(--wb) - var(--spread));
     transform: rotate(90deg);
 }
 
@@ -198,26 +259,122 @@ body {
     --w: calc(var(--rw) * 0.92);
 }
 
+.board .seat-hand.p1 .tile.mini,
+.board .seat-hand.p3 .tile.mini {
+    --lift: 7;
+    --side: #c8952e;
+    --sx: 0;
+    --sy: -1;
+}
+
+.board .seat-hand.p1 .tile.mini:first-child::before,
+.board .seat-hand.p3 .tile.mini:last-child::before {
+    --end: calc(var(--l) * 1.5);
+    position: absolute;
+    top: calc(-1 * var(--l) - 1px);
+    width: var(--end);
+    height: calc(100% + var(--l) + 2px);
+    background: linear-gradient(#8f6418 0 calc(var(--l) + var(--w) * var(--thick) * 0.38), #bdb39a 0);
+    content: '';
+}
+
+.board .seat-hand.p1 .tile.mini:first-child::before {
+    left: calc(-1 * var(--end) - 1px);
+    border-radius: 2px 0 0 2px;
+}
+
+.board .seat-hand.p3 .tile.mini:last-child::before {
+    right: calc(-1 * var(--end) - 1px);
+    border-radius: 0 2px 2px 0;
+}
+
 .board .seat-hand .tile.mini.drawn {
     margin-left: calc(var(--rw) * 0.35);
 }
 
 .board .tile.mini.back {
-    background: linear-gradient(160deg, #e6b552, #c8952e);
-    border-color: #8a5e1a;
-    box-shadow: calc(var(--sx) * var(--u) * 2) calc(var(--sy) * var(--u) * 2) 0 #f2eee3, calc(var(--sx) * var(--u) * 4) calc(var(--sy) * var(--u) * 4) 0 #d8d2c0, calc(var(--sx) * var(--u) * 5) calc(var(--sy) * var(--u) * 5) 3px rgba(0, 0, 0, 0.35);
+    --l: calc(var(--u) * var(--lift));
+    height: calc(var(--w) * var(--thick));
+    padding: 0;
+    background: linear-gradient(#c8952e 0 38%, #f7f3e8 38%);
+    border: 1px solid #a3741f;
+    border-radius: 2px;
+    box-shadow: calc(var(--sx) * var(--l) / 3) calc(var(--sy) * var(--l) / 3) 0 var(--side), calc(var(--sx) * var(--l) * 2 / 3) calc(var(--sy) * var(--l) * 2 / 3) 0 var(--side), calc(var(--sx) * var(--l)) calc(var(--sy) * var(--l)) 0 var(--side), calc(var(--sx) * (var(--l) + 1px)) calc(var(--sy) * (var(--l) + 1px)) 0 #8a5e1a, calc(var(--sx) * (var(--l) + 3px)) calc(var(--sy) * (var(--l) + 3px)) 4px rgba(0, 0, 0, 0.4);
+}
+
+#hand .slot.drawn {
+    margin-left: 6px;
+}
+
+#hand .tile {
+    --top: linear-gradient(#c8952e 0 6%, #e4ddc8 6% 17%, transparent 17%);
+    padding: calc(var(--w) * 0.24) 1px 2px;
+    background: var(--top), linear-gradient(160deg, #ffffff, #f2eee3);
+    border: 1px solid #bdb5a0;
+    border-radius: 4px;
+    box-shadow: inset 0 1px 0 #fff, inset 0 -2px 0 rgba(0, 0, 0, 0.06), 0 4px 6px rgba(0, 0, 0, 0.5);
+}
+
+#hand .tile.risk-safe {
+    background: var(--top), #c9f2d6;
+    border-color: #2a9d55;
+}
+
+#hand .tile.risk-warn {
+    background: var(--top), #fff0a8;
+    border-color: #c49a12;
+}
+
+#hand .tile.risk-danger {
+    background: var(--top), #ffc9c9;
+    border-color: #d23b3b;
+}
+
+#hand .tile.dora-mark::after {
+    top: calc(var(--w) * 0.26);
 }
 
 .river-row {
     display: flex;
     align-items: center;
-    height: calc(var(--rw) * 1.36);
+    height: var(--rh);
+}
+
+/* 右家の河は並びが画面の奥へ伸び、後に描いた奥の牌の厚みが手前の牌に被さる。DOM を逆順にして手前の牌を後から描く */
+.river.p1 .river-row {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+}
+
+/* 対面の河は段が画面の奥へ積まれ、後に描いた奥の段の厚みが手前の段に被さるため、手前の段ほど上に重ねる */
+.river.p2 .river-row {
+    position: relative;
+}
+
+.river.p2 .river-row:nth-child(1) {
+    z-index: 3;
+}
+
+.river.p2 .river-row:nth-child(2) {
+    z-index: 2;
+}
+
+.river.p2 .river-row:nth-child(3) {
+    z-index: 1;
+}
+
+.board .river .tile.mini {
+    height: var(--rh);
+}
+
+.board .river .tile.sideways {
+    margin: 0 calc((var(--rh) - var(--rv)) / 2);
 }
 
 .board .tile.mini {
     --sx: var(--rx);
     --sy: var(--ry);
-    --w: var(--rw);
+    --w: var(--rv);
     --u: calc(var(--rw) * 0.06);
     flex: none;
     padding: 1px;
@@ -247,117 +404,677 @@ body {
 
 .center {
     position: absolute;
-    left: calc(var(--wb) + var(--d));
+    left: calc(var(--ox) + var(--wb) + var(--d));
     top: calc(var(--wb) + var(--d));
     width: var(--c);
-    height: var(--c);
-    font-size: clamp(9px, calc(var(--rw) * 0.5), 11px);
-    background: #0b2c22;
-    border: 2px solid rgba(255, 255, 255, 0.15);
-    border-radius: 8px;
+    height: calc(var(--c) * 0.8);
+    margin-top: calc(var(--c) * 0.1);
+    --cut: calc(var(--c) * 0.04);
+    clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+    background: linear-gradient(160deg, #9aa1a6, #4b5156 45%, #22272b);
+}
+
+.center::before {
+    position: absolute;
+    inset: 3px;
+    clip-path: inherit;
+    content: '';
+    background: linear-gradient(160deg, #3a4045, #1b1f22 55%, #111416);
+}
+
+.top-bar {
+    display: grid;
+    flex: none;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 0.8em 0 0.9em;
+    font-size: 12px;
+}
+
+.top-bar .toggle {
+    grid-column: 3;
+    justify-self: end;
+}
+
+.hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-size: clamp(10px, calc(var(--rw) * 0.56), 12px);
+}
+
+.hud > * {
+    position: absolute;
+    translate: -50% -50%;
 }
 
 .mid {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    translate: -50% -50%;
+    display: grid;
+    grid-template: "frame" 1fr / 1fr;
+    place-items: center;
+    box-sizing: border-box;
+    width: var(--fit);
+    height: var(--fit-h);
+    padding: 2px;
+    /* 窓の幅は文字の大きさで決まるため、狭い画面でも中央の枠に収まるよう枠の幅に合わせて縮める */
+    font-size: min(1em, calc(var(--fit) * 0.088));
     color: var(--muted);
-    line-height: 1.2;
-}
-
-.mid .tile.mini {
-    --sx: 0;
-    --sy: 1;
-}
-
-.mid .left {
+    line-height: 1.1;
     white-space: nowrap;
+    --win: 1.5em;
+    --side: 1em;
 }
 
-.mid b {
-    margin-left: 2px;
-    font-size: 1.25em;
-    color: var(--yellow);
-}
-
-.tag {
-    position: absolute;
-    padding: 2px 4px;
-    text-align: center;
-    line-height: 1.25;
-    border-radius: 4px;
-    white-space: nowrap;
-}
-
-.tag.p0 {
-    bottom: 3px;
-    left: 50%;
-    translate: -50% 0;
-}
-
-.tag.p1 {
-    top: 50%;
-    right: 2px;
-    translate: 0 -50%;
-}
-
-.tag.p2 {
-    top: 3px;
-    left: 50%;
-    translate: -50% 0;
-}
-
-.tag.p3 {
-    top: 50%;
-    left: 2px;
-    translate: 0 -50%;
-}
-
-.tag .wind {
-    margin-right: 3px;
-    padding: 0 3px;
-    color: #000;
-    background: var(--yellow);
+.dora {
+    grid-area: frame;
+    justify-self: center;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, calc(var(--hw) * 0.78));
+    justify-content: center;
+    gap: 2px;
+    margin-inline: calc(var(--side) + 3px);
+    padding: 2px;
+    background: linear-gradient(#050607, #15191c);
     border-radius: 3px;
-    font-weight: 700;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 
-.tag b {
+/* 手牌より大きいと浮くので手牌の8割程度を上限にし、4枠が窓に収まらない画面では枠の幅を等分に縮める */
+.dora .tile,
+.dora-slot {
+    width: auto;
+    height: auto;
+    aspect-ratio: 1 / 1.36;
+    padding: 1px 1px 3px;
+    border-bottom-width: 2px;
+    border-radius: 3px;
+}
+
+.dora-slot {
+    background: linear-gradient(#1d2226, #2a3035);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* 対面の河の左隣、卓の左上の空いた場所に置く。スマホでは河と左家の手牌の間が狭いため、横一列ではなく局を上段に載せた2段組みにする */
+.round-info {
+    position: absolute;
+    right: calc(100% - var(--ox) - var(--wb) - var(--d) + 6px);
+    top: calc(var(--wb) + var(--d) / 2);
+    translate: 0 -50%;
+    display: grid;
+    grid-template-columns: auto auto;
+    font-size: clamp(9px, calc(var(--rw) * 0.5), 12px);
+    line-height: 1;
+    white-space: nowrap;
+    color: #f4f6f7;
+    background: rgba(8, 14, 16, 0.72);
+    border-radius: 4px;
+}
+
+.round-info > * {
+    display: flex;
+    align-items: center;
+    padding: 3px 5px;
+}
+
+.round-info .round {
+    grid-column: 1 / -1;
+    justify-content: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 1.3em;
+    font-weight: 800;
+}
+
+.round-info .sticks {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.8em;
     font-variant-numeric: tabular-nums;
 }
 
+.round-info .sticks > span {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.stick-icon {
+    width: 1.8em;
+    height: 0.55em;
+    background-color: #f4f4f0;
+    border-radius: 1px;
+}
+
+.stick-icon.riichi {
+    background-image: radial-gradient(circle, #d8202a 0 0.17em, transparent 0.2em);
+}
+
+.stick-icon.honba {
+    background-image: radial-gradient(circle, #222 0 0.07em, transparent 0.1em);
+    background-size: 25% 50%;
+}
+
+.round-info .left {
+    gap: 1px;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 0.9em;
+}
+
+.round-info .left b {
+    font-size: 1.8em;
+    font-variant-numeric: tabular-nums;
+}
+
+.face {
+    flex: none;
+    border-radius: 50%;
+    background: #f3ead2;
+    object-fit: cover;
+}
+
+.tag {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 6px 3px 3px;
+    line-height: 1.25;
+    color: #f6ecd2;
+    white-space: nowrap;
+    background: rgba(4, 12, 16, 0.82);
+    border: 1px solid rgba(255, 215, 120, 0.5);
+    border-radius: 6px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.tag .face {
+    width: 2.4em;
+    height: 2.4em;
+    border: 1px solid rgba(255, 215, 120, 0.7);
+}
+
+.tag .who {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+
+.tag.riichi {
+    border-color: var(--bad);
+    box-shadow: 0 0 0 1px var(--bad), 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+.tag .riichi-badge {
+    position: absolute;
+    top: -0.9em;
+    right: -0.6em;
+    margin: 0;
+    font-size: 0.75em;
+}
+
+.hud .tag.p1,
+.hud .tag.p3 {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px 3px;
+}
+
+.hud .tag.p1 .who > span,
+.hud .tag.p3 .who > span {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.hud .tag.p1,
+.hud .tag.p3 {
+    padding: 4px 2px;
+    font-size: 0.9em;
+}
+
+.hud .tag.p1 .face,
+.hud .tag.p3 .face {
+    width: 3.2em;
+    height: 3.2em;
+}
+
 .tag.turn {
-    color: #000;
-    background: var(--yellow);
+    color: #2a1a00;
+    background: var(--gold);
+    box-shadow: 0 0 10px var(--gold-glow);
 }
 
-.tag.turn .wind {
-    color: var(--yellow);
-    background: #000;
-}
-
-.stick {
-    display: none;
-    width: 34px;
-    height: 5px;
-    margin: 2px auto 0;
-    background: radial-gradient(circle, var(--bad) 1.5px, #fff 2px);
+.riichi-badge {
+    margin-left: 3px;
+    padding: 0 3px;
+    font-style: normal;
+    font-weight: 700;
+    color: #fff;
+    background: var(--bad);
     border-radius: 3px;
-    animation: pulse 1s ease-in-out infinite alternate;
 }
 
-.tag.riichi .stick {
+.riichi-stick {
+    position: absolute;
+    inset-block-end: -4px;
+    inset-inline: 32%;
+    block-size: 4px;
+    background: radial-gradient(circle, #d8202a 0 1.5px, transparent 2px), linear-gradient(#ffffff, #dcdcdc);
+    border-radius: 2px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.seat-score {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--win) 1fr var(--win);
+    align-items: center;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.seat-score .seat-wind {
+    display: grid;
+    place-items: center;
+    width: var(--win);
+    height: var(--win);
+    font-size: 0.85em;
+    font-weight: 500;
+    color: #22272b;
+    background: linear-gradient(160deg, #e4e7ea, #9ca3a8);
+    border-radius: 3px;
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3);
+}
+
+.seat-score .pts {
+    grid-column: 2;
+    justify-self: center;
+    height: 0.85em;
+    color: #f4f6f7;
+    filter: drop-shadow(0 0 2px currentColor);
+}
+
+.seg {
     display: block;
+    width: auto;
+    height: 100%;
+    fill: currentColor;
+}
+
+.seg .off {
+    opacity: 0.1;
+}
+
+/* 親は本物の卓と同じく風の窓を赤く灯し、誰が親かを点数窓だけで分かるようにする */
+.seat-score.dealer .seat-wind {
+    color: #fff;
+    background: linear-gradient(160deg, #ff4a4a, #b3121c);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.3), 0 0 5px rgba(255, 50, 40, 0.7);
+}
+
+.seat-score.dealer .pts {
+    color: #ff6b6b;
+}
+
+.seat-score.riichi .pts {
+    color: #7fe6ff;
+}
+
+.seat-score.turn::after {
+    position: absolute;
+    inset-block-end: -1px;
+    inset-inline: calc(var(--win) + 2px);
+    block-size: 2px;
+    content: '';
+    background: #ffe24a;
+    border-radius: 2px;
+    box-shadow: 0 0 6px #ffd400;
+}
+
+.seat-score.s0,
+.seat-score.s2 {
+    grid-area: frame;
+    width: 100%;
+    padding-block-end: 4px;
+}
+
+.seat-score.s0 {
+    align-self: end;
+}
+
+.seat-score.s2 {
+    align-self: start;
+    rotate: 180deg;
+}
+
+/* 縦書きにすると SVG の数字だけが倒れないため、横向きの帯を作ってから左右へ回して寄せる */
+.seat-score.s1,
+.seat-score.s3 {
+    --shift: calc(var(--fit) / 2 - 2px - var(--side) / 2);
+    grid-area: frame;
+    width: calc(var(--fit-h) - 4px);
+    height: var(--side);
+}
+
+.seat-score.s1 {
+    translate: var(--shift) 0;
+    rotate: -90deg;
+}
+
+.seat-score.s3 {
+    translate: calc(var(--shift) * -1) 0;
+    rotate: 90deg;
+}
+
+.seat-score.s1 .seat-wind,
+.seat-score.s3 .seat-wind {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+}
+
+.riichi-stick.drop {
+    animation: stick-drop 0.6s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes stick-drop {
+    from {
+        opacity: 0;
+        scale: 2.4;
+    }
 }
 
 @keyframes pulse {
     to {
         opacity: 0.6;
+    }
+}
+
+.call {
+    position: absolute;
+    top: 38%;
+    right: 0;
+    left: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 28px 8px;
+    pointer-events: none;
+    white-space: nowrap;
+    background: linear-gradient(90deg, transparent, rgba(150, 10, 20, 0.92) 20% 80%, transparent);
+    border-block: 2px solid;
+    border-image: linear-gradient(90deg, transparent, #ffd76a 20% 80%, transparent) 1;
+    translate: 0 -50%;
+}
+
+.call b {
+    font-size: 44px;
+    font-weight: 900;
+    letter-spacing: 0.15em;
+    color: #fff;
+    text-shadow: 0 0 4px #fff3c0, 0 0 14px #ffc94a, 0 0 26px #ff3b3b, 0 3px 0 #6a0008;
+}
+
+.call span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #ffe9a8;
+}
+
+.call .face {
+    width: 34px;
+    height: 34px;
+    border: 2px solid #ffd76a;
+}
+
+.call.show {
+    animation: call-in var(--call-ms, 1.4s) ease-out both;
+}
+
+@keyframes call-in {
+    0% {
+        opacity: 0;
+        scale: 2.2;
+    }
+    15% {
+        opacity: 1;
+        scale: 1;
+    }
+    80% {
+        opacity: 1;
+        scale: 1;
+    }
+    100% {
+        opacity: 0;
+        scale: 1.05;
+    }
+}
+
+.call.ron,
+.call.tsumo {
+    top: 42%;
+    padding: 8px 28px 10px;
+}
+
+.call.ron b,
+.call.tsumo b {
+    font-size: 64px;
+    letter-spacing: 0.2em;
+}
+
+.call.ron.show {
+    animation:
+        call-in var(--call-ms) ease-out both,
+        ron-flash 0.5s ease-out both;
+}
+
+.call.tsumo {
+    background: linear-gradient(90deg, transparent, rgba(20, 40, 120, 0.92) 20% 80%, transparent);
+}
+
+.call.tsumo b {
+    text-shadow: 0 0 4px #fff, 0 0 14px #ffe08a, 0 0 30px #ffb52e, 0 3px 0 #0b1a5a;
+}
+
+.call-tile {
+    position: relative;
+    margin: 2px 0 6px;
+    animation: call-tile-in 0.6s 0.2s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.call-tile .tile {
+    --w: 40px;
+    box-shadow: 0 0 12px 3px #ffd76a;
+}
+
+.call.tsumo .call-tile::before {
+    position: absolute;
+    inset: -60px;
+    z-index: -1;
+    content: '';
+    background: repeating-conic-gradient(rgba(255, 224, 138, 0.55) 0 10deg, transparent 10deg 30deg);
+    border-radius: 50%;
+    mask: radial-gradient(closest-side, #000 30%, transparent);
+    animation: rays 4s linear infinite;
+}
+
+.board.win-ron {
+    animation: ron-shake 0.4s 0.1s ease-out;
+}
+
+.board .seat-hand .tile.mini.open {
+    transform-origin: 50% 100%;
+    animation: tile-fall 0.35s calc(var(--i) * 35ms) ease-in both;
+}
+
+#hand.open .slot:disabled .tile {
+    filter: none;
+}
+
+#hand.open .tile {
+    transform-origin: 50% 100%;
+    animation: tile-lay 0.35s calc(var(--i) * 35ms) ease-in both;
+}
+
+#hand.open .badge {
+    visibility: hidden;
+}
+
+@keyframes tile-fall {
+    from {
+        opacity: 0.4;
+        transform: perspective(120px) rotateX(75deg);
+    }
+}
+
+@keyframes tile-lay {
+    to {
+        transform: perspective(240px) rotateX(38deg);
+        filter: brightness(1.05);
+    }
+}
+
+.win-board {
+    position: absolute;
+    top: calc(var(--wb) + var(--in) / 2);
+    left: 50%;
+    z-index: 3;
+    width: min(72%, 300px);
+    padding: 10px 14px 12px;
+    text-align: center;
+    background: rgba(6, 14, 20, 0.62);
+    border: 1px solid rgba(255, 216, 74, 0.55);
+    border-radius: 12px;
+    box-shadow: 0 0 24px rgba(255, 204, 92, 0.25), 0 10px 24px rgba(0, 0, 0, 0.5);
+    backdrop-filter: blur(4px);
+    translate: -50% -50%;
+    animation: win-board-in 0.3s ease-out both;
+}
+
+.win-board h2 {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 16px;
+    white-space: nowrap;
+    color: var(--yellow);
+}
+
+.win-board h2 .face {
+    width: 28px;
+    height: 28px;
+}
+
+.win-board .yaku-list {
+    margin: 6px auto 4px;
+    font-size: 14px;
+}
+
+.win-board .yaku-list li {
+    padding: 2px 8px;
+}
+
+.win-board .score-pt {
+    font-size: 28px;
+}
+
+.win-board .small {
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.win-board .tap-next {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--yellow);
+}
+
+.win-board .tap-next:not(.seq-skip *) {
+    animation:
+        seq-in 0.45s ease-out var(--d, 0ms) forwards,
+        pulse 0.9s var(--d, 0ms) ease-in-out infinite alternate;
+}
+
+@media (pointer: coarse) {
+    .win-board {
+        padding: 6px 10px 8px;
+    }
+
+    .win-board h2 {
+        font-size: 12px;
+    }
+
+    .win-board h2 .face {
+        width: 20px;
+        height: 20px;
+    }
+
+    .win-board .yaku-list {
+        margin: 2px auto;
+        font-size: 12px;
+    }
+
+    .win-board .yaku-list li {
+        padding: 1px 6px;
+    }
+
+    .win-board .score-fu {
+        font-size: 11px;
+    }
+
+    .win-board .score-pt {
+        font-size: 20px;
+    }
+
+    .win-board .tap-next {
+        margin-top: 2px;
+        font-size: 11px;
+    }
+}
+
+@keyframes win-board-in {
+    from {
+        opacity: 0;
+        scale: 0.9;
+    }
+}
+
+@keyframes ron-flash {
+    from {
+        box-shadow: 0 0 0 100vmax rgba(255, 255, 255, 0.85);
+    }
+    to {
+        box-shadow: 0 0 0 100vmax rgba(255, 255, 255, 0);
+    }
+}
+
+@keyframes ron-shake {
+    20% {
+        translate: -8px 2px;
+    }
+    40% {
+        translate: 7px -2px;
+    }
+    60% {
+        translate: -5px 1px;
+    }
+    80% {
+        translate: 3px 0;
+    }
+}
+
+@keyframes call-tile-in {
+    from {
+        opacity: 0;
+        scale: 0.2;
+        translate: 0 30px;
     }
 }
 
@@ -421,14 +1138,16 @@ body {
     min-height: 110px;
     overflow: hidden;
     color: #1d2a24;
-    background: #fffdf3;
-    border-radius: 10px;
+    background: linear-gradient(#fffdf3, #fff8e6) padding-box, var(--gold) border-box;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    box-shadow: 0 0 16px rgba(255, 204, 92, 0.25), 0 8px 20px rgba(0, 0, 0, 0.5);
 }
 
 .tabs {
     display: flex;
     flex: none;
-    background: #e6dcc0;
+    background: linear-gradient(#1c3140, #0d1b24);
 }
 
 .tabs button {
@@ -438,7 +1157,7 @@ body {
     font: inherit;
     font-size: 13px;
     font-weight: 700;
-    color: #6b6550;
+    color: #d9c48a;
     background: none;
     border: 0;
     border-bottom: 3px solid transparent;
@@ -446,8 +1165,8 @@ body {
 
 .tabs button[aria-selected='true'] {
     color: #1d2a24;
-    background: #fffdf3;
-    border-bottom-color: var(--best);
+    background: linear-gradient(#fffdf3, #fffdf3) padding-box, var(--gold) border-box;
+    border-bottom-color: transparent;
 }
 
 .tabs .dot {
@@ -502,6 +1221,22 @@ body {
     line-height: 1.55;
 }
 
+.match {
+    float: right;
+    margin: 0 0 4px 8px;
+    padding: 1px 8px;
+    font-size: 12px;
+    color: #5b4a2a;
+    background: #f3e6c4;
+    border-radius: 999px;
+}
+
+.match b {
+    margin-left: 4px;
+    font-variant-numeric: tabular-nums;
+    color: #13803f;
+}
+
 .review {
     margin-bottom: 4px;
     font-weight: 700;
@@ -539,6 +1274,62 @@ body {
 
 .detail .tile {
     --w: 22px;
+}
+
+.meter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+.sh,
+.accept .kind,
+.accept .count {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.sh {
+    color: #fff;
+    background: #e08a1e;
+}
+
+.sh b,
+.accept b {
+    margin-right: 1px;
+    font-size: 15px;
+}
+
+.sh.back {
+    background: var(--bad);
+}
+
+.sh.tenpai {
+    font-weight: 700;
+    background: #2f8f5b;
+}
+
+.accept {
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.accept .kind {
+    background: #d6ebff;
+}
+
+.accept .count {
+    background: #ffe3b3;
+}
+
+.detail .accept .tile {
+    --w: 16px;
 }
 
 .chip {
@@ -585,32 +1376,61 @@ body {
 
 .actions button,
 .primary {
+    position: relative;
+    overflow: hidden;
     padding: 8px 18px;
     font: inherit;
-    font-weight: 700;
-    color: #000;
-    background: var(--yellow);
+    font-weight: 800;
+    color: #3a2400;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+    background: var(--gold);
     border: 0;
     border-radius: 8px;
-    box-shadow: 0 3px 0 #a88a12;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 3px 0 #6e4810, 0 0 14px var(--gold-glow);
+}
+
+.actions button::after,
+.primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.65) 50%, transparent 65%);
+    translate: -120% 0;
+    animation: shine 3.2s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes shine {
+    55%,
+    100% {
+        translate: 120% 0;
+    }
 }
 
 .actions button.alt {
-    color: var(--text);
-    background: rgba(255, 255, 255, 0.15);
-    box-shadow: none;
+    color: #ffe6a0;
+    text-shadow: none;
+    background: rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 0 0 1px rgba(255, 215, 120, 0.55);
+}
+
+.actions button.alt::after,
+.primary:disabled::after {
+    display: none;
 }
 
 .actions button.on {
-    background: var(--bad);
     color: #fff;
+    text-shadow: 0 1px 0 #6a0008;
+    background: linear-gradient(135deg, #ff8a7a, #e0242f 50%, #a3121b);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 0 #5a0610, 0 0 14px rgba(255, 60, 60, 0.6);
 }
 
 .hand {
     display: flex;
     justify-content: center;
     gap: 2px;
-    --w: min(36px, calc((100vw - 40px) / 14.6));
+    --w: min(36px, calc((100cqw - 40px) / 14.6));
 }
 
 .slot {
@@ -707,6 +1527,14 @@ body {
     color: #fff;
 }
 
+.slot.backward .tile {
+    opacity: 0.45;
+}
+
+.slot.backward.selected .tile {
+    opacity: 1;
+}
+
 .badge.hidden {
     visibility: hidden;
 }
@@ -747,24 +1575,34 @@ body {
     display: grid;
     place-items: center;
     padding: 16px;
-    background: rgba(0, 0, 0, 0.6);
+    overflow: hidden;
+    background: rgba(2, 8, 12, 0.7);
+    backdrop-filter: blur(3px);
 }
 
 .panel {
+    position: relative;
+    z-index: 1;
     width: min(100%, 440px);
-    max-height: 90vh;
+    max-height: 90cqh;
     overflow-y: auto;
     padding: 20px;
     text-align: center;
-    background: var(--panel);
-    border: 2px solid var(--yellow);
+    background: linear-gradient(160deg, rgba(20, 40, 52, 0.97), rgba(5, 11, 15, 0.97)) padding-box, var(--gold) border-box;
+    border: 2px solid transparent;
     border-radius: 14px;
+    box-shadow: 0 0 30px rgba(255, 204, 92, 0.3), 0 20px 40px rgba(0, 0, 0, 0.6);
 }
 
 .panel h1 {
     margin-bottom: 12px;
     font-size: 24px;
-    color: var(--yellow);
+    font-weight: 900;
+    color: transparent;
+    background: var(--gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 2px 0 #3a2400) drop-shadow(0 0 10px var(--gold-glow));
 }
 
 .panel ul {
@@ -800,18 +1638,127 @@ body {
 }
 
 .yaku-list {
-    margin: 8px auto;
-    font-size: 14px;
-    border-collapse: collapse;
+    width: min(100%, 260px);
+    margin: 10px auto 6px;
+    padding: 0;
+    list-style: none;
+    font-size: 16px;
 }
 
-.yaku-list td {
-    padding: 2px 10px;
+.yaku-list li {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 10px;
+    font-weight: 700;
+    border-bottom: 1px dashed rgba(255, 204, 92, 0.35);
+}
+
+.yaku-list li span:last-child {
+    color: var(--yellow);
+}
+
+.seq {
+    opacity: 0;
+    animation: seq-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) var(--d, 0ms) forwards;
+}
+
+.seq-skip .seq {
+    animation: none;
+    opacity: 1;
+}
+
+@keyframes seq-in {
+    from {
+        opacity: 0;
+        transform: translateX(-16px) scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.score-line {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 6px 0 4px;
+    animation-name: score-pop;
+    animation-duration: 0.6s;
+}
+
+.score-fu {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.score-pt {
+    font-size: 34px;
+    font-weight: 900;
+    line-height: 1.1;
+    color: transparent;
+    background: var(--gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+    filter: drop-shadow(0 2px 0 #3a2400) drop-shadow(0 0 10px var(--gold-glow));
+}
+
+.score-pt small {
+    margin-left: 2px;
+    font-size: 16px;
+}
+
+@keyframes score-pop {
+    0% {
+        opacity: 0;
+        transform: scale(2.2);
+    }
+    60% {
+        opacity: 1;
+        transform: scale(0.92);
+    }
+    100% {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.review {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 204, 92, 0.4);
+}
+
+.self-review {
+    margin-top: 12px;
     text-align: left;
 }
 
-.yaku-list td:last-child {
-    text-align: right;
+.self-review h2 {
+    font-size: 15px;
+    color: var(--yellow);
+}
+
+.panel .sr-list {
+    margin: 6px 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.sr-list li {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.sr-turn {
+    flex: none;
+    font-size: 11px;
+    color: var(--muted);
 }
 
 .lesson {
@@ -882,6 +1829,10 @@ body {
     animation: pulse 0.9s ease-in-out infinite alternate;
 }
 
+#hand .slot.selected .tile {
+    box-shadow: 0 0 0 2px #ffe08a, 0 0 16px rgba(255, 210, 100, 0.9), 0 10px 12px rgba(0, 0, 0, 0.5);
+}
+
 .reveal {
     margin-top: 12px;
     text-align: left;
@@ -895,6 +1846,18 @@ body {
 .reveal-row {
     padding: 6px 0;
     border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.reveal-row > b {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.reveal-row .face,
+.rv-row .face {
+    width: 32px;
+    height: 32px;
 }
 
 .reveal-row .result-hand {
@@ -983,28 +1946,87 @@ body {
 }
 
 .title-screen {
-    background: radial-gradient(circle at 50% 30%, var(--felt-light), var(--felt) 75%);
+    background: var(--night);
+    backdrop-filter: none;
+}
+
+.title-screen::before {
+    content: '';
+    position: absolute;
+    top: 32%;
+    left: 50%;
+    width: 180vmax;
+    height: 180vmax;
+    margin: -90vmax 0 0 -90vmax;
+    background: repeating-conic-gradient(rgba(255, 215, 120, 0.09) 0 6deg, transparent 6deg 18deg);
+    -webkit-mask: radial-gradient(circle, #000 5%, transparent 45%);
+    mask: radial-gradient(circle, #000 5%, transparent 45%);
+    animation: rays 60s linear infinite;
+}
+
+.title-screen::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 12% 18%, #fff6cf 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 84% 12%, #ffe08a 0 2px, transparent 3px),
+        radial-gradient(circle at 72% 38%, #fff6cf 0 1.2px, transparent 2px),
+        radial-gradient(circle at 22% 52%, #ffe08a 0 1.8px, transparent 3px),
+        radial-gradient(circle at 90% 64%, #fff6cf 0 1.5px, transparent 2.5px),
+        radial-gradient(circle at 8% 80%, #ffe08a 0 2px, transparent 3px),
+        radial-gradient(circle at 62% 88%, #fff6cf 0 1.2px, transparent 2px),
+        radial-gradient(circle at 38% 8%, #ffe08a 0 1.2px, transparent 2px);
+    filter: drop-shadow(0 0 4px #ffd76a);
+    animation: twinkle 2.4s ease-in-out infinite alternate;
+    pointer-events: none;
+}
+
+@keyframes rays {
+    to {
+        rotate: 1turn;
+    }
+}
+
+@keyframes twinkle {
+    from {
+        opacity: 0.25;
+    }
 }
 
 .title-screen .panel {
-    background: rgba(10, 30, 24, 0.85);
+    background: none;
+    border: none;
+    box-shadow: none;
 }
 
 .title-art {
     display: block;
     width: auto;
-    height: min(46vh, 360px);
+    height: min(46cqh, 360px);
     margin: -4px auto 4px;
-    filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+    filter: drop-shadow(0 0 18px rgba(255, 210, 110, 0.35)) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
 }
 
 .title-screen h1 {
-    font-size: 30px;
+    font-size: 38px;
+    letter-spacing: 0.06em;
+    background: linear-gradient(110deg, #f4c84e 0%, #fff6d2 20%, #c98b22 40%, #f6d675 60%, #fff6d2 80%, #f4c84e 100%) 0 0 / 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    animation: gold-flow 4s linear infinite;
+}
+
+@keyframes gold-flow {
+    to {
+        background-position: -200% 0;
+    }
 }
 
 .title-screen .primary {
-    padding: 12px 48px;
+    padding: 12px 56px;
     font-size: 20px;
+    border-radius: 999px;
 }
 
 .howto {
@@ -1103,7 +2125,11 @@ body {
 }
 
 .rv-row > b {
+    display: flex;
     flex: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
     width: 42px;
 }
 
@@ -1173,4 +2199,122 @@ body {
 
 .primary:disabled {
     opacity: 0.5;
+}
+
+@media (pointer: coarse) {
+    .table {
+        --side-w: clamp(130px, 22cqw, 190px);
+        --hand-w: min(calc((100cqw - var(--side-w) - 40px) / 14.8), 46px);
+        display: grid;
+        grid-template:
+            'board top' auto
+            'board info' minmax(0, 1fr)
+            'hand hand' auto / auto minmax(0, 1fr);
+        gap: 0 12px;
+        max-width: none;
+        padding: 4px 8px;
+    }
+
+    .top-bar {
+        grid-area: top;
+        padding: 2px 0 4px;
+    }
+
+    .board {
+        grid-area: board;
+        align-self: center;
+        /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する */
+        --size: min(calc(105cqh - var(--hand-w) * 1.43 - 72px), calc(58cqw - 16px), 430px);
+        --hw: min(calc((var(--size) - 8px) / 14.6), 38px);
+        --hand-area: 4px;
+        width: calc(var(--size) + 24px);
+        margin: 18px 0 6px;
+    }
+
+    .seams .lift.p0 {
+        display: none;
+    }
+
+    .info {
+        grid-area: info;
+        min-height: 0;
+    }
+
+    .hand-area {
+        grid-area: hand;
+        display: flex;
+        align-items: flex-end;
+        gap: 10px;
+        padding: 14px 0 0;
+    }
+
+    .hand-area .hand {
+        --w: var(--hand-w);
+        flex: 1;
+        min-width: 0;
+        gap: 1px;
+    }
+
+    .hand-top {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-end;
+        gap: 6px;
+        width: var(--side-w);
+        flex: none;
+        margin: 0 0 4px;
+    }
+
+    .hand-top .actions {
+        margin-left: 0;
+    }
+
+    .hand-top .actions button {
+        flex: 1;
+        padding: 10px 8px;
+    }
+
+    .pick-line {
+        flex: none;
+        white-space: normal;
+        font-size: 12px;
+    }
+
+    .pick-line .why {
+        white-space: nowrap;
+    }
+
+    .title-screen .panel {
+        display: grid;
+        grid-template-columns: auto minmax(0, 360px);
+        align-items: center;
+        justify-items: center;
+        column-gap: 24px;
+        width: min(100%, 720px);
+    }
+
+    .title-art {
+        grid-row: 1 / span 3;
+        height: min(84cqh, 360px);
+        margin: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .title-screen::before,
+    .title-screen::after,
+    .title-screen h1,
+    .actions button::after,
+    .primary::after,
+    .call-tile::before,
+    .board.win-ron,
+    .board .seat-hand .tile.mini.open,
+    .win-board {
+        animation: none;
+    }
+
+    .seq {
+        animation: none;
+        opacity: 1;
+    }
 }
