@@ -94,10 +94,14 @@ body {
     --d: calc(var(--rv) * 5.3);
     --wb: calc(var(--rw) * 1.4);
     --in: calc(var(--c) + var(--d) * 2);
+    --ch: var(--c);
+    --cm: calc(var(--c) * 0.1);
+    --iv: calc(var(--ch) + var(--d) * 2);
+    --shrink: calc((var(--c) - var(--ch)) / 2);
     --ox: calc(50% - var(--in) / 2 - var(--wb));
     --spread: calc(var(--ox) - 6px);
     --hw: min(calc((100cqw - 32px) / 14), 38px);
-    --felt: calc(var(--in) + var(--wb));
+    --felt: calc(var(--iv) + var(--wb));
     --hand-area: calc(var(--hw) * 1.36 + 30px);
     --plane: calc(var(--felt) + var(--hand-area));
     position: relative;
@@ -110,7 +114,7 @@ body {
 .river {
     position: absolute;
     left: calc(var(--ox) + var(--wb) + var(--d));
-    top: calc(var(--wb) + var(--d) + var(--c));
+    top: calc(var(--wb) + var(--d) + var(--ch));
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -118,13 +122,13 @@ body {
     --rh: calc(var(--rv) * 1.36);
     height: var(--d);
     padding-top: 3px;
-    transform-origin: 50% calc(var(--c) / -2);
+    transform-origin: 50% calc(var(--ch) / -2);
 }
 
 .river.p1 {
     --rx: -1;
     --ry: 0;
-    transform: rotate(-90deg);
+    transform: rotate(-90deg) translateY(var(--shrink));
 }
 
 .river.p2 {
@@ -136,7 +140,7 @@ body {
 .river.p3 {
     --rx: 1;
     --ry: 0;
-    transform: rotate(90deg);
+    transform: rotate(90deg) translateY(var(--shrink));
 }
 
 .board-tiles {
@@ -160,7 +164,7 @@ body {
     --sq: calc(var(--in) + var(--wb) * 2);
     left: calc(50% - var(--sq) / 2);
     width: var(--sq);
-    height: var(--sq);
+    height: calc(var(--iv) + var(--wb) * 2);
     --groove: 0 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
@@ -178,7 +182,7 @@ body {
     left: calc(50% - var(--lid) / 2);
     top: calc(50% - var(--lid) / 2);
     width: var(--lid);
-    height: var(--lid);
+    height: calc(var(--ch) + var(--rv) * 1.4);
     border-radius: 4px;
 }
 
@@ -187,6 +191,14 @@ body {
     right: 7%;
     bottom: calc(var(--wb) * 0.2);
     height: calc(var(--wb) * 0.6);
+}
+
+/* 卓が横長のとき、卓と同じ箱を回すと左右の口が縦の辺からずれるため、縦横を入れ替えた箱を回す */
+.seams .lift.p1,
+.seams .lift.p3 {
+    inset: calc(var(--shrink) * -1) auto auto var(--shrink);
+    width: calc(var(--iv) + var(--wb) * 2);
+    height: var(--sq);
 }
 
 .seams .lift.p1 {
@@ -227,20 +239,20 @@ body {
     --thick: 0.8;
     position: absolute;
     left: calc(var(--ox) + var(--wb));
-    top: calc(var(--wb) + var(--in));
+    top: calc(var(--wb) + var(--iv));
     display: flex;
     align-items: flex-start;
     justify-content: center;
     width: var(--in);
     height: var(--wb);
-    transform-origin: 50% calc(var(--in) / -2);
+    transform-origin: 50% calc(var(--iv) / -2);
 }
 
 .seat-hand.p1 {
     --rx: -1;
     --ry: 0;
     left: calc(var(--ox) + var(--wb) + var(--spread));
-    transform: rotate(-90deg);
+    transform: rotate(-90deg) translateY(var(--shrink));
 }
 
 .seat-hand.p2 {
@@ -256,7 +268,7 @@ body {
     --rx: 1;
     --ry: 0;
     left: calc(var(--ox) + var(--wb) - var(--spread));
-    transform: rotate(90deg);
+    transform: rotate(90deg) translateY(var(--shrink));
 }
 
 .board .seat-hand .tile.mini {
@@ -411,8 +423,8 @@ body {
     left: calc(var(--ox) + var(--wb) + var(--d));
     top: calc(var(--wb) + var(--d));
     width: var(--c);
-    height: calc(var(--c) * 0.8);
-    margin-top: calc(var(--c) * 0.1);
+    height: calc(var(--ch) - var(--cm) * 2);
+    margin-top: var(--cm);
     --cut: calc(var(--c) * 0.04);
     clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
     background: linear-gradient(160deg, #9aa1a6, #4b5156 45%, #22272b);
@@ -944,7 +956,7 @@ body {
 
 .win-board {
     position: absolute;
-    top: calc(var(--wb) + var(--in) / 2);
+    top: calc(var(--wb) + var(--iv) / 2);
     left: 50%;
     z-index: 3;
     width: min(72%, 300px);
@@ -1907,13 +1919,15 @@ p.pv-row {
         --hand-w: min(calc((100cqw - 40px) / 14.8), 60px);
         /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する。
            手牌は卓の手前に重ねて卓を大きくするが、自分の河の3段目にかからない深さ（.board の下の margin）までにとどめる */
-        --board-size: min(calc(105cqh - var(--hand-w) * 1.43 - 16px), calc(66cqw - 16px), 430px);
+        --board-size: min(calc(105cqh - var(--hand-w) * 1.43 - 16px), calc((66cqw - 16px) / var(--board-aspect)), 430px);
+        /* 中央の箱を横長にした分、卓は縦より横が長い（横の段の合計 17.07 ÷ 縦の段の合計 15.44） */
+        --board-aspect: 1.105;
         display: grid;
         grid-template:
             'top . preview' auto
             '. . preview' minmax(0, 1fr)
             'actions . preview' auto
-            'hand hand hand' auto / minmax(0, 1fr) calc(var(--board-size) + 24px) minmax(0, 1fr);
+            'hand hand hand' auto / minmax(0, 1fr) calc(var(--board-size) * var(--board-aspect) + 24px) minmax(0, 1fr);
         gap: 0 22px;
         max-width: none;
         padding: 4px 8px;
@@ -1943,9 +1957,12 @@ p.pv-row {
         /* 卓の大きさは画面の高さで決まるため、河の段の余白と上下の壁の幅を詰め、浮いた高さを牌の大きさに回す */
         --d: calc(var(--rv) * 4.2);
         --wb: calc(var(--rw) * 0.9);
-        --rw: calc((var(--size) - 6px) / 17.1);
+        --rw: calc((var(--size) - 6px) / 15.44);
+        /* 中央の箱は点数と表示牌が収まる高さまで縦を詰め、上下の河を寄せた分も牌の大きさに回す */
+        --ch: calc(var(--c) * 0.74);
+        --cm: calc(var(--c) * 0.04);
         /* 卓が画面幅いっぱいなので、左右の相手の手牌は画面の端まで離さず、左右の空いたフェルトの内側寄りに置く */
-        --spread: calc((var(--size) + 24px) / 2 - var(--in) / 2 - var(--wb) + var(--rw) * 3.5);
+        --spread: calc((var(--size) * var(--board-aspect) + 24px) / 2 - var(--in) / 2 - var(--wb) + var(--rw) * 3.5);
         --hw: min(calc((var(--size) - 8px) / 14.6), 38px);
         --hand-area: 4px;
         width: auto;
