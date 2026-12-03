@@ -21,7 +21,7 @@ function tileFacts(t, { c14, rivers, doraIndicators, doraSet, yakuhai, cand }) {
 function safetyByOpponent(t, { names, safe, riichi, seen }) {
     return [1, 2, 3].map((q) => {
         const d = dangerOf(t, [safe[q]], seen);
-        return { name: names[q], riichi: riichi[q], label: dangerLabel(d.level), reason: d.reason };
+        return { seat: q, name: names[q], riichi: riichi[q], label: dangerLabel(d.level), reason: d.reason };
     });
 }
 

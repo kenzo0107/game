@@ -243,6 +243,16 @@ function etaText({ eta, draws, verdict }) {
     return `テンパイまで目安 約${eta}巡（あなたの残りツモ ${draws} 回）→ <b>${verdict}</b>`;
 }
 
+function safetyMap(t, safety) {
+    const tone = Object.fromEntries(safety.map((x) => [x.seat, x.label.tone]));
+    const seat = (x) =>
+        `<span class="sm-seat p${x.seat} ${x.label.tone}"><b>${x.name}${x.riichi ? '<i>リーチ</i>' : ''}</b>${x.label.text}<small>${x.reason}</small></span>`;
+    return `<div class="safety-map" style="--c1:var(--risk-${tone[1]});--c2:var(--risk-${tone[2]});--c3:var(--risk-${tone[3]})">
+        ${safety.map(seat).join('')}
+        <span class="sm-tile">${tileHtml(t)}</span>
+    </div>`;
+}
+
 export function renderInspect(info, onClose) {
     const box = $('inspect');
     if (!info) {
@@ -255,11 +265,10 @@ export function renderInspect(info, onClose) {
     box.innerHTML = `
         <div class="insp-head">${tileHtml(info.tile)}<b>${tileName(info.tile)}</b><span class="left-big">残り${facts.left}</span>${facts.tags.map(chip).join('')}<button type="button" class="insp-close" aria-label="閉じる">×</button></div>
         <h3>この牌の情報</h3>
-        ${list([
-            `見えている: 手牌${facts.hand}・河${facts.river}${facts.shown ? `・ドラ表示${facts.shown}` : ''} → 残り <b>${facts.left}</b> 枚（山か相手の手の中）`,
-            `手の中の役割: ${facts.role}`,
-            `相手への安全度: ${safety.map((x) => `${x.name}${chip(x.label)}<span class="why">${x.reason}</span>`).join(' ')}${anyRiichi ? '' : '<div class="why">※まだ誰もリーチしていないので参考程度</div>'}`,
-        ])}
+        ${list([`手の中の役割: ${facts.role}`])}
+        <h3>相手への安全度</h3>
+        ${safetyMap(info.tile, safety)}
+        ${anyRiichi ? '' : '<p class="why">※まだ誰もリーチしていないので参考程度</p>'}
         <h3>切ると</h3>
         ${list([
             `<b>${resultText(cand)}</b> ${chip(forecast.compare)}`,
