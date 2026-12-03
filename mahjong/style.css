@@ -1878,12 +1878,12 @@ p.pv-row {
 
 @media (pointer: coarse) {
     .table {
-        --side-w: clamp(130px, 22cqw, 190px);
-        --hand-w: min(calc((100cqw - var(--side-w) - 40px) / 14.8), 40px);
+        --hand-w: min(calc((100cqw - 40px) / 14.8), 60px);
         display: grid;
         grid-template:
             'board top' auto
             'board preview' minmax(0, 1fr)
+            'board actions' auto
             'hand hand' auto / auto minmax(0, 1fr);
         gap: 0 12px;
         max-width: none;
@@ -1898,12 +1898,12 @@ p.pv-row {
     .board {
         grid-area: board;
         align-self: center;
-        /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する */
-        --size: min(calc(105cqh - var(--hand-w) * 1.43 - 40px), calc(62cqw - 16px), 430px);
+        /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する。手牌は卓の手前の縁に少し重ねて、その分だけ卓を大きくする */
+        --size: min(calc(105cqh - var(--hand-w) * 1.43 - 24px), calc(62cqw - 16px), 430px);
         --hw: min(calc((var(--size) - 8px) / 14.6), 38px);
         --hand-area: 4px;
         width: calc(var(--size) + 24px);
-        margin: 12px 0 0;
+        margin: 12px 0 -16px;
     }
 
     .seams .lift.p0 {
@@ -1913,36 +1913,31 @@ p.pv-row {
     .preview {
         grid-area: preview;
         align-self: end;
-        margin-bottom: 16px;
+        margin-bottom: 4px;
     }
 
+    /* 手牌を画面幅いっぱいに使うため、ツモ・リーチのボタンは手牌の横ではなく右の列へ出す */
     .hand-area {
-        grid-area: hand;
-        display: flex;
-        align-items: flex-end;
-        z-index: 7;
-        gap: 10px;
-        padding: 0;
+        display: contents;
     }
 
     .hand-area .hand {
         --w: var(--hand-w);
-        flex: 1;
+        grid-area: hand;
+        position: relative;
+        z-index: 7;
         min-width: 0;
         gap: 1px;
     }
 
     .hand-top {
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: flex-end;
-        gap: 6px;
-        width: var(--side-w);
-        flex: none;
-        margin: 0 0 4px;
+        grid-area: actions;
+        min-height: 0;
+        margin: 0 0 22px;
     }
 
     .hand-top .actions {
+        flex: 1;
         margin-left: 0;
     }
 
