@@ -1,4 +1,4 @@
-import { dangerLabel, resultText } from './logic.js';
+import { dangerLabel } from './logic.js';
 import { tileName } from './tiles.js';
 import { tileSvg } from './tile-art.js';
 
@@ -202,7 +202,7 @@ export function renderPreview(info, onClose) {
     const progress = cand.tiles.map((x) => `<span class="prog">${tileHtml(x.tile, 'mini')}<small>${x.left}</small></span>`).join('');
     box.innerHTML = `
         <button type="button" class="pv-close" aria-label="閉じる">×</button>
-        <p class="pv-head">${tileHtml(info.tile, 'mini')} <b>を切ると → ${resultText(cand)}</b> ${chip(forecast.compare)}</p>
+        <p class="pv-head">${chip(forecast.compare)}</p>
         <div class="pv-row"><span class="pv-label">${cand.shanten === 0 ? '待ち' : '手が進む牌'}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
         <p class="pv-row why">${etaText(forecast)}<br>手の方向: ${direction.join(' ／ ')}</p>`;
     box.querySelector('.pv-close').addEventListener('click', onClose);

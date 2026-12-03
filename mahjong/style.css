@@ -1637,11 +1637,6 @@ body {
     line-height: 1.6;
 }
 
-.pv-head .tile {
-    --w: 18px;
-    vertical-align: middle;
-}
-
 .pv-close {
     position: absolute;
     top: 4px;
