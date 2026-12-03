@@ -941,6 +941,11 @@ body {
     animation: ron-shake 0.4s 0.1s ease-out;
 }
 
+/* 牌ごとに perspective() を掛けると消失点が牌の数だけでき、並べたときに1枚ずつ別の向きへ歪んで見えるため、手牌の列で1つの消失点を共有する */
+.board .seat-hand:has(.open) {
+    perspective: 400px;
+}
+
 .board .seat-hand .tile.mini.open {
     transform-origin: 50% 100%;
     animation: tile-fall 0.35s calc(var(--i) * 35ms) ease-in both;
@@ -957,7 +962,7 @@ body {
 @keyframes tile-fall {
     from {
         opacity: 0.4;
-        transform: perspective(120px) rotateX(75deg);
+        transform: rotateX(75deg);
     }
 }
 
