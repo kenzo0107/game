@@ -1798,35 +1798,6 @@ body {
     color: var(--bad);
 }
 
-.pick-line {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    padding: 3px 8px;
-    overflow: hidden;
-    font-size: 13px;
-    line-height: 1.35;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    color: #1d2a24;
-    background: #e3f9ea;
-    border: 2px solid var(--best);
-    border-radius: 8px;
-}
-
-.pick-line .tile {
-    --w: 18px;
-    vertical-align: middle;
-}
-
-.pick-line .why {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    font-size: 11px;
-    color: #2f5a44;
-}
-
 .slot.pick .tile {
     box-shadow: 0 0 0 2px var(--best), 0 0 10px var(--best);
     animation: pulse 0.9s ease-in-out infinite alternate;
@@ -2350,16 +2321,6 @@ body {
     .hand-top .actions button {
         flex: 1;
         padding: 10px 8px;
-    }
-
-    .pick-line {
-        flex: none;
-        white-space: normal;
-        font-size: 12px;
-    }
-
-    .pick-line .why {
-        white-space: nowrap;
     }
 
     .title-screen .panel {

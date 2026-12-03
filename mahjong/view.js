@@ -280,15 +280,6 @@ export function renderInspect(info, onClose) {
     box.querySelector('.insp-close').addEventListener('click', onClose);
 }
 
-export function renderPick(analysis, show) {
-    const box = $('pick');
-    box.hidden = !show;
-    if (!show) return;
-    const best = analysis.best;
-    const why = analysis.fold ? `リーチへの安全度が一番高い（${best.danger.reason}）` : `${best.reason}。切ると ${resultText(best)}`;
-    box.innerHTML = `👉 おすすめ ${tileHtml(best.tile)}<b>${tileName(best.tile)}</b>を切る<span class="why">${why}</span>`;
-}
-
 function distanceHtml(c, bestShanten) {
     if (c.shanten === 0) return '<span class="sh tenpai">テンパイ</span>';
     return `<span class="sh ${c.shanten > bestShanten ? 'back' : ''}"><b>${c.shanten}</b>シャンテン</span>`;

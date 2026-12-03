@@ -2,7 +2,7 @@ import { explainDiscard, inspectTile, riichiWaitRead, tableFlow } from './insigh
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, situationTip, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, createRng, createWall, doraOf, tileName, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderFlow, renderHand, renderInspect, renderPick, renderTable, renderTabs, renderTeacher, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, renderActions, renderFlow, renderHand, renderInspect, renderTable, renderTabs, renderTeacher, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -130,7 +130,6 @@ function render() {
     );
     renderTabs(ui.tab);
     renderTeacher({ review: ui.review, tip: ui.tip, analysis: ui.analysis, selected: ui.selected, hint: game.hint });
-    renderPick(ui.analysis, recommend && game.hint && ui.selected === null);
     const inspecting = myTurn && game.hint && ui.selected !== null;
     renderInspect(inspecting ? inspectTile(ui.selected, inspectState()) : null, () => {
         ui.selected = null;
