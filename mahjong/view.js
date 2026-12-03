@@ -3,7 +3,6 @@ import { tileName } from './tiles.js';
 import { tileSvg } from './tile-art.js';
 
 const $ = (id) => document.getElementById(id);
-const GRADE_TEXT = { best: '★', good: '好', ok: '可', bad: '悪' };
 const RIVER_ROW = 6;
 const FACES = { ナナ: 'nana', ゴウ: 'gou', リン: 'rin' };
 
@@ -120,14 +119,12 @@ function renderRoundInfo(v) {
 }
 
 export function renderTable(v) {
-    const rate = v.stats.moves ? `${Math.round((v.stats.best / v.stats.moves) * 100)}%` : '-';
     const seats = [0, 1, 2, 3];
     $('board').innerHTML = `<div class="seams" aria-hidden="true"><i class="lid"></i>${seats.map((p) => `<i class="lift p${p}"></i>`).join('')}</div>${[1, 2, 3].map((p) => seatHandHtml(v, p)).join('')}${seats.map((p) => riverHtml(v, p)).join('')}
         <div class="center"></div>`;
     renderRoundInfo(v);
     $('hud').innerHTML = `${[1, 2, 3].map((p) => seatTag(v, p)).join('')}
         <div class="mid">${seats.map((p) => seatScoreHtml(v, p)).join('')}${doraHtml(v.doraTiles)}</div>`;
-    $('match').innerHTML = `先生と一致<b>${rate}</b>`;
     placeHud();
 }
 
@@ -173,156 +170,40 @@ window.addEventListener('resize', () => {
 const touchLayout = matchMedia('(pointer: coarse)');
 function mountHand() {
     const hand = $('hand');
-    if (touchLayout.matches) document.querySelector('.hand-area').append(hand);
-    else document.querySelector('.board').append(hand);
+    if (touchLayout.matches) {
+        document.querySelector('.hand-area').before($('preview'));
+        document.querySelector('.hand-area').append(hand);
+    } else {
+        document.querySelector('.board').append($('preview'), hand);
+    }
     if ($('board').querySelector('.center')) placeHud();
 }
 touchLayout.addEventListener('change', mountHand);
 mountHand();
 
-function signsHtml({ riichi, near, count, reads }) {
-    const parts = [];
-    if (riichi) parts.push('<b class="alert">リーチ＝テンパイ中</b>');
-    if (near) parts.push('<b class="alert">テンパイが近いかも</b><span class="why">（最近、真ん中の牌を切っている）</span>');
-    parts.push(...reads.map((r) => `<b>${r.aim}</b>かも<span class="why">（${r.why}）→ 危ない: ${r.danger}</span>`));
-    if (!parts.length) parts.push(`<span class="why">${count < 5 ? 'まだ捨て牌が少なくて読めない' : '目立った偏りなし（ふつうに手を進めている）'}</span>`);
-    return parts.join('<br>');
-}
-
-const WAIT_STEPS = [
-    ['① 現物は100%安全', 'リーチした人が切った牌（リーチ後に見逃した牌も）では、絶対にロンされない。'],
-    ['② スジはかなり安全', '4を切っていれば、1と7の両面待ち（1-4・4-7 の形）はない。真ん中の4〜6は両側のスジがそろって安全寄りになる。'],
-    ['③ 宣言牌の周りは注意', 'リーチの直前に切った牌のそばは、待ちの形が残りやすい。'],
-    ['④ 無スジの3〜7が一番危ない', '両面待ちになりやすい真ん中の牌。現物もスジもないなら切らない。'],
-];
-
-const tileRow = (tiles) => (tiles.length ? `<div class="progress">${tiles.map((t) => tileHtml(t, 'mini')).join('')}</div>` : '<span class="why">なし</span>');
-
-function waitReadHtml(r) {
-    const steps = [
-        [...WAIT_STEPS[0], r.genbutsu],
-        [...WAIT_STEPS[1], r.suji],
-        [`③ 宣言牌${r.declared === null ? '' : ` ${tileName(r.declared)}`} の周りは注意`, WAIT_STEPS[2][1], r.around],
-        [...WAIT_STEPS[3], r.danger],
-    ];
-    return `<div class="wait-read"><h3>🎯 ${r.name}のリーチの待ちを読む</h3><ol class="steps">
-        ${steps.map(([title, why, tiles]) => `<li><b>${title}</b><div class="why">${why}</div>${tileRow(tiles)}</li>`).join('')}
-        <li><b>⑤ 字牌</b><div class="why">3枚見えている字牌は単騎待ちしかないのでほぼ安全。見えていない字牌は注意。</div>
-            ほぼ安全: ${tileRow(r.honorsSafe)} 注意: ${tileRow(r.honorsRisky)}</li>
-    </ol></div>`;
-}
-
-function waitGuideHtml() {
-    return `<details class="wait-guide"><summary>リーチした人の待ちの読み方</summary><ol class="steps">${WAIT_STEPS.map(([title, why]) => `<li><b>${title}</b><div class="why">${why}</div></li>`).join('')}</ol>
-        <p class="why">誰かがリーチすると、ここにその人の捨て牌での読みが出ます。</p></details>`;
-}
-
-export function renderFlow(flow, windName, waitReads) {
-    $('flow-dot').hidden = !flow.players.some((x) => x.riichi);
-    $('flow').innerHTML = `
-        <p class="outlook">🔮 ${flow.outlook}</p>
-        ${waitReads.map(waitReadHtml).join('')}
-        <h3>${flow.phase}・残り${flow.wallCount}枚</h3>
-        ${flow.players.map((x) => `<div class="read"><span class="who"><span class="wind">${windName(x.p)}</span>${x.name}</span><div>${signsHtml(x)}</div></div>`).join('')}
-        ${flow.suits.length ? `<h3>色の偏り</h3><ul>${flow.suits.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}
-        <p class="why">相手の狙いは捨て牌からの推理です。局の終わりに答え合わせできます。</p>
-        ${waitReads.length ? '' : waitGuideHtml()}`;
-}
-
-export function renderTabs(active) {
-    document.querySelectorAll('.tabs [role=tab]').forEach((el) => el.setAttribute('aria-selected', String(el.dataset.tab === active)));
-    for (const name of ['teacher', 'flow', 'tile']) $(`tab-${name}`).hidden = name !== active;
-}
-
 const chip = ({ text, tone }) => `<span class="chip ${tone}">${text}</span>`;
-const list = (items) => `<ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>`;
 
 function etaText({ eta, draws, verdict }) {
     if (eta === 0) return `<b>${verdict}</b>`;
     if (eta === Infinity) return `進む牌が残っていない → <b>${verdict}</b>`;
-    return `テンパイまで目安 約${eta}巡（あなたの残りツモ ${draws} 回）→ <b>${verdict}</b>`;
+    return `テンパイまで約${eta}巡（残りツモ${draws}回）→ <b>${verdict}</b>`;
 }
 
-function safetyMap(t, safety) {
-    const tone = Object.fromEntries(safety.map((x) => [x.seat, x.label.tone]));
-    const seat = (x) =>
-        `<span class="sm-seat p${x.seat} ${x.label.tone}"><b>${x.name}${x.riichi ? '<i>リーチ</i>' : ''}</b>${x.label.text}<small>${x.reason}</small></span>`;
-    return `<div class="safety-map" style="--c1:var(--risk-${tone[1]});--c2:var(--risk-${tone[2]});--c3:var(--risk-${tone[3]})">
-        ${safety.map(seat).join('')}
-        <span class="sm-tile">${tileHtml(t)}</span>
-    </div>`;
-}
-
-export function renderInspect(info, onClose) {
-    const box = $('inspect');
+export function renderPreview(info, onClose) {
+    const box = $('preview');
+    box.hidden = !info;
     if (!info) {
-        box.innerHTML = '<p class="why">手牌の牌をタップすると、その牌の情報と、切った後の待ちの広さがここに出ます。</p>';
+        box.innerHTML = '';
         return;
     }
-    const { facts, safety, cand, forecast, direction } = info;
-    const anyRiichi = safety.some((x) => x.riichi);
-    const progress = cand.tiles.map((x) => `<span class="prog">${tileHtml(x.tile, 'mini')}<small>残${x.left}</small></span>`).join('');
+    const { cand, forecast, direction } = info;
+    const progress = cand.tiles.map((x) => `<span class="prog">${tileHtml(x.tile, 'mini')}<small>${x.left}</small></span>`).join('');
     box.innerHTML = `
-        <div class="insp-head">${tileHtml(info.tile)}<b>${tileName(info.tile)}</b><span class="left-big">残り${facts.left}</span>${facts.tags.map(chip).join('')}<button type="button" class="insp-close" aria-label="閉じる">×</button></div>
-        <h3>この牌の情報</h3>
-        ${list([`手の中の役割: ${facts.role}`])}
-        <h3>相手への安全度</h3>
-        ${safetyMap(info.tile, safety)}
-        ${anyRiichi ? '' : '<p class="why">※まだ誰もリーチしていないので参考程度</p>'}
-        <h3>切ると</h3>
-        ${list([
-            `<b>${resultText(cand)}</b> ${chip(forecast.compare)}`,
-            `${cand.shanten === 0 ? '待ち' : '手が進む牌'}: <div class="progress">${progress || '<span class="why">なし</span>'}</div>`,
-            etaText(forecast),
-            `手の方向: ${direction.join(' ／ ')}`,
-        ])}
-        <p class="again">もう一度タップで切ります</p>`;
-    box.querySelector('.insp-close').addEventListener('click', onClose);
-}
-
-function distanceHtml(c, bestShanten) {
-    if (c.shanten === 0) return '<span class="sh tenpai">テンパイ</span>';
-    return `<span class="sh ${c.shanten > bestShanten ? 'back' : ''}"><b>${c.shanten}</b>シャンテン</span>`;
-}
-
-function acceptHtml(c) {
-    if (c.shanten === 0) {
-        const left = c.tiles.reduce((s, x) => s + x.left, 0);
-        return `<span class="accept">待ち${c.waits.map((t) => tileHtml(t, 'mini')).join('')}<span class="count"><b>${left}</b>枚</span></span>`;
-    }
-    return `<span class="accept">受け入れ<span class="kind"><b>${c.tiles.length}</b>種</span><span class="count"><b>${c.total}</b>枚</span></span>`;
-}
-
-function candRow(c, selected, analysis) {
-    const danger = dangerLabel(c.danger?.level);
-    const dangerChip = danger ? `<span class="chip ${danger.tone}">${danger.text}</span> <span class="why">${c.danger.reason}</span>` : '';
-    return `<tr class="${c.tile === selected ? 'sel' : ''}">
-        <td>${tileHtml(c.tile)}</td>
-        <td><span class="chip ${c.grade === 'bad' ? 'danger' : c.grade === 'ok' ? 'warn' : 'safe'}">${GRADE_TEXT[c.grade]}</span></td>
-        <td><div class="meter">${distanceHtml(c, analysis.bestShanten)}${acceptHtml(c)}</div><div class="why">${c.reason}</div></td>
-        <td>${dangerChip}</td>
-    </tr>`;
-}
-
-export function renderTeacher({ review, tip, analysis, selected, hint }) {
-    const reviewEl = $('review');
-    reviewEl.hidden = !review;
-    if (review) {
-        reviewEl.textContent = review.text;
-        reviewEl.className = `review ${review.grade}`;
-    }
-    $('tip').textContent = tip ?? '';
-    if (!analysis || !hint) {
-        $('detail').innerHTML = '';
-        return;
-    }
-    const rows = analysis.cands.slice(0, 4);
-    const sel = analysis.cands.find((c) => c.tile === selected);
-    if (sel && !rows.includes(sel)) rows.push(sel);
-    const head = sel
-        ? `<b>${tileName(sel.tile)} を切ると → ${resultText(sel)}</b><br>もう一度タップで切ります。`
-        : '<b>切る候補ランキング</b>（牌をタップで詳しく）';
-    $('detail').innerHTML = `${head}<table>${rows.map((c) => candRow(c, selected, analysis)).join('')}</table>`;
+        <button type="button" class="pv-close" aria-label="閉じる">×</button>
+        <p class="pv-head">${tileHtml(info.tile, 'mini')} <b>を切ると → ${resultText(cand)}</b> ${chip(forecast.compare)}</p>
+        <div class="pv-row"><span class="pv-label">${cand.shanten === 0 ? '待ち' : '手が進む牌'}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
+        <p class="pv-row why">${etaText(forecast)}<br>手の方向: ${direction.join(' ／ ')}</p>`;
+    box.querySelector('.pv-close').addEventListener('click', onClose);
 }
 
 const isBackward = (c, analysis) => c.shanten > analysis.bestShanten;
@@ -332,7 +213,10 @@ function badgeText(c, analysis) {
     return `${c.grade === 'best' ? '★' : ''}${c.total}`;
 }
 
-export function renderHand({ tiles, drawn, analysis, selected, selectedLeft, hint, recommend, enabled, doraSet, onTap, open = false }) {
+const safetyVars = (safety) => safety.map((x) => `--s${x.seat}:var(--risk-${x.label.tone});`).join('');
+const safetyText = (safety) => safety.map((x) => `${x.name}に${x.label.text}（${x.reason}）`).join('、');
+
+export function renderHand({ tiles, drawn, analysis, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false }) {
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
@@ -345,7 +229,9 @@ export function renderHand({ tiles, drawn, analysis, selected, selectedLeft, hin
             const c = byTile.get(t);
             const danger = dangerLabel(c?.danger?.level);
             const badge = c && hint ? `<span class="badge ${c.grade}">${badgeText(c, analysis)}</span>` : '<span class="badge hidden">-</span>';
-            return `<button type="button" style="--i:${i}" class="slot ${isDrawn ? 'drawn' : ''} ${raised === i ? 'selected' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
+            const judged = raised === i && safety;
+            const judgeAttrs = judged ? `aria-label="${tileName(t)}。${safetyText(safety)}"` : '';
+            return `<button type="button" style="--i:${i};${judged ? safetyVars(safety) : ''}" ${judgeAttrs} class="slot ${isDrawn ? 'drawn' : ''} ${raised === i ? 'selected' : ''} ${judged ? 'judged' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
                 ${raised === i && selectedLeft !== null ? `<span class="left-tag">残り${selectedLeft}</span>` : ''}
                 ${tileHtml(t, `${doraSet.has(t) ? 'dora-mark' : ''} ${danger && hint ? `risk-${danger.tone}` : ''}`)}
                 ${badge}

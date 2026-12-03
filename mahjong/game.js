@@ -1,8 +1,8 @@
-import { explainDiscard, inspectTile, riichiWaitRead, tableFlow } from './insight.js';
-import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, situationTip, waitsOf } from './logic.js';
+import { explainDiscard, inspectTile } from './insight.js';
+import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, createRng, createWall, doraOf, tileName, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderFlow, renderHand, renderInspect, renderTable, renderTabs, renderTeacher, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, renderActions, renderHand, renderPreview, renderTable, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -19,7 +19,7 @@ const sortTiles = (a) => a.sort((x, y) => x - y);
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, selected: null, riichiMode: false, review: null, tip: '', ronChoice: null, tab: 'teacher', open: null };
+const ui = { resolve: null, analysis: null, selected: null, riichiMode: false, ronChoice: null, open: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -83,11 +83,6 @@ function viewState() {
 
 const readsOf = (p) => readRiver(K.rivers[p].map((d) => d.tile));
 
-function waitReads() {
-    const seen = handCounts(0).map((n, t) => n + visibleFor()[t]);
-    return CPU_SEATS.filter((p) => K.riichi[p]).map((p) => riichiWaitRead({ name: NAMES[p], river: K.rivers[p], passed: K.passed[p], seen }));
-}
-
 function tilesLeft(t) {
     return 4 - handCounts(0)[t] - visibleFor()[t];
 }
@@ -116,24 +111,11 @@ function render() {
     const view = viewState();
     const myTurn = ui.resolve !== null;
     const recommend = myTurn && !K.riichi[0];
-    renderTable({ ...view, selected: myTurn ? ui.selected : null });
-    renderFlow(
-        tableFlow({
-            names: NAMES,
-            rivers: K.rivers.map((r) => r.map((d) => d.tile)),
-            riichi: K.riichi,
-            wallCount: K.wall.length,
-            myShanten: myTurn ? ui.analysis.bestShanten : shanten(toCounts(K.hands[0])),
-        }),
-        view.windName,
-        waitReads(),
-    );
-    renderTabs(ui.tab);
-    renderTeacher({ review: ui.review, tip: ui.tip, analysis: ui.analysis, selected: ui.selected, hint: game.hint });
     const inspecting = myTurn && game.hint && ui.selected !== null;
-    renderInspect(inspecting ? inspectTile(ui.selected, inspectState()) : null, () => {
+    const info = inspecting ? inspectTile(ui.selected, inspectState()) : null;
+    renderTable({ ...view, selected: myTurn ? ui.selected : null });
+    renderPreview(info, () => {
         ui.selected = null;
-        ui.tab = 'teacher';
         render();
     });
     renderHand({
@@ -143,6 +125,7 @@ function render() {
         analysis: myTurn ? ui.analysis : null,
         selected: ui.selected,
         selectedLeft: myTurn && ui.selected !== null ? tilesLeft(ui.selected) : null,
+        safety: info?.safety,
         hint: game.hint,
         recommend,
         doraSet: new Set(K.dora.map(doraOf)),
@@ -174,7 +157,6 @@ function actionButtons() {
             onClick: () => {
                 ui.riichiMode = !ui.riichiMode;
                 ui.selected = null;
-                ui.tip = ui.riichiMode ? 'リーチ！ テンパイを保てる牌だけ切れます。切った牌が横向きになります。' : ui.baseTip;
                 render();
             },
         });
@@ -191,7 +173,6 @@ function onTap(t, isDrawn) {
         return;
     }
     ui.selected = t;
-    ui.tab = 'tile';
     render();
 }
 
@@ -200,7 +181,6 @@ function discardByPlayer(t) {
     if (!K.riichi[0]) {
         game.stats.moves++;
         if (review.grade === 'best') game.stats.best++;
-        ui.review = review;
     }
     ui.lastDanger = ui.analysis.cands.find((c) => c.tile === t).danger;
     if (K.riichi[0] && ui.analysis.agari) K.riichiFuriten[0] = true;
@@ -213,30 +193,13 @@ function finishTurn(action) {
     ui.resolve = null;
     ui.selected = null;
     ui.riichiMode = false;
-    if (ui.tab === 'tile') ui.tab = 'teacher';
     resolve(action);
-}
-
-function hasYakuDama(c14, analysis) {
-    if (analysis.bestShanten !== 0) return false;
-    const c = c14.slice();
-    c[analysis.cands.find((x) => x.shanten === 0).tile]--;
-    return waitsOf(c).some((w) => {
-        c[w]++;
-        const r = evaluateWin(c, { ...winCtx(0, w, false), riichi: false, ippatsu: false });
-        c[w]--;
-        return r !== null;
-    });
 }
 
 function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
-        const c = handCounts(0);
-        ui.analysis = analyzeHand(c, ctxFor(0));
-        const threatNames = [1, 2, 3].filter((q) => K.riichi[q]).map((q) => NAMES[q]);
-        ui.baseTip = situationTip({ analysis: ui.analysis, turn: K.rivers[0].length, threatNames, hasYakuDama: hasYakuDama(c, ui.analysis) });
-        ui.tip = K.riichi[0] && !ui.analysis.agari ? 'リーチ中は引いた牌をそのまま切ります（ツモ切り）。' : ui.baseTip;
+        ui.analysis = analyzeHand(handCounts(0), ctxFor(0));
         render();
         if (K.riichi[0] && !ui.analysis.agari) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0]), 700);
     });
@@ -268,8 +231,7 @@ function discard(p, tile, riichi, why, review) {
     for (let q = 0; q < 4; q++) if (q !== p && K.riichi[q]) K.passed[q].add(tile);
 }
 
-async function askPlayerRon(tile, from) {
-    ui.tip = `${NAMES[from]}の ${tileName(tile)} でロンできます！`;
+async function askPlayerRon() {
     return new Promise((resolve) => {
         ui.ronChoice = (yes) => {
             ui.ronChoice = null;
@@ -284,15 +246,7 @@ async function findRon(from, tile) {
         const q = (from + i) % 4;
         const res = ronCheck(q, tile);
         if (!res) continue;
-        if (q !== 0) {
-            if (res.result) return { p: q, result: res.result };
-        } else if (res.furiten) {
-            ui.review = { grade: 'miss', text: `${tileName(tile)} は待ち牌ですが、フリテン（待ち牌を自分で切った・見逃した）なのでロンできません。` };
-        } else if (res.noYaku) {
-            ui.review = { grade: 'miss', text: `${tileName(tile)} は待ち牌ですが、役がないのでロンできません。見逃したので、次に自分が切るまで他の待ち牌でもロンできません（同巡内フリテン）。` };
-        } else if (await askPlayerRon(tile, from)) {
-            return { p: 0, result: res.result };
-        }
+        if (res.result && (q !== 0 || (await askPlayerRon()))) return { p: q, result: res.result };
         if (res.furiten) continue;
         K.tempFuriten[q] = true;
         if (K.riichi[q]) K.riichiFuriten[q] = true;
@@ -318,11 +272,9 @@ function setupKyoku() {
         turn: game.dealer,
         lastDiscard: null,
     };
-    ui.review = null;
     ui.analysis = null;
     ui.open = null;
     ui.lastDanger = null;
-    ui.tip = `東${game.round + 1}局。あなたは${WIND_NAMES[seatWind(0) - EAST]}家${seatWind(0) === EAST ? '（親）。アガると点数1.5倍！' : 'です。'}`;
 }
 
 async function playKyoku() {
@@ -337,7 +289,6 @@ async function playKyoku() {
         const action = p === 0 ? await playerTurn() : await cpuTurn(p);
         if (action.type === 'tsumo') return { draw: false, renchan: await settleWin(p, null, K.drawn[p]) };
         discard(p, action.tile, action.riichi, action.why, action.review);
-        if (p !== 0 && action.riichi) ui.review = { grade: 'miss', text: `⚠ ${NAMES[p]}がリーチ！ ここからは手牌の色（緑=安全・黄=注意・赤=危険）に注目。` };
         render();
         if (action.riichi) await announceCall('riichi', NAMES[p], RIICHI_CALL_MS);
         const ron = await findRon(p, action.tile);
@@ -478,14 +429,6 @@ document.getElementById('hint').addEventListener('click', (e) => {
     if (K) render();
 });
 
-document.querySelectorAll('.tabs [role=tab]').forEach((el) => {
-    el.addEventListener('click', () => {
-        ui.tab = el.dataset.tab;
-        if (K) render();
-        else renderTabs(ui.tab);
-    });
-});
-renderTabs(ui.tab);
 
 document.getElementById('start').onclick = async () => {
     document.getElementById('overlay').hidden = true;

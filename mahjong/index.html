@@ -25,25 +25,7 @@
             <div class="hand" id="hand"></div>
         </section>
 
-        <section class="info">
-            <div class="tabs" role="tablist">
-                <button type="button" role="tab" data-tab="teacher">先生</button>
-                <button type="button" role="tab" data-tab="flow">場の流れ<span class="dot" id="flow-dot" hidden></span></button>
-                <button type="button" role="tab" data-tab="tile">この牌</button>
-            </div>
-            <div class="tab-body teacher" id="tab-teacher" role="tabpanel" aria-live="polite">
-                <img class="sensei" src="art/sensei-stand.webp" alt="さとう先生" width="334" height="480">
-                <div class="bubble">
-                    <p class="match" id="match"></p>
-                    <p class="review" id="review" hidden></p>
-                    <p class="tip" id="tip"></p>
-                    <div class="detail" id="detail"></div>
-                    <p class="legend">牌の下: <span class="g best">★最善</span> <span class="g good">好</span> <span class="g ok">可</span> <span class="g bad">悪</span> ・数字は切った後の受け入れ枚数 ・<span class="g bad">遅れ</span>＋うすい牌=切るとアガリから遠のく ・リーチ者がいる時の手牌の色は危険度（緑=安全・黄=注意・赤=危険）</p>
-                </div>
-            </div>
-            <div class="tab-body" id="tab-flow" role="tabpanel" hidden><div class="flow" id="flow"></div></div>
-            <div class="tab-body" id="tab-tile" role="tabpanel" hidden><div class="inspect" id="inspect"></div></div>
-        </section>
+        <div class="preview" id="preview" role="status" hidden></div>
 
         <section class="hand-area">
             <div class="hand-top">
@@ -61,10 +43,9 @@
                 <details class="howto">
                     <summary>あそびかた</summary>
                     <ul>
-                        <li>牌を<b>1回タップ</b>すると、「この牌」タブにその牌の情報と切った後の待ちの広さが出ます。河にある同じ牌は青くなります</li>
+                        <li>牌を<b>1回タップ</b>すると、手牌の上に「切ると」どうなるかが出ます。牌の枠の色は相手ごとの<b>安全度</b>（上=対面・左=上家・右=下家、緑=安全・黄=注意・赤=危険）。河にある同じ牌は青くなります</li>
                         <li><b>もう1回タップ</b>で切る</li>
                         <li>牌の下の <b>★</b> が先生のおすすめ。数字は「次に手が進む牌の残り枚数」</li>
-                        <li>「場の流れ」タブに、捨て牌から読んだ<b>相手の狙い</b>とこの先の予想。局が終わると相手の手牌で答え合わせ</li>
                         <li>誰かがリーチすると、手牌の<b>色で危険度</b>（緑=安全・黄=注意・赤=危険）</li>
                     </ul>
                     <p class="small">東風戦・鳴きなし（門前のみ）・赤ドラなし・CPU 3人と対局</p>
