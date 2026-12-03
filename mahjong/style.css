@@ -77,8 +77,10 @@ body {
     flex: 1;
     flex-direction: column;
     gap: 6px;
+    /* 卓の左右には、横向きの手牌の外側に名札を置く幅（--tag-room）も取る */
+    --pc-size: min(calc((100cqw - 16px) / 1.52), calc((100cqh - 135px) / 1.07), 640px);
     width: 100%;
-    max-width: 560px;
+    max-width: calc(var(--pc-size) * 1.52 + 16px);
     min-height: 0;
     padding: 2px 8px 6px;
 }
@@ -86,8 +88,9 @@ body {
 .board {
     --rx: 0;
     --ry: 1;
-    --size: min(calc(100cqw - 16px), calc(100cqh - 190px), 430px);
+    --size: var(--pc-size);
     --rw: calc((var(--size) - 6px) / 20);
+    --tag-room: calc(var(--rw) * 2.2);
     --rv: calc(var(--rw) * 1.075);
     /* 中央の箱は四家の点数を載せるため少し広げる。これ以上広げると3段目の河が左右の壁に重なる */
     --c: calc(var(--rv) * 5.8);
@@ -99,8 +102,8 @@ body {
     --iv: calc(var(--ch) + var(--d) * 2);
     --shrink: calc((var(--c) - var(--ch)) / 2);
     --ox: calc(50% - var(--in) / 2 - var(--wb));
-    --spread: calc(var(--ox) - 6px);
-    --hw: min(calc((100cqw - 32px) / 14), 38px);
+    --spread: calc(var(--ox) - 6px - var(--tag-room));
+    --hw: min(calc((100cqw - 32px) / 14), calc(var(--size) * 0.088));
     --felt: calc(var(--iv) + var(--wb));
     --hand-area: calc(var(--hw) * 1.36 + 30px);
     --plane: calc(var(--felt) + var(--hand-area));
