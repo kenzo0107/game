@@ -283,7 +283,8 @@ export function renderHand({ tiles, drawn, analysis, baseShanten = null, selecte
             </button>`;
         })
         .join('');
-    hand.querySelectorAll('.slot').forEach((el) => {
+    if (drawn === null && tiles.length % 3 === 1) hand.insertAdjacentHTML('beforeend', `<span class="slot drawn ghost" aria-hidden="true">${tileHtml(tiles[0], '')}<span class="badge hidden">-</span></span>`);
+    hand.querySelectorAll('button.slot').forEach((el) => {
         el.addEventListener('click', () => {
             const s = slots[Number(el.dataset.i)];
             onTap(s.t, s.drawn);

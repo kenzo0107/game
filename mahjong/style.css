@@ -1294,6 +1294,11 @@ body {
     margin-left: 8px;
 }
 
+/* ツモ牌の位置を空けておかないと、捨てた直後に手牌が中央へ寄り直してブレて見える */
+.slot.ghost {
+    visibility: hidden;
+}
+
 .slot.selected {
     transform: translateY(-10px);
 }
