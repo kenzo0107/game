@@ -344,7 +344,12 @@ export function scoreSummary(result) {
     return `${result.han >= 13 ? '' : `${result.fu}符 `}${result.han}翻${result.pay.label ? ` ${result.pay.label}` : ''}`;
 }
 
-function winBoardHtml({ name, result, lines: [head, ...rest] }) {
+function winHandHtml(hand) {
+    if (!hand) return '';
+    return `<div class="win-hand">${tilesHtml(hand.tiles, '')}${tileHtml(hand.winTile, 'win-tile last')}</div>`;
+}
+
+function winBoardHtml({ name, result, lines: [head, ...rest], hand }) {
     let t = YAKU_FIRST_MS;
     const yaku = result.yaku
         .map(([n, h], i) => `<li class="seq" ${delay((t = YAKU_FIRST_MS + i * YAKU_STEP_MS))}><span>${n}</span><span>${h >= 13 ? '役満' : `${h}翻`}</span></li>`)
@@ -354,7 +359,7 @@ function winBoardHtml({ name, result, lines: [head, ...rest] }) {
         <span class="score-fu">${scoreSummary(result)}</span>
         <span class="score-pt">${result.total.toLocaleString()}<small>点</small></span></div>`;
     t += 600;
-    return `<h2>${faceHtml(name)}${head}</h2><ol class="yaku-list">${yaku}</ol>${score}
+    return `<h2>${faceHtml(name)}${head}</h2>${winHandHtml(hand)}<ol class="yaku-list">${yaku}</ol>${score}
         ${rest.map((l) => `<p class="seq small" ${delay(t)}>${l}</p>`).join('')}
         <p class="seq tap-next" ${delay(t + 300)}>タップで振り返りへ</p>`;
 }
@@ -364,6 +369,7 @@ export function showWinBoard(info) {
     const el = $('win-board');
     el.innerHTML = winBoardHtml(info);
     el.classList.remove('seq-skip');
+    el.classList.toggle('with-hand', Boolean(info.hand));
     el.hidden = false;
     const items = [...el.querySelectorAll('.seq')];
     return new Promise((resolve) => {

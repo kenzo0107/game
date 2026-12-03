@@ -974,6 +974,26 @@ body {
     height: 28px;
 }
 
+.win-board.with-hand {
+    --hand-w: min(calc((100cqw - 48px) / 15), 40px);
+    width: min(calc(100cqw - 16px), calc(var(--hand-w) * 14.4 + 32px));
+}
+
+.win-hand {
+    display: flex;
+    justify-content: center;
+    gap: 1px;
+    margin: 8px 0 2px;
+}
+
+.win-hand .tile {
+    --w: var(--hand-w);
+}
+
+.win-hand .win-tile {
+    margin-left: calc(var(--hand-w) * 0.3);
+}
+
 .win-board .yaku-list {
     margin: 6px auto 4px;
     font-size: 14px;
