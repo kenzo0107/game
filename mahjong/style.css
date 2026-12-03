@@ -1368,9 +1368,10 @@ body {
     background: var(--ok);
 }
 
+/* 手が戻る牌は半分以上になることが多く、赤で塗ると手牌全体が警告に見えるため、文字だけ赤くして目立たせない */
 .badge.bad {
-    background: var(--bad);
-    color: #fff;
+    color: #ff9c9c;
+    background: rgba(255, 93, 93, 0.16);
 }
 
 .slot.backward .tile {
