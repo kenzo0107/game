@@ -606,8 +606,8 @@ body {
 }
 
 .tag .face {
-    width: 2.4em;
-    height: 2.4em;
+    width: 4em;
+    height: 4em;
     border: 1px solid rgba(255, 215, 120, 0.7);
 }
 
@@ -652,8 +652,8 @@ body {
 
 .hud .tag.p1 .face,
 .hud .tag.p3 .face {
-    width: 3.2em;
-    height: 3.2em;
+    width: 5.2em;
+    height: 5.2em;
 }
 
 .tag.turn {
