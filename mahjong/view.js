@@ -179,7 +179,7 @@ function mountHand() {
     if (touchLayout.matches) {
         document.querySelector('.hand-area').before($('preview'));
         document.querySelector('.hand-area').append(hand);
-        document.querySelector('.hand-top').prepend($('eta'));
+        document.querySelector('.board').append($('eta'));
     } else {
         document.querySelector('.board').append($('preview'), $('eta'), hand);
     }
@@ -199,25 +199,21 @@ function progressLabel(shanten) {
     return '手が進む牌';
 }
 
-const etaText = (shanten) => (shanten === 0 ? '<b>テンパイ</b>' : `テンパイ<wbr>まで<br>あと<b>${shanten}</b>枚`);
+const etaText = (shanten) => (shanten === 0 ? '<b class="eta-big">テンパイ</b>' : `<span class="eta-head">テンパイまで</span><span class="eta-big"><b>${shanten}</b>枚</span>`);
 
-/* 卓の上では、自分の手牌の左端の外側で、上家の手牌の下に収まる位置に置く */
+/* 卓の左下、上家(リン)の手牌の内側に置く。手牌の上には選んだ牌の「残り」の札が出るため、その高さ分だけ離す */
+const TAG_ROOM = 30;
 function placeEta() {
     const eta = $('eta');
-    eta.style.left = eta.style.top = eta.style.maxWidth = '';
+    eta.style.left = eta.style.top = '';
     if (eta.hidden) return;
-    if (touchLayout.matches) {
-        const rin = $('board').querySelector('.seat-hand.p3')?.getBoundingClientRect();
-        if (rin) eta.style.maxWidth = `${rin.left - eta.getBoundingClientRect().left - 6}px`;
-        return;
-    }
+    const rin = $('board').querySelector('.seat-hand.p3')?.getBoundingClientRect();
     const tiles = [...$('hand').querySelectorAll('.tile')].map((t) => t.getBoundingClientRect());
-    if (!tiles.length) return;
+    if (!rin || !tiles.length) return;
     const base = document.querySelector('.board').getBoundingClientRect();
-    const left = Math.min(...tiles.map((r) => r.left));
-    const top = Math.min(...tiles.map((r) => r.top));
-    eta.style.left = `${left - 4 - eta.offsetWidth - base.left}px`;
-    eta.style.top = `${top - eta.offsetHeight * 0.6 - base.top}px`;
+    const floor = Math.min(rin.bottom, Math.min(...tiles.map((r) => r.top)) - TAG_ROOM);
+    eta.style.left = `${rin.right + 6 - base.left}px`;
+    eta.style.top = `${floor - eta.offsetHeight - base.top}px`;
 }
 
 export function renderPreview(info, onClose) {
@@ -288,7 +284,8 @@ export function renderHand({ tiles, drawn, analysis, baseShanten = null, selecte
             const s = slots[Number(el.dataset.i)];
             onTap(s.t, s.drawn);
         });
-    });    placeEta();
+    });
+    placeEta();
 }
 
 export function renderActions(buttons) {
