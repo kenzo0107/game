@@ -169,6 +169,7 @@ function placeAboveHand(tag, hand, base) {
 
 window.addEventListener('resize', () => {
     if ($('board').querySelector('.center')) placeHud();
+    placeEta();
 });
 
 /* スマホの横画面は高さが足りず、卓の上に手牌を置くと牌が指で押せない大きさまで縮むため、手牌だけ画面幅いっぱいの下段へ移す */
@@ -178,9 +179,11 @@ function mountHand() {
     if (touchLayout.matches) {
         document.querySelector('.hand-area').before($('preview'));
         document.querySelector('.hand-area').append(hand);
+        document.querySelector('.hand-top').prepend($('eta'));
     } else {
-        document.querySelector('.board').append($('preview'), hand);
+        document.querySelector('.board').append($('preview'), $('eta'), hand);
     }
+    placeEta();
     if ($('board').querySelector('.center')) placeHud();
 }
 touchLayout.addEventListener('change', mountHand);
@@ -193,14 +196,35 @@ const tenpaiText = ({ eta, verdict }) => (eta === 0 ? `<b>${verdict}</b><br>` : 
 function progressLabel(shanten) {
     if (shanten === 0) return '待ち';
     if (shanten === 1) return '引けばテンパイ';
-    return `手が進む牌<br><small>テンパイまであと${shanten}枚</small>`;
+    return '手が進む牌';
+}
+
+const etaText = (shanten) => (shanten === 0 ? '<b>テンパイ</b>' : `テンパイ<wbr>まで<br>あと<b>${shanten}</b>枚`);
+
+/* 卓の上では、自分の手牌の左端の外側で、上家の手牌の下に収まる位置に置く */
+function placeEta() {
+    const eta = $('eta');
+    eta.style.left = eta.style.top = eta.style.maxWidth = '';
+    if (eta.hidden) return;
+    if (touchLayout.matches) {
+        const rin = $('board').querySelector('.seat-hand.p3')?.getBoundingClientRect();
+        if (rin) eta.style.maxWidth = `${rin.left - eta.getBoundingClientRect().left - 6}px`;
+        return;
+    }
+    const tiles = [...$('hand').querySelectorAll('.tile')].map((t) => t.getBoundingClientRect());
+    if (!tiles.length) return;
+    const base = document.querySelector('.board').getBoundingClientRect();
+    const left = Math.min(...tiles.map((r) => r.left));
+    const top = Math.min(...tiles.map((r) => r.top));
+    eta.style.left = `${left - 4 - eta.offsetWidth - base.left}px`;
+    eta.style.top = `${top - eta.offsetHeight * 0.6 - base.top}px`;
 }
 
 export function renderPreview(info, onClose) {
     const box = $('preview');
-    box.hidden = !info;
+    box.hidden = $('eta').hidden = !info;
     if (!info) {
-        box.innerHTML = '';
+        box.innerHTML = $('eta').innerHTML = '';
         return;
     }
     const { cand, forecast, direction } = info;
@@ -211,6 +235,8 @@ export function renderPreview(info, onClose) {
         <div class="pv-row"><span class="pv-label">${progressLabel(cand.shanten)}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
         <p class="pv-row why">${tenpaiText(forecast)}手の方向: ${direction.join(' ／ ')}</p>`;
     box.querySelector('.pv-close').addEventListener('click', onClose);
+    $('eta').innerHTML = etaText(cand.shanten);
+    placeEta();
 }
 
 const isBackward = (c, analysis) => c.shanten > analysis.bestShanten;
@@ -262,7 +288,7 @@ export function renderHand({ tiles, drawn, analysis, baseShanten = null, selecte
             const s = slots[Number(el.dataset.i)];
             onTap(s.t, s.drawn);
         });
-    });
+    });    placeEta();
 }
 
 export function renderActions(buttons) {

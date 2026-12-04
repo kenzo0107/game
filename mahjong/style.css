@@ -1656,9 +1656,32 @@ body {
 /* 左右の相手の名札に出す安全度を隠さないよう、左右の壁の内側に収める */
 .board .preview {
     position: absolute;
-    bottom: calc(var(--hw) * 1.36 + 52px);
+    bottom: calc(var(--hw) * 1.36 + 72px);
     left: calc(var(--ox) + var(--wb));
     width: var(--in);
+}
+
+.eta {
+    padding: 4px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #13803f;
+    text-align: center;
+    word-break: keep-all;
+    background: linear-gradient(#fffdf3, #fff8e6) padding-box, var(--gold) border-box;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+}
+
+.eta b {
+    font-size: 16px;
+}
+
+.board .eta {
+    position: absolute;
+    z-index: 6;
 }
 
 .pv-head {
@@ -2047,7 +2070,8 @@ p.pv-row {
         width: max(calc(100% - 36px), 190px);
         max-height: 100%;
         overflow-y: auto;
-        margin-bottom: 4px;
+        /* 右寄りの牌を選んだとき、牌の上に出る「残り」の札がポップアップに隠れないよう、札の高さ分だけ上げる */
+        margin-bottom: 26px;
         padding: 4px 6px 5px;
     }
 
@@ -2085,6 +2109,8 @@ p.pv-row {
 
     .hand-top {
         grid-area: actions;
+        flex-direction: column;
+        align-items: flex-start;
         min-height: 0;
         margin: 0 0 22px;
     }
