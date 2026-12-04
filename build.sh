@@ -278,8 +278,8 @@ cat >"$OUT_DIR/index.html" <<EOF
 
       .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-        gap: 32px 28px;
+        grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr));
+        gap: 24px 18px;
       }
       .card {
         --edge-color: var(--edge);
@@ -345,25 +345,25 @@ cat >"$OUT_DIR/index.html" <<EOF
         background: linear-gradient(rgba(0, 0, 0, 0.16) 50%, transparent 0) 0 0 / 100% 4px;
         pointer-events: none;
       }
-      .body { display: flex; flex-direction: column; gap: 8px; padding: 18px 20px 20px; flex: 1; }
+      .body { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px 14px; flex: 1; }
       .genre {
         align-self: flex-start;
         padding: 3px 8px;
-        font-size: 0.8rem;
+        font-size: 0.7rem;
         color: #000;
         background: var(--accent);
       }
-      h2 { margin: 4px 0 0; font-weight: 400; font-size: 1.5rem; }
+      h2 { margin: 2px 0 0; font-weight: 400; font-size: 1.15rem; }
       h2::before { content: "▶ "; color: var(--accent); visibility: hidden; }
       .card:hover h2::before, .card:focus-visible h2::before {
         visibility: visible;
         animation: blink 0.6s steps(2) infinite;
       }
-      .body p { margin: 0; color: var(--muted); line-height: 1.7; flex: 1; }
+      .body p { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.6; flex: 1; }
       .play {
-        margin-top: 10px;
+        margin-top: 6px;
         align-self: flex-end;
-        padding: 10px 14px;
+        padding: 8px 10px;
         font-family: "Press Start 2P", monospace;
         font-size: 0.65rem;
         color: #000;
