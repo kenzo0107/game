@@ -367,10 +367,10 @@ function winBoardHtml({ name, result, lines: [head, ...rest], hand }) {
     t += 600;
     return `<h2>${faceHtml(name)}${head}</h2>${winHandHtml(hand)}<ol class="yaku-list">${yaku}</ol>${score}
         ${rest.map((l) => `<p class="seq small" ${delay(t)}>${l}</p>`).join('')}
-        <p class="seq tap-next" ${delay(t + 300)}>タップで振り返りへ</p>`;
+        <p class="seq tap-next" ${delay(t + 300)}>タップで結果へ</p>`;
 }
 
-/* 役の読み上げ中のタップは演出の早送りにし、続けて振り返りまで飛ばしてしまわないようにする */
+/* 役の読み上げ中のタップは演出の早送りにし、続けて結果まで飛ばしてしまわないようにする */
 export function showWinBoard(info) {
     const el = $('win-board');
     el.innerHTML = winBoardHtml(info);
@@ -411,5 +411,6 @@ function selfReviewHtml(moves) {
 export function resultHtml({ tiles, winTile, lines, lesson, reveal, rivers, names, moves }) {
     const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}</div>` : '';
     const info = lines.map((l) => `<p>${l}</p>`).join('');
-    return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${selfReviewHtml(moves)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
+    const review = `${selfReviewHtml(moves)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
+    return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;
 }

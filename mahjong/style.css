@@ -1818,6 +1818,37 @@ p.pv-row {
     cursor: pointer;
 }
 
+.review-more {
+    margin-top: 12px;
+}
+
+.review-more summary {
+    display: block;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 6px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--yellow);
+    list-style: none;
+    cursor: pointer;
+    border: 1px solid var(--yellow);
+    border-radius: 999px;
+}
+
+.review-more summary::-webkit-details-marker {
+    display: none;
+}
+
+.review-more[open] summary {
+    font-size: 0;
+}
+
+.review-more[open] summary::after {
+    content: '振り返りを閉じる';
+    font-size: 14px;
+}
+
 .lesson {
     display: flex;
     gap: 8px;
