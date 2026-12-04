@@ -1018,6 +1018,33 @@ body {
     margin-left: calc(var(--hand-w) * 0.3);
 }
 
+.ura-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin: 6px 0 2px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+    perspective: 200px;
+}
+
+.ura-row .tile {
+    --w: 26px;
+}
+
+.ura-row:not(.seq-skip *) .ura-tile {
+    animation: ura-flip 0.6s ease-out calc(var(--d, 0ms) + 200ms) both;
+}
+
+@keyframes ura-flip {
+    from {
+        filter: brightness(0.2);
+        transform: rotateY(90deg);
+    }
+}
+
 .win-board .yaku-list {
     margin: 6px auto 4px;
     font-size: 14px;

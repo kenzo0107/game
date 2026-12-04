@@ -358,7 +358,9 @@ async function settleWin(winner, from, winTile, ronResult) {
     render();
     if (winner !== 0) await sleep(HAND_FALL_MS);
     /* 自分の手牌は手元に大きく出ているので、卓の上で小さく横向きになる相手の手牌だけ読める向きと大きさで出し直す */
-    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile } });
+    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile },
+        ura: K.riichi[winner] ? K.ura.map(doraOf) : null,
+    });
     const closed = showOverlay(
         'アガリ',
         resultHtml({

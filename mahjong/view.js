@@ -367,6 +367,7 @@ export function bindRiverReview(rivers, names) {
 
 const YAKU_FIRST_MS = 300;
 const YAKU_STEP_MS = 450;
+const URA_REVEAL_MS = 1100;
 const delay = (ms) => `style="--d:${ms}ms"`;
 
 export function scoreSummary(result) {
@@ -378,17 +379,23 @@ function winHandHtml(hand) {
     return `<div class="win-hand">${tilesHtml(hand.tiles, '')}${tileHtml(hand.winTile, 'win-tile last')}</div>`;
 }
 
-function winBoardHtml({ name, result, lines: [head, ...rest], hand }) {
-    let t = YAKU_FIRST_MS;
+function uraHtml(ura) {
+    if (!ura) return '';
+    return `<div class="seq ura-row" ${delay(YAKU_FIRST_MS)}><span>裏ドラ</span>${tilesHtml(ura, 'ura-tile')}</div>`;
+}
+
+function winBoardHtml({ name, result, lines: [head, ...rest], hand, ura }) {
+    const first = YAKU_FIRST_MS + (ura ? URA_REVEAL_MS : 0);
+    let t = first;
     const yaku = result.yaku
-        .map(([n, h], i) => `<li class="seq" ${delay((t = YAKU_FIRST_MS + i * YAKU_STEP_MS))}><span>${n}</span><span>${h >= 13 ? '役満' : `${h}翻`}</span></li>`)
+        .map(([n, h], i) => `<li class="seq" ${delay((t = first + i * YAKU_STEP_MS))}><span>${n}</span><span>${h >= 13 ? '役満' : `${h}翻`}</span></li>`)
         .join('');
     t += YAKU_STEP_MS;
     const score = `<div class="seq score-line" ${delay(t)}>
         <span class="score-fu">${scoreSummary(result)}</span>
         <span class="score-pt">${result.total.toLocaleString()}<small>点</small></span></div>`;
     t += 600;
-    return `<h2>${faceHtml(name)}${head}</h2>${winHandHtml(hand)}<ol class="yaku-list">${yaku}</ol>${score}
+    return `<h2>${faceHtml(name)}${head}</h2>${winHandHtml(hand)}${uraHtml(ura)}<ol class="yaku-list">${yaku}</ol>${score}
         ${rest.map((l) => `<p class="seq small" ${delay(t)}>${l}</p>`).join('')}
         <p class="seq tap-next" ${delay(t + 300)}>タップで結果へ</p>`;
 }
