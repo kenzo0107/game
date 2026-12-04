@@ -147,8 +147,6 @@ for entry in "${GAMES[@]}"; do
         <div class=\"body\">
           <span class=\"genre\">$genre</span>
           <h2>$title</h2>
-          <p>$desc</p>
-          <span class=\"play\">PRESS START</span>
         </div>
       </a>"$'\n'
 done
@@ -360,18 +358,7 @@ cat >"$OUT_DIR/index.html" <<EOF
         visibility: visible;
         animation: blink 0.6s steps(2) infinite;
       }
-      .body p { margin: 0; color: var(--muted); font-size: 0.85rem; line-height: 1.6; flex: 1; }
-      .play {
-        margin-top: 6px;
-        align-self: flex-end;
-        padding: 8px 10px;
-        font-family: "Press Start 2P", monospace;
-        font-size: 0.65rem;
-        color: #000;
-        background: var(--accent);
-        box-shadow: var(--px) var(--px) 0 0 #000;
-      }
-      .card:active .play { transform: translate(var(--px), var(--px)); box-shadow: none; }
+      .card:active { transform: translate(var(--px), var(--px)); }
       footer {
         margin-top: 64px;
         text-align: center;
