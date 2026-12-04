@@ -13,13 +13,15 @@ const CPU_DELAY_MS = 450;
 const RIICHI_CALL_MS = 900;
 const WIN_CALL_MS = 1900;
 const HAND_FALL_MS = 700;
+const DRAW_REVEAL_MS = 800;
+const DRAW_LOOK_MS = 1400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, open: null };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, open: null, reveal: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -78,6 +80,7 @@ function viewState() {
         drawn: K.drawn,
         doraTiles: K.dora.map(doraOf),
         open: ui.open,
+        reveal: ui.reveal,
     };
 }
 
@@ -112,6 +115,7 @@ function render() {
     const myTurn = ui.resolve !== null;
     const recommend = myTurn && !K.riichi[0];
     const inspecting = myTurn && game.hint && ui.selected !== null;
+    const myReveal = ui.reveal?.find((r) => r.p === 0);
     const info = inspecting ? inspectTile(ui.selected, inspectState()) : null;
     renderTable({ ...view, selected: myTurn ? ui.selected : null });
     renderPreview(info, () => {
@@ -121,7 +125,10 @@ function render() {
     renderHand({
         tiles: K.hands[0],
         drawn: ui.open?.p === 0 ? ui.open.winTile : K.drawn[0],
-        open: ui.open?.p === 0,
+        open: ui.open?.p === 0 || Boolean(myReveal),
+        facedown: myReveal ? !myReveal.tenpai : false,
+        status: myReveal ? (myReveal.tenpai ? 'tenpai' : 'noten') : null,
+        settled: myReveal ? !myReveal.fresh : false,
         analysis: myTurn ? ui.analysis : null,
         baseShanten: ui.baseShanten,
         selected: ui.selected,
@@ -276,6 +283,7 @@ function setupKyoku() {
     };
     ui.analysis = null;
     ui.open = null;
+    ui.reveal = null;
     ui.lastDanger = null;
 }
 
@@ -382,6 +390,16 @@ async function settleWin(winner, from, winTile, ronResult) {
 
 async function exhaustiveDraw() {
     const tenpai = [0, 1, 2, 3].filter((q) => shanten(toCounts(K.hands[q])) === 0);
+    ui.reveal = [];
+    for (let i = 0; i < 4; i++) {
+        const p = (game.dealer + i) % 4;
+        ui.reveal.forEach((r) => (r.fresh = false));
+        ui.reveal.push({ p, tenpai: tenpai.includes(p), fresh: true });
+        render();
+        await sleep(DRAW_REVEAL_MS);
+    }
+    ui.reveal.forEach((r) => (r.fresh = false));
+    await sleep(DRAW_LOOK_MS);
     if (tenpai.length > 0 && tenpai.length < 4) {
         const gain = 3000 / tenpai.length;
         const loss = 3000 / (4 - tenpai.length);

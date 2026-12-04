@@ -23,8 +23,12 @@ function doraHtml(tiles) {
 
 function seatTag(v, p) {
     const cls = `tag p${p} ${v.turn === p ? 'turn' : ''} ${v.riichi[p] ? 'riichi' : ''}`;
-    return `<div class="${cls}">${faceHtml(v.names[p])}<span class="who"><span>${v.names[p]}</span>${v.riichi[p] ? '<em class="riichi-badge">リーチ</em>' : ''}</span></div>`;
+    return `<div class="${cls}">${faceHtml(v.names[p])}<span class="who"><span>${v.names[p]}</span>${v.riichi[p] ? '<em class="riichi-badge">リーチ</em>' : ''}</span>${drawBadge(v.reveal?.find((r) => r.p === p))}</div>`;
 }
+
+const DRAW_STATUS = { tenpai: 'テンパイ', noten: 'ノーテン' };
+const drawStatusHtml = (status, cls) => `<em class="${cls} ${status}">${DRAW_STATUS[status]}</em>`;
+const drawBadge = (r) => (r ? drawStatusHtml(r.tenpai ? 'tenpai' : 'noten', `draw-badge ${r.fresh ? '' : 'settled'}`) : '');
 
 const STICK_DROP_MS = 600;
 const stickPlacedAt = new Map();
@@ -78,6 +82,15 @@ function seatHandHtml(v, p) {
         const fall = (i) => `style="--i:${i}"`;
         const tiles = v.open.tiles.map((t, i) => `<span class="tile mini open" ${fall(i)} role="img" aria-label="${tileName(t)}">${tileSvg(t)}</span>`);
         return `<div class="seat-hand p${p}">${tiles.join('')}<span class="tile mini open drawn last" ${fall(tiles.length)} role="img" aria-label="${tileName(v.open.winTile)}">${tileSvg(v.open.winTile)}</span></div>`;
+    }
+    const reveal = v.reveal?.find((r) => r.p === p);
+    if (reveal) {
+        const tiles = v.hands[p].map((t, i) =>
+            reveal.tenpai
+                ? `<span class="tile mini open" style="--i:${i}" role="img" aria-label="${tileName(t)}">${tileSvg(t)}</span>`
+                : `<span class="tile mini open facedown" style="--i:${i}"></span>`,
+        );
+        return `<div class="seat-hand p${p} ${reveal.fresh ? '' : 'settled'}" aria-label="${v.names[p]}は${DRAW_STATUS[reveal.tenpai ? 'tenpai' : 'noten']}">${tiles.join('')}</div>`;
     }
     const back = (cls = '') => `<span class="tile mini back ${cls}"></span>`;
     const drawn = v.drawn[p] === null ? '' : back('drawn');
@@ -256,7 +269,7 @@ function topTag(c, hint, baseShanten, left) {
 const safetyVars = (safety) => safety.map((x) => `--s${x.seat}:var(--risk-${x.label.tone});`).join('');
 const safetyText = (safety) => safety.map((x) => `${x.name}に${x.label.text}（${x.reason}）`).join('、');
 
-export function renderHand({ tiles, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false }) {
+export function renderHand({ tiles, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false, facedown = false, status = null, settled = false }) {
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
@@ -273,11 +286,12 @@ export function renderHand({ tiles, drawn, analysis, baseShanten = null, selecte
             const judgeAttrs = judged ? `aria-label="${tileName(t)}。${safetyText(safety)}"` : '';
             return `<button type="button" style="${judged ? safetyVars(safety) : ''}" ${judgeAttrs} class="slot ${isDrawn ? 'drawn' : ''} ${raised === i ? 'selected' : ''} ${judged ? 'judged' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
                 ${topTag(c, hint, baseShanten, raised === i ? selectedLeft : null)}
-                ${tileHtml(t, `${doraSet.has(t) ? 'dora-mark' : ''} ${danger && hint ? `risk-${danger.tone}` : ''}`)}
+                ${facedown ? '<span class="tile facedown"></span>' : tileHtml(t, `${doraSet.has(t) ? 'dora-mark' : ''} ${danger && hint ? `risk-${danger.tone}` : ''}`)}
                 ${badge}
             </button>`;
         })
         .join('');
+    if (status) hand.insertAdjacentHTML('beforeend', drawStatusHtml(status, `hand-status ${settled ? 'settled' : ''}`));
     if (drawn === null && tiles.length % 3 === 1) hand.insertAdjacentHTML('beforeend', `<span class="slot drawn ghost" aria-hidden="true">${tileHtml(tiles[0], '')}<span class="badge hidden">-</span></span>`);
     hand.querySelectorAll('button.slot').forEach((el) => {
         el.addEventListener('click', () => {

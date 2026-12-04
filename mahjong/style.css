@@ -966,6 +966,70 @@ body {
     }
 }
 
+.board .tile.mini.facedown {
+    background: linear-gradient(160deg, #e6b350, #b8841f);
+    border-color: #8a5e1a;
+}
+
+#hand .tile.facedown {
+    background: linear-gradient(160deg, #e6b350, #b8841f);
+    border-color: #8a5e1a;
+}
+
+.draw-badge,
+.hand-status {
+    padding: 1px 6px;
+    font-size: 0.8em;
+    font-style: normal;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    border-radius: 999px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+    animation: status-pop 0.3s ease-out both;
+}
+
+.draw-badge.tenpai,
+.hand-status.tenpai {
+    color: #2a1a00;
+    background: linear-gradient(#ffe48a, #f0b429);
+}
+
+.draw-badge.noten,
+.hand-status.noten {
+    color: #e8eef0;
+    background: #46525a;
+}
+
+.draw-badge {
+    position: absolute;
+    bottom: -1em;
+    left: 50%;
+    translate: -50% 0;
+}
+
+.hand-status {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    z-index: 2;
+    translate: -50% 0;
+    font-size: 0.95em;
+}
+
+.board .seat-hand.settled .tile.mini.open,
+.draw-badge.settled,
+.hand-status.settled {
+    animation: none;
+}
+
+@keyframes status-pop {
+    from {
+        opacity: 0;
+        scale: 0.5;
+    }
+}
+
 .win-board {
     position: absolute;
     top: calc(var(--wb) + var(--iv) / 2);
@@ -2188,6 +2252,8 @@ p.pv-row {
     .call-tile::before,
     .board.win-ron,
     .board .seat-hand .tile.mini.open,
+    .draw-badge,
+    .hand-status,
     .win-board {
         animation: none;
     }
