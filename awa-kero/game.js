@@ -1,5 +1,5 @@
 import { createBgm } from './bgm.js';
-import { HEIGHT, WIDTH, createWorld, loadStage, step } from './logic.js';
+import { HEIGHT, WIDTH, createWorld, loadStage, step, stickDirs } from './logic.js';
 import { drawEnemy, drawFrog, drawFruit, render } from './render.js';
 
 const SOUND_KEY = 'awa-kero:sound';
@@ -35,6 +35,7 @@ let fx = [];
 let overAt = 0;
 const view = { s: 1, ox: 0, oy: 0 };
 const held = { left: false, right: false, jump: false, fire: false };
+const stickHeld = { left: false, right: false, up: false };
 let jumpPressed = false;
 
 function updateHud() {
@@ -121,7 +122,13 @@ function gameOver() {
 }
 
 function update(dt) {
-    const input = { ...held, jumpPressed };
+    const input = {
+        left: held.left || stickHeld.left,
+        right: held.right || stickHeld.right,
+        jump: held.jump || stickHeld.up,
+        fire: held.fire,
+        jumpPressed,
+    };
     jumpPressed = false;
     const events = step(world, input, dt);
     events.forEach(onEvent);
@@ -237,6 +244,7 @@ function press(key) {
 
 function releaseAll() {
     for (const key of Object.keys(held)) held[key] = false;
+    releaseStick();
     for (const b of document.querySelectorAll('.pad .held')) b.classList.remove('held');
 }
 
@@ -290,6 +298,47 @@ for (const button of document.querySelectorAll('.pad [data-key]')) {
             held[key] = false;
         });
     }
+}
+
+const stick = $('stick');
+const stickKnob = stick.querySelector('.stick-knob');
+let stickPointer = null;
+
+function moveStick(e) {
+    const rect = stick.getBoundingClientRect();
+    const radius = rect.width / 2;
+    const dx = e.clientX - (rect.left + radius);
+    const dy = e.clientY - (rect.top + radius);
+    const dirs = stickDirs(dx, dy, radius);
+    if (dirs.up && !stickHeld.up && !held.jump) jumpPressed = true;
+    Object.assign(stickHeld, { left: dirs.left, right: dirs.right, up: dirs.up });
+    const distance = Math.hypot(dx, dy);
+    const k = Math.min(distance, radius * 0.6) / (distance || 1);
+    stickKnob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+}
+
+function releaseStick() {
+    stickPointer = null;
+    Object.assign(stickHeld, { left: false, right: false, up: false });
+    stickKnob.style.transform = '';
+    stick.classList.remove('held');
+}
+
+stick.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    if (stickPointer !== null) return;
+    stickPointer = e.pointerId;
+    stick.setPointerCapture(e.pointerId);
+    stick.classList.add('held');
+    moveStick(e);
+});
+stick.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stickPointer) moveStick(e);
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    stick.addEventListener(type, (e) => {
+        if (e.pointerId === stickPointer) releaseStick();
+    });
 }
 
 $('sound').addEventListener('click', () => {

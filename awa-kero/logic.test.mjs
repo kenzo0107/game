@@ -27,6 +27,7 @@ import {
     popChain,
     solidAt,
     step,
+    stickDirs,
 } from './logic.js';
 
 const IDLE = { left: false, right: false, jump: false, jumpPressed: false, fire: false };
@@ -229,4 +230,24 @@ test('点数がふえると残りがふえる', () => {
     popChain(world, world.bubbles[0], events);
     assert.equal(world.lives, 4);
     assert.ok(events.some((e) => e.type === 'extend'));
+});
+
+test('レバーは中心付近では どの向きにも入らない', () => {
+    assert.deepEqual(stickDirs(5, -5, 60), { left: false, right: false, up: false, down: false });
+});
+
+test('レバーは倒した向きの 8方向で入り、斜めは2つの向きが同時に入る', () => {
+    assert.deepEqual(stickDirs(-50, 0, 60), { left: true, right: false, up: false, down: false });
+    assert.deepEqual(stickDirs(50, 0, 60), { left: false, right: true, up: false, down: false });
+    assert.deepEqual(stickDirs(0, -50, 60), { left: false, right: false, up: true, down: false });
+    assert.deepEqual(stickDirs(0, 50, 60), { left: false, right: false, up: false, down: true });
+    assert.deepEqual(stickDirs(40, -40, 60), { left: false, right: true, up: true, down: false });
+});
+
+test('レバーを少し上ぎみに倒して移動しても ジャンプは入らない', () => {
+    assert.deepEqual(stickDirs(55, -15, 60), { left: false, right: true, up: false, down: false });
+});
+
+test('レバーは円の外まで指を動かしても 向きだけで決まる', () => {
+    assert.deepEqual(stickDirs(-300, 0, 60), stickDirs(-50, 0, 60));
 });

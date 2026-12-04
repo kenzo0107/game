@@ -58,6 +58,17 @@ function circleHitsBox(cx, cy, r, b) {
     return dx * dx + dy * dy < r * r;
 }
 
+export const STICK_DEADZONE = 0.3;
+const STICK_AXIS = Math.sin(Math.PI / 8);
+
+export function stickDirs(dx, dy, radius) {
+    const len = Math.hypot(dx, dy);
+    if (len < radius * STICK_DEADZONE) return { left: false, right: false, up: false, down: false };
+    const x = dx / len;
+    const y = dy / len;
+    return { left: x < -STICK_AXIS, right: x > STICK_AXIS, up: y < -STICK_AXIS, down: y > STICK_AXIS };
+}
+
 export function parseStage(index) {
     const { name, rows } = STAGES[index % STAGES.length];
     const solid = new Uint8Array(COLS * ROWS);
