@@ -38,6 +38,8 @@ const LOOP_SEC = 0.4;
 const LOOP_RADIUS = 16;
 const LOOP_BACK = 24;
 const SHOT_SPEED = 190;
+const SHOT_LIFE_SEC = 0.6;
+const ESHOT_LIFE_SEC = 1.5;
 const BOMB_GRAVITY = 90;
 const SPIN_GRAVITY = 55;
 const RESPAWN_SEC = 2;
@@ -382,6 +384,8 @@ function burst(x, y, count, colors, speed = 60) {
 }
 
 const FIRE = ['#fff36b', '#ff9a2e', '#ff5a3c', '#555'];
+const SHOT_POP = ['#fff36b', '#fff'];
+const ESHOT_POP = ['#ff5a3c', '#fff'];
 
 function renderHud() {
     scoreEl.textContent = state.score;
@@ -574,7 +578,7 @@ function updatePlayer(dt) {
             y: p.y + Math.sin(p.a) * 9,
             vx: vx + Math.cos(p.a) * SHOT_SPEED,
             vy: Math.sin(p.a) * SHOT_SPEED,
-            t: 1,
+            t: SHOT_LIFE_SEC * rand(0.9, 1.1),
         });
         play('shot');
     }
@@ -611,7 +615,7 @@ function enemyFire(from, speed) {
     const p = state.player;
     if (p.mode !== 'fly' && p.mode !== 'loop') return;
     const v = aimAt(from, p, speed);
-    state.eshots.push({ x: from.x, y: from.y, vx: v.vx + SCROLL * 0.5, vy: v.vy });
+    state.eshots.push({ x: from.x, y: from.y, vx: v.vx + SCROLL * 0.5, vy: v.vy, t: ESHOT_LIFE_SEC * rand(0.9, 1.1) });
 }
 
 function updateEnemies(dt) {
@@ -659,6 +663,7 @@ function updateShots(dt) {
         s.y += s.vy * dt;
         s.t -= dt;
         if (s.y >= groundY(state.level, s.x)) s.t = 0;
+        else if (s.t <= 0) burst(s.x, s.y, 5, SHOT_POP, 30);
         for (const e of state.enemies) {
             if (!e.dead && s.t > 0 && hits(s, e, 8)) {
                 destroy(e, e.kind);
@@ -681,7 +686,12 @@ function updateShots(dt) {
     for (const s of state.eshots) {
         s.x += s.vx * dt;
         s.y += s.vy * dt;
+        s.t -= dt;
         if (s.y >= groundY(state.level, s.x) || s.y < 0) s.dead = true;
+        else if (s.t <= 0) {
+            s.dead = true;
+            burst(s.x, s.y, 5, ESHOT_POP, 30);
+        }
         if (!s.dead && vulnerable && hits(s, p, 5)) {
             s.dead = true;
             hitPlayer();
