@@ -55,18 +55,23 @@ function waitTypes(d, win) {
 
 const flatten = (d) => [d.head, d.head, ...d.melds.flatMap((m) => (m.type === 'tri' ? [m.tile, m.tile, m.tile] : [m.tile, m.tile + 1, m.tile + 2]))];
 
-function suitYaku(tiles, y) {
+/* 鳴くと翻数が1つ下がる役（喰い下がり） */
+const opened = (han, ctx) => han - (ctx.menzen ? 0 : 1);
+
+function suitYaku(tiles, y, ctx) {
     const suits = new Set(tiles.filter((t) => !isHonor(t)).map(suitOf));
     if (suits.size !== 1) return;
-    if (tiles.some(isHonor)) y.push(['混一色', 3]);
-    else y.push(['清一色', 6]);
+    if (tiles.some(isHonor)) y.push(['混一色', opened(3, ctx)]);
+    else y.push(['清一色', opened(6, ctx)]);
 }
 
 function commonYaku(ctx, y) {
     if (ctx.riichi) y.push(['リーチ', 1]);
     if (ctx.ippatsu) y.push(['一発', 1]);
-    if (ctx.tsumo) y.push(['門前清自摸和', 1]);
-    if (ctx.last) y.push([ctx.tsumo ? '海底摸月' : '河底撈魚', 1]);
+    if (ctx.tsumo && ctx.menzen) y.push(['門前清自摸和', 1]);
+    if (ctx.chankan) y.push(['槍槓', 1]);
+    if (ctx.rinshan) y.push(['嶺上開花', 1]);
+    else if (ctx.last) y.push([ctx.tsumo ? '海底摸月' : '河底撈魚', 1]);
 }
 
 const GREEN_TILES = [19, 20, 21, 23, 25, 32];
@@ -85,7 +90,8 @@ function regularYaku(d, wait, ctx) {
     const tiles = flatten(d);
     const seqs = d.melds.filter((m) => m.type === 'seq').map((m) => m.tile);
     const tris = d.melds.filter((m) => m.type === 'tri').map((m) => m.tile);
-    const closedTris = tris.length - (!ctx.tsumo && wait.type === 'shanpon' ? 1 : 0);
+    const closedTris = d.melds.filter((m) => m.type === 'tri' && !m.open).length - (!ctx.tsumo && wait.type === 'shanpon' ? 1 : 0);
+    const kans = d.melds.filter((m) => m.kan).length;
     const valueWinds = [ctx.seatWind, ctx.roundWind];
 
     if (closedTris === 4) yakuman.push(['四暗刻', 13]);
@@ -96,16 +102,19 @@ function regularYaku(d, wait, ctx) {
     else if (windTris === 3 && isWind(d.head)) yakuman.push(['小四喜', 13]);
     if (tiles.every((t) => !isHonor(t) && (t % 9 === 0 || t % 9 === 8))) yakuman.push(['清老頭', 13]);
     if (tiles.every((t) => GREEN_TILES.includes(t))) yakuman.push(['緑一色', 13]);
-    if (isChuuren(tiles)) yakuman.push(['九蓮宝燈', 13]);
+    if (ctx.menzen && isChuuren(tiles)) yakuman.push(['九蓮宝燈', 13]);
+    if (kans === 4) yakuman.push(['四槓子', 13]);
     if (yakuman.length) return yakuman;
 
     commonYaku(ctx, y);
     const headValue = isDragon(d.head) || valueWinds.includes(d.head);
-    if (seqs.length === 4 && !headValue && wait.type === 'ryanmen') y.push(['平和', 1]);
+    if (ctx.menzen && seqs.length === 4 && !headValue && wait.type === 'ryanmen') y.push(['平和', 1]);
     if (tiles.every((t) => !isYaochu(t))) y.push(['断幺九', 1]);
     const sorted = [...seqs].sort((a, b) => a - b);
-    if (sorted.length === 4 && sorted[0] === sorted[1] && sorted[2] === sorted[3]) y.push(['二盃口', 3]);
-    else if (sorted.some((t, i) => i > 0 && t === sorted[i - 1])) y.push(['一盃口', 1]);
+    if (ctx.menzen) {
+        if (sorted.length === 4 && sorted[0] === sorted[1] && sorted[2] === sorted[3]) y.push(['二盃口', 3]);
+        else if (sorted.some((t, i) => i > 0 && t === sorted[i - 1])) y.push(['一盃口', 1]);
+    }
     for (const t of tris) {
         if (isDragon(t)) y.push([`役牌 ${['白', '發', '中'][t - 31]}`, 1]);
         if (t === ctx.seatWind) y.push(['自風', 1]);
@@ -113,7 +122,7 @@ function regularYaku(d, wait, ctx) {
     }
     for (let n = 0; n < 7; n++) {
         if ([n, n + 9, n + 18].every((s) => seqs.includes(s))) {
-            y.push(['三色同順', 2]);
+            y.push(['三色同順', opened(2, ctx)]);
             break;
         }
     }
@@ -121,32 +130,34 @@ function regularYaku(d, wait, ctx) {
         if ([n, n + 9, n + 18].every((t) => tris.includes(t))) y.push(['三色同刻', 2]);
     }
     for (let s = 0; s < 3; s++) {
-        if ([0, 3, 6].every((k) => seqs.includes(s * 9 + k))) y.push(['一気通貫', 2]);
+        if ([0, 3, 6].every((k) => seqs.includes(s * 9 + k))) y.push(['一気通貫', opened(2, ctx)]);
     }
     if (tris.length === 4) y.push(['対々和', 2]);
     if (closedTris === 3) y.push(['三暗刻', 2]);
+    if (kans === 3) y.push(['三槓子', 2]);
     const dragonTris = tris.filter(isDragon).length;
     if (dragonTris === 2 && isDragon(d.head)) y.push(['小三元', 2]);
     const blockHasYaochu = isYaochu(d.head) && d.melds.every((m) => (m.type === 'tri' ? isYaochu(m.tile) : m.tile % 9 === 0 || m.tile % 9 === 6));
     if (tiles.every(isYaochu)) y.push(['混老頭', 2]);
-    else if (blockHasYaochu && seqs.length > 0) y.push(tiles.some(isHonor) ? ['混全帯幺九', 2] : ['純全帯幺九', 3]);
-    suitYaku(tiles, y);
+    else if (blockHasYaochu && seqs.length > 0) y.push(tiles.some(isHonor) ? ['混全帯幺九', opened(2, ctx)] : ['純全帯幺九', opened(3, ctx)]);
+    suitYaku(tiles, y, ctx);
     return y;
 }
 
 function regularFu(d, wait, ctx, yaku) {
     if (yaku.some(([n]) => n === '平和')) return ctx.tsumo ? 20 : 30;
-    let fu = 20 + (ctx.tsumo ? 2 : 10);
+    let fu = 20 + (ctx.tsumo ? 2 : ctx.menzen ? 10 : 0);
     d.melds.forEach((m, i) => {
         if (m.type !== 'tri') return;
-        const open = !ctx.tsumo && wait.type === 'shanpon' && wait.meld === i;
-        fu += (isYaochu(m.tile) ? 8 : 4) / (open ? 2 : 1);
+        const open = m.open || (!ctx.tsumo && wait.type === 'shanpon' && wait.meld === i);
+        fu += ((isYaochu(m.tile) ? 8 : 4) / (open ? 2 : 1)) * (m.kan ? 4 : 1);
     });
     if (isDragon(d.head)) fu += 2;
     if (d.head === ctx.seatWind) fu += 2;
     if (d.head === ctx.roundWind) fu += 2;
     if (['kanchan', 'penchan', 'tanki'].includes(wait.type)) fu += 2;
-    return Math.ceil(fu / 10) * 10;
+    /* 鳴いた平和形のロンは20符になるが、30符に切り上げる決まり */
+    return Math.max(Math.ceil(fu / 10) * 10, 30 - (ctx.tsumo || ctx.menzen ? 10 : 0));
 }
 
 function countDora(c, indicators) {
@@ -193,13 +204,20 @@ function finish(yaku, fu, c, ctx) {
     return { han, fu, yaku: list, pay, total };
 }
 
-export function evaluateWin(c, ctx) {
-    if (shanten(c) !== -1) return null;
+export const blockOf = (meld) => ({ type: meld.kind === 'chi' ? 'seq' : 'tri', tile: meld.tiles[0], open: meld.kind !== 'ankan', kan: meld.tiles.length === 4 });
+
+export function evaluateWin(closed, winCtx) {
+    if (shanten(closed) !== -1) return null;
+    const melds = winCtx.melds ?? [];
+    const fixed = melds.map(blockOf);
+    const ctx = { ...winCtx, menzen: fixed.every((m) => !m.open) };
+    const c = closed.slice();
+    for (const m of melds) for (const t of m.tiles) c[t]++;
     const results = [];
-    const pairs = c.filter((n) => n === 2).length;
-    const kokushi = c.every((n, t) => (isYaochu(t) ? n >= 1 : n === 0));
+    const pairs = closed.filter((n) => n === 2).length;
+    const kokushi = melds.length === 0 && c.every((n, t) => (isYaochu(t) ? n >= 1 : n === 0));
     if (kokushi) results.push(finish([['国士無双', 13]], 0, c, ctx));
-    if (pairs === 7) {
+    if (melds.length === 0 && pairs === 7) {
         const tiles = c.flatMap((n, t) => Array(n).fill(t));
         const y = [];
         if (tiles.every(isHonor)) y.push(['字一色', 13]);
@@ -208,14 +226,15 @@ export function evaluateWin(c, ctx) {
             y.push(['七対子', 2]);
             if (tiles.every((t) => !isYaochu(t))) y.push(['断幺九', 1]);
             if (tiles.every(isYaochu)) y.push(['混老頭', 2]);
-            suitYaku(tiles, y);
+            suitYaku(tiles, y, ctx);
         }
         results.push(finish(y, 25, c, ctx));
     }
-    for (const d of decompositions(c)) {
+    for (const d of decompositions(closed)) {
+        const full = { head: d.head, melds: [...d.melds, ...fixed] };
         for (const wait of waitTypes(d, ctx.winTile)) {
-            const y = regularYaku(d, wait, ctx);
-            results.push(finish(y, regularFu(d, wait, ctx, y), c, ctx));
+            const y = regularYaku(full, wait, ctx);
+            results.push(finish(y, regularFu(full, wait, ctx, y), c, ctx));
         }
     }
     return results.filter(Boolean).sort((a, b) => b.total - a.total || b.han - a.han)[0] ?? null;

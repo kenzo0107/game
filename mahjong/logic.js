@@ -5,7 +5,7 @@ export const SUIT_NAMES = ['萬子', '筒子', '索子'];
 const cache = new Map();
 const CACHE_LIMIT = 300000;
 
-function regularShanten(c) {
+function regularShanten(c, called) {
     const w = c.slice();
     let best = 8;
     const scan = (i, m, t, head) => {
@@ -48,11 +48,11 @@ function regularShanten(c) {
         scan(i + 1, m, t, head);
         w[i] = k;
     };
-    scan(0, 0, 0, false);
+    scan(0, called, 0, false);
     for (let i = 0; i < KINDS; i++) {
         if (w[i] >= 2) {
             w[i] -= 2;
-            scan(0, 0, 0, true);
+            scan(0, called, 0, true);
             w[i] += 2;
         }
     }
@@ -80,11 +80,15 @@ function kokushiShanten(c) {
     return 13 - kinds - pair;
 }
 
+/* 鳴いた面子は手の中から抜けるので、手の中の枚数（13・14枚から3枚ずつ減る）から鳴いた面子の数がわかる */
+export const calledOf = (c) => Math.floor((14 - c.reduce((a, b) => a + b, 0)) / 3);
+
 export function shanten(c) {
     const key = c.join('');
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
-    const v = Math.min(regularShanten(c), chiitoiShanten(c), kokushiShanten(c));
+    const called = calledOf(c);
+    const v = called > 0 ? regularShanten(c, called) : Math.min(regularShanten(c, 0), chiitoiShanten(c), kokushiShanten(c));
     if (cache.size > CACHE_LIMIT) cache.clear();
     cache.set(key, v);
     return v;
@@ -202,7 +206,7 @@ export function analyzeHand(c14, ctx) {
     const seen = c14.map((n, t) => n + ctx.visible[t]);
     const cands = [];
     for (let t = 0; t < KINDS; t++) {
-        if (c14[t] === 0) continue;
+        if (c14[t] === 0 || ctx.forbidden?.has(t)) continue;
         c14[t]--;
         ctx.visible[t]++;
         const u = ukeire(c14, ctx.visible);

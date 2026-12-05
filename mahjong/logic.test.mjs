@@ -154,3 +154,63 @@ test('局の終わりに相手の手牌の特徴をまとめる', () => {
     assert.deepEqual(handTraits(counts('123456789p11z55z')), ['テンパイ（待ち 東 白）', '筒子の染め手', '字牌の対子 東 白']);
 });
 
+
+const pon = (t) => ({ kind: 'pon', tiles: [t, t, t] });
+const chi = (t) => ({ kind: 'chi', tiles: [t, t + 1, t + 2] });
+
+test('鳴いた面子の数は手の中の枚数から数え、残りの牌だけでシャンテン数を出す', () => {
+    assert.equal(shanten(counts('123m456p789s11z')), -1);
+    assert.equal(shanten(counts('123m456p789s1z')), 0);
+    assert.equal(shanten(counts('11z')), -1);
+    assert.deepEqual(waitsOf(counts('5m')), [4]);
+});
+
+test('鳴いた手は七対子にならない', () => {
+    assert.notEqual(shanten(counts('1122m3344p55s')), -1);
+});
+
+test('役牌をポンした手は門前の役が付かず、鳴いたロンは30符になる', () => {
+    const r = evaluateWin(counts('234m456p678s55m'), ctxOf({ winTile: 4, melds: [pon(31)] }));
+    assert.deepEqual(r.yaku, [['役牌 白', 1]]);
+    assert.equal(r.fu, 30);
+    assert.equal(r.total, 1000);
+});
+
+test('鳴いて役がなければアガれない', () => {
+    assert.equal(evaluateWin(counts('456p678s234s55m'), ctxOf({ winTile: 4, melds: [chi(0)] })), null);
+});
+
+test('鳴いた手でツモっても門前清自摸和は付かず、平和も付かない', () => {
+    const r = evaluateWin(counts('234m456p678s55p'), ctxOf({ tsumo: true, winTile: 1, melds: [chi(21)] }));
+    assert.deepEqual(r.yaku, [['断幺九', 1]]);
+});
+
+test('鳴いた清一色・一気通貫は1翻下がる', () => {
+    const r = evaluateWin(counts('789m999m55m'), ctxOf({ winTile: 4, melds: [chi(0), chi(3)] }));
+    const han = Object.fromEntries(r.yaku);
+    assert.equal(han['清一色'], 5);
+    assert.equal(han['一気通貫'], 1);
+});
+
+test('暗槓は鳴いた扱いにならず、刻子の4倍の符が付く', () => {
+    const r = evaluateWin(counts('234m456p678s55m'), ctxOf({ tsumo: true, winTile: 4, rinshan: true, melds: [{ kind: 'ankan', tiles: [27, 27, 27, 27] }] }));
+    const names = r.yaku.map(([n]) => n);
+    assert.ok(names.includes('門前清自摸和'));
+    assert.ok(names.includes('嶺上開花'));
+    assert.equal(r.fu, 60);
+});
+
+test('槓子の牌もドラとして数える', () => {
+    const r = evaluateWin(counts('234m456p678s55m'), ctxOf({ winTile: 4, dora: [30], melds: [{ kind: 'minkan', tiles: [27, 27, 27, 27] }], seatWind: EAST }));
+    assert.deepEqual(Object.fromEntries(r.yaku)['ドラ'], 4);
+});
+
+test('加槓の牌でロンすると槍槓が付き、河底撈魚とは重ならない', () => {
+    const r = evaluateWin(counts('234m456p678s55m'), ctxOf({ winTile: 4, chankan: true, last: false, melds: [pon(31)] }));
+    assert.deepEqual(r.yaku.map(([n]) => n), ['槍槓', '役牌 白']);
+});
+
+test('役のない鳴いた手でも、槍槓ならアガれる', () => {
+    const r = evaluateWin(counts('456p678s234s55m'), ctxOf({ winTile: 4, chankan: true, melds: [chi(0)] }));
+    assert.deepEqual(r.yaku, [['槍槓', 1]]);
+});

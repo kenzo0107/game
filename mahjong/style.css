@@ -286,8 +286,8 @@ body {
     --sy: -1;
 }
 
-.board .seat-hand.p1 .tile.mini:first-child::before,
-.board .seat-hand.p3 .tile.mini:last-child::before {
+.board .seat-hand.p1 .tile.mini:not(.meld > *):first-child::before,
+.board .seat-hand.p3 .tile.mini:not(.meld > *):last-child::before {
     --end: calc(var(--l) * 1.5);
     position: absolute;
     top: calc(-1 * var(--l) - 1px);
@@ -297,12 +297,12 @@ body {
     content: '';
 }
 
-.board .seat-hand.p1 .tile.mini:first-child::before {
+.board .seat-hand.p1 .tile.mini:not(.meld > *):first-child::before {
     left: calc(-1 * var(--end) - 1px);
     border-radius: 2px 0 0 2px;
 }
 
-.board .seat-hand.p3 .tile.mini:last-child::before {
+.board .seat-hand.p3 .tile.mini:not(.meld > *):last-child::before {
     right: calc(-1 * var(--end) - 1px);
     border-radius: 0 2px 2px 0;
 }
@@ -971,9 +971,42 @@ body {
     border-color: #8a5e1a;
 }
 
-#hand .tile.facedown {
+#hand .tile.facedown,
+.meld .tile.facedown {
     background: linear-gradient(160deg, #e6b350, #b8841f);
     border-color: #8a5e1a;
+}
+
+.seat-hand .closed {
+    display: contents;
+}
+
+.melds {
+    --mw: calc(var(--w, 36px) * 0.78);
+    display: flex;
+    flex: none;
+    align-self: flex-end;
+    gap: 3px;
+    margin-left: calc(var(--mw) * 0.4);
+}
+
+.meld {
+    display: flex;
+    align-items: flex-end;
+    gap: 1px;
+}
+
+.melds .tile {
+    --w: var(--mw);
+}
+
+/* 横向きの牌は回しても幅を取らないので、縦横の差の分だけ両隣を空ける */
+.meld .tile.sideways {
+    margin: 0 calc(var(--w) * 0.18);
+}
+
+.board .seat-hand .melds {
+    align-self: flex-start;
 }
 
 .draw-badge,

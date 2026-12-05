@@ -14,6 +14,26 @@ export function tileHtml(t, cls = '') {
 
 const tilesHtml = (tiles, cls = 'mini') => tiles.map((t) => tileHtml(t, cls)).join('');
 
+const MELD_NAMES = { chi: 'チー', pon: 'ポン', minkan: '明槓', ankan: '暗槓', kakan: '加槓' };
+
+/* 鳴いた牌は、どこから鳴いたかがわかるよう横向きにする。上家なら左端・対面なら中央・下家なら右端（自分の席から見た向き） */
+function meldHtml(meld, seat, cls) {
+    const tiles = meld.tiles.map((t) => tileHtml(t, cls));
+    if (meld.kind === 'ankan') {
+        tiles[0] = tiles[3] = `<span class="tile ${cls} facedown" role="img" aria-label="伏せた牌"></span>`;
+    } else {
+        const rel = (meld.from - seat + 4) % 4;
+        const at = rel === 3 ? 0 : rel === 2 ? 1 : tiles.length - 1;
+        const own = [...meld.tiles];
+        own.splice(own.indexOf(meld.called), 1);
+        tiles.splice(0, tiles.length, ...own.map((t) => tileHtml(t, cls)));
+        tiles.splice(at, 0, tileHtml(meld.called, `${cls} sideways`));
+    }
+    return `<span class="meld" aria-label="${MELD_NAMES[meld.kind]}">${tiles.join('')}</span>`;
+}
+
+export const meldsHtml = (melds, seat, cls = 'mini') => (melds?.length ? `<span class="melds">${melds.map((m) => meldHtml(m, seat, cls)).join('')}</span>` : '');
+
 const DORA_WINDOWS = 4;
 
 function doraHtml(tiles) {
@@ -44,7 +64,7 @@ function riichiStickHtml(v, p) {
     return `<i class="riichi-stick${drop}"></i>`;
 }
 
-const CALL_KINDS = { riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ' };
+const CALL_KINDS = { riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', pon: 'ポン', chi: 'チー', kan: 'カン' };
 
 export function announceCall(kind, name, ms, tile = null) {
     const el = $('call');
@@ -57,7 +77,7 @@ export function announceCall(kind, name, ms, tile = null) {
     el.hidden = false;
     void el.offsetWidth;
     el.classList.add('show');
-    if (kind !== 'riichi') board.classList.add(`win-${kind}`);
+    if (kind === 'ron' || kind === 'tsumo') board.classList.add(`win-${kind}`);
     return new Promise((resolve) => {
         setTimeout(() => {
             el.hidden = true;
@@ -68,9 +88,10 @@ export function announceCall(kind, name, ms, tile = null) {
 }
 
 function riverHtml(v, p) {
-    const tiles = v.rivers[p].map((d, i) => {
+    const tiles = v.rivers[p].flatMap((d, i) => {
+        if (d.taken) return [];
         const last = v.lastDiscard && v.lastDiscard.p === p && v.lastDiscard.i === i;
-        return tileHtml(d.tile, `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''} ${last ? 'last' : ''} ${d.tile === v.selected ? 'same' : ''}`);
+        return [tileHtml(d.tile, `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''} ${last ? 'last' : ''} ${d.tile === v.selected ? 'same' : ''}`)];
     });
     const rows = [tiles.slice(0, RIVER_ROW), tiles.slice(RIVER_ROW, RIVER_ROW * 2), tiles.slice(RIVER_ROW * 2)];
     if (p === 1) rows.forEach((r) => r.reverse());
@@ -81,7 +102,7 @@ function seatHandHtml(v, p) {
     if (v.open?.p === p) {
         const fall = (i) => `style="--i:${i}"`;
         const tiles = v.open.tiles.map((t, i) => `<span class="tile mini open" ${fall(i)} role="img" aria-label="${tileName(t)}">${tileSvg(t)}</span>`);
-        return `<div class="seat-hand p${p}">${tiles.join('')}<span class="tile mini open drawn last" ${fall(tiles.length)} role="img" aria-label="${tileName(v.open.winTile)}">${tileSvg(v.open.winTile)}</span></div>`;
+        return `<div class="seat-hand p${p}">${tiles.join('')}<span class="tile mini open drawn last" ${fall(tiles.length)} role="img" aria-label="${tileName(v.open.winTile)}">${tileSvg(v.open.winTile)}</span>${meldsHtml(v.melds[p], p)}</div>`;
     }
     const reveal = v.reveal?.find((r) => r.p === p);
     if (reveal) {
@@ -90,11 +111,11 @@ function seatHandHtml(v, p) {
                 ? `<span class="tile mini open" style="--i:${i}" role="img" aria-label="${tileName(t)}">${tileSvg(t)}</span>`
                 : `<span class="tile mini open facedown" style="--i:${i}"></span>`,
         );
-        return `<div class="seat-hand p${p} ${reveal.fresh ? '' : 'settled'}" aria-label="${v.names[p]}は${DRAW_STATUS[reveal.tenpai ? 'tenpai' : 'noten']}">${tiles.join('')}</div>`;
+        return `<div class="seat-hand p${p} ${reveal.fresh ? '' : 'settled'}" aria-label="${v.names[p]}は${DRAW_STATUS[reveal.tenpai ? 'tenpai' : 'noten']}">${tiles.join('')}${meldsHtml(v.melds[p], p)}</div>`;
     }
     const back = (cls = '') => `<span class="tile mini back ${cls}"></span>`;
     const drawn = v.drawn[p] === null ? '' : back('drawn');
-    return `<div class="seat-hand p${p}" aria-hidden="true">${v.hands[p].map(() => back()).join('')}${drawn}</div>`;
+    return `<div class="seat-hand p${p}"><span class="closed" aria-hidden="true">${v.hands[p].map(() => back()).join('')}${drawn}</span>${meldsHtml(v.melds[p], p)}</div>`;
 }
 
 const SEGMENTS = {
@@ -269,7 +290,7 @@ function topTag(c, hint, baseShanten, left) {
 const safetyVars = (safety) => safety.map((x) => `--s${x.seat}:var(--risk-${x.label.tone});`).join('');
 const safetyText = (safety) => safety.map((x) => `${x.name}に${x.label.text}（${x.reason}）`).join('、');
 
-export function renderHand({ tiles, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false, facedown = false, status = null, settled = false }) {
+export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false, facedown = false, status = null, settled = false }) {
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
@@ -291,6 +312,7 @@ export function renderHand({ tiles, drawn, analysis, baseShanten = null, selecte
             </button>`;
         })
         .join('');
+    hand.insertAdjacentHTML('beforeend', meldsHtml(melds, 0, ''));
     if (status) hand.insertAdjacentHTML('beforeend', drawStatusHtml(status, `hand-status ${settled ? 'settled' : ''}`));
     if (drawn === null && tiles.length % 3 === 1) hand.insertAdjacentHTML('beforeend', `<span class="slot drawn ghost" aria-hidden="true">${tileHtml(tiles[0], '')}<span class="badge hidden">-</span></span>`);
     hand.querySelectorAll('button.slot').forEach((el) => {
@@ -338,7 +360,7 @@ export function showOverlay(title, bodyHtml, buttonLabel) {
 function revealHtml(reveal) {
     if (!reveal?.length) return '';
     const rows = reveal.map(
-        (r) => `<div class="reveal-row"><b>${faceHtml(r.name)}${r.name}</b><div class="result-hand">${tilesHtml(r.tiles, '')}</div>
+        (r) => `<div class="reveal-row"><b>${faceHtml(r.name)}${r.name}</b><div class="result-hand">${tilesHtml(r.tiles, '')}${meldsHtml(r.melds, 0, '')}</div>
             <p class="small">読み: ${r.reads.map((x) => x.aim).join('・') || 'なし'} ／ 実際: ${r.traits.join('・')}</p></div>`,
     );
     return `<div class="reveal"><h2>答え合わせ（相手の手牌）</h2>${rows.join('')}</div>`;
@@ -390,7 +412,7 @@ export function scoreSummary(result) {
 
 function winHandHtml(hand) {
     if (!hand) return '';
-    return `<div class="win-hand">${tilesHtml(hand.tiles, '')}${tileHtml(hand.winTile, 'win-tile last')}</div>`;
+    return `<div class="win-hand">${tilesHtml(hand.tiles, '')}${tileHtml(hand.winTile, 'win-tile last')}${meldsHtml(hand.melds, 0, '')}</div>`;
 }
 
 function uraHtml(ura) {
@@ -452,8 +474,8 @@ function selfReviewHtml(moves) {
         ${items ? `<ul class="sr-list">${items}</ul>${more}` : '<p class="small">すべて先生と同じ判断でした！</p>'}</div>`;
 }
 
-export function resultHtml({ tiles, winTile, lines, lesson, reveal, rivers, names, moves }) {
-    const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}</div>` : '';
+export function resultHtml({ tiles, melds, winTile, lines, lesson, reveal, rivers, names, moves }) {
+    const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}${meldsHtml(melds, 0, '')}</div>` : '';
     const info = lines.map((l) => `<p>${l}</p>`).join('');
     const review = `${selfReviewHtml(moves)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
     return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;

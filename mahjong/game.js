@@ -1,7 +1,7 @@
 import { explainDiscard, inspectTile } from './insight.js';
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
-import { DRAGONS, EAST, createRng, createWall, doraOf, tileName, toCounts } from './tiles.js';
+import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isYaochu, suitOf, tileName, toCounts } from './tiles.js';
 import { announceCall, bindRiverReview, renderActions, renderHand, renderPreview, renderTable, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
@@ -11,6 +11,8 @@ const START_SCORE = 25000;
 const ROUNDS = 4;
 const CPU_DELAY_MS = 450;
 const RIICHI_CALL_MS = 900;
+const MELD_CALL_MS = 800;
+const MAX_KANS = 4;
 const WIN_CALL_MS = 1900;
 const HAND_FALL_MS = 700;
 const DRAW_REVEAL_MS = 800;
@@ -18,18 +20,22 @@ const DRAW_LOOK_MS = 1400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
+const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, open: null, reveal: null };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
 const yakuhaiOf = (p) => new Set([...DRAGONS, seatWind(p), EAST]);
+const isMenzen = (p) => K.melds[p].every((m) => m.kind === 'ankan');
+const riverTiles = (p) => K.rivers[p].filter((d) => !d.taken).map((d) => d.tile);
+const meldTiles = (p) => K.melds[p].flatMap((m) => m.tiles);
 
 function visibleFor() {
-    const v = new Array(34).fill(0);
-    for (const river of K.rivers) for (const d of river) v[d.tile]++;
+    const v = new Array(KINDS).fill(0);
+    for (let p = 0; p < 4; p++) for (const t of [...riverTiles(p), ...meldTiles(p)]) v[t]++;
     for (const t of K.dora) v[t]++;
     return v;
 }
@@ -38,15 +44,18 @@ function threatsFor(p) {
     return [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 }
 
-const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p) });
+const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p] });
 
-function winCtx(p, winTile, tsumo) {
+function winCtx(p, winTile, tsumo, chankan = false) {
     return {
         tsumo,
         winTile,
+        chankan,
         riichi: K.riichi[p],
         ippatsu: K.ippatsu[p],
-        last: K.wall.length === 0,
+        rinshan: tsumo && K.rinshan,
+        last: K.wall.length === 0 && !(tsumo && K.rinshan) && !chankan,
+        melds: K.melds[p],
         dealer: p === game.dealer,
         seatWind: seatWind(p),
         roundWind: EAST,
@@ -55,13 +64,13 @@ function winCtx(p, winTile, tsumo) {
     };
 }
 
-function ronCheck(p, tile) {
+function ronCheck(p, tile, chankan = false) {
     const c = toCounts(K.hands[p]);
     const waits = waitsOf(c);
     if (!waits.includes(tile)) return null;
     if (K.riichiFuriten[p] || K.tempFuriten[p] || waits.some((w) => K.rivers[p].some((d) => d.tile === w))) return { furiten: true };
     c[tile]++;
-    const result = evaluateWin(c, winCtx(p, tile, false));
+    const result = evaluateWin(c, winCtx(p, tile, false, chankan));
     return result ? { result } : { noYaku: true };
 }
 
@@ -78,6 +87,7 @@ function viewState() {
         windName: (p) => WIND_NAMES[seatWind(p) - EAST],
         hands: K.hands,
         drawn: K.drawn,
+        melds: K.melds,
         doraTiles: K.dora.map(doraOf),
         open: ui.open,
         reveal: ui.reveal,
@@ -91,12 +101,11 @@ function tilesLeft(t) {
 }
 
 function inspectState() {
-    const rivers = K.rivers.map((r) => r.map((d) => d.tile));
     return {
         c14: handCounts(0),
         analysis: ui.analysis,
-        rivers,
-        safe: rivers.map((r, q) => new Set([...r, ...K.passed[q]])),
+        rivers: [0, 1, 2, 3].flatMap((q) => [riverTiles(q), meldTiles(q)]),
+        safe: K.rivers.map((r, q) => new Set([...r.map((d) => d.tile), ...K.passed[q]])),
         doraIndicators: K.dora,
         doraSet: new Set(K.dora.map(doraOf)),
         yakuhai: yakuhaiOf(0),
@@ -107,7 +116,7 @@ function inspectState() {
 }
 
 function revealHands(except) {
-    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: K.hands[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
+    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: K.hands[p], melds: K.melds[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
 }
 
 function render() {
@@ -124,6 +133,7 @@ function render() {
     });
     renderHand({
         tiles: K.hands[0],
+        melds: K.melds[0],
         drawn: ui.open?.p === 0 ? ui.open.winTile : K.drawn[0],
         open: ui.open?.p === 0 || Boolean(myReveal),
         facedown: myReveal ? !myReveal.tenpai : false,
@@ -139,6 +149,7 @@ function render() {
         doraSet: new Set(K.dora.map(doraOf)),
         enabled: (t, isDrawn) => {
             if (!myTurn) return false;
+            if (K.forbidden[0]?.has(t)) return false;
             if (K.riichi[0]) return isDrawn;
             if (ui.riichiMode) return ui.analysis.cands.find((c) => c.tile === t).shanten === 0;
             return true;
@@ -148,7 +159,23 @@ function render() {
     renderActions(actionButtons());
 }
 
+const CALL_LABELS = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン' };
+
+function callLabel(option, options, star) {
+    const head = `${star ? '★' : ''}${CALL_LABELS[option.kind]}`;
+    if (option.kind !== 'chi' || options.filter((o) => o.kind === 'chi').length < 2) return head;
+    return `${head} ${ownTiles(option, ui.callChoice.tile).map(tileName).join('')}`;
+}
+
 function actionButtons() {
+    if (ui.callChoice) {
+        const { options, advice, choose } = ui.callChoice;
+        const star = (o) => game.hint && o === advice;
+        return [
+            ...options.map((o) => ({ label: callLabel(o, options, star(o)), onClick: () => choose(o) })),
+            { label: `${game.hint && !advice ? '★' : ''}スルー`, cls: 'alt', onClick: () => choose(null) },
+        ];
+    }
     if (ui.ronChoice) {
         return [
             { label: 'ロン', onClick: () => ui.ronChoice(true) },
@@ -157,7 +184,10 @@ function actionButtons() {
     }
     if (!ui.resolve) return [];
     const buttons = [];
-    if (ui.analysis.agari) buttons.push({ label: 'ツモ', onClick: () => finishTurn({ type: 'tsumo' }) });
+    if (ui.canTsumo) buttons.push({ label: 'ツモ', onClick: () => finishTurn({ type: 'tsumo' }) });
+    for (const o of ui.kans) {
+        buttons.push({ label: ui.kans.length > 1 ? `カン ${tileName(o.tile)}` : 'カン', onClick: () => finishTurn({ type: 'kan', ...o }) });
+    }
     if (canRiichi()) {
         buttons.push({
             label: ui.riichiMode ? 'リーチ取消' : 'リーチ',
@@ -172,7 +202,7 @@ function actionButtons() {
     return buttons;
 }
 
-const canRiichi = () => !K.riichi[0] && game.scores[0] >= 1000 && K.wall.length >= 4 && ui.analysis.cands.some((c) => c.shanten === 0);
+const canRiichi = () => !K.riichi[0] && isMenzen(0) && game.scores[0] >= 1000 && K.wall.length >= 4 && ui.analysis.cands.some((c) => c.shanten === 0);
 
 function onTap(t, isDrawn) {
     if (!ui.resolve) return;
@@ -208,21 +238,48 @@ function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
         ui.analysis = analyzeHand(handCounts(0), ctxFor(0));
-        ui.baseShanten = shanten(toCounts(K.hands[0]));
+        /* 鳴いた直後は引く前の手がないので、引いて手が進んだかを比べない */
+        ui.baseShanten = K.drawn[0] === null ? null : shanten(toCounts(K.hands[0]));
+        ui.canTsumo = canTsumo(0);
+        ui.kans = selfKanOptions(0);
         render();
-        if (K.riichi[0] && !ui.analysis.agari) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0]), 700);
+        if (K.riichi[0] && !ui.canTsumo && !ui.kans.length) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0]), 700);
     });
 }
 
 async function cpuTurn(p) {
     await sleep(CPU_DELAY_MS);
     const c = handCounts(p);
-    if (shanten(c) === -1) return { type: 'tsumo' };
+    if (canTsumo(p)) return { type: 'tsumo' };
+    const kan = cpuKan(p);
+    if (kan) return { type: 'kan', ...kan };
     if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], why: explainDiscard({ inRiichi: true }) };
     const a = analyzeHand(c, ctxFor(p));
-    const riichi = a.best.shanten === 0 && !a.fold && game.scores[p] >= 1000 && K.wall.length >= 4;
+    const riichi = isMenzen(p) && a.best.shanten === 0 && !a.fold && game.scores[p] >= 1000 && K.wall.length >= 4;
     const why = explainDiscard({ tile: a.best.tile, analysis: a, inRiichi: false, declaring: riichi, threatNames: threatNames(p) });
     return { type: 'discard', tile: a.best.tile, riichi, why };
+}
+
+/* カンは相手にドラを増やし槍槓の的にもなるので、リーチ者がいるときは自分もリーチしているときしかしない */
+function cpuKan(p) {
+    const options = selfKanOptions(p);
+    if (!options.length) return null;
+    if (K.riichi[p]) return options[0];
+    if (threatsFor(p).length) return null;
+    const c = handCounts(p);
+    const now = shanten(c);
+    return (
+        options.find((o) => {
+            const after = c.slice();
+            after[o.tile] -= o.kind === 'ankan' ? 4 : 1;
+            return shanten(after) <= now;
+        }) ?? null
+    );
+}
+
+function canTsumo(p) {
+    if (K.drawn[p] === null || shanten(handCounts(p)) !== -1) return false;
+    return evaluateWin(handCounts(p), winCtx(p, K.drawn[p], true)) !== null;
 }
 
 const threatNames = (p) => [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => NAMES[q]);
@@ -250,11 +307,187 @@ async function askPlayerRon() {
     });
 }
 
-async function findRon(from, tile) {
+function callOptions(q, from, t) {
+    if (q === from || K.riichi[q] || K.wall.length === 0) return [];
+    const c = toCounts(K.hands[q]);
+    const out = [];
+    if (c[t] >= 2) out.push({ kind: 'pon', tiles: [t, t, t] });
+    if (c[t] >= 3 && K.kans < MAX_KANS) out.push({ kind: 'minkan', tiles: [t, t, t, t] });
+    if (q === (from + 1) % 4 && t < 27) {
+        for (const a of [t - 2, t - 1, t]) {
+            if (a < 0 || suitOf(a) !== suitOf(t) || a % 9 > 6) continue;
+            const tiles = [a, a + 1, a + 2];
+            if (tiles.every((u) => u === t || c[u] > 0)) out.push({ kind: 'chi', tiles });
+        }
+    }
+    return out.filter((o) => o.kind === 'minkan' || hasLegalDiscard(c, o, t));
+}
+
+function hasLegalDiscard(c, meld, called) {
+    const after = c.slice();
+    for (const u of ownTiles(meld, called)) after[u]--;
+    const forbidden = kuikaeOf(meld, called);
+    return tilesOf(after).some((u) => !forbidden.has(u));
+}
+
+const ownTiles = (meld, called) => {
+    const own = [...meld.tiles];
+    own.splice(own.indexOf(called), 1);
+    return own;
+};
+
+/* 鳴いた牌と同じ牌や、チーした順子の反対側の牌をすぐ切ると、鳴く前と手が変わらない「喰い替え」になるので禁じる */
+function kuikaeOf(meld, called) {
+    const out = new Set([called]);
+    if (meld.kind === 'chi') {
+        const [a, , b] = meld.tiles;
+        if (called === a && b % 9 < 8) out.add(b + 1);
+        if (called === b && a % 9 > 0) out.add(a - 1);
+    }
+    return out;
+}
+
+const hasYakuhaiMeld = (q) => K.melds[q].some((m) => m.kind !== 'chi' && yakuhaiOf(q).has(m.tiles[0]));
+
+/* 鳴くと門前の役（リーチ・ツモ・平和）がなくなるので、役牌か断幺九が確実なときだけ鳴く */
+function callAdvice(q, options, tile) {
+    const c = toCounts(K.hands[q]);
+    const now = shanten(c);
+    const threatened = threatsFor(q).length > 0;
+    let best = null;
+    for (const o of options) {
+        if (o.kind === 'minkan') continue;
+        const after = c.slice();
+        for (const t of ownTiles(o, tile)) after[t]--;
+        const s = shanten(after);
+        const yakuhai = o.kind === 'pon' && yakuhaiOf(q).has(tile);
+        const tanyao = [...meldTiles(q), ...o.tiles].every((t) => !isYaochu(t)) && tilesOf(after).filter(isYaochu).length <= 1;
+        const ok = yakuhai ? s <= now : s < now && (hasYakuhaiMeld(q) || tanyao);
+        if (!ok || (threatened && s > 0)) continue;
+        if (!best || s < best.s) best = { o, s };
+    }
+    return best?.o ?? null;
+}
+
+function askPlayerCall(options, tile) {
+    return new Promise((resolve) => {
+        ui.callChoice = {
+            options,
+            tile,
+            advice: callAdvice(0, options, tile),
+            choose: (meld) => {
+                ui.callChoice = null;
+                resolve(meld);
+            },
+        };
+        render();
+    });
+}
+
+async function findCall(from, tile) {
+    const options = [0, 1, 2, 3].map((q) => callOptions(q, from, tile));
+    const ponner = CPU_SEATS.find((q) => options[q].some((o) => o.kind === 'pon'));
+    if (ponner !== undefined) {
+        const meld = callAdvice(ponner, options[ponner].filter((o) => o.kind === 'pon'), tile);
+        if (meld) return { q: ponner, meld };
+    }
+    if (options[0].length) {
+        const meld = await askPlayerCall(options[0], tile);
+        if (meld) return { q: 0, meld };
+    }
+    const next = (from + 1) % 4;
+    if (next !== 0) {
+        const meld = callAdvice(next, options[next].filter((o) => o.kind === 'chi'), tile);
+        if (meld) return { q: next, meld };
+    }
+    return null;
+}
+
+function removeFromHand(p, tiles) {
+    const c = handCounts(p);
+    for (const t of tiles) c[t]--;
+    K.hands[p] = tilesOf(c);
+    K.drawn[p] = null;
+}
+
+async function applyCall(q, from, meld, tile) {
+    removeFromHand(q, ownTiles(meld, tile));
+    K.melds[q].push({ ...meld, called: tile, from });
+    K.rivers[from].at(-1).taken = true;
+    K.lastDiscard = null;
+    K.ippatsu.fill(false);
+    K.turn = q;
+    K.forbidden[q] = meld.kind === 'minkan' ? null : kuikaeOf(meld, tile);
+    render();
+    await announceCall(meld.kind === 'minkan' ? 'kan' : meld.kind, NAMES[q], MELD_CALL_MS, tile);
+    if (meld.kind === 'minkan') openKanDora(q);
+}
+
+function selfKanOptions(p) {
+    if (K.drawn[p] === null || K.wall.length === 0 || K.kans >= MAX_KANS) return [];
+    const c = handCounts(p);
+    const out = [];
+    for (let t = 0; t < KINDS; t++) if (c[t] === 4) out.push({ kind: 'ankan', tile: t });
+    for (const m of K.melds[p]) if (m.kind === 'pon' && c[m.tiles[0]] > 0) out.push({ kind: 'kakan', tile: m.tiles[0] });
+    if (!K.riichi[p]) return out;
+    return out.filter((o) => o.kind === 'ankan' && o.tile === K.drawn[p] && keepsWaits(p, o.tile));
+}
+
+/* リーチ後の暗槓は、待ちが変わると手を組み替えたことになるので、待ちが変わらないときだけ認める */
+function keepsWaits(p, t) {
+    const before = toCounts(K.hands[p]);
+    const after = before.slice();
+    after[t] -= 3;
+    return waitsOf(before).join() === waitsOf(after).join();
+}
+
+async function declareSelfKan(p, { kind, tile }) {
+    const four = [tile, tile, tile, tile];
+    if (kind === 'ankan') {
+        removeFromHand(p, four);
+        K.melds[p].push({ kind, tiles: four, called: null, from: null });
+    } else {
+        removeFromHand(p, [tile]);
+        const pon = K.melds[p].find((m) => m.kind === 'pon' && m.tiles[0] === tile);
+        pon.kind = 'kakan';
+        pon.tiles.push(tile);
+    }
+    render();
+    await announceCall('kan', NAMES[p], MELD_CALL_MS, tile);
+    const robbed = await findRon(p, tile, kind);
+    if (robbed) {
+        const kan = K.melds[p].find((m) => m.kind === kind && m.tiles[0] === tile);
+        if (kind === 'kakan') {
+            kan.kind = 'pon';
+            kan.tiles.pop();
+        } else {
+            K.melds[p].splice(K.melds[p].indexOf(kan), 1);
+            K.hands[p] = sortTiles([...K.hands[p], tile, tile, tile]);
+        }
+        render();
+        return robbed;
+    }
+    K.ippatsu.fill(false);
+    openKanDora(p);
+    return null;
+}
+
+function openKanDora(p) {
+    K.kans++;
+    K.kanBy.push(p);
+    K.dora.push(K.dead[4 + 2 * K.kans]);
+    K.ura.push(K.dead[5 + 2 * K.kans]);
+    /* 王牌は14枚のまま保つ決まりなので、嶺上牌を1枚使うたびに山の最後の1枚を王牌へ回す */
+    K.wall.shift();
+}
+
+/* 加槓した牌はロンできる（槍槓）。暗槓は伏せたままなので、国士無双の13面待ちのような形だけが奪える決まりにする */
+async function findRon(from, tile, kan = null) {
     for (let i = 1; i < 4; i++) {
         const q = (from + i) % 4;
-        const res = ronCheck(q, tile);
+        const res = ronCheck(q, tile, kan !== null);
         if (!res) continue;
+        if (kan === 'ankan' && !res.result?.yaku.some(([n]) => n === '国士無双')) continue;
         if (res.result && (q !== 0 || (await askPlayerRon()))) return { p: q, result: res.result };
         if (res.furiten) continue;
         K.tempFuriten[q] = true;
@@ -268,8 +501,14 @@ function setupKyoku() {
     const dead = wall.splice(0, 14);
     K = {
         wall,
+        dead,
+        kans: 0,
+        kanBy: [],
+        rinshan: false,
         dora: [dead[4]],
         ura: [dead[5]],
+        melds: [[], [], [], []],
+        forbidden: [null, null, null, null],
         hands: [0, 1, 2, 3].map(() => sortTiles(wall.splice(0, 13))),
         drawn: [null, null, null, null],
         rivers: [[], [], [], []],
@@ -291,14 +530,24 @@ async function playKyoku() {
     setupKyoku();
     render();
     let p = game.dealer;
+    let source = 'wall';
     for (;;) {
-        if (K.wall.length === 0) return { draw: true, renchan: await exhaustiveDraw() };
+        if (source === 'wall' && K.wall.length === 0) return { draw: true, renchan: await exhaustiveDraw() };
         K.turn = p;
-        K.drawn[p] = K.wall.pop();
+        K.rinshan = source === 'rinshan';
+        if (source === 'wall') K.drawn[p] = K.wall.pop();
+        if (source === 'rinshan') K.drawn[p] = K.dead[K.kans - 1];
         if (p !== 0) render();
         const action = p === 0 ? await playerTurn() : await cpuTurn(p);
         if (action.type === 'tsumo') return { draw: false, renchan: await settleWin(p, null, K.drawn[p]) };
+        if (action.type === 'kan') {
+            const robbed = await declareSelfKan(p, action);
+            if (robbed) return { draw: false, renchan: await settleWin(robbed.p, p, action.tile, robbed.result) };
+            source = 'rinshan';
+            continue;
+        }
         discard(p, action.tile, action.riichi, action.why, action.review);
+        K.forbidden[p] = null;
         render();
         if (action.riichi) await announceCall('riichi', NAMES[p], RIICHI_CALL_MS);
         const ron = await findRon(p, action.tile);
@@ -313,7 +562,17 @@ async function playKyoku() {
             K.ippatsu[p] = true;
             render();
         }
+        /* 1人で4回カンした手は四槓子を狙えるので続け、2人以上で合わせて4回カンしたら、その後の打牌が通った時点で流局にする */
+        if (K.kans === MAX_KANS && new Set(K.kanBy).size > 1) return { draw: true, renchan: await abortiveDraw() };
+        const call = await findCall(p, action.tile);
+        if (call) {
+            await applyCall(call.q, p, call.meld, action.tile);
+            p = call.q;
+            source = call.meld.kind === 'minkan' ? 'rinshan' : 'none';
+            continue;
+        }
         p = (p + 1) % 4;
+        source = 'wall';
     }
 }
 
@@ -325,6 +584,9 @@ function winLesson(winner, from, result) {
         if (result.yaku.some(([n]) => n === '平和')) tips.push('平和は「全部順子・両面待ち」。形がきれいなほど受け入れも広い。');
         if (result.yaku.some(([n]) => n === '断幺九')) tips.push('断幺九は2〜8だけで作る役。真ん中の牌を残す打ち方と相性が良い。');
         return `おめでとう！ ${names} でアガリ。${tips.join('')}`;
+    }
+    if (from === 0 && result.yaku.some(([n]) => n === '槍槓')) {
+        return `カンした牌で${NAMES[winner]}にロンされました（槍槓）。加槓する牌は、相手の当たり牌かもしれません。リーチ者がいるときの加槓は慎重に。`;
     }
     if (from === 0) {
         const d = ui.lastDanger;
@@ -358,6 +620,7 @@ async function settleWin(winner, from, winTile, ronResult) {
     game.scores[winner] += game.sticks * 1000;
     game.sticks = 0;
     const handTiles = K.hands[winner];
+    const melds = K.melds[winner];
     const lines = [tsumo ? `${NAMES[winner]}のツモ！` : `${NAMES[winner]}のロン！（${NAMES[from]}から）`];
     if (bonus) lines.push(`本場・供託リーチ棒で +${bonus.toLocaleString()}点`);
     render();
@@ -366,13 +629,14 @@ async function settleWin(winner, from, winTile, ronResult) {
     render();
     if (winner !== 0) await sleep(HAND_FALL_MS);
     /* 自分の手牌は手元に大きく出ているので、卓の上で小さく横向きになる相手の手牌だけ読める向きと大きさで出し直す */
-    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile },
+    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile, melds },
         ura: K.riichi[winner] ? K.ura.map(doraOf) : null,
     });
     const closed = showOverlay(
         'アガリ',
         resultHtml({
             tiles: handTiles,
+            melds,
             winTile,
             lines: [`${lines[0]} ${scoreSummary(result)} ${result.total.toLocaleString()}点`],
             lesson: winLesson(winner, from, result),
@@ -418,6 +682,25 @@ async function exhaustiveDraw() {
     bindRiverReview(K.rivers, NAMES);
     await closed;
     return tenpai.includes(game.dealer);
+}
+
+async function abortiveDraw() {
+    render();
+    const closed = showOverlay(
+        '流局',
+        resultHtml({
+            lines: ['四槓散了：2人以上で合わせて4回カンしたので、この局は流れました'],
+            lesson: '途中流局では点数のやりとりはありません。親はそのまま続け、本場が1本増えます。',
+            reveal: revealHands(null),
+            rivers: K.rivers,
+            names: NAMES,
+            moves: myMoves(),
+        }),
+        '次の局へ',
+    );
+    bindRiverReview(K.rivers, NAMES);
+    await closed;
+    return true;
 }
 
 async function playGame() {
