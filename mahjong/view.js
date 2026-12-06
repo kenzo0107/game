@@ -42,8 +42,23 @@ function doraHtml(tiles) {
 }
 
 function seatTag(v, p) {
-    const cls = `tag p${p} ${v.turn === p ? 'turn' : ''} ${v.riichi[p] ? 'riichi' : ''}`;
-    return `<div class="${cls}">${faceHtml(v.names[p])}<span class="who"><span>${v.names[p]}</span>${v.riichi[p] ? '<em class="riichi-badge">リーチ</em>' : ''}</span>${drawBadge(v.reveal?.find((r) => r.p === p))}</div>`;
+    const readable = v.readable?.includes(p);
+    const cls = `tag p${p} ${v.turn === p ? 'turn' : ''} ${v.riichi[p] ? 'riichi' : ''} ${readable ? 'readable' : ''} ${v.reading === p ? 'reading' : ''}`;
+    const attrs = readable ? `role="button" tabindex="0" data-read="${p}" aria-pressed="${v.reading === p}" aria-label="${v.names[p]}の待ち予想を見る"` : '';
+    const cue = readable ? '<em class="read-cue">待ち予想</em>' : '';
+    return `<div class="${cls}" ${attrs}>${faceHtml(v.names[p])}<span class="who"><span>${v.names[p]}</span>${v.riichi[p] ? '<em class="riichi-badge">リーチ</em>' : ''}${cue}</span>${drawBadge(v.reveal?.find((r) => r.p === p))}</div>`;
+}
+
+function bindReadWaits(v) {
+    $('hud').querySelectorAll('.tag[data-read]').forEach((el) => {
+        const open = () => v.onReadWaits(Number(el.dataset.read));
+        el.addEventListener('click', open);
+        el.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            open();
+        });
+    });
 }
 
 const DRAW_STATUS = { tenpai: 'テンパイ', noten: 'ノーテン' };
@@ -152,13 +167,17 @@ function renderRoundInfo(v) {
         <span class="left">残<b>${v.wallCount}</b></span>`;
 }
 
+/* 名札は描画のたびに作り直すので、キーボードで押した名札のフォーカスを作り直した名札へ戻す */
 export function renderTable(v) {
     const seats = [0, 1, 2, 3];
+    const focused = document.activeElement?.dataset?.read;
     $('board').innerHTML = `<div class="seams" aria-hidden="true"><i class="lid"></i>${seats.map((p) => `<i class="lift p${p}"></i>`).join('')}</div>${[1, 2, 3].map((p) => seatHandHtml(v, p)).join('')}${seats.map((p) => riverHtml(v, p)).join('')}
         <div class="center"></div>`;
     renderRoundInfo(v);
     $('hud').innerHTML = `${[1, 2, 3].map((p) => seatTag(v, p)).join('')}
         <div class="mid">${seats.map((p) => seatScoreHtml(v, p)).join('')}${doraHtml(v.doraTiles)}</div>`;
+    bindReadWaits(v);
+    if (focused !== undefined) $('hud').querySelector(`.tag[data-read="${focused}"]`)?.focus();
     placeHud();
 }
 
@@ -269,6 +288,34 @@ export function renderPreview(info, onClose) {
     placeEta();
 }
 
+const readTiles = (group, mine) => group.map((x) => tileHtml(x.tile, `mini ${mine.has(x.tile) ? 'mine' : ''}`)).join('');
+
+function readReason(x) {
+    const forms = x.forms.length ? `${x.forms.join('・')}待ちの形` : '待ちの形なし';
+    return `<b>${tileName(x.tile)}</b> ${[forms, ...x.notes].join('／')}`;
+}
+
+/* 比較的安全・現物は数が多く一覧しても切る牌を選べないので、自分の手牌にある牌だけ出す */
+export function renderWaitRead(read, { name, mine, onClose }) {
+    const box = $('preview');
+    box.hidden = false;
+    $('eta').hidden = true;
+    $('eta').innerHTML = '';
+    const inHand = (group) => group.filter((x) => mine.has(x.tile));
+    const row = (label, tone, group, marks = mine) => `<div class="pv-row"><span class="pv-label ${tone}">${label}</span><div class="progress">${readTiles(group, marks) || '<span class="why">なし</span>'}</div></div>`;
+    const declared = read.declared === null ? '' : `<span class="chip">宣言牌 ${tileName(read.declared)}</span>`;
+    box.innerHTML = `
+        <button type="button" class="pv-close" aria-label="閉じる">×</button>
+        <p class="pv-head"><b>${name}の待ち予想</b> ${declared}</p>
+        ${row('本命', 'danger', read.likely)}
+        <p class="pv-row why">${read.likely.map(readReason).join('<br>')}</p>
+        ${row('要注意', 'warn', read.caution)}
+        ${row('手牌の比較的安全', 'safe', inHand(read.safer), new Set())}
+        ${row('手牌の現物', 'safe', inHand(read.genbutsu.map((tile) => ({ tile }))), new Set())}
+        <p class="pv-row why">赤い枠は自分の手牌にある牌。予想は河と見えている牌からの目安で、外れることもあります</p>`;
+    box.querySelector('.pv-close').addEventListener('click', onClose);
+}
+
 const isBackward = (c, analysis) => c.shanten > analysis.bestShanten;
 
 function badgeText(c, analysis) {
@@ -364,6 +411,18 @@ function revealHtml(reveal) {
             <p class="small">読み: ${r.reads.map((x) => x.aim).join('・') || 'なし'} ／ 実際: ${r.traits.join('・')}</p></div>`,
     );
     return `<div class="reveal"><h2>答え合わせ（相手の手牌）</h2>${rows.join('')}</div>`;
+}
+
+function waitCheckHtml(checks) {
+    if (!checks?.length) return '';
+    const rows = checks.map(({ name, waits, prediction, grade }) => {
+        const hit = (group) => group.map((x) => tileHtml(x.tile, `mini ${waits.includes(x.tile) ? 'hit' : ''}`)).join('');
+        return `<div class="reveal-row"><b>${faceHtml(name)}${name}</b> <span class="chip ${grade.tone}">${grade.text}</span>
+            <div class="wc-line"><span>実際の待ち</span>${tilesHtml(waits)}</div>
+            <div class="wc-line"><span>本命</span>${hit(prediction.likely)}</div>
+            <div class="wc-line"><span>要注意</span>${hit(prediction.caution)}</div></div>`;
+    });
+    return `<div class="reveal"><h2>待ち予想の答え合わせ</h2><p class="small">最後にあなたが牌を切ったときの予想です</p>${rows.join('')}</div>`;
 }
 
 function riverReviewHtml(rivers, names) {
@@ -474,9 +533,9 @@ function selfReviewHtml(moves) {
         ${items ? `<ul class="sr-list">${items}</ul>${more}` : '<p class="small">すべて先生と同じ判断でした！</p>'}</div>`;
 }
 
-export function resultHtml({ tiles, melds, winTile, lines, lesson, reveal, rivers, names, moves }) {
+export function resultHtml({ tiles, melds, winTile, lines, lesson, reveal, waitChecks, rivers, names, moves }) {
     const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}${meldsHtml(melds, 0, '')}</div>` : '';
     const info = lines.map((l) => `<p>${l}</p>`).join('');
-    const review = `${selfReviewHtml(moves)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
+    const review = `${selfReviewHtml(moves)}${waitCheckHtml(waitChecks)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
     return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { discardForecast, explainDiscard, handDirection, inspectTile, riichiWaitRead, tableFlow } from './insight.js';
+import { discardForecast, explainDiscard, gradePrediction, handDirection, inspectTile, predictWaits, tableFlow } from './insight.js';
 import { analyzeHand } from './logic.js';
 import { EAST, KINDS, parseTiles, toCounts } from './tiles.js';
 
@@ -81,20 +81,57 @@ test('選んだ牌の見えている枚数・役割・相手ごとの安全度�
     assert.deepEqual(info.safety.map((s) => s.label.text), ['安全', '安全', 'ほぼ安全']);
 });
 
-test('リーチ者の捨て牌から、現物・スジ・宣言牌の周り・無スジの真ん中の牌に分けて待ちを読む', () => {
-    const river = parseTiles('1z4m9p6s').map((tile) => ({ tile }));
-    river.push({ tile: parseTiles('5p')[0], riichi: true });
+const riverOf = (text, riichiTile) => [...parseTiles(text).map((tile) => ({ tile })), { tile: parseTiles(riichiTile)[0], riichi: true }];
+const findIn = (group, text) => group.find((x) => x.tile === parseTiles(text)[0]);
+const all = (p) => [...p.likely, ...p.caution, ...p.safer];
+
+test('現物は待ち候補から外し、スジの牌は両面待ちの形がないと読む', () => {
+    const p = predictWaits({ river: riverOf('1z9p6s', '4m'), passed: new Set(parseTiles('2s')), seen: new Array(KINDS).fill(0) });
+    assert.deepEqual(p.genbutsu, parseTiles('4m9p26s1z'));
+    assert.ok(!all(p).some((x) => p.genbutsu.includes(x.tile)));
+    const suji = findIn(all(p), '1m');
+    assert.ok(!suji.forms.includes('両面'));
+    assert.ok(suji.notes.includes('スジ（4萬が現物）'));
+});
+
+test('両面待ちの形が2通りある無スジの真ん中の牌を、片側だけの牌より高く見積もる', () => {
+    const p = predictWaits({ river: riverOf('1z2z9m1p9p1s', '3z'), passed: new Set(), seen: new Array(KINDS).fill(0) });
+    assert.ok(p.likely.every((x) => [4, 5, 6].includes((x.tile % 9) + 1)));
+    assert.ok(findIn(all(p), '5m').score > findIn(all(p), '3m').score);
+});
+
+test('4枚見えの牌をまたぐ形は待ちにならず、壁として理由に出す', () => {
     const seen = new Array(KINDS).fill(0);
-    seen[28] = 3;
-    const read = riichiWaitRead({ name: 'ナナ', river, passed: new Set(parseTiles('2s')), seen });
-    const names = (ts) => ts.map((t) => t);
-    assert.deepEqual(names(read.genbutsu), parseTiles('4m59p26s1z'));
-    assert.ok(read.suji.includes(parseTiles('1m')[0]) && read.suji.includes(parseTiles('7m')[0]));
-    assert.ok(read.suji.includes(parseTiles('3s')[0]) && read.suji.includes(parseTiles('9s')[0]));
-    assert.deepEqual(read.around, parseTiles('3467p'));
-    assert.ok(read.danger.includes(parseTiles('5m')[0]) && !read.danger.includes(parseTiles('4p')[0]));
-    assert.deepEqual(read.honorsSafe, parseTiles('2z'));
-    assert.ok(!read.honorsRisky.includes(parseTiles('1z')[0]));
+    seen[parseTiles('8m')[0]] = 4;
+    const p = predictWaits({ river: riverOf('1z', '2z'), passed: new Set(), seen });
+    const nine = findIn(all(p), '9m');
+    assert.deepEqual(nine.forms, ['シャンポン', '単騎']);
+    assert.ok(nine.notes.includes('壁（8萬が4枚見え）'));
+});
+
+test('宣言牌の近くは高く、序盤に切った牌の近くは低く見積もる', () => {
+    const seen = new Array(KINDS).fill(0);
+    const p = predictWaits({ river: riverOf('5p1z2z3z4z5z', '5s'), passed: new Set(), seen });
+    const nearDeclared = findIn(all(p), '4s');
+    const nearEarly = findIn(all(p), '4p');
+    assert.ok(nearDeclared.notes.includes('宣言牌の近く'));
+    assert.ok(nearEarly.notes.includes('序盤に切った牌の近く'));
+    assert.ok(nearDeclared.score > nearEarly.score);
+    assert.ok(p.likely.some((x) => x.tile === nearDeclared.tile));
+});
+
+test('残り枚数がない牌はアガれないので比較的安全に入れる', () => {
+    const seen = new Array(KINDS).fill(0);
+    seen[31] = 4;
+    const p = predictWaits({ river: riverOf('1z', '2z'), passed: new Set(), seen });
+    assert.ok(findIn(p.safer, '5z').notes.includes('残り0枚'));
+});
+
+test('実際の待ちが本命・要注意のどちらに入っていたかで予想を採点する', () => {
+    const p = { likely: [{ tile: 4 }], caution: [{ tile: 10 }], safer: [] };
+    assert.equal(gradePrediction(p, [1, 4]).text, '本命が的中');
+    assert.equal(gradePrediction(p, [10]).text, '要注意に入っていた');
+    assert.equal(gradePrediction(p, [30]).text, '予想外の待ち');
 });
 
 test('捨てた理由を、リーチ中のツモ切り・オリ・テンパイ取り・手を進める切り方で書き分ける', () => {
@@ -107,4 +144,11 @@ test('捨てた理由を、リーチ中のツモ切り・オリ・テンパイ�
 
     const fold = analyzeHand(counts('147m258p369s12345z'), { ...ctx, threats: [new Set([27])] });
     assert.match(explainDiscard({ tile: 27, analysis: fold, inRiichi: false, declaring: false, threatNames: ['ナナ'] }), /^ナナのリーチに対してオリ。東 は「現物」で安全寄りの牌。/);
+});
+
+test('同じ点数の牌は同じ組に入れ、危険な無スジの牌を比較的安全に回さない', () => {
+    const p = predictWaits({ river: riverOf('1z2z9m1p9s3z', '4z'), passed: new Set(), seen: new Array(KINDS).fill(0) });
+    const groupOf = (x) => (p.likely.includes(x) ? 'likely' : p.caution.includes(x) ? 'caution' : 'safer');
+    for (const x of all(p)) for (const y of all(p)) if (x.score === y.score) assert.equal(groupOf(x), groupOf(y));
+    assert.ok(!p.safer.some((x) => x.forms.includes('両面')));
 });

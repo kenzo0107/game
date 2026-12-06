@@ -1,8 +1,8 @@
-import { explainDiscard, inspectTile } from './insight.js';
+import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isYaochu, suitOf, tileName, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderHand, renderPreview, renderTable, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, renderActions, renderHand, renderPreview, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -24,7 +24,7 @@ const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {} };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -115,6 +115,28 @@ function inspectState() {
     };
 }
 
+function waitReadOf(q) {
+    const mine = handCounts(0);
+    const seen = visibleFor().map((n, t) => n + mine[t]);
+    return predictWaits({ river: K.rivers[q], passed: K.passed[q], seen });
+}
+
+const readableSeats = () => (game.hint ? CPU_SEATS.filter((q) => K.riichi[q]) : []);
+
+function toggleWaitRead(q) {
+    ui.waitSeat = ui.waitSeat === q ? null : q;
+    ui.selected = null;
+    render();
+}
+
+/* 答え合わせは、最後に自分が打牌を決めたときに見えていた情報での予想と比べる。局の終わりの河で読むと、アガリ牌まで現物に数えてしまう */
+function waitChecks() {
+    return CPU_SEATS.filter((q) => K.riichi[q] && ui.waitSnap[q]).map((q) => {
+        const waits = waitsOf(toCounts(K.hands[q]));
+        return { name: NAMES[q], waits, prediction: ui.waitSnap[q], grade: gradePrediction(ui.waitSnap[q], waits) };
+    });
+}
+
 function revealHands(except) {
     return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: K.hands[p], melds: K.melds[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
 }
@@ -126,11 +148,17 @@ function render() {
     const inspecting = myTurn && game.hint && ui.selected !== null;
     const myReveal = ui.reveal?.find((r) => r.p === 0);
     const info = inspecting ? inspectTile(ui.selected, inspectState()) : null;
-    renderTable({ ...view, selected: myTurn ? ui.selected : null });
-    renderPreview(info, () => {
-        ui.selected = null;
-        render();
-    });
+    if (myTurn) for (const q of CPU_SEATS.filter((x) => K.riichi[x])) ui.waitSnap[q] = waitReadOf(q);
+    if (!readableSeats().includes(ui.waitSeat)) ui.waitSeat = null;
+    renderTable({ ...view, selected: myTurn ? ui.selected : null, readable: readableSeats(), reading: ui.waitSeat, onReadWaits: toggleWaitRead });
+    if (ui.waitSeat !== null) {
+        renderWaitRead(waitReadOf(ui.waitSeat), { name: NAMES[ui.waitSeat], mine: new Set(tilesOf(handCounts(0))), onClose: () => toggleWaitRead(ui.waitSeat) });
+    } else {
+        renderPreview(info, () => {
+            ui.selected = null;
+            render();
+        });
+    }
     renderHand({
         tiles: K.hands[0],
         melds: K.melds[0],
@@ -211,6 +239,7 @@ function onTap(t, isDrawn) {
         return;
     }
     ui.selected = t;
+    ui.waitSeat = null;
     render();
 }
 
@@ -524,6 +553,8 @@ function setupKyoku() {
     ui.open = null;
     ui.reveal = null;
     ui.lastDanger = null;
+    ui.waitSeat = null;
+    ui.waitSnap = {};
 }
 
 async function playKyoku() {
@@ -641,6 +672,7 @@ async function settleWin(winner, from, winTile, ronResult) {
             lines: [`${lines[0]} ${scoreSummary(result)} ${result.total.toLocaleString()}点`],
             lesson: winLesson(winner, from, result),
             reveal: revealHands(winner),
+            waitChecks: waitChecks(),
             rivers: K.rivers,
             names: NAMES,
             moves: myMoves(),
@@ -676,7 +708,7 @@ async function exhaustiveDraw() {
     render();
     const closed = showOverlay(
         '流局',
-        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson, reveal: revealHands(null), rivers: K.rivers, names: NAMES, moves: myMoves() }),
+        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson, reveal: revealHands(null), waitChecks: waitChecks(), rivers: K.rivers, names: NAMES, moves: myMoves() }),
         '次の局へ',
     );
     bindRiverReview(K.rivers, NAMES);
@@ -692,6 +724,7 @@ async function abortiveDraw() {
             lines: ['四槓散了：2人以上で合わせて4回カンしたので、この局は流れました'],
             lesson: '途中流局では点数のやりとりはありません。親はそのまま続け、本場が1本増えます。',
             reveal: revealHands(null),
+            waitChecks: waitChecks(),
             rivers: K.rivers,
             names: NAMES,
             moves: myMoves(),

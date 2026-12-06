@@ -304,10 +304,10 @@ export function readRiver(tiles) {
     if ((fewest === 0 && numbers >= 8) || (fewest === 1 && numbers >= 12)) {
         const suit = SUIT_NAMES[kept];
         const why = fewest === 0 ? `${suit}を1枚も切っていない` : `${suit}を1枚しか切っていない`;
-        reads.push({ aim: `${suit}の染め手（混一色・清一色）`, why, danger: `${suit}と字牌` });
+        reads.push({ aim: `${suit}の染め手（混一色・清一色）`, why, danger: `${suit}と字牌`, focus: (t) => isHonor(t) || suitOf(t) === kept });
     }
     if (early.filter(isYaochu).length >= early.length - 1) {
-        reads.push({ aim: 'タンヤオ（2〜8だけの手）', why: '最初に1・9・字牌ばかり切っている', danger: '3〜7の数牌' });
+        reads.push({ aim: 'タンヤオ（2〜8だけの手）', why: '最初に1・9・字牌ばかり切っている', danger: '3〜7の数牌', focus: (t) => !isYaochu(t) });
     }
     if (early.filter(isMiddle).length >= 4) {
         const kokushi = tiles.length >= 8 && tiles.every((t) => !isYaochu(t));
@@ -315,10 +315,11 @@ export function readRiver(tiles) {
             aim: kokushi ? '国士無双' : '1・9・字牌を使う手（チャンタ・国士無双）',
             why: kokushi ? '1・9・字牌を1枚も切っていない' : '序盤から真ん中の牌を切っている',
             danger: '1・9・字牌',
+            focus: isYaochu,
         });
     }
     if (tiles.length >= 8 && tiles.every((t) => !isHonor(t)) && fewest > 0) {
-        reads.push({ aim: '字牌を使う手（役牌・七対子）', why: '字牌を1枚も切っていない', danger: '字牌' });
+        reads.push({ aim: '字牌を使う手（役牌・七対子）', why: '字牌を1枚も切っていない', danger: '字牌', focus: isHonor });
     }
     return reads;
 }

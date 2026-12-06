@@ -133,39 +133,95 @@ export function inspectTile(t, s) {
     };
 }
 
-const SAFE_HONOR_SEEN = 3;
+const FORM_WEIGHT = { 両面: 4, カンチャン: 1, ペンチャン: 1, シャンポン: 1.5, 単騎: 0.5 };
+const ONE_CHANCE = 0.4;
+const NEAR_DECLARED = 1.5;
+const NEAR_EARLY = 0.7;
+const READ_BOOST = 1.5;
+const EARLY_DISCARDS = 6;
+const LIKELY_RATE = 0.8;
+const CAUTION_RATE = 0.3;
 
-function sujiSafe(t, safe) {
-    const n = numOf(t);
-    const low = n >= 4 && safe.has(t - 3);
-    const high = n <= 6 && safe.has(t + 3);
-    if (n <= 3) return high;
-    if (n >= 7) return low;
-    return low && high;
+/* 相手が持てない牌（4枚見え）を含む形は待ちにならず、3枚見えなら相手が残り1枚を持つ確率しかないので割り引く */
+function shapeChance(shape, seen) {
+    if (shape.some((u) => seen[u] >= 4)) return 0;
+    return shape.some((u) => seen[u] === 3) ? ONE_CHANCE : 1;
 }
 
-export function riichiWaitRead({ name, river, passed, seen }) {
-    const safe = new Set([...river.map((d) => d.tile), ...passed]);
-    const declared = river.find((d) => d.riichi)?.tile ?? null;
-    const unsafe = (t) => !safe.has(t);
-    const numbers = Array.from({ length: 27 }, (_, t) => t).filter(unsafe);
-    const suji = numbers.filter((t) => sujiSafe(t, safe));
-    const around =
-        declared === null || isHonor(declared)
-            ? []
-            : [-2, -1, 1, 2].map((d) => declared + d).filter((t) => t >= 0 && suitOf(t) === suitOf(declared) && unsafe(t) && !suji.includes(t));
-    const danger = numbers.filter((t) => isMiddle(t) && !suji.includes(t) && !around.includes(t));
-    const honors = Array.from({ length: 7 }, (_, i) => 27 + i).filter(unsafe);
-    return {
-        name,
-        declared,
-        genbutsu: [...safe].sort((a, b) => a - b),
-        suji,
-        around,
-        danger,
-        honorsSafe: honors.filter((t) => seen[t] >= SAFE_HONOR_SEEN),
-        honorsRisky: honors.filter((t) => seen[t] < SAFE_HONOR_SEEN),
+function waitForms(t, safe, seen) {
+    const left = 4 - seen[t];
+    const forms = [];
+    const notes = [];
+    const add = (name, shape) => {
+        const chance = shapeChance(shape, seen);
+        if (chance === 0) notes.push(`壁（${shape.filter((u) => seen[u] >= 4).map(tileName).join('')}が4枚見え）`);
+        else forms.push({ name, chance });
     };
+    if (left >= 1 && !isHonor(t)) {
+        const n = numOf(t);
+        const ryanmen = (shape, partner) => {
+            if (safe.has(partner)) notes.push(`スジ（${tileName(partner)}が現物）`);
+            else add('両面', shape);
+        };
+        if (n <= 6) ryanmen([t + 1, t + 2], t + 3);
+        if (n === 7) add('ペンチャン', [t + 1, t + 2]);
+        if (n >= 4) ryanmen([t - 2, t - 1], t - 3);
+        if (n === 3) add('ペンチャン', [t - 2, t - 1]);
+        if (n >= 2 && n <= 8) add('カンチャン', [t - 1, t + 1]);
+    }
+    if (left >= 3) forms.push({ name: 'シャンポン', chance: 1 });
+    if (left >= 2) forms.push({ name: '単騎', chance: 1 });
+    if (left === 0) notes.push('残り0枚');
+    return { forms, notes };
+}
+
+const sameSuitNear = (t, u) => !isHonor(t) && !isHonor(u) && suitOf(t) === suitOf(u) && t !== u && Math.abs(t - u) <= 2;
+
+export function predictWaits({ river, passed, seen }) {
+    const safe = new Set([...river.map((d) => d.tile), ...passed]);
+    const declaredAt = river.findIndex((d) => d.riichi);
+    const declared = declaredAt >= 0 ? river[declaredAt].tile : null;
+    const early = river.slice(0, Math.min(EARLY_DISCARDS, declaredAt >= 0 ? declaredAt : EARLY_DISCARDS)).map((d) => d.tile);
+    const reads = readRiver(river.map((d) => d.tile)).filter((r) => r.focus);
+    const scored = [];
+    for (let t = 0; t < KINDS; t++) {
+        if (safe.has(t)) continue;
+        const { forms, notes } = waitForms(t, safe, seen);
+        let score = sum(forms.map((f) => FORM_WEIGHT[f.name] * f.chance));
+        if (forms.some((f) => f.chance < 1)) notes.push('ワンチャンス');
+        if (declared !== null && sameSuitNear(t, declared)) {
+            score *= NEAR_DECLARED;
+            notes.push('宣言牌の近く');
+        }
+        if (early.some((e) => sameSuitNear(t, e))) {
+            score *= NEAR_EARLY;
+            notes.push('序盤に切った牌の近く');
+        }
+        for (const r of reads.filter((x) => x.focus(t))) {
+            score *= READ_BOOST;
+            notes.push(r.aim);
+        }
+        scored.push({ tile: t, score, forms: [...new Set(forms.map((f) => f.name))], notes: [...new Set(notes)] });
+    }
+    scored.sort((a, b) => b.score - a.score || a.tile - b.tile);
+    const top = scored[0]?.score ?? 0;
+    /* 件数で切ると、同じ点数の牌が牌の番号順で本命と要注意に分かれ、危険な牌まで「比較的安全」に回ってしまうため、最高点との比だけで分ける */
+    const likely = top > 0 ? scored.filter((x) => x.score >= top * LIKELY_RATE) : [];
+    const caution = top > 0 ? scored.filter((x) => x.score < top * LIKELY_RATE && x.score >= top * CAUTION_RATE) : [];
+    return {
+        declared,
+        likely,
+        caution,
+        safer: scored.filter((x) => top === 0 || x.score < top * CAUTION_RATE).sort((a, b) => a.tile - b.tile),
+        genbutsu: [...safe].sort((a, b) => a - b),
+    };
+}
+
+export function gradePrediction(prediction, waits) {
+    const hit = (group) => waits.some((w) => group.some((x) => x.tile === w));
+    if (hit(prediction.likely)) return { tone: 'safe', text: '本命が的中' };
+    if (hit(prediction.caution)) return { tone: 'warn', text: '要注意に入っていた' };
+    return { tone: 'danger', text: '予想外の待ち' };
 }
 
 export function explainDiscard({ tile, analysis, inRiichi, declaring, threatNames }) {

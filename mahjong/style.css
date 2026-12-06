@@ -1862,6 +1862,55 @@ p.pv-row {
     color: #13803f;
 }
 
+.pv-label.danger {
+    color: var(--bad);
+}
+
+.pv-label.warn {
+    color: #a86a00;
+}
+
+.preview .tile.mine {
+    box-shadow: 0 0 0 2px var(--bad);
+}
+
+.tag.readable {
+    pointer-events: auto;
+    cursor: pointer;
+}
+
+.tag.reading {
+    outline: 2px solid #f4c84e;
+    outline-offset: 2px;
+}
+
+.read-cue {
+    margin-top: 1px;
+    padding: 0 3px;
+    font-size: 0.75em;
+    font-style: normal;
+    color: #2a1a00;
+    background: var(--gold);
+    border-radius: 3px;
+}
+
+.wc-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px;
+    margin-top: 2px;
+}
+
+.wc-line > span:first-child {
+    width: 5.5em;
+    font-size: 11px;
+}
+
+.wc-line .tile.hit {
+    box-shadow: 0 0 0 2px var(--best);
+}
+
 .preview .progress {
     margin: 0;
 }
@@ -2204,7 +2253,7 @@ p.pv-row {
         align-self: end;
         justify-self: end;
         width: max(calc(100% - 36px), 190px);
-        max-height: 100%;
+        max-height: calc(100% - 26px);
         overflow-y: auto;
         /* 右寄りの牌を選んだとき、牌の上に出る「残り」の札がポップアップに隠れないよう、札の高さ分だけ上げる */
         margin-bottom: 26px;
