@@ -2178,7 +2178,7 @@ p.pv-row {
 }
 
 @media (pointer: coarse) {
-    /* 画面全体を卓のフェルトにして河と山の正方形を中央に置き、左右の空いたフェルトにボタンと「切ると」を載せる */
+    /* 画面全体を卓のフェルトにして河と山の正方形を中央に置き、右の空いたフェルトにボタンと「切ると」を載せる */
     .table {
         --hand-w: min(calc((100cqw - 40px) / 14.8), 60px);
         /* 手牌は下段に出すため、卓の大きさは「画面の高さ − 手牌の段」から逆算する。
@@ -2190,7 +2190,7 @@ p.pv-row {
         grid-template:
             'top . preview' auto
             '. . preview' minmax(0, 1fr)
-            'actions . preview' auto
+            '. . actions' auto
             'hand hand hand' auto / minmax(0, 1fr) calc(var(--board-size) * var(--board-aspect) + 24px) minmax(0, 1fr);
         gap: 0 22px;
         max-width: none;
@@ -2290,7 +2290,7 @@ p.pv-row {
         font-size: 10px;
     }
 
-    /* 手牌を画面幅いっぱいに使うため、ツモ・リーチのボタンは手牌の横ではなく左の列へ出す */
+    /* 手牌を画面幅いっぱいに使うため、ツモ・リーチのボタンは手牌の横ではなく右の列へ出す */
     .hand-area {
         display: contents;
     }
