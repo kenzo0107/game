@@ -349,8 +349,31 @@ body {
     border-color: #d23b3b;
 }
 
-#hand .tile.dora-mark::after {
-    top: calc(var(--w) * 0.26);
+/* 「遅れ」の牌は半透明になり、牌の中に置いた光沢まで薄れるため、光沢は牌ではなく slot に重ねる */
+#hand .slot.dora-gleam::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: var(--w);
+    height: calc(var(--w) * 1.36);
+    background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.9) 48%, rgba(255, 236, 160, 0.7) 53%, transparent 62%) no-repeat;
+    background-size: 300% 100%;
+    background-position: 150% 0;
+    border-radius: 4px;
+    pointer-events: none;
+    animation: dora-shine 3.5s ease-in-out infinite;
+}
+
+@keyframes dora-shine {
+    0% {
+        background-position: 150% 0;
+    }
+
+    22%,
+    100% {
+        background-position: -50% 0;
+    }
 }
 
 .river-row {
@@ -1289,17 +1312,6 @@ body {
 
 .tile.last {
     box-shadow: 0 0 0 2px var(--yellow);
-}
-
-.tile.dora-mark::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    right: 2px;
-    width: 6px;
-    height: 6px;
-    background: var(--yellow);
-    border-radius: 50%;
 }
 
 .chip {
@@ -2331,6 +2343,7 @@ p.pv-row {
     .title-screen h1,
     .actions button::after,
     .primary::after,
+    #hand .slot.dora-gleam::after,
     .call-tile::before,
     .board.win-ron,
     .board .seat-hand .tile.mini.open,
@@ -2343,5 +2356,9 @@ p.pv-row {
     .seq {
         animation: none;
         opacity: 1;
+    }
+
+    #hand .slot.dora-gleam::after {
+        background-position: 50% 0;
     }
 }
