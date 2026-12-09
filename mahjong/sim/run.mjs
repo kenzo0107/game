@@ -7,12 +7,12 @@ const { values } = parseArgs({
     options: {
         hero: { type: 'string', default: 'teacher' },
         field: { type: 'string', default: 'cpuBasic' },
-        games: { type: 'string', default: '400' },
+        seeds: { type: 'string', default: '100' },
         seed: { type: 'string', default: '1' },
         json: { type: 'boolean', default: false },
     },
 });
-const games = Number(values.games);
+const seeds = Number(values.seeds);
 const seed = Number(values.seed);
 for (const name of [values.hero, values.field]) {
     if (!POLICIES[name]) {
@@ -20,19 +20,19 @@ for (const name of [values.hero, values.field]) {
         process.exit(1);
     }
 }
-if (!Number.isInteger(games) || games < 4) {
-    console.error('--games は4以上の整数');
+if (!Number.isInteger(seeds) || seeds < 2) {
+    console.error('--seeds は2以上の整数');
     process.exit(1);
 }
 
 function runSide(hero) {
-    const workers = Math.max(1, Math.min(availableParallelism() - 1, games));
-    const chunks = Array.from({ length: workers }, (_, w) => Array.from({ length: games }, (_, i) => i).filter((i) => i % workers === w));
+    const workers = Math.max(1, Math.min(availableParallelism() - 1, seeds));
+    const chunks = Array.from({ length: workers }, (_, w) => Array.from({ length: seeds }, (_, i) => i).filter((i) => i % workers === w));
     return Promise.all(
         chunks.map(
             (chunk) =>
                 new Promise((resolve, reject) => {
-                    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { hero, field: values.field, seed, games: chunk } });
+                    const worker = new Worker(new URL('./worker.mjs', import.meta.url), { workerData: { hero, field: values.field, seed, seeds: chunk } });
                     worker.once('message', resolve);
                     worker.once('error', reject);
                 }),
@@ -74,14 +74,15 @@ function summarize(rows) {
 const started = Date.now();
 const base = await runSide(values.field);
 const cand = values.hero === values.field ? base : await runSide(values.hero);
-const a = summarize(base);
-const b = summarize(cand);
-const rankDiff = ci(cand.map((r, i) => r.rank - base[i].rank));
-const scoreDiff = ci(cand.map((r, i) => r.score - base[i].score));
+const a = summarize(base.flatMap((s) => s.rows));
+const b = summarize(cand.flatMap((s) => s.rows));
+const perSeed = (key) => ci(cand.map((s, i) => mean(s.rows.map((r) => r[key])) - mean(base[i].rows.map((r) => r[key]))));
+const rankDiff = perSeed('rank');
+const scoreDiff = perSeed('score');
 const verdict = rankDiff.mean + rankDiff.half < 0 ? 'better' : rankDiff.mean - rankDiff.half > 0 ? 'worse' : 'inconclusive';
 
 if (values.json) {
-    console.log(JSON.stringify({ hero: values.hero, field: values.field, games, seed, baseline: a, candidate: b, rankDiff, scoreDiff, verdict }, null, 2));
+    console.log(JSON.stringify({ hero: values.hero, field: values.field, seeds, seed, baseline: a, candidate: b, rankDiff, scoreDiff, verdict }, null, 2));
 } else {
     const pct = (x) => `${(x * 100).toFixed(1)}%`;
     const num = (x) => x.toFixed(2);
@@ -105,7 +106,7 @@ if (values.json) {
     ];
     console.log(`| 指標 | ${values.field}（基準） | ${values.hero} |\n|---|---|---|`);
     for (const [label, f, k] of rows) console.log(`| ${label} | ${f(a[k])} | ${f(b[k])} |`);
-    console.log(`\n${games}半荘（seed ${seed}〜, ${((Date.now() - started) / 1000).toFixed(0)}秒）`);
+    console.log(`\n${seeds}山 × 4席 = ${seeds * 4}半荘（seed ${seed}〜, ${((Date.now() - started) / 1000).toFixed(0)}秒）`);
     console.log(`順位差: ${rankDiff.mean.toFixed(3)} ± ${rankDiff.half.toFixed(3)}（95%CI, 負なら改善）`);
     console.log(`点差: ${int(scoreDiff.mean)} ± ${int(scoreDiff.half)}`);
     console.log(`判定: ${verdict}`);
