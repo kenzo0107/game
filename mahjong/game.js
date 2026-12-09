@@ -2,7 +2,7 @@ import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
-import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, isYaochu, kindOf, suitOf, tileName, toCounts } from './tiles.js';
+import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, isYaochu, kindOf, suitOf, toCounts } from './tiles.js';
 import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
@@ -240,10 +240,18 @@ function render() {
 
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン' };
 
-function callLabel(option, options, star) {
-    const head = `${star ? '★' : ''}${CALL_LABELS[option.kind]}`;
-    if (option.kind !== 'chi' || options.filter((o) => o.kind === 'chi').length < 2) return head;
-    return `${head} ${ownTiles(option, ui.callChoice.tile).map(tileName).join('')}`;
+const byKind = (a, b) => kindOf(a.face) - kindOf(b.face);
+
+function callTiles(option) {
+    const { tile, face } = ui.callChoice;
+    const own = ownFaces(0, ownTiles(option, tile)).map((f) => ({ face: f, called: false }));
+    return [...own, { face, called: true }].sort(byKind);
+}
+
+function selfKanTiles({ kind, tile }) {
+    if (kind === 'ankan') return ownFaces(0, [tile, tile, tile, tile]).map((face) => ({ face, called: false }));
+    const pon = K.melds[0].find((m) => m.kind === 'pon' && m.tiles[0] === tile);
+    return [...pon.faces.map((face, i) => ({ face, called: i === pon.faces.length - 1 })), { face: ownFaces(0, [tile])[0], called: false }];
 }
 
 function actionButtons() {
@@ -251,7 +259,7 @@ function actionButtons() {
         const { options, advice, choose } = ui.callChoice;
         const star = (o) => game.hint && o === advice;
         return [
-            ...options.map((o) => ({ label: callLabel(o, options, star(o)), onClick: () => choose(o) })),
+            ...options.map((o) => ({ label: `${star(o) ? '★' : ''}${CALL_LABELS[o.kind]}`, tiles: callTiles(o), onClick: () => choose(o) })),
             { label: `${game.hint && !advice ? '★' : ''}スルー`, cls: 'alt', onClick: () => choose(null) },
         ];
     }
@@ -265,7 +273,7 @@ function actionButtons() {
     const buttons = [];
     if (ui.canTsumo) buttons.push({ label: 'ツモ', onClick: () => finishTurn({ type: 'tsumo' }) });
     for (const o of ui.kans) {
-        buttons.push({ label: ui.kans.length > 1 ? `カン ${tileName(o.tile)}` : 'カン', onClick: () => finishTurn({ type: 'kan', ...o }) });
+        buttons.push({ label: 'カン', tiles: selfKanTiles(o), onClick: () => finishTurn({ type: 'kan', ...o }) });
     }
     if (canRiichi()) {
         buttons.push({
@@ -452,11 +460,12 @@ function callAdvice(q, options, tile) {
     return best?.o ?? null;
 }
 
-function askPlayerCall(options, tile) {
+function askPlayerCall(options, tile, face) {
     return new Promise((resolve) => {
         ui.callChoice = {
             options,
             tile,
+            face,
             advice: callAdvice(0, options, tile),
             choose: (meld) => {
                 ui.callChoice = null;
@@ -475,7 +484,7 @@ async function findCall(from, tile) {
         if (meld) return { q: ponner, meld };
     }
     if (options[0].length) {
-        const meld = await askPlayerCall(options[0], tile);
+        const meld = await askPlayerCall(options[0], tile, riverFace(K.rivers[from].at(-1)));
         if (meld) return { q: 0, meld };
     }
     const next = (from + 1) % 4;
@@ -487,15 +496,21 @@ async function findCall(from, tile) {
 }
 
 /* 鳴きに使う5は、手に同じ5が残るなら普通の5を出す。赤5を手に残しても面子に入れても1翻なので、手に残して打牌の自由を保つ */
+function ownFaces(p, tiles) {
+    const c = handCounts(p);
+    for (const t of tiles) c[t]--;
+    return facesOf(tiles, closedAka(p).filter((t) => tiles.includes(t) && c[t] === 0));
+}
+
 function removeFromHand(p, tiles) {
+    const faces = ownFaces(p, tiles);
     const c = handCounts(p);
     mergeDrawn(p);
     for (const t of tiles) c[t]--;
-    const moved = [...K.reds[p]].filter((t) => tiles.includes(t) && c[t] === 0);
-    for (const t of moved) K.reds[p].delete(t);
+    for (const f of faces.filter(isAka)) K.reds[p].delete(kindOf(f));
     K.hands[p] = tilesOf(c);
     K.drawn[p] = null;
-    return facesOf(tiles, moved);
+    return faces;
 }
 
 async function applyCall(q, from, meld, tile) {

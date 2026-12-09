@@ -1391,6 +1391,28 @@ body {
     }
 }
 
+.actions button:has(.act-tiles) {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 6px;
+    padding-inline: 10px;
+}
+
+.act-tiles {
+    display: inline-flex;
+    gap: 1px;
+}
+
+.act-tiles .tile {
+    --w: 18px;
+}
+
+.act-tiles .tile.call-in {
+    box-shadow: 0 0 0 2px #e0242f;
+}
+
 .actions button.alt {
     color: #ffe6a0;
     text-shadow: none;

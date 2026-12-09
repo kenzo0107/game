@@ -413,7 +413,12 @@ export function renderActions(buttons) {
     for (const b of buttons) {
         const el = document.createElement('button');
         el.type = 'button';
-        el.textContent = b.label;
+        if (b.tiles) {
+            el.innerHTML = `<span>${b.label}</span><span class="act-tiles">${b.tiles.map((x) => tileHtml(x.face, `mini ${x.called ? 'call-in' : ''}`)).join('')}</span>`;
+            el.setAttribute('aria-label', `${b.label} ${b.tiles.map((x) => tileName(x.face)).join(' ')}`);
+        } else {
+            el.textContent = b.label;
+        }
         if (b.cls) el.className = b.cls;
         el.addEventListener('click', b.onClick);
         box.append(el);
