@@ -20,7 +20,14 @@ test('役のつかない牌はポンしない', () => {
 
 test('オリるかどうかの基準を打ち手ごとに差し替えられる', () => {
     const c14 = counts('123m456p78s1z2z3z5z6z');
-    const ctx = () => ({ visible: new Array(KINDS).fill(0), threats: [new Set([0])], yakuhai });
+    const ctx = () => ({ visible: new Array(KINDS).fill(0), threats: [new Set([0])], yakuhai, doraSet: new Set(), akaKinds: new Set() });
     assert.equal(analyzeWith(teacher, c14, ctx()).fold, true);
     assert.equal(analyzeWith({ ...teacher, shouldFold: () => false }, c14, ctx()).fold, false);
+});
+
+test('受け入れが同じなら、ドラの字牌を残して別の字牌を切る', () => {
+    const c14 = counts('123m456p789s11p9m1z2z');
+    const ctx = (dora) => ({ visible: new Array(KINDS).fill(0), threats: [], yakuhai: new Set(), doraSet: new Set([dora]), akaKinds: new Set() });
+    assert.equal(analyzeWith(teacher, c14, ctx(27)).best.tile, 28);
+    assert.equal(analyzeWith(teacher, c14, ctx(28)).best.tile, 27);
 });

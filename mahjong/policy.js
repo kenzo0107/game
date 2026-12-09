@@ -51,7 +51,10 @@ export const isThreat = ({ riichi }) => riichi;
 export const cpuBasic = { shouldFold, isThreat, riichi: riichiAdvice, call: callAdvice, kan: kanAdvice };
 
 /* 先生の指示を改善しても CPU が同じだけ強くならないよう、CPU は cpuBasic に据え置き、改善は teacher だけに入れる */
-export const teacher = { ...cpuBasic };
+/* 受け入れ4枚分までなら、ドラと最後の1枚の赤5を残す。重みは sim で 2・4 を比べ、4 だけが勝ちにつながった */
+export const keepValueCost = (t, { doraSet, akaKinds, c14 }) => (doraSet.has(t) || (akaKinds.has(t) && c14[t] === 1) ? 4 : 0);
+
+export const teacher = { ...cpuBasic, discardCost: keepValueCost };
 
 export const analyzeWith = (policy, c14, ctx) =>
     analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
