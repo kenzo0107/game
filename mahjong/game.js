@@ -1,12 +1,14 @@
 import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
-import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
+import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
+import { analyzeWith, cpuBasic, ownTiles, teacher } from './policy.js';
 import { evaluateWin } from './score.js';
-import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, isYaochu, kindOf, suitOf, toCounts } from './tiles.js';
+import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
 import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
+const policyOf = (p) => (p === 0 ? teacher : cpuBasic);
 const WIND_NAMES = ['東', '南', '西', '北'];
 const START_SCORE = 25000;
 const ROUNDS = 4;
@@ -325,7 +327,7 @@ function finishTurn(action) {
 function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
-        ui.analysis = analyzeHand(handCounts(0), ctxFor(0));
+        ui.analysis = analyzeWith(teacher, handCounts(0), ctxFor(0));
         /* 鳴いた直後は引く前の手がないので、引いて手が進んだかを比べない */
         ui.baseShanten = K.drawn[0] === null ? null : shanten(toCounts(K.hands[0]));
         ui.canTsumo = canTsumo(0);
@@ -342,27 +344,14 @@ async function cpuTurn(p) {
     const kan = cpuKan(p);
     if (kan) return { type: 'kan', ...kan };
     if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], face: shownDrawn(p), why: explainDiscard({ inRiichi: true }) };
-    const a = analyzeHand(c, ctxFor(p));
-    const riichi = isMenzen(p) && a.best.shanten === 0 && !a.fold && game.scores[p] >= 1000 && K.wall.length >= 4;
+    const a = analyzeWith(cpuBasic, c, ctxFor(p));
+    const riichi = cpuBasic.riichi({ analysis: a, menzen: isMenzen(p), score: game.scores[p], wallCount: K.wall.length });
     const why = explainDiscard({ tile: a.best.tile, analysis: a, inRiichi: false, declaring: riichi, threatNames: threatNames(p) });
     return { type: 'discard', tile: a.best.tile, riichi, why };
 }
 
-/* カンは相手にドラを増やし槍槓の的にもなるので、リーチ者がいるときは自分もリーチしているときしかしない */
 function cpuKan(p) {
-    const options = selfKanOptions(p);
-    if (!options.length) return null;
-    if (K.riichi[p]) return options[0];
-    if (threatsFor(p).length) return null;
-    const c = handCounts(p);
-    const now = shanten(c);
-    return (
-        options.find((o) => {
-            const after = c.slice();
-            after[o.tile] -= o.kind === 'ankan' ? 4 : 1;
-            return shanten(after) <= now;
-        }) ?? null
-    );
+    return cpuBasic.kan({ options: selfKanOptions(p), c: handCounts(p), riichi: K.riichi[p], threatened: threatsFor(p).length > 0 });
 }
 
 function canTsumo(p) {
@@ -421,12 +410,6 @@ function hasLegalDiscard(c, meld, called) {
     return tilesOf(after).some((u) => !forbidden.has(u));
 }
 
-const ownTiles = (meld, called) => {
-    const own = [...meld.tiles];
-    own.splice(own.indexOf(called), 1);
-    return own;
-};
-
 /* 鳴いた牌と同じ牌や、チーした順子の反対側の牌をすぐ切ると、鳴く前と手が変わらない「喰い替え」になるので禁じる */
 function kuikaeOf(meld, called) {
     const out = new Set([called]);
@@ -440,24 +423,8 @@ function kuikaeOf(meld, called) {
 
 const hasYakuhaiMeld = (q) => K.melds[q].some((m) => m.kind !== 'chi' && yakuhaiOf(q).has(m.tiles[0]));
 
-/* 鳴くと門前の役（リーチ・ツモ・平和）がなくなるので、役牌か断幺九が確実なときだけ鳴く */
 function callAdvice(q, options, tile) {
-    const c = toCounts(K.hands[q]);
-    const now = shanten(c);
-    const threatened = threatsFor(q).length > 0;
-    let best = null;
-    for (const o of options) {
-        if (o.kind === 'minkan') continue;
-        const after = c.slice();
-        for (const t of ownTiles(o, tile)) after[t]--;
-        const s = shanten(after);
-        const yakuhai = o.kind === 'pon' && yakuhaiOf(q).has(tile);
-        const tanyao = [...meldTiles(q), ...o.tiles].every((t) => !isYaochu(t)) && tilesOf(after).filter(isYaochu).length <= 1;
-        const ok = yakuhai ? s <= now : s < now && (hasYakuhaiMeld(q) || tanyao);
-        if (!ok || (threatened && s > 0)) continue;
-        if (!best || s < best.s) best = { o, s };
-    }
-    return best?.o ?? null;
+    return policyOf(q).call({ c: toCounts(K.hands[q]), options, tile, yakuhai: yakuhaiOf(q), meldTiles: meldTiles(q), hasYakuhaiMeld: hasYakuhaiMeld(q), threatened: threatsFor(q).length > 0 });
 }
 
 function askPlayerCall(options, tile, face) {

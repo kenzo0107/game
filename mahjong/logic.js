@@ -202,6 +202,8 @@ function describe(c, t, yakuhai) {
     return 'ターツ（2枚の組み合わせ）を崩す';
 }
 
+export const shouldFold = (bestShanten, total) => bestShanten >= 2 || (bestShanten === 1 && total < 8);
+
 export function analyzeHand(c14, ctx) {
     const seen = c14.map((n, t) => n + ctx.visible[t]);
     const cands = [];
@@ -219,15 +221,16 @@ export function analyzeHand(c14, ctx) {
             tiles: u.tiles,
             total: u.total,
             waits,
+            value: u.total - (ctx.discardCost?.(t, c14) ?? 0),
             danger: dangerOf(t, ctx.threats, seen),
             keep: keepValue(c14, t, ctx.yakuhai),
             reason: describe(c14, t, ctx.yakuhai),
         });
     }
-    const byEfficiency = (a, b) => a.shanten - b.shanten || b.total - a.total || a.keep - b.keep || (a.danger?.level ?? 0) - (b.danger?.level ?? 0);
+    const byEfficiency = (a, b) => a.shanten - b.shanten || b.value - a.value || a.keep - b.keep || (a.danger?.level ?? 0) - (b.danger?.level ?? 0);
     const eff = [...cands].sort(byEfficiency);
     const bestShanten = eff[0].shanten;
-    const fold = ctx.threats.length > 0 && (bestShanten >= 2 || (bestShanten === 1 && eff[0].total < 8));
+    const fold = ctx.threats.length > 0 && (ctx.shouldFold ?? shouldFold)(bestShanten, eff[0].total);
     const ranked = fold ? [...cands].sort((a, b) => a.danger.level - b.danger.level || byEfficiency(a, b)) : eff;
     const top = ranked[0];
     for (const cand of cands) {

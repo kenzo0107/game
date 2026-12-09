@@ -1,0 +1,57 @@
+import { analyzeHand, shanten, shouldFold } from './logic.js';
+import { isYaochu } from './tiles.js';
+
+const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
+
+export const ownTiles = (meld, called) => {
+    const own = [...meld.tiles];
+    own.splice(own.indexOf(called), 1);
+    return own;
+};
+
+export function riichiAdvice({ analysis, menzen, score, wallCount }) {
+    return menzen && analysis.best.shanten === 0 && !analysis.fold && score >= 1000 && wallCount >= 4;
+}
+
+/* 鳴くと門前の役（リーチ・ツモ・平和）がなくなるので、役牌か断幺九が確実なときだけ鳴く */
+export function callAdvice({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) {
+    const now = shanten(c);
+    let best = null;
+    for (const o of options) {
+        if (o.kind === 'minkan') continue;
+        const after = c.slice();
+        for (const t of ownTiles(o, tile)) after[t]--;
+        const s = shanten(after);
+        const isYakuhai = o.kind === 'pon' && yakuhai.has(tile);
+        const tanyao = [...meldTiles, ...o.tiles].every((t) => !isYaochu(t)) && tilesOf(after).filter(isYaochu).length <= 1;
+        const ok = isYakuhai ? s <= now : s < now && (hasYakuhaiMeld || tanyao);
+        if (!ok || (threatened && s > 0)) continue;
+        if (!best || s < best.s) best = { o, s };
+    }
+    return best?.o ?? null;
+}
+
+/* カンは相手にドラを増やし槍槓の的にもなるので、リーチ者がいるときは自分もリーチしているときしかしない */
+export function kanAdvice({ options, c, riichi, threatened }) {
+    if (!options.length) return null;
+    if (riichi) return options[0];
+    if (threatened) return null;
+    const now = shanten(c);
+    return (
+        options.find((o) => {
+            const after = c.slice();
+            after[o.tile] -= o.kind === 'ankan' ? 4 : 1;
+            return shanten(after) <= now;
+        }) ?? null
+    );
+}
+
+export const isThreat = ({ riichi }) => riichi;
+
+export const cpuBasic = { shouldFold, isThreat, riichi: riichiAdvice, call: callAdvice, kan: kanAdvice };
+
+/* 先生の指示を改善しても CPU が同じだけ強くならないよう、CPU は cpuBasic に据え置き、改善は teacher だけに入れる */
+export const teacher = { ...cpuBasic };
+
+export const analyzeWith = (policy, c14, ctx) =>
+    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
