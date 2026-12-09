@@ -2297,6 +2297,12 @@ p.pv-row {
         translate: 0 calc(var(--wb) * -0.7);
     }
 
+    /* 鳴いた牌は表向きで伏せた牌より背が高く、手牌と一緒に上げると画面の外へ出てしまう。上げた分を戻し、画面の外側ではなく卓の内側へ伸ばす */
+    .board .seat-hand.p2:not(:has(.open)) .melds {
+        align-self: flex-end;
+        translate: 0 calc(var(--wb) * -0.7);
+    }
+
     /* 左上の空きは局のカードより少し広いだけで、隅に寄せても対面の河に接する。左家の手牌との間は空いているので、その中ほどまで左へ出す */
     .round-info {
         left: calc(var(--ox) + var(--wb) + 4px - var(--rw) * 2.4);
