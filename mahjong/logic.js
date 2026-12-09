@@ -5,7 +5,7 @@ export const SUIT_NAMES = ['萬子', '筒子', '索子'];
 const cache = new Map();
 const CACHE_LIMIT = 300000;
 
-function regularShanten(c, called) {
+export function regularShanten(c, called) {
     const w = c.slice();
     let best = 8;
     const scan = (i, m, t, head) => {
@@ -59,7 +59,7 @@ function regularShanten(c, called) {
     return best;
 }
 
-function chiitoiShanten(c) {
+export function chiitoiShanten(c) {
     let pairs = 0;
     let kinds = 0;
     for (const n of c) {
@@ -69,7 +69,7 @@ function chiitoiShanten(c) {
     return 6 - pairs + Math.max(0, 7 - kinds);
 }
 
-function kokushiShanten(c) {
+export function kokushiShanten(c) {
     let kinds = 0;
     let pair = 0;
     for (let t = 0; t < KINDS; t++) {

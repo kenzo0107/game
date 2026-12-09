@@ -288,6 +288,36 @@ export function renderPreview(info, onClose) {
     placeEta();
 }
 
+function aimRoute({ shanten, useful, draws, realism }) {
+    if (shanten < 0) return 'アガリ形';
+    if (shanten === 0) return `テンパイ・受け入れ${useful}枚`;
+    const eta = Number.isFinite(realism.eta) ? `・約${realism.eta}巡（残りツモ${draws}回）` : '';
+    return `テンパイまで${shanten}枚・受け入れ${useful}枚${eta}`;
+}
+
+function aimHtml(a) {
+    const score = a.label || `${a.han}翻${a.fu}符`;
+    return `<li class="aim">
+        <div class="aim-head"><b>${a.name}</b><b class="aim-points">${a.points.toLocaleString()}点</b><span>${score}</span>${chip(a.realism)}</div>
+        <small>${a.yaku.map(([n, h]) => `${n}${h}`).join('・')}</small>
+        <small>${aimRoute(a)}</small>
+    </li>`;
+}
+
+export function renderAims(aims, onClose) {
+    const box = $('preview');
+    box.hidden = false;
+    $('eta').hidden = true;
+    $('eta').innerHTML = '';
+    const list = aims.length ? `<ol class="aims">${aims.map(aimHtml).join('')}</ol>` : '<p class="pv-row why">役を作れる見込みが薄い手。守備も考えよう</p>';
+    box.innerHTML = `
+        <button type="button" class="pv-close" aria-label="閉じる">×</button>
+        <p class="pv-head"><b>狙える手</b>（点数の高い順）</p>
+        ${list}
+        <p class="pv-row why">点数はロンしたときの目安（門前ならリーチ込み・裏ドラなし）。巡目は受け入れ枚数からの目安です</p>`;
+    box.querySelector('.pv-close').addEventListener('click', onClose);
+}
+
 const readTiles = (group, mine) => group.map((x) => tileHtml(x.tile, `mini ${mine.has(x.tile) ? 'mine' : ''}`)).join('');
 
 function readReason(x) {

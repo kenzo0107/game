@@ -473,8 +473,10 @@ body {
     font-size: 12px;
 }
 
-.top-bar .toggle {
+.top-bar .top-tools {
+    display: flex;
     grid-column: 3;
+    gap: 6px;
     justify-self: end;
 }
 
@@ -1882,6 +1884,36 @@ p.pv-row {
     color: #a86a00;
 }
 
+.aims {
+    margin: 2px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.aim {
+    padding: 3px 0;
+    border-top: 1px solid #ece4cb;
+}
+
+.aim-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    font-size: 12px;
+}
+
+.aim-points {
+    font-variant-numeric: tabular-nums;
+}
+
+.aim small {
+    display: block;
+    font-size: 10px;
+    line-height: 1.4;
+    color: #5a6b62;
+}
+
 .preview .tile.mine {
     box-shadow: 0 0 0 2px var(--bad);
 }
@@ -2209,7 +2241,7 @@ p.pv-row {
         padding: 2px 0 4px;
     }
 
-    .top-bar .toggle {
+    .top-bar .top-tools {
         grid-column: 1;
         justify-self: start;
     }

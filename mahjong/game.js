@@ -1,8 +1,9 @@
+import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isYaochu, suitOf, tileName, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderHand, renderPreview, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -24,7 +25,7 @@ const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {} };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, aims: false };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -115,6 +116,25 @@ function inspectState() {
     };
 }
 
+function aimsOf() {
+    return handAims({
+        c: handCounts(0),
+        melds: K.melds[0],
+        visible: visibleFor(),
+        doraTiles: K.dora.map(doraOf),
+        yakuhai: yakuhaiOf(0),
+        dealer: game.dealer === 0,
+        wallCount: K.wall.length,
+    });
+}
+
+function setAims(on) {
+    ui.aims = on;
+    const button = document.getElementById('aims');
+    button.setAttribute('aria-pressed', String(on));
+    if (K) render();
+}
+
 function waitReadOf(q) {
     const mine = handCounts(0);
     const seen = visibleFor().map((n, t) => n + mine[t]);
@@ -153,6 +173,8 @@ function render() {
     renderTable({ ...view, selected: myTurn ? ui.selected : null, readable: readableSeats(), reading: ui.waitSeat, onReadWaits: toggleWaitRead });
     if (ui.waitSeat !== null) {
         renderWaitRead(waitReadOf(ui.waitSeat), { name: NAMES[ui.waitSeat], mine: new Set(tilesOf(handCounts(0))), onClose: () => toggleWaitRead(ui.waitSeat) });
+    } else if (!info && ui.aims) {
+        renderAims(aimsOf(), () => setAims(false));
     } else {
         renderPreview(info, () => {
             ui.selected = null;
@@ -768,6 +790,8 @@ document.getElementById('hint').addEventListener('click', (e) => {
     if (K) render();
 });
 
+
+document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
 
 document.getElementById('start').onclick = async () => {
     document.getElementById('overlay').hidden = true;
