@@ -1,6 +1,6 @@
 import { chiitoiShanten, kokushiShanten, regularShanten } from './logic.js';
 import { blockOf, payment } from './score.js';
-import { DRAGONS, KINDS, isHonor, isYaochu, suitOf, tileName } from './tiles.js';
+import { DRAGONS, KINDS, isAka, isHonor, isYaochu, suitOf, tileName } from './tiles.js';
 
 const ALL_TILES = 136;
 /* 一番近い狙いより3枚以上遠い手は、点数が高くても現実的に選ばないので一覧に出さない */
@@ -81,7 +81,7 @@ function usefulCount(target, c, melds, left, base) {
 
 const heldTriplet = (y, c, melds) => c[y] >= 3 || melds.some((m) => m.kind !== 'chi' && m.tiles[0] === y);
 
-function bonusYaku(target, { c, melds, menzen, yakuhai, doraTiles }) {
+function bonusYaku(target, { c, melds, menzen, yakuhai, doraTiles, akaTiles }) {
     if (target.yakuman) return [];
     const out = [];
     if (menzen) out.push(['リーチ', 1]);
@@ -93,6 +93,8 @@ function bonusYaku(target, { c, melds, menzen, yakuhai, doraTiles }) {
     const meldTiles = melds.flatMap((m) => m.tiles);
     const dora = sum(doraTiles.map((d) => (target.allow(d) ? c[d] : 0) + meldTiles.filter((t) => t === d).length));
     if (dora) out.push(['ドラ', dora]);
+    const aka = akaTiles.filter(target.allow).length + melds.reduce((n, m) => n + (m.faces ?? []).filter(isAka).length, 0);
+    if (aka) out.push(['赤ドラ', aka]);
     return out;
 }
 
@@ -121,7 +123,7 @@ function evaluate(target, s) {
 
 const closer = (a, b) => a.shanten - b.shanten || b.useful - a.useful || b.points - a.points;
 
-export function handAims({ c, melds = [], visible, doraTiles, yakuhai, dealer, wallCount }) {
+export function handAims({ c, melds = [], visible, doraTiles, akaTiles = [], yakuhai, dealer, wallCount }) {
     const left = c.map((n, t) => Math.max(0, 4 - n - visible[t]));
     const s = {
         c: c.slice(),
@@ -130,6 +132,7 @@ export function handAims({ c, melds = [], visible, doraTiles, yakuhai, dealer, w
         menzen: melds.every((m) => m.kind === 'ankan'),
         yakuhai,
         doraTiles,
+        akaTiles,
         dealer,
         unseen: ALL_TILES - sum(visible) - sum(c),
         draws: Math.floor(wallCount / 4),

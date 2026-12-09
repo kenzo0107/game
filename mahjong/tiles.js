@@ -12,7 +12,15 @@ export const isYaochu = (t) => isHonor(t) || isTerminal(t);
 export const isDragon = (t) => t >= 31;
 export const isWind = (t) => t >= 27 && t <= 30;
 
+/* 赤ドラは種類の番号（0〜33）を変えずに数えられるよう、山・表示でだけ 34〜36 の番号で持ち、手牌の計算には種類の番号で渡す */
+export const RED_FIVES = [4, 13, 22];
+const AKA = KINDS;
+export const isAka = (t) => t >= AKA;
+export const akaOf = (t) => AKA + suitOf(t);
+export const kindOf = (t) => (isAka(t) ? RED_FIVES[t - AKA] : t);
+
 export function tileName(t) {
+    if (isAka(t)) return `赤${tileName(kindOf(t))}`;
     return isHonor(t) ? HONORS[t - 27] : `${numOf(t)}${SUITS[suitOf(t)]}`;
 }
 
@@ -55,7 +63,7 @@ export function createRng(seed) {
 
 export function createWall(rng) {
     const wall = [];
-    for (let t = 0; t < KINDS; t++) for (let i = 0; i < 4; i++) wall.push(t);
+    for (let t = 0; t < KINDS; t++) for (let i = 0; i < 4; i++) wall.push(RED_FIVES.includes(t) && i === 0 ? akaOf(t) : t);
     for (let i = wall.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
         [wall[i], wall[j]] = [wall[j], wall[i]];

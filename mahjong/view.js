@@ -1,5 +1,5 @@
 import { dangerLabel } from './logic.js';
-import { tileName } from './tiles.js';
+import { akaOf, isAka, kindOf, tileName } from './tiles.js';
 import { tileSvg } from './tile-art.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,22 +12,28 @@ export function tileHtml(t, cls = '') {
     return `<span class="tile ${cls}" role="img" aria-label="${tileName(t)}">${tileSvg(t)}</span>`;
 }
 
+export const riverFace = (d) => (d.red ? akaOf(d.tile) : d.tile);
+
 const tilesHtml = (tiles, cls = 'mini') => tiles.map((t) => tileHtml(t, cls)).join('');
 
 const MELD_NAMES = { chi: 'チー', pon: 'ポン', minkan: '明槓', ankan: '暗槓', kakan: '加槓' };
 
 /* 鳴いた牌は、どこから鳴いたかがわかるよう横向きにする。上家なら左端・対面なら中央・下家なら右端（自分の席から見た向き） */
 function meldHtml(meld, seat, cls) {
-    const tiles = meld.tiles.map((t) => tileHtml(t, cls));
+    const faces = meld.faces ?? meld.tiles;
+    const tiles = faces.map((t) => tileHtml(t, cls));
     if (meld.kind === 'ankan') {
-        tiles[0] = tiles[3] = `<span class="tile ${cls} facedown" role="img" aria-label="伏せた牌"></span>`;
+        /* 赤ドラが伏せた端に隠れないよう、表に向ける2枚へ寄せる */
+        const shown = [...faces].sort((a, b) => Number(isAka(b)) - Number(isAka(a)));
+        tiles.splice(0, 4, `<span class="tile ${cls} facedown" role="img" aria-label="伏せた牌"></span>`, tileHtml(shown[0], cls), tileHtml(shown[1], cls), `<span class="tile ${cls} facedown" role="img" aria-label="伏せた牌"></span>`);
     } else {
         const rel = (meld.from - seat + 4) % 4;
         const at = rel === 3 ? 0 : rel === 2 ? 1 : tiles.length - 1;
-        const own = [...meld.tiles];
-        own.splice(own.indexOf(meld.called), 1);
+        const called = meld.calledFace ?? meld.called;
+        const own = [...faces];
+        own.splice(own.indexOf(called), 1);
         tiles.splice(0, tiles.length, ...own.map((t) => tileHtml(t, cls)));
-        tiles.splice(at, 0, tileHtml(meld.called, `${cls} sideways`));
+        tiles.splice(at, 0, tileHtml(called, `${cls} sideways`));
     }
     return `<span class="meld" aria-label="${MELD_NAMES[meld.kind]}">${tiles.join('')}</span>`;
 }
@@ -106,7 +112,7 @@ function riverHtml(v, p) {
     const tiles = v.rivers[p].flatMap((d, i) => {
         if (d.taken) return [];
         const last = v.lastDiscard && v.lastDiscard.p === p && v.lastDiscard.i === i;
-        return [tileHtml(d.tile, `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''} ${last ? 'last' : ''} ${d.tile === v.selected ? 'same' : ''}`)];
+        return [tileHtml(riverFace(d), `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''} ${last ? 'last' : ''} ${d.tile === v.selected ? 'same' : ''}`)];
     });
     const rows = [tiles.slice(0, RIVER_ROW), tiles.slice(RIVER_ROW, RIVER_ROW * 2), tiles.slice(RIVER_ROW * 2)];
     if (p === 1) rows.forEach((r) => r.reverse());
@@ -371,20 +377,20 @@ export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, 
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
-    const slots = [...tiles.map((t) => ({ t, drawn: false })), ...(drawn !== null ? [{ t: drawn, drawn: true }] : [])];
+    const slots = [...tiles.map((face) => ({ face, t: kindOf(face), drawn: false })), ...(drawn !== null ? [{ face: drawn, t: kindOf(drawn), drawn: true }] : [])];
     const drawnIndex = slots.findIndex((s) => s.drawn && s.t === selected);
     const raised = drawnIndex >= 0 ? drawnIndex : slots.findIndex((s) => s.t === selected);
     const pick = recommend && hint && analysis && selected === null ? slots.findLastIndex((s) => s.t === analysis.best.tile) : -1;
     hand.innerHTML = slots
-        .map(({ t, drawn: isDrawn }, i) => {
+        .map(({ t, face, drawn: isDrawn }, i) => {
             const c = byTile.get(t);
             const danger = dangerLabel(c?.danger?.level);
             const badge = c && hint ? `<span class="badge ${c.grade}">${badgeText(c, analysis)}</span>` : '<span class="badge hidden">-</span>';
             const judged = raised === i && safety;
-            const judgeAttrs = judged ? `aria-label="${tileName(t)}。${safetyText(safety)}"` : '';
-            return `<button type="button" style="${judged ? safetyVars(safety) : ''}" ${judgeAttrs} class="slot ${isDrawn ? 'drawn' : ''} ${!facedown && doraSet.has(t) ? 'dora-gleam' : ''} ${raised === i ? 'selected' : ''} ${judged ? 'judged' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
+            const judgeAttrs = judged ? `aria-label="${tileName(face)}。${safetyText(safety)}"` : '';
+            return `<button type="button" style="${judged ? safetyVars(safety) : ''}" ${judgeAttrs} class="slot ${isDrawn ? 'drawn' : ''} ${!facedown && (doraSet.has(t) || isAka(face)) ? 'dora-gleam' : ''} ${raised === i ? 'selected' : ''} ${judged ? 'judged' : ''} ${pick === i ? 'pick' : ''} ${c && hint && isBackward(c, analysis) ? 'backward' : ''}" data-i="${i}" ${enabled(t, isDrawn) ? '' : 'disabled'}>
                 ${topTag(c, hint, baseShanten, raised === i ? selectedLeft : null)}
-                ${facedown ? '<span class="tile facedown"></span>' : tileHtml(t, danger && hint ? `risk-${danger.tone}` : '')}
+                ${facedown ? '<span class="tile facedown"></span>' : tileHtml(face, danger && hint ? `risk-${danger.tone}` : '')}
                 ${badge}
             </button>`;
         })
@@ -395,7 +401,7 @@ export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, 
     hand.querySelectorAll('button.slot').forEach((el) => {
         el.addEventListener('click', () => {
             const s = slots[Number(el.dataset.i)];
-            onTap(s.t, s.drawn);
+            onTap(s.t, s.drawn, s.face);
         });
     });
     placeEta();
@@ -459,7 +465,7 @@ function riverReviewHtml(rivers, names) {
     if (!rivers) return '';
     const rows = rivers.map(
         (river, p) => `<div class="rv-row"><b>${faceHtml(names[p])}${names[p]}</b><div class="rv-tiles">${river
-            .map((d, i) => `<button type="button" class="rv-tile" data-p="${p}" data-i="${i}" aria-label="${names[p]} ${i + 1}巡目 ${tileName(d.tile)}">${tileHtml(d.tile, `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''}`)}</button>`)
+            .map((d, i) => `<button type="button" class="rv-tile" data-p="${p}" data-i="${i}" aria-label="${names[p]} ${i + 1}巡目 ${tileName(riverFace(d))}">${tileHtml(riverFace(d), `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''}`)}</button>`)
             .join('')}</div></div>`,
     );
     return `<div class="rv"><h2>捨て牌をふり返る</h2><p class="small">牌をタップすると、なぜその牌を切ったかが出ます</p>${rows.join('')}<div class="rv-detail" id="rv-detail" hidden></div></div>`;
@@ -469,7 +475,7 @@ function discardDetailHtml(d, name) {
     const n = d.note;
     const hand = n.hand.map((t) => tileHtml(t, 'mini')).join('');
     const drawn = n.drawn === null ? '' : `<span class="rv-gap"></span>${tileHtml(n.drawn, 'mini last')}`;
-    return `<div class="rv-head">${tileHtml(d.tile)}<b>${name}・${n.turn}巡目</b>
+    return `<div class="rv-head">${tileHtml(riverFace(d))}<b>${name}・${n.turn}巡目</b>
         <span class="chip">${n.tsumogiri ? 'ツモ切り' : '手出し'}</span>${d.riichi ? '<span class="chip danger">リーチ宣言</span>' : ''}${d.called ? '<span class="chip danger">この牌でロン</span>' : ''}</div>
         <p class="small">切る前の手牌（右端が引いた牌）</p><div class="result-hand rv-hand">${hand}${drawn}</div>
         <p><b>理由:</b> ${n.why}</p>${n.review ? `<p><b>先生の評価:</b> ${n.review}</p>` : ''}`;

@@ -194,10 +194,12 @@ function finish(yaku, fu, c, ctx) {
         if (han === 0) return null;
         const dora = countDora(c, ctx.dora);
         const ura = ctx.riichi ? countDora(c, ctx.ura) : 0;
+        const aka = ctx.aka ?? 0;
         list = [...yaku];
         if (dora) list.push(['ドラ', dora]);
+        if (aka) list.push(['赤ドラ', aka]);
         if (ura) list.push(['裏ドラ', ura]);
-        han += dora + ura;
+        han += dora + aka + ura;
     }
     const pay = payment(han, fu, ctx.dealer);
     const total = ctx.tsumo ? (ctx.dealer ? pay.tsumoOther * 3 : pay.tsumoDealer + pay.tsumoOther * 2) : pay.ron;

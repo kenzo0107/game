@@ -90,3 +90,9 @@ test('暗槓した手には七対子・国士無双を挙げない', () => {
     assert.equal(aim(handAims({ ...base, c: counts('1199m1199p11s'), melds: ankan }), '七対子'), undefined);
     assert.equal(aim(handAims({ ...base, c: counts('19m19p19s234567z'), melds: ankan }), '国士無双'), undefined);
 });
+
+test('赤5は狙いに使える牌のときだけ赤ドラとして翻数に足す', () => {
+    const aims = handAims({ ...base, c: counts('1235678m99m555z5p'), akaTiles: [13] });
+    assert.ok(aim(aims, 'リーチ').yaku.some(([n, h]) => n === '赤ドラ' && h === 1));
+    assert.ok(!aim(aims, '混一色').yaku.some(([n]) => n === '赤ドラ'));
+});

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { analyzeHand, dangerOf, handTraits, readRiver, reviewDiscard, shanten, ukeire, waitsOf } from './logic.js';
 import { evaluateWin, payment } from './score.js';
-import { EAST, KINDS, doraOf, parseTiles, toCounts } from './tiles.js';
+import { EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, parseTiles, tileName, toCounts } from './tiles.js';
 
 const counts = (text) => toCounts(parseTiles(text));
 const none = () => new Array(KINDS).fill(0);
@@ -213,4 +213,16 @@ test('加槓の牌でロンすると槍槓が付き、河底撈魚とは重な�
 test('役のない鳴いた手でも、槍槓ならアガれる', () => {
     const r = evaluateWin(counts('456p678s234s55m'), ctxOf({ winTile: 4, chankan: true, melds: [chi(0)] }));
     assert.deepEqual(r.yaku, [['槍槓', 1]]);
+});
+
+test('赤5は1枚ごとに赤ドラ1翻になる', () => {
+    const r = evaluateWin(counts('234m456p678s555m11z'), ctxOf({ winTile: 27, riichi: true, aka: 2 }));
+    assert.deepEqual(Object.fromEntries(r.yaku)['赤ドラ'], 2);
+});
+
+test('山には5萬・5筒・5索の赤が1枚ずつ入り、種類の番号に直すと各4枚になる', () => {
+    const wall = createWall(createRng(1));
+    assert.deepEqual(wall.filter(isAka).map(kindOf).sort((a, b) => a - b), [4, 13, 22]);
+    assert.ok(toCounts(wall.map(kindOf)).every((n) => n === 4));
+    assert.equal(tileName(akaOf(4)), '赤5萬');
 });

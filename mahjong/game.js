@@ -2,8 +2,8 @@ import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { analyzeHand, handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { evaluateWin } from './score.js';
-import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isYaochu, suitOf, tileName, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, isYaochu, kindOf, suitOf, tileName, toCounts } from './tiles.js';
+import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -34,6 +34,33 @@ const isMenzen = (p) => K.melds[p].every((m) => m.kind === 'ankan');
 const riverTiles = (p) => K.rivers[p].filter((d) => !d.taken).map((d) => d.tile);
 const meldTiles = (p) => K.melds[p].flatMap((m) => m.tiles);
 
+const faceOf = (t, red) => (red ? akaOf(t) : t);
+function facesOf(tiles, reds) {
+    const left = new Set(reds);
+    return tiles.map((t) => faceOf(t, left.delete(t)));
+}
+const shownHand = (p) => facesOf(K.hands[p], K.reds[p]);
+const shownDrawn = (p) => (K.drawn[p] === null ? null : faceOf(K.drawn[p], K.drawnRed[p]));
+const closedAka = (p) => [...K.reds[p], ...(K.drawnRed[p] ? [K.drawn[p]] : [])];
+const akaCount = (p) => closedAka(p).length + K.melds[p].reduce((n, m) => n + m.faces.filter(isAka).length, 0);
+
+function takeTile(p, raw) {
+    K.drawn[p] = kindOf(raw);
+    K.drawnRed[p] = isAka(raw);
+}
+
+function mergeDrawn(p) {
+    if (K.drawnRed[p]) K.reds[p].add(K.drawn[p]);
+    K.drawnRed[p] = false;
+}
+
+/* 打牌は牌の種類で決まり、どの5を切るかは決まらない。赤5は1翻になるので、同じ5が他にあれば普通の5から切る */
+function discardsRed(p, tile, face) {
+    if (face !== undefined) return isAka(face);
+    const all = handCounts(p);
+    return closedAka(p).includes(tile) && all[tile] === 1;
+}
+
 function visibleFor() {
     const v = new Array(KINDS).fill(0);
     for (let p = 0; p < 4; p++) for (const t of [...riverTiles(p), ...meldTiles(p)]) v[t]++;
@@ -47,8 +74,9 @@ function threatsFor(p) {
 
 const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p] });
 
-function winCtx(p, winTile, tsumo, chankan = false) {
+function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
     return {
+        aka: akaCount(p) + (winRed && !tsumo ? 1 : 0),
         tsumo,
         winTile,
         chankan,
@@ -65,13 +93,13 @@ function winCtx(p, winTile, tsumo, chankan = false) {
     };
 }
 
-function ronCheck(p, tile, chankan = false) {
+function ronCheck(p, tile, chankan = false, red = false) {
     const c = toCounts(K.hands[p]);
     const waits = waitsOf(c);
     if (!waits.includes(tile)) return null;
     if (K.riichiFuriten[p] || K.tempFuriten[p] || waits.some((w) => K.rivers[p].some((d) => d.tile === w))) return { furiten: true };
     c[tile]++;
-    const result = evaluateWin(c, winCtx(p, tile, false, chankan));
+    const result = evaluateWin(c, winCtx(p, tile, false, chankan, red));
     return result ? { result } : { noYaku: true };
 }
 
@@ -86,7 +114,7 @@ function viewState() {
         lastDiscard: K.lastDiscard,
         names: NAMES,
         windName: (p) => WIND_NAMES[seatWind(p) - EAST],
-        hands: K.hands,
+        hands: [0, 1, 2, 3].map(shownHand),
         drawn: K.drawn,
         melds: K.melds,
         doraTiles: K.dora.map(doraOf),
@@ -122,6 +150,7 @@ function aimsOf() {
         melds: K.melds[0],
         visible: visibleFor(),
         doraTiles: K.dora.map(doraOf),
+        akaTiles: closedAka(0),
         yakuhai: yakuhaiOf(0),
         dealer: game.dealer === 0,
         wallCount: K.wall.length,
@@ -158,7 +187,7 @@ function waitChecks() {
 }
 
 function revealHands(except) {
-    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: K.hands[p], melds: K.melds[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
+    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: shownHand(p), melds: K.melds[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
 }
 
 function render() {
@@ -182,9 +211,9 @@ function render() {
         });
     }
     renderHand({
-        tiles: K.hands[0],
+        tiles: shownHand(0),
         melds: K.melds[0],
-        drawn: ui.open?.p === 0 ? ui.open.winTile : K.drawn[0],
+        drawn: ui.open?.p === 0 ? ui.open.winTile : shownDrawn(0),
         open: ui.open?.p === 0 || Boolean(myReveal),
         facedown: myReveal ? !myReveal.tenpai : false,
         status: myReveal ? (myReveal.tenpai ? 'tenpai' : 'noten') : null,
@@ -254,10 +283,10 @@ function actionButtons() {
 
 const canRiichi = () => !K.riichi[0] && isMenzen(0) && game.scores[0] >= 1000 && K.wall.length >= 4 && ui.analysis.cands.some((c) => c.shanten === 0);
 
-function onTap(t, isDrawn) {
+function onTap(t, isDrawn, face) {
     if (!ui.resolve) return;
     if (ui.selected === t || (K.riichi[0] && isDrawn)) {
-        discardByPlayer(t);
+        discardByPlayer(t, face);
         return;
     }
     ui.selected = t;
@@ -265,7 +294,7 @@ function onTap(t, isDrawn) {
     render();
 }
 
-function discardByPlayer(t) {
+function discardByPlayer(t, face) {
     const review = reviewDiscard(ui.analysis, t);
     if (!K.riichi[0]) {
         game.stats.moves++;
@@ -274,7 +303,7 @@ function discardByPlayer(t) {
     ui.lastDanger = ui.analysis.cands.find((c) => c.tile === t).danger;
     if (K.riichi[0] && ui.analysis.agari) K.riichiFuriten[0] = true;
     const why = explainDiscard({ tile: t, analysis: ui.analysis, inRiichi: K.riichi[0], declaring: ui.riichiMode, threatNames: threatNames(0) });
-    finishTurn({ type: 'discard', tile: t, riichi: ui.riichiMode, why, review: K.riichi[0] ? null : review });
+    finishTurn({ type: 'discard', tile: t, face, riichi: ui.riichiMode, why, review: K.riichi[0] ? null : review });
 }
 
 function finishTurn(action) {
@@ -294,7 +323,7 @@ function playerTurn() {
         ui.canTsumo = canTsumo(0);
         ui.kans = selfKanOptions(0);
         render();
-        if (K.riichi[0] && !ui.canTsumo && !ui.kans.length) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0]), 700);
+        if (K.riichi[0] && !ui.canTsumo && !ui.kans.length) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0], shownDrawn(0)), 700);
     });
 }
 
@@ -304,7 +333,7 @@ async function cpuTurn(p) {
     if (canTsumo(p)) return { type: 'tsumo' };
     const kan = cpuKan(p);
     if (kan) return { type: 'kan', ...kan };
-    if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], why: explainDiscard({ inRiichi: true }) };
+    if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], face: shownDrawn(p), why: explainDiscard({ inRiichi: true }) };
     const a = analyzeHand(c, ctxFor(p));
     const riichi = isMenzen(p) && a.best.shanten === 0 && !a.fold && game.scores[p] >= 1000 && K.wall.length >= 4;
     const why = explainDiscard({ tile: a.best.tile, analysis: a, inRiichi: false, declaring: riichi, threatNames: threatNames(p) });
@@ -335,15 +364,18 @@ function canTsumo(p) {
 
 const threatNames = (p) => [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => NAMES[q]);
 
-function discard(p, tile, riichi, why, review) {
-    const note = { turn: K.rivers[p].length + 1, hand: [...K.hands[p]], drawn: K.drawn[p], tsumogiri: tile === K.drawn[p], why, review: review?.text, grade: review?.grade };
+function discard(p, tile, face, riichi, why, review) {
+    const red = discardsRed(p, tile, face);
+    const note = { turn: K.rivers[p].length + 1, hand: shownHand(p), drawn: shownDrawn(p), tsumogiri: tile === K.drawn[p] && red === K.drawnRed[p], why, review: review?.text, grade: review?.grade };
     const all = handCounts(p);
+    mergeDrawn(p);
+    if (red) K.reds[p].delete(tile);
     all[tile]--;
     K.hands[p] = sortTiles(all.flatMap((n, t) => Array(n).fill(t)));
     K.drawn[p] = null;
     if (K.riichi[p]) K.ippatsu[p] = false;
     K.tempFuriten[p] = false;
-    K.rivers[p].push({ tile, riichi, note });
+    K.rivers[p].push({ tile, red, riichi, note });
     K.lastDiscard = { p, i: K.rivers[p].length - 1 };
     for (let q = 0; q < 4; q++) if (q !== p && K.riichi[q]) K.passed[q].add(tile);
 }
@@ -454,23 +486,29 @@ async function findCall(from, tile) {
     return null;
 }
 
+/* 鳴きに使う5は、手に同じ5が残るなら普通の5を出す。赤5を手に残しても面子に入れても1翻なので、手に残して打牌の自由を保つ */
 function removeFromHand(p, tiles) {
     const c = handCounts(p);
+    mergeDrawn(p);
     for (const t of tiles) c[t]--;
+    const moved = [...K.reds[p]].filter((t) => tiles.includes(t) && c[t] === 0);
+    for (const t of moved) K.reds[p].delete(t);
     K.hands[p] = tilesOf(c);
     K.drawn[p] = null;
+    return facesOf(tiles, moved);
 }
 
 async function applyCall(q, from, meld, tile) {
-    removeFromHand(q, ownTiles(meld, tile));
-    K.melds[q].push({ ...meld, called: tile, from });
+    const own = removeFromHand(q, ownTiles(meld, tile));
+    const calledFace = riverFace(K.rivers[from].at(-1));
+    K.melds[q].push({ ...meld, faces: [...own, calledFace], called: tile, calledFace, from });
     K.rivers[from].at(-1).taken = true;
     K.lastDiscard = null;
     K.ippatsu.fill(false);
     K.turn = q;
     K.forbidden[q] = meld.kind === 'minkan' ? null : kuikaeOf(meld, tile);
     render();
-    await announceCall(meld.kind === 'minkan' ? 'kan' : meld.kind, NAMES[q], MELD_CALL_MS, tile);
+    await announceCall(meld.kind === 'minkan' ? 'kan' : meld.kind, NAMES[q], MELD_CALL_MS, calledFace);
     if (meld.kind === 'minkan') openKanDora(q);
 }
 
@@ -494,26 +532,31 @@ function keepsWaits(p, t) {
 
 async function declareSelfKan(p, { kind, tile }) {
     const four = [tile, tile, tile, tile];
+    let added;
     if (kind === 'ankan') {
-        removeFromHand(p, four);
-        K.melds[p].push({ kind, tiles: four, called: null, from: null });
+        const faces = removeFromHand(p, four);
+        added = faces.find(isAka) ?? tile;
+        K.melds[p].push({ kind, tiles: four, faces, called: null, from: null });
     } else {
-        removeFromHand(p, [tile]);
+        [added] = removeFromHand(p, [tile]);
         const pon = K.melds[p].find((m) => m.kind === 'pon' && m.tiles[0] === tile);
         pon.kind = 'kakan';
         pon.tiles.push(tile);
+        pon.faces.push(added);
     }
     render();
-    await announceCall('kan', NAMES[p], MELD_CALL_MS, tile);
-    const robbed = await findRon(p, tile, kind);
+    await announceCall('kan', NAMES[p], MELD_CALL_MS, added);
+    const robbed = await findRon(p, tile, kind, kind === 'kakan' && isAka(added));
     if (robbed) {
         const kan = K.melds[p].find((m) => m.kind === kind && m.tiles[0] === tile);
         if (kind === 'kakan') {
             kan.kind = 'pon';
             kan.tiles.pop();
+            kan.faces.pop();
         } else {
             K.melds[p].splice(K.melds[p].indexOf(kan), 1);
             K.hands[p] = sortTiles([...K.hands[p], tile, tile, tile]);
+            if (kan.faces.some(isAka)) K.reds[p].add(tile);
         }
         render();
         return robbed;
@@ -526,20 +569,20 @@ async function declareSelfKan(p, { kind, tile }) {
 function openKanDora(p) {
     K.kans++;
     K.kanBy.push(p);
-    K.dora.push(K.dead[4 + 2 * K.kans]);
-    K.ura.push(K.dead[5 + 2 * K.kans]);
+    K.dora.push(kindOf(K.dead[4 + 2 * K.kans]));
+    K.ura.push(kindOf(K.dead[5 + 2 * K.kans]));
     /* 王牌は14枚のまま保つ決まりなので、嶺上牌を1枚使うたびに山の最後の1枚を王牌へ回す */
     K.wall.shift();
 }
 
 /* 加槓した牌はロンできる（槍槓）。暗槓は伏せたままなので、国士無双の13面待ちのような形だけが奪える決まりにする */
-async function findRon(from, tile, kan = null) {
+async function findRon(from, tile, kan = null, red = false) {
     for (let i = 1; i < 4; i++) {
         const q = (from + i) % 4;
-        const res = ronCheck(q, tile, kan !== null);
+        const res = ronCheck(q, tile, kan !== null, red);
         if (!res) continue;
         if (kan === 'ankan' && !res.result?.yaku.some(([n]) => n === '国士無双')) continue;
-        if (res.result && (q !== 0 || (await askPlayerRon()))) return { p: q, result: res.result };
+        if (res.result && (q !== 0 || (await askPlayerRon()))) return { p: q, result: res.result, face: faceOf(tile, red) };
         if (res.furiten) continue;
         K.tempFuriten[q] = true;
         if (K.riichi[q]) K.riichiFuriten[q] = true;
@@ -550,18 +593,21 @@ async function findRon(from, tile, kan = null) {
 function setupKyoku() {
     const wall = createWall(rng);
     const dead = wall.splice(0, 14);
+    const dealt = [0, 1, 2, 3].map(() => wall.splice(0, 13));
     K = {
         wall,
         dead,
         kans: 0,
         kanBy: [],
         rinshan: false,
-        dora: [dead[4]],
-        ura: [dead[5]],
+        dora: [kindOf(dead[4])],
+        ura: [kindOf(dead[5])],
         melds: [[], [], [], []],
         forbidden: [null, null, null, null],
-        hands: [0, 1, 2, 3].map(() => sortTiles(wall.splice(0, 13))),
+        hands: dealt.map((raw) => sortTiles(raw.map(kindOf))),
+        reds: dealt.map((raw) => new Set(raw.filter(isAka).map(kindOf))),
         drawn: [null, null, null, null],
+        drawnRed: [false, false, false, false],
         rivers: [[], [], [], []],
         riichi: [false, false, false, false],
         ippatsu: [false, false, false, false],
@@ -588,25 +634,25 @@ async function playKyoku() {
         if (source === 'wall' && K.wall.length === 0) return { draw: true, renchan: await exhaustiveDraw() };
         K.turn = p;
         K.rinshan = source === 'rinshan';
-        if (source === 'wall') K.drawn[p] = K.wall.pop();
-        if (source === 'rinshan') K.drawn[p] = K.dead[K.kans - 1];
+        if (source === 'wall') takeTile(p, K.wall.pop());
+        if (source === 'rinshan') takeTile(p, K.dead[K.kans - 1]);
         if (p !== 0) render();
         const action = p === 0 ? await playerTurn() : await cpuTurn(p);
         if (action.type === 'tsumo') return { draw: false, renchan: await settleWin(p, null, K.drawn[p]) };
         if (action.type === 'kan') {
             const robbed = await declareSelfKan(p, action);
-            if (robbed) return { draw: false, renchan: await settleWin(robbed.p, p, action.tile, robbed.result) };
+            if (robbed) return { draw: false, renchan: await settleWin(robbed.p, p, action.tile, robbed.result, robbed.face) };
             source = 'rinshan';
             continue;
         }
-        discard(p, action.tile, action.riichi, action.why, action.review);
+        discard(p, action.tile, action.face, action.riichi, action.why, action.review);
         K.forbidden[p] = null;
         render();
         if (action.riichi) await announceCall('riichi', NAMES[p], RIICHI_CALL_MS);
-        const ron = await findRon(p, action.tile);
+        const ron = await findRon(p, action.tile, null, K.rivers[p].at(-1).red);
         if (ron) {
             K.rivers[p].at(-1).called = true;
-            return { draw: false, renchan: await settleWin(ron.p, p, action.tile, ron.result) };
+            return { draw: false, renchan: await settleWin(ron.p, p, action.tile, ron.result, ron.face) };
         }
         if (action.riichi) {
             game.scores[p] -= 1000;
@@ -649,10 +695,11 @@ function winLesson(winner, from, result) {
     return `${NAMES[winner]}のアガリ（${names}）。リーチ者の河（捨て牌）をよく見て、安全な牌を覚えていこう。`;
 }
 
-const myMoves = () => K.rivers[0].filter((d) => d.note.grade).map((d) => ({ turn: d.note.turn, tile: d.tile, grade: d.note.grade, review: d.note.review }));
+const myMoves = () => K.rivers[0].filter((d) => d.note.grade).map((d) => ({ turn: d.note.turn, tile: riverFace(d), grade: d.note.grade, review: d.note.review }));
 
-async function settleWin(winner, from, winTile, ronResult) {
+async function settleWin(winner, from, winTile, ronResult, ronFace) {
     const tsumo = from === null;
+    const winFace = tsumo ? shownDrawn(winner) : ronFace;
     const c = handCounts(winner);
     if (!tsumo) c[winTile]++;
     const result = ronResult ?? evaluateWin(c, winCtx(winner, winTile, true));
@@ -672,17 +719,17 @@ async function settleWin(winner, from, winTile, ronResult) {
     const bonus = game.honba * 300 + game.sticks * 1000;
     game.scores[winner] += game.sticks * 1000;
     game.sticks = 0;
-    const handTiles = K.hands[winner];
+    const handTiles = shownHand(winner);
     const melds = K.melds[winner];
     const lines = [tsumo ? `${NAMES[winner]}のツモ！` : `${NAMES[winner]}のロン！（${NAMES[from]}から）`];
     if (bonus) lines.push(`本場・供託リーチ棒で +${bonus.toLocaleString()}点`);
     render();
-    await announceCall(tsumo ? 'tsumo' : 'ron', NAMES[winner], WIN_CALL_MS, winTile);
-    ui.open = { p: winner, tiles: handTiles, winTile };
+    await announceCall(tsumo ? 'tsumo' : 'ron', NAMES[winner], WIN_CALL_MS, winFace);
+    ui.open = { p: winner, tiles: handTiles, winTile: winFace };
     render();
     if (winner !== 0) await sleep(HAND_FALL_MS);
     /* 自分の手牌は手元に大きく出ているので、卓の上で小さく横向きになる相手の手牌だけ読める向きと大きさで出し直す */
-    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile, melds },
+    await showWinBoard({ name: NAMES[winner], result, lines, hand: winner === 0 ? null : { tiles: handTiles, winTile: winFace, melds },
         ura: K.riichi[winner] ? K.ura.map(doraOf) : null,
     });
     const closed = showOverlay(
@@ -690,7 +737,7 @@ async function settleWin(winner, from, winTile, ronResult) {
         resultHtml({
             tiles: handTiles,
             melds,
-            winTile,
+            winTile: winFace,
             lines: [`${lines[0]} ${scoreSummary(result)} ${result.total.toLocaleString()}点`],
             lesson: winLesson(winner, from, result),
             reveal: revealHands(winner),

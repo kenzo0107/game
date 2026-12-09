@@ -1,3 +1,5 @@
+import { isAka, kindOf } from './tiles.js';
+
 const RED = '#b8161d';
 const NAVY = '#1c2766';
 const GREEN = '#0d6a3c';
@@ -9,8 +11,8 @@ const KANJI_NUM = ['一', '二', '三', '四', '伍', '六', '七', '八', '九'
 const text = (x, y, size, color, s, weight = 700) =>
     `<text x="${x}" y="${y}" font-size="${size}" fill="${color}" font-family="${SERIF}" font-weight="${weight}" text-anchor="middle" dominant-baseline="central">${s}</text>`;
 
-function man(n) {
-    return text(15, 11, 12, NAVY, KANJI_NUM[n - 1], 800) + text(15, 28, 16, RED, '萬', 800);
+function man(n, red) {
+    return text(15, 11, 12, red ? RED : NAVY, KANJI_NUM[n - 1], 800) + text(15, 28, 16, RED, '萬', 800);
 }
 
 const dot = ([x, y, r, c]) =>
@@ -27,7 +29,7 @@ const PIN = {
     9: [[7, NAVY], [20, RED], [33, NAVY]].flatMap(([y, c]) => [6, 15, 24].map((x) => [x, y, 4.4, c])),
 };
 
-function pin(n) {
+function pin(n, red) {
     if (n === 1) {
         const petals = Array.from({ length: 10 }, (_, i) => {
             const a = (i * Math.PI) / 5;
@@ -35,7 +37,7 @@ function pin(n) {
         }).join('');
         return `<circle cx="15" cy="20" r="12.5" fill="${NAVY}"/><circle cx="15" cy="20" r="10.6" fill="none" stroke="${PAPER}" stroke-opacity="0.45" stroke-width="0.8"/>${petals}<circle cx="15" cy="20" r="4" fill="${PAPER}" fill-opacity="0.5"/><circle cx="15" cy="20" r="2.4" fill="${NAVY}"/>`;
     }
-    return PIN[n].map(dot).join('');
+    return PIN[n].map(([x, y, r, c]) => dot([x, y, r, red ? RED : c])).join('');
 }
 
 const stick = ([x, y, h, c, rot = 0]) => {
@@ -68,8 +70,8 @@ function peacock() {
         <circle cx="15" cy="24.5" r="2" fill="${RED}"/><path d="M13 35 L11 38 M17 35 L19 38" stroke="${RED}" stroke-width="1.2" stroke-linecap="round"/>`;
 }
 
-function sou(n) {
-    return n === 1 ? peacock() : SOU[n].map(stick).join('');
+function sou(n, red) {
+    return n === 1 ? peacock() : SOU[n].map(([x, y, h, c, rot]) => stick([x, y, h, red ? RED : c, rot])).join('');
 }
 
 const HONOR = { 27: ['東', NAVY], 28: ['南', NAVY], 29: ['西', NAVY], 30: ['北', NAVY], 32: ['發', GREEN], 33: ['中', RED] };
@@ -84,8 +86,9 @@ const cache = new Map();
 
 export function tileSvg(t) {
     if (!cache.has(t)) {
-        const n = (t % 9) + 1;
-        const body = t >= 27 ? honor(t) : [man, pin, sou][Math.floor(t / 9)](n);
+        const kind = kindOf(t);
+        const n = (kind % 9) + 1;
+        const body = kind >= 27 ? honor(kind) : [man, pin, sou][Math.floor(kind / 9)](n, isAka(t));
         cache.set(t, `<svg viewBox="0 0 30 40" aria-hidden="true">${body}</svg>`);
     }
     return cache.get(t);
