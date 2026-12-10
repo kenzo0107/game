@@ -61,7 +61,7 @@ function kabeTileDanger(t, safe, seen) {
 const kabeDangerOf = (t, threats, seen) =>
     threats.length ? threats.map((safe) => kabeTileDanger(t, safe, seen)).reduce((a, b) => (b.level > a.level ? b : a)) : null;
 const kabeCost = (t, { c14, visible, threats }) => (threats.length ? kabeDangerOf(t, threats, c14.map((n, u) => n + visible[u])).level : 0);
-const callLoose = (maxYaochu) => ({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) => {
+const callLoose = (maxYaochu, yakuhaiNeedsProgress = false) => ({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) => {
     const now = shanten(c);
     let best = null;
     for (const o of options) {
@@ -71,7 +71,7 @@ const callLoose = (maxYaochu) => ({ c, options, tile, yakuhai, meldTiles, hasYak
         const s = shanten(after);
         const isYakuhai = o.kind === 'pon' && yakuhai.has(tile);
         const tanyao = [...meldTiles, ...o.tiles].every((t) => !isYaochu(t)) && yaochuIn(after) <= maxYaochu;
-        const ok = isYakuhai ? s <= now : s < now && (hasYakuhaiMeld || tanyao);
+        const ok = isYakuhai ? (yakuhaiNeedsProgress ? s < now : s <= now) : s < now && (hasYakuhaiMeld || tanyao);
         if (!ok || (threatened && s > 0)) continue;
         if (!best || s < best.s) best = { o, s };
     }
@@ -108,4 +108,6 @@ export const POLICIES = {
     'ps-fear-3melds': { ...teacher, isThreat: ({ riichi, melds }) => riichi || melds >= 3 },
     'call-tanyao-0': { ...teacher, call: callLoose(0) },
     'call-yakuhai-only': { ...teacher, call: callLoose(-1) },
+    'call-yakuhai-strict': { ...teacher, call: callLoose(0, true) },
+    'fold-1shanten-6': { ...teacher, shouldFold: (s, total) => s >= 2 || (s === 1 && total < 6) },
 };
