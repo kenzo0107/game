@@ -1,6 +1,6 @@
 import { dangerOf, shanten, shouldFold, ukeire, waitsOf } from '../logic.js';
-import { cpuBasic, keepValueCost, teacher } from '../policy.js';
-import { isYaochu } from '../tiles.js';
+import { cpuBasic, keepValueCost, ownTiles, teacher } from '../policy.js';
+import { isHonor, isYaochu, numOf } from '../tiles.js';
 
 const doraCost = (w) => (t, { doraSet }) => (doraSet.has(t) ? w : 0);
 const yaochuIn = (c) => c.reduce((n, k, t) => n + (isYaochu(t) ? k : 0), 0);
@@ -35,6 +35,48 @@ const lookaheadCost = (k) => (t, { c14, visible }) => {
     c14[t]++;
     return next ? u.total - next / k : 0;
 };
+/* スジに加えて、両面の形に要る牌が4枚見えていれば（壁）その側の両面はないとみなす */
+function kabeTileDanger(t, safe, seen) {
+    if (safe.has(t)) return { level: 0, reason: '現物' };
+    if (isHonor(t)) {
+        const v = seen[t];
+        if (v >= 3) return { level: 1, reason: `字牌・${v}枚見え` };
+        if (v === 2) return { level: 2, reason: '字牌・2枚見え' };
+        if (v === 1) return { level: 3, reason: '字牌・1枚見え' };
+        return { level: 5, reason: '生牌の字牌' };
+    }
+    const n = numOf(t);
+    const low = n >= 4 && (safe.has(t - 3) || seen[t - 1] >= 4 || seen[t - 2] >= 4);
+    const high = n <= 6 && (safe.has(t + 3) || seen[t + 1] >= 4 || seen[t + 2] >= 4);
+    if (n <= 3 || n >= 7) {
+        const suji = n <= 3 ? high : low;
+        const edge = Math.min(n, 10 - n);
+        if (suji) return { level: edge + 1, reason: 'スジ・壁' };
+        return { level: edge + 5, reason: '無スジ' };
+    }
+    if (low && high) return { level: 2, reason: '両スジ・壁' };
+    if (low || high) return { level: 5, reason: '片スジ・壁' };
+    return { level: 9, reason: '無スジの真ん中' };
+}
+const kabeDangerOf = (t, threats, seen) =>
+    threats.length ? threats.map((safe) => kabeTileDanger(t, safe, seen)).reduce((a, b) => (b.level > a.level ? b : a)) : null;
+const kabeCost = (t, { c14, visible, threats }) => (threats.length ? kabeDangerOf(t, threats, c14.map((n, u) => n + visible[u])).level : 0);
+const callLoose = (maxYaochu) => ({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) => {
+    const now = shanten(c);
+    let best = null;
+    for (const o of options) {
+        if (o.kind === 'minkan') continue;
+        const after = c.slice();
+        for (const t of ownTiles(o, tile)) after[t]--;
+        const s = shanten(after);
+        const isYakuhai = o.kind === 'pon' && yakuhai.has(tile);
+        const tanyao = [...meldTiles, ...o.tiles].every((t) => !isYaochu(t)) && yaochuIn(after) <= maxYaochu;
+        const ok = isYakuhai ? s <= now : s < now && (hasYakuhaiMeld || tanyao);
+        if (!ok || (threatened && s > 0)) continue;
+        if (!best || s < best.s) best = { o, s };
+    }
+    return best?.o ?? null;
+};
 const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 
 export const POLICIES = {
@@ -60,4 +102,10 @@ export const POLICIES = {
     'ps-push-1shanten': { ...teacher, shouldFold: (bestShanten) => bestShanten >= 2 },
     'ps-fold-1shanten-12': { ...teacher, shouldFold: (s, total) => s >= 2 || (s === 1 && total < 12) },
     'ps-furiten': { ...teacher, discardCost: plus(keepValueCost, dangerCost(1), furitenCost) },
+    kabe: { ...teacher, dangerOf: kabeDangerOf, discardCost: plus(keepValueCost, kabeCost) },
+    'call-tanyao-2': { ...teacher, call: callLoose(2) },
+    'ps-fear-2melds': { ...teacher, isThreat: ({ riichi, melds }) => riichi || melds >= 2 },
+    'ps-fear-3melds': { ...teacher, isThreat: ({ riichi, melds }) => riichi || melds >= 3 },
+    'call-tanyao-0': { ...teacher, call: callLoose(0) },
+    'call-yakuhai-only': { ...teacher, call: callLoose(-1) },
 };

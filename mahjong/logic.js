@@ -222,7 +222,7 @@ export function analyzeHand(c14, ctx) {
             total: u.total,
             waits,
             value: u.total - (ctx.discardCost?.(t, c14) ?? 0),
-            danger: dangerOf(t, ctx.threats, seen),
+            danger: (ctx.dangerOf ?? dangerOf)(t, ctx.threats, seen),
             keep: keepValue(c14, t, ctx.yakuhai),
             reason: describe(c14, t, ctx.yakuhai),
         });

@@ -38,3 +38,10 @@ test('リーチを受けても押すときは、受け入れが同じなら現�
     assert.equal(analyzeWith(teacher, c14, ctx([])).best.tile, 27);
     assert.equal(analyzeWith(teacher, c14, ctx([new Set([28])])).best.tile, 28);
 });
+
+test('断幺九の鳴きは、手に1・9・字牌が残るなら先生は勧めない（CPU は1枚までなら鳴く）', () => {
+    const c = counts('34m569p23466678s');
+    const chi = { kind: 'chi', tiles: [2, 3, 4] };
+    assert.equal(callAdvice(callCtx(c, 4, [chi])), chi);
+    assert.equal(teacher.call(callCtx(c, 4, [chi])), null);
+});

@@ -14,7 +14,7 @@ export function riichiAdvice({ analysis, menzen, score, wallCount }) {
 }
 
 /* 鳴くと門前の役（リーチ・ツモ・平和）がなくなるので、役牌か断幺九が確実なときだけ鳴く */
-export function callAdvice({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) {
+const callAdviceWith = (maxYaochu) => ({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMeld, threatened }) => {
     const now = shanten(c);
     let best = null;
     for (const o of options) {
@@ -23,13 +23,15 @@ export function callAdvice({ c, options, tile, yakuhai, meldTiles, hasYakuhaiMel
         for (const t of ownTiles(o, tile)) after[t]--;
         const s = shanten(after);
         const isYakuhai = o.kind === 'pon' && yakuhai.has(tile);
-        const tanyao = [...meldTiles, ...o.tiles].every((t) => !isYaochu(t)) && tilesOf(after).filter(isYaochu).length <= 1;
+        const tanyao = [...meldTiles, ...o.tiles].every((t) => !isYaochu(t)) && tilesOf(after).filter(isYaochu).length <= maxYaochu;
         const ok = isYakuhai ? s <= now : s < now && (hasYakuhaiMeld || tanyao);
         if (!ok || (threatened && s > 0)) continue;
         if (!best || s < best.s) best = { o, s };
     }
     return best?.o ?? null;
-}
+};
+
+export const callAdvice = callAdviceWith(1);
 
 /* カンは相手にドラを増やし槍槓の的にもなるので、リーチ者がいるときは自分もリーチしているときしかしない */
 export function kanAdvice({ options, c, riichi, threatened }) {
@@ -57,7 +59,8 @@ export const keepValueCost = (t, { doraSet, akaKinds, c14 }) => (doraSet.has(t) 
 /* 押すときの危険度は同点の決め手にしか使っていなかった。受け入れ1枚と危険度1段階を同じ重さで比べると、放銃が減って勝ちにつながった（重み2は1と差が見えなかった） */
 export const pushSaferCost = (t, { c14, visible, threats }) => (threats.length ? dangerOf(t, threats, c14.map((n, u) => n + visible[u])).level : 0);
 
-export const teacher = { ...cpuBasic, discardCost: (t, ctx) => keepValueCost(t, ctx) + pushSaferCost(t, ctx) };
+/* 1・9・字牌が1枚残るだけでも断幺九の鳴きを許すと、鳴いた後にアガれない手が増えた。0枚・2枚を比べ、0枚だけが勝ちにつながった */
+export const teacher = { ...cpuBasic, discardCost: (t, ctx) => keepValueCost(t, ctx) + pushSaferCost(t, ctx), call: callAdviceWith(0) };
 
 export const analyzeWith = (policy, c14, ctx) =>
-    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
+    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
