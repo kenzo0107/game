@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { Worker } from 'node:worker_threads';
@@ -7,6 +9,7 @@ const { values } = parseArgs({
     options: {
         hero: { type: 'string', default: 'teacher' },
         field: { type: 'string', default: 'cpuBasic' },
+        base: { type: 'string' },
         seeds: { type: 'string', default: '100' },
         seed: { type: 'string', default: '1' },
         json: { type: 'boolean', default: false },
@@ -14,7 +17,8 @@ const { values } = parseArgs({
 });
 const seeds = Number(values.seeds);
 const seed = Number(values.seed);
-for (const name of [values.hero, values.field]) {
+const baseName = values.base ?? values.field;
+for (const name of [values.hero, values.field, baseName]) {
     if (!POLICIES[name]) {
         console.error(`unknown policy: ${name}（${Object.keys(POLICIES).join(', ')}）`);
         process.exit(1);
@@ -71,9 +75,24 @@ function summarize(rows) {
     };
 }
 
+/* 基準側は同じ山・同じコードなら結果が変わらないので、ソースのハッシュをキーにして保存し、比較のたびに打ち直さない */
+async function runBaseline() {
+    const root = new URL('../', import.meta.url);
+    const sources = [...readdirSync(root).filter((f) => f.endsWith('.js')).map((f) => new URL(f, root)), ...['engine.js', 'policies.js', 'worker.mjs', 'run.mjs'].map((f) => new URL(`./${f}`, import.meta.url))];
+    const hash = createHash('sha256');
+    for (const f of sources.sort()) hash.update(readFileSync(f));
+    const dir = new URL('./.cache/', import.meta.url);
+    const file = new URL(`${baseName}-vs-${values.field}-${seed}-${seeds}-${hash.digest('hex').slice(0, 16)}.json`, dir);
+    if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8'));
+    const result = await runSide(baseName);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(file, JSON.stringify(result));
+    return result;
+}
+
 const started = Date.now();
-const base = await runSide(values.field);
-const cand = values.hero === values.field ? base : await runSide(values.hero);
+const base = await runBaseline();
+const cand = values.hero === baseName ? base : await runSide(values.hero);
 const a = summarize(base.flatMap((s) => s.rows));
 const b = summarize(cand.flatMap((s) => s.rows));
 const perSeed = (key) => ci(cand.map((s, i) => mean(s.rows.map((r) => r[key])) - mean(base[i].rows.map((r) => r[key]))));
@@ -82,7 +101,7 @@ const scoreDiff = perSeed('score');
 const verdict = rankDiff.mean + rankDiff.half < 0 ? 'better' : rankDiff.mean - rankDiff.half > 0 ? 'worse' : 'inconclusive';
 
 if (values.json) {
-    console.log(JSON.stringify({ hero: values.hero, field: values.field, seeds, seed, baseline: a, candidate: b, rankDiff, scoreDiff, verdict }, null, 2));
+    console.log(JSON.stringify({ hero: values.hero, field: values.field, base: baseName, seeds, seed, baseline: a, candidate: b, rankDiff, scoreDiff, verdict }, null, 2));
 } else {
     const pct = (x) => `${(x * 100).toFixed(1)}%`;
     const num = (x) => x.toFixed(2);
@@ -104,7 +123,7 @@ if (values.json) {
         ['放銃のうちリーチ者へ', pct, 'dealInToRiichiShare'],
         ['流局テンパイ率', pct, 'drawTenpaiRate'],
     ];
-    console.log(`| 指標 | ${values.field}（基準） | ${values.hero} |\n|---|---|---|`);
+    console.log(`| 指標 | ${baseName}（基準） | ${values.hero} |\n|---|---|---|`);
     for (const [label, f, k] of rows) console.log(`| ${label} | ${f(a[k])} | ${f(b[k])} |`);
     console.log(`\n${seeds}山 × 4席 = ${seeds * 4}半荘（seed ${seed}〜, ${((Date.now() - started) / 1000).toFixed(0)}秒）`);
     console.log(`順位差: ${rankDiff.mean.toFixed(3)} ± ${rankDiff.half.toFixed(3)}（95%CI, 負なら改善）`);
