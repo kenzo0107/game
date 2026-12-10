@@ -1,5 +1,5 @@
 import { shanten, waitsOf } from '../logic.js';
-import { analyzeWith, ownTiles } from '../policy.js';
+import { analyzeWith, ownTiles, standingOf } from '../policy.js';
 import { evaluateWin } from '../score.js';
 import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isAka, kindOf, suitOf } from '../tiles.js';
 
@@ -136,23 +136,23 @@ function callOptions(K, q, from, t) {
     });
 }
 
-function adviseCall(K, policies, q, options, tile) {
+function adviseCall(K, policies, table, q, options, tile) {
     const yakuhai = yakuhaiOf(K, q);
     const hasYakuhaiMeld = K.melds[q].some((m) => m.kind !== 'chi' && yakuhai.has(m.tiles[0]));
-    return policies[q].call({ c: K.hands[q], options, tile, yakuhai, meldTiles: meldTiles(K, q), hasYakuhaiMeld, threatened: threatsFor(K, q, policies[q]).length > 0 });
+    return policies[q].call({ c: K.hands[q], options, tile, yakuhai, meldTiles: meldTiles(K, q), hasYakuhaiMeld, threatened: threatsFor(K, q, policies[q]).length > 0, standing: standingOf({ scores: table.scores, seat: q, round: table.round, rounds: ROUNDS }) });
 }
 
-function findCall(K, policies, from, tile) {
+function findCall(K, policies, table, from, tile) {
     const options = [0, 1, 2, 3].map((q) => callOptions(K, q, from, tile));
     for (let i = 1; i < 4; i++) {
         const q = (from + i) % 4;
         const pons = options[q].filter((o) => o.kind === 'pon');
-        const meld = pons.length ? adviseCall(K, policies, q, pons, tile) : null;
+        const meld = pons.length ? adviseCall(K, policies, table, q, pons, tile) : null;
         if (meld) return { q, meld };
     }
     const next = (from + 1) % 4;
     const chis = options[next].filter((o) => o.kind === 'chi');
-    const meld = chis.length ? adviseCall(K, policies, next, chis, tile) : null;
+    const meld = chis.length ? adviseCall(K, policies, table, next, chis, tile) : null;
     return meld ? { q: next, meld } : null;
 }
 
@@ -186,9 +186,10 @@ function damaRonValue(K, p, discardTile) {
     return best;
 }
 
-function decide(K, policies, scores, p) {
+function decide(K, policies, table, p) {
+    const { scores } = table;
     if (K.riichi[p]) return { tile: K.drawn[p], riichi: false, fold: false, tsumogiri: true };
-    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)) };
+    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }) };
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);
@@ -214,7 +215,7 @@ function playKyoku(rng, policies, table) {
             const win = tsumoResult(K, p);
             if (win) return { K, events, winner: p, from: null, result: win };
         }
-        const { tile, riichi, fold, tsumogiri } = decide(K, policies, table.scores, p);
+        const { tile, riichi, fold, tsumogiri } = decide(K, policies, table, p);
         K.folding[p] = fold;
         const red = discard(K, p, tile, tsumogiri);
         for (let i = 1; i < 4; i++) {
@@ -235,7 +236,7 @@ function playKyoku(rng, policies, table) {
             K.riichi[p] = true;
             K.ippatsu[p] = true;
         }
-        const call = findCall(K, policies, p, tile);
+        const call = findCall(K, policies, table, p, tile);
         if (call) {
             applyCall(K, call.q, p, call.meld, tile);
             p = call.q;

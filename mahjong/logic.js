@@ -230,7 +230,7 @@ export function analyzeHand(c14, ctx) {
     const byEfficiency = (a, b) => a.shanten - b.shanten || b.value - a.value || a.keep - b.keep || (a.danger?.level ?? 0) - (b.danger?.level ?? 0);
     const eff = [...cands].sort(byEfficiency);
     const bestShanten = eff[0].shanten;
-    const fold = ctx.threats.length > 0 && (ctx.shouldFold ?? shouldFold)(bestShanten, eff[0].total);
+    const fold = ctx.threats.length > 0 && (ctx.shouldFold ?? shouldFold)(bestShanten, eff[0].total, ctx);
     const ranked = fold ? [...cands].sort((a, b) => a.danger.level - b.danger.level || byEfficiency(a, b)) : eff;
     const top = ranked[0];
     for (const cand of cands) {

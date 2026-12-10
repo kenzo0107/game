@@ -110,4 +110,11 @@ export const POLICIES = {
     'call-yakuhai-only': { ...teacher, call: callLoose(-1) },
     'call-yakuhai-strict': { ...teacher, call: callLoose(0, true) },
     'fold-1shanten-6': { ...teacher, shouldFold: (s, total) => s >= 2 || (s === 1 && total < 6) },
+    'al-last-no-fold': { ...teacher, shouldFold: (s, total, { standing }) => !(standing.allLast && standing.rank === 4) && shouldFold(s, total) },
+    'al-top-fold': { ...teacher, shouldFold: (s, total, { standing }) => (standing.allLast && standing.rank === 1 ? s >= 1 : shouldFold(s, total)) },
+    'al-low-no-fold': { ...teacher, shouldFold: (s, total, { standing }) => !(standing.allLast && standing.rank >= 3) && shouldFold(s, total) },
+    'al-top-fold-all': { ...teacher, shouldFold: (s, total, { standing }) => (standing.allLast && standing.rank === 1 ? true : shouldFold(s, total)) },
+    'al-top-call-1': { ...teacher, call: (a) => (a.standing.allLast && a.standing.rank === 1 ? callLoose(1) : teacher.call)(a) },
+    'al-top-call-2': { ...teacher, call: (a) => (a.standing.allLast && a.standing.rank === 1 ? callLoose(2) : teacher.call)(a) },
+    'lead-fold': { ...teacher, shouldFold: (s, total, { standing }) => (standing.rank === 1 && standing.toBelow >= 12000 ? s >= 1 : shouldFold(s, total)) },
 };

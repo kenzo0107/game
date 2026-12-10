@@ -1,7 +1,7 @@
 import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
-import { analyzeWith, cpuBasic, ownTiles, teacher } from './policy.js';
+import { analyzeWith, cpuBasic, ownTiles, standingOf, teacher } from './policy.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
 import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
@@ -74,7 +74,7 @@ function threatsFor(p) {
     return [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 }
 
-const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)) });
+const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)), standing: standingOf({ scores: game.scores, seat: p, round: game.round, rounds: ROUNDS }) });
 
 function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
     return {
@@ -424,7 +424,7 @@ function kuikaeOf(meld, called) {
 const hasYakuhaiMeld = (q) => K.melds[q].some((m) => m.kind !== 'chi' && yakuhaiOf(q).has(m.tiles[0]));
 
 function callAdvice(q, options, tile) {
-    return policyOf(q).call({ c: toCounts(K.hands[q]), options, tile, yakuhai: yakuhaiOf(q), meldTiles: meldTiles(q), hasYakuhaiMeld: hasYakuhaiMeld(q), threatened: threatsFor(q).length > 0 });
+    return policyOf(q).call({ c: toCounts(K.hands[q]), options, tile, yakuhai: yakuhaiOf(q), meldTiles: meldTiles(q), hasYakuhaiMeld: hasYakuhaiMeld(q), threatened: threatsFor(q).length > 0, standing: standingOf({ scores: game.scores, seat: q, round: game.round, rounds: ROUNDS }) });
 }
 
 function askPlayerCall(options, tile, face) {

@@ -48,6 +48,18 @@ export function kanAdvice({ options, c, riichi, threatened }) {
     );
 }
 
+/* 同点は席順の早いほうを上位にする（終局時の順位の付け方と同じ） */
+export function standingOf({ scores, seat, round, rounds }) {
+    const order = [0, 1, 2, 3].sort((a, b) => scores[b] - scores[a] || a - b);
+    const rank = order.indexOf(seat) + 1;
+    return {
+        allLast: round === rounds - 1,
+        rank,
+        toAbove: rank === 1 ? 0 : scores[order[rank - 2]] - scores[seat],
+        toBelow: rank === 4 ? 0 : scores[seat] - scores[order[rank]],
+    };
+}
+
 export const isThreat = ({ riichi }) => riichi;
 
 export const cpuBasic = { shouldFold, isThreat, riichi: riichiAdvice, call: callAdvice, kan: kanAdvice };
