@@ -31,3 +31,10 @@ test('受け入れが同じなら、ドラの字牌を残して別の字牌を�
     assert.equal(analyzeWith(teacher, c14, ctx(27)).best.tile, 28);
     assert.equal(analyzeWith(teacher, c14, ctx(28)).best.tile, 27);
 });
+
+test('リーチを受けても押すときは、受け入れが同じなら現物を切る', () => {
+    const c14 = counts('123m456p789s123p1z2z');
+    const ctx = (threats) => ({ visible: new Array(KINDS).fill(0), threats, yakuhai: new Set(), doraSet: new Set(), akaKinds: new Set() });
+    assert.equal(analyzeWith(teacher, c14, ctx([])).best.tile, 27);
+    assert.equal(analyzeWith(teacher, c14, ctx([new Set([28])])).best.tile, 28);
+});

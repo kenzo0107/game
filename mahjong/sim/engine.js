@@ -188,7 +188,7 @@ function damaRonValue(K, p, discardTile) {
 
 function decide(K, policies, scores, p) {
     if (K.riichi[p]) return { tile: K.drawn[p], riichi: false, fold: false, tsumogiri: true };
-    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p] };
+    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)) };
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);

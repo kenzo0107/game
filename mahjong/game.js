@@ -74,7 +74,7 @@ function threatsFor(p) {
     return [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 }
 
-const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)) });
+const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)) });
 
 function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
     return {

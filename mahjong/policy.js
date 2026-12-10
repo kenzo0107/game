@@ -1,4 +1,4 @@
-import { analyzeHand, shanten, shouldFold } from './logic.js';
+import { analyzeHand, dangerOf, shanten, shouldFold } from './logic.js';
 import { isYaochu } from './tiles.js';
 
 const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
@@ -54,7 +54,10 @@ export const cpuBasic = { shouldFold, isThreat, riichi: riichiAdvice, call: call
 /* 受け入れ4枚分までなら、ドラと最後の1枚の赤5を残す。重みは sim で 2・4 を比べ、4 だけが勝ちにつながった */
 export const keepValueCost = (t, { doraSet, akaKinds, c14 }) => (doraSet.has(t) || (akaKinds.has(t) && c14[t] === 1) ? 4 : 0);
 
-export const teacher = { ...cpuBasic, discardCost: keepValueCost };
+/* 押すときの危険度は同点の決め手にしか使っていなかった。受け入れ1枚と危険度1段階を同じ重さで比べると、放銃が減って勝ちにつながった（重み2は1と差が見えなかった） */
+export const pushSaferCost = (t, { c14, visible, threats }) => (threats.length ? dangerOf(t, threats, c14.map((n, u) => n + visible[u])).level : 0);
+
+export const teacher = { ...cpuBasic, discardCost: (t, ctx) => keepValueCost(t, ctx) + pushSaferCost(t, ctx) };
 
 export const analyzeWith = (policy, c14, ctx) =>
     analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
