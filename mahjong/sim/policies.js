@@ -1,5 +1,6 @@
 import { dangerOf, shanten, shouldFold, ukeire, waitsOf } from '../logic.js';
 import { cpuBasic, keepValueCost, ownTiles, teacher } from '../policy.js';
+import { predictWaits } from '../insight.js';
 import { isHonor, isYaochu, numOf } from '../tiles.js';
 
 const doraCost = (w) => (t, { doraSet }) => (doraSet.has(t) ? w : 0);
@@ -77,6 +78,33 @@ const callLoose = (maxYaochu, yakuhaiNeedsProgress = false) => ({ c, options, ti
     }
     return best?.o ?? null;
 };
+const readScores = new WeakMap();
+const scoresOf = (ctx, i, seen) => {
+    if (!readScores.has(ctx)) readScores.set(ctx, []);
+    const cache = readScores.get(ctx);
+    if (!cache[i]) {
+        const p = predictWaits({ ...ctx.threatReads[i], seen });
+        cache[i] = new Map([...p.likely, ...p.caution, ...p.safer].map((x) => [x.tile, x.score]));
+    }
+    return cache[i];
+};
+/* 予想の点数は無スジの真ん中で約11。今の危険度（0〜9）と同じ目盛りにそろえるため 0.8 倍する */
+const readDangerOf = (mix) => (t, threats, seen, ctx) => {
+    if (!threats.length) return null;
+    let worst = null;
+    threats.forEach((safe, i) => {
+        const base = dangerOf(t, [safe], seen);
+        const level = base.level === 0 ? 0 : (1 - mix) * base.level + mix * 0.8 * (scoresOf(ctx, i, seen).get(t) ?? 0);
+        if (!worst || level > worst.level) worst = { level, reason: base.reason };
+    });
+    return worst;
+};
+const readCost = (mix) => (t, ctx) => (ctx.threats.length ? readDangerOf(mix)(t, ctx.threats, ctx.c14.map((n, u) => n + ctx.visible[u]), ctx).level : 0);
+/* オリるほどではないが、2つ以上鳴いた相手にも押しながら安全寄りの牌を選ぶ */
+const meldedCost = (w) => (t, { c14, visible, opponents }) => {
+    const soft = opponents.filter((o) => !o.riichi && o.melds >= 2).map((o) => o.safe);
+    return soft.length ? w * dangerOf(t, soft, c14.map((n, u) => n + visible[u])).level : 0;
+};
 const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 
 export const POLICIES = {
@@ -117,4 +145,8 @@ export const POLICIES = {
     'al-top-call-1': { ...teacher, call: (a) => (a.standing.allLast && a.standing.rank === 1 ? callLoose(1) : teacher.call)(a) },
     'al-top-call-2': { ...teacher, call: (a) => (a.standing.allLast && a.standing.rank === 1 ? callLoose(2) : teacher.call)(a) },
     'lead-fold': { ...teacher, shouldFold: (s, total, { standing }) => (standing.rank === 1 && standing.toBelow >= 12000 ? s >= 1 : shouldFold(s, total)) },
+    'read-danger': { ...teacher, dangerOf: readDangerOf(1), discardCost: plus(keepValueCost, readCost(1)) },
+    'read-blend': { ...teacher, dangerOf: readDangerOf(0.5), discardCost: plus(keepValueCost, readCost(0.5)) },
+    'soft-melds-half': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(0.5)) },
+    'soft-melds-1': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(1)) },
 };

@@ -75,4 +75,4 @@ export const pushSaferCost = (t, { c14, visible, threats }) => (threats.length ?
 export const teacher = { ...cpuBasic, discardCost: (t, ctx) => keepValueCost(t, ctx) + pushSaferCost(t, ctx), call: callAdviceWith(0) };
 
 export const analyzeWith = (policy, c14, ctx) =>
-    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf, discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
+    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf && ((t, threats, seen) => policy.dangerOf(t, threats, seen, ctx)), discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });

@@ -46,8 +46,8 @@ const seatWind = (K, p) => EAST + ((p - K.dealer + 4) % 4);
 const yakuhaiOf = (K, p) => new Set([...DRAGONS, seatWind(K, p), EAST]);
 const isMenzen = (K, p) => K.melds[p].length === 0;
 const meldTiles = (K, p) => K.melds[p].flatMap((m) => m.tiles);
-const threatsFor = (K, p, policy) =>
-    [0, 1, 2, 3].filter((q) => q !== p && policy.isThreat({ riichi: K.riichi[q], melds: K.melds[q].length })).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
+const threatSeatsFor = (K, p, policy) => [0, 1, 2, 3].filter((q) => q !== p && policy.isThreat({ riichi: K.riichi[q], melds: K.melds[q].length }));
+const threatsFor = (K, p, policy) => threatSeatsFor(K, p, policy).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 
 function visibleFor(K) {
     const v = new Array(KINDS).fill(0);
@@ -189,7 +189,7 @@ function damaRonValue(K, p, discardTile) {
 function decide(K, policies, table, p) {
     const { scores } = table;
     if (K.riichi[p]) return { tile: K.drawn[p], riichi: false, fold: false, tsumogiri: true };
-    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }) };
+    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(K, p, policies[p]).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }) };
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);
@@ -231,6 +231,7 @@ function playKyoku(rng, policies, table) {
             if (K.riichi[q]) K.riichiFuriten[q] = true;
         }
         if (riichi) {
+            K.rivers[p].at(-1).riichi = true;
             table.scores[p] -= 1000;
             table.sticks++;
             K.riichi[p] = true;

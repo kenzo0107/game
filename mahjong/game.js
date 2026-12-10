@@ -70,11 +70,13 @@ function visibleFor() {
     return v;
 }
 
+const threatSeatsFor = (p) => [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]);
+
 function threatsFor(p) {
-    return [0, 1, 2, 3].filter((q) => q !== p && K.riichi[q]).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
+    return threatSeatsFor(p).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 }
 
-const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)), standing: standingOf({ scores: game.scores, seat: p, round: game.round, rounds: ROUNDS }) });
+const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(p).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores: game.scores, seat: p, round: game.round, rounds: ROUNDS }) });
 
 function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
     return {
