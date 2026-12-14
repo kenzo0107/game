@@ -1,4 +1,4 @@
-import { KINDS, isDragon, isHonor, isWind, isYaochu, doraOf, suitOf } from './tiles.js';
+import { KINDS, isDragon, isHonor, isWind, isYaochu, doraOf, suitOf, tileName } from './tiles.js';
 import { shanten } from './logic.js';
 
 function decompositions(c) {
@@ -144,20 +144,28 @@ function regularYaku(d, wait, ctx) {
     return y;
 }
 
+const MELD_KIND = [['明刻', '暗刻'], ['明槓', '暗槓']];
+const WAIT_NAMES = { kanchan: '嵌張待ち', penchan: '辺張待ち', tanki: '単騎待ち' };
+
 function regularFu(d, wait, ctx, yaku) {
-    if (yaku.some(([n]) => n === '平和')) return ctx.tsumo ? 20 : 30;
-    let fu = 20 + (ctx.tsumo ? 2 : ctx.menzen ? 10 : 0);
+    if (yaku.some(([n]) => n === '平和')) return ctx.tsumo ? { fu: 20, parts: [['平和ツモ', 20]] } : { fu: 30, parts: [['副底', 20], ['門前ロン', 10]] };
+    const parts = [['副底', 20]];
+    if (ctx.tsumo) parts.push(['ツモ', 2]);
+    else if (ctx.menzen) parts.push(['門前ロン', 10]);
     d.melds.forEach((m, i) => {
         if (m.type !== 'tri') return;
-        const open = m.open || (!ctx.tsumo && wait.type === 'shanpon' && wait.meld === i);
-        fu += ((isYaochu(m.tile) ? 8 : 4) / (open ? 2 : 1)) * (m.kan ? 4 : 1);
+        const ronShanpon = !m.open && !ctx.tsumo && wait.type === 'shanpon' && wait.meld === i;
+        const open = m.open || ronShanpon;
+        const fu = ((isYaochu(m.tile) ? 8 : 4) / (open ? 2 : 1)) * (m.kan ? 4 : 1);
+        parts.push([`${tileName(m.tile)}の${MELD_KIND[m.kan ? 1 : 0][open ? 0 : 1]}${ronShanpon ? '（ロンで明刻扱い）' : ''}`, fu]);
     });
-    if (isDragon(d.head)) fu += 2;
-    if (d.head === ctx.seatWind) fu += 2;
-    if (d.head === ctx.roundWind) fu += 2;
-    if (['kanchan', 'penchan', 'tanki'].includes(wait.type)) fu += 2;
+    if (isDragon(d.head)) parts.push([`雀頭 ${tileName(d.head)}`, 2]);
+    if (d.head === ctx.seatWind) parts.push([`雀頭 ${tileName(d.head)}（自風）`, 2]);
+    if (d.head === ctx.roundWind) parts.push([`雀頭 ${tileName(d.head)}（場風）`, 2]);
+    if (WAIT_NAMES[wait.type]) parts.push([WAIT_NAMES[wait.type], 2]);
+    const raw = parts.reduce((s, [, fu]) => s + fu, 0);
     /* 鳴いた平和形のロンは20符になるが、30符に切り上げる決まり */
-    return Math.max(Math.ceil(fu / 10) * 10, 30 - (ctx.tsumo || ctx.menzen ? 10 : 0));
+    return { fu: Math.max(Math.ceil(raw / 10) * 10, 30 - (ctx.tsumo || ctx.menzen ? 10 : 0)), parts };
 }
 
 function countDora(c, indicators) {
@@ -182,7 +190,7 @@ export function payment(han, fu, dealer) {
     };
 }
 
-function finish(yaku, fu, c, ctx) {
+function finish(yaku, { fu, parts }, c, ctx) {
     const yakumanHan = yaku.filter(([, h]) => h >= 13).reduce((s, [, h]) => s + h, 0);
     let han;
     let list = yaku;
@@ -203,7 +211,7 @@ function finish(yaku, fu, c, ctx) {
     }
     const pay = payment(han, fu, ctx.dealer);
     const total = ctx.tsumo ? (ctx.dealer ? pay.tsumoOther * 3 : pay.tsumoDealer + pay.tsumoOther * 2) : pay.ron;
-    return { han, fu, yaku: list, pay, total };
+    return { han, fu, fuParts: parts, yaku: list, pay, total };
 }
 
 export const blockOf = (meld) => ({ type: meld.kind === 'chi' ? 'seq' : 'tri', tile: meld.tiles[0], open: meld.kind !== 'ankan', kan: meld.tiles.length === 4 });
@@ -218,7 +226,7 @@ export function evaluateWin(closed, winCtx) {
     const results = [];
     const pairs = closed.filter((n) => n === 2).length;
     const kokushi = melds.length === 0 && c.every((n, t) => (isYaochu(t) ? n >= 1 : n === 0));
-    if (kokushi) results.push(finish([['国士無双', 13]], 0, c, ctx));
+    if (kokushi) results.push(finish([['国士無双', 13]], { fu: 0, parts: [] }, c, ctx));
     if (melds.length === 0 && pairs === 7) {
         const tiles = c.flatMap((n, t) => Array(n).fill(t));
         const y = [];
@@ -230,7 +238,7 @@ export function evaluateWin(closed, winCtx) {
             if (tiles.every(isYaochu)) y.push(['混老頭', 2]);
             suitYaku(tiles, y, ctx);
         }
-        results.push(finish(y, 25, c, ctx));
+        results.push(finish(y, { fu: 25, parts: [['七対子', 25]] }, c, ctx));
     }
     for (const d of decompositions(closed)) {
         const full = { head: d.head, melds: [...d.melds, ...fixed] };

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0f3b2e">
+    <title>点数計算クイズ - 麻雀せんせい</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='11' y='3' width='42' height='58' rx='7' fill='%23c8952e'/><rect x='12' y='4' width='40' height='49' rx='6' fill='%23fbf8ee' stroke='%23d8cfb4' stroke-width='2'/><rect x='20.5' y='18.5' width='23' height='15' rx='2' fill='none' stroke='%23d42a2a' stroke-width='5'/><rect x='29.5' y='9' width='5' height='36' rx='1' fill='%23d42a2a'/></svg>">
+    <script src="../shared/no-zoom.js"></script>
+    <script src="../shared/landscape.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="quiz.css">
+</head>
+<body>
+    <main class="quiz">
+        <header class="quiz-head">
+            <a class="quiz-back" href="index.html">← 対局へ</a>
+            <h1>点数計算クイズ</h1>
+            <span class="quiz-tally" id="tally" role="status"></span>
+        </header>
+        <section class="quiz-card" id="question" aria-live="polite"></section>
+        <section class="quiz-card" id="explain" hidden></section>
+        <details class="quiz-card quiz-cheat">
+            <summary>点数の早見表</summary>
+            <div id="cheat"></div>
+        </details>
+    </main>
+    <script type="module" src="quiz.js"></script>
+</body>
+</html>

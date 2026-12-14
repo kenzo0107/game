@@ -1,0 +1,271 @@
+.quiz {
+    width: min(100%, 760px);
+    height: 100%;
+    overflow-y: auto;
+    padding: 8px 12px 24px;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.quiz-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.quiz-head h1 {
+    font-size: 20px;
+    font-weight: 900;
+    color: transparent;
+    background: var(--gold);
+    -webkit-background-clip: text;
+    background-clip: text;
+}
+
+.quiz-back {
+    font-size: 13px;
+    color: var(--muted);
+    text-decoration: none;
+}
+
+.quiz-tally {
+    margin-left: auto;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--yellow);
+}
+
+.quiz-card {
+    margin-bottom: 10px;
+    padding: 12px 14px;
+    background: var(--felt-bg);
+    border: 1px solid rgba(255, 204, 92, 0.35);
+    border-radius: 12px;
+}
+
+#explain {
+    background: linear-gradient(160deg, rgba(20, 40, 52, 0.97), rgba(5, 11, 15, 0.97));
+}
+
+.q-situation {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+}
+
+.q-chip {
+    padding: 2px 8px;
+    font-weight: 700;
+    background: rgba(0, 0, 0, 0.35);
+    border-radius: 999px;
+}
+
+.q-chip.dealer {
+    color: #3a2400;
+    background: var(--gold);
+}
+
+.q-chip.riichi {
+    background: #b8161d;
+}
+
+.q-chip.win {
+    color: #000;
+    background: var(--yellow);
+}
+
+.q-dora {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+}
+
+.q-dora small {
+    color: var(--muted);
+}
+
+.q-hand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px 0 6px;
+    --w: clamp(24px, 5.4cqw, 40px);
+    --mw: var(--w);
+}
+
+.q-closed {
+    display: inline-flex;
+    gap: 1px;
+}
+
+.q-win {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--yellow);
+}
+
+.q-ask {
+    margin: 10px 0 8px;
+    font-size: 16px;
+    font-weight: 800;
+    text-align: center;
+}
+
+.q-choices {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.q-choice {
+    padding: 10px 4px;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 215, 120, 0.55);
+    border-radius: 8px;
+}
+
+.q-choice.right {
+    color: #000;
+    background: var(--best);
+}
+
+.q-choice.wrong {
+    color: #fff;
+    background: var(--bad);
+}
+
+.q-choice:disabled:not(.right, .wrong) {
+    opacity: 0.45;
+}
+
+.q-verdict {
+    font-size: 20px;
+    font-weight: 900;
+    text-align: center;
+}
+
+.q-verdict.right {
+    color: var(--best);
+}
+
+.q-verdict.wrong {
+    color: var(--bad);
+}
+
+.q-verdict b {
+    color: var(--yellow);
+}
+
+.q-score {
+    margin-bottom: 6px;
+    font-size: 14px;
+    text-align: center;
+    color: var(--muted);
+}
+
+.q-explain-cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+#explain h3 {
+    margin: 10px 0 4px;
+    font-size: 15px;
+    color: var(--yellow);
+}
+
+.q-list {
+    list-style: none;
+    font-size: 14px;
+}
+
+.q-list li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 4px;
+    border-bottom: 1px dashed rgba(255, 204, 92, 0.3);
+}
+
+.q-list li.sum {
+    font-weight: 800;
+    border-bottom: none;
+}
+
+.q-steps {
+    padding-left: 1.2em;
+    font-size: 14px;
+    line-height: 1.8;
+}
+
+#explain .small,
+.quiz-cheat .small {
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+#explain .primary {
+    display: block;
+    margin: 14px auto 0;
+    font-size: 16px;
+}
+
+.quiz-cheat summary {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--yellow);
+    cursor: pointer;
+}
+
+.q-cheat-tables {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.q-cheat-table {
+    width: 100%;
+    font-size: 13px;
+    border-collapse: collapse;
+}
+
+.q-cheat-table caption {
+    margin-bottom: 2px;
+    font-weight: 700;
+}
+
+.q-cheat-table th,
+.q-cheat-table td {
+    padding: 3px 4px;
+    text-align: right;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* 縦持ちのスマホでは landscape.js が body を回すため、画面幅ではなく body の幅で切り替える */
+@container (max-width: 560px) {
+    .q-choices {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .q-explain-cols,
+    .q-cheat-tables {
+        grid-template-columns: 1fr;
+    }
+}

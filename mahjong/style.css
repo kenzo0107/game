@@ -2079,6 +2079,23 @@ p.pv-row {
     border-radius: 999px;
 }
 
+.quiz-link {
+    display: none;
+}
+
+.title-screen .quiz-link {
+    display: block;
+    width: fit-content;
+    margin: 8px auto 0;
+    padding: 3px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--yellow);
+    text-decoration: none;
+    border: 1px solid var(--yellow);
+    border-radius: 999px;
+}
+
 .howto {
     margin-top: 10px;
     text-align: left;
@@ -2391,7 +2408,7 @@ p.pv-row {
     }
 
     .title-art {
-        grid-row: 1 / span 3;
+        grid-row: 1 / span 4;
         height: min(84cqh, 360px);
         margin: 0;
     }
