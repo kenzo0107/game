@@ -895,6 +895,62 @@ body {
     animation: call-in var(--call-ms, 1.4s) ease-out both;
 }
 
+.praise {
+    position: absolute;
+    bottom: calc(var(--rw) * 6);
+    left: 50%;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 14px 4px 4px;
+    pointer-events: none;
+    white-space: nowrap;
+    background: #fffdf3;
+    border: 2px solid #ffc94a;
+    border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+    translate: -50% 0;
+}
+
+.praise .face {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+}
+
+.praise b {
+    font-size: 18px;
+    font-weight: 900;
+    color: #d4542a;
+}
+
+.praise b::before {
+    content: '👍 ';
+}
+
+.praise.show {
+    animation: praise-in 1.3s ease-out both;
+}
+
+@keyframes praise-in {
+    0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.8);
+    }
+
+    15%,
+    75% {
+        opacity: 1;
+        transform: none;
+    }
+
+    100% {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
 @keyframes call-in {
     0% {
         opacity: 0;
@@ -2426,6 +2482,7 @@ p.pv-row {
     .board .seat-hand .tile.mini.open,
     .draw-badge,
     .hand-status,
+    .praise.show,
     .win-board {
         animation: none;
     }

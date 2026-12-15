@@ -58,6 +58,22 @@ function riichiStickHtml(v, p) {
 
 const CALL_KINDS = { riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', pon: 'ポン', chi: 'チー', kan: 'カン' };
 
+const PRAISE_MS = 1300;
+let praiseTimer = 0;
+
+export function praiseMove(text) {
+    const el = $('praise');
+    el.innerHTML = `<img class="face" src="art/sensei-face.webp" alt="" width="40" height="40"><b>${text}</b>`;
+    el.hidden = false;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(praiseTimer);
+    praiseTimer = setTimeout(() => {
+        el.hidden = true;
+    }, PRAISE_MS);
+}
+
 export function announceCall(kind, name, ms, tile = null) {
     const el = $('call');
     const board = el.closest('.board');

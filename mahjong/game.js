@@ -5,7 +5,7 @@ import { CPU_LEVELS, analyzeWith, ownTiles, riichiJudge, standingOf, teacher } f
 import { judgeInput, rankConditions, tenpaiValues } from './standing.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -376,7 +376,10 @@ function discardByPlayer(t, face) {
     const review = reviewDiscard(ui.analysis, t);
     if (!K.riichi[0]) {
         game.stats.moves++;
-        if (review.grade === 'best') game.stats.best++;
+        if (review.grade === 'best') {
+            game.stats.best++;
+            praiseMove(t === ui.analysis.best.tile ? 'ナイス！' : 'グッド！');
+        }
     }
     ui.lastDanger = ui.analysis.cands.find((c) => c.tile === t).danger;
     if (K.riichi[0] && ui.analysis.agari) K.riichiFuriten[0] = true;
