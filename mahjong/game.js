@@ -297,7 +297,7 @@ function render() {
         recommend,
         doraSet: new Set(K.dora.map(doraOf)),
         enabled: (t, isDrawn) => {
-            if (!myTurn) return false;
+            if (!myTurn) return canPreselect();
             if (K.forbidden[0]?.has(t)) return false;
             if (K.riichi[0]) return isDrawn;
             if (ui.riichiMode) return ui.analysis.cands.find((c) => c.tile === t).shanten === 0;
@@ -361,8 +361,15 @@ function actionButtons() {
 
 const canRiichi = () => !K.riichi[0] && isMenzen(0) && game.scores[0] >= 1000 && K.wall.length >= 4 && ui.analysis.cands.some((c) => c.shanten === 0);
 
+const canPreselect = () => !K.riichi[0] && !ui.open && !ui.reveal;
+
 function onTap(t, isDrawn, face) {
-    if (!ui.resolve) return;
+    if (!ui.resolve) {
+        if (!canPreselect()) return;
+        ui.selected = ui.selected === t ? null : t;
+        render();
+        return;
+    }
     if (ui.selected === t || (K.riichi[0] && isDrawn)) {
         discardByPlayer(t, face);
         return;
@@ -398,6 +405,7 @@ function finishTurn(action) {
 function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
+        if (ui.selected !== null && (!handCounts(0)[ui.selected] || K.forbidden[0]?.has(ui.selected))) ui.selected = null;
         ui.analysis = analyzeWith(teacher, handCounts(0), ctxFor(0));
         /* 鳴いた直後は引く前の手がないので、引いて手が進んだかを比べない */
         ui.baseShanten = K.drawn[0] === null ? null : shanten(toCounts(K.hands[0]));
@@ -673,6 +681,7 @@ function setupKyoku() {
         lastDiscard: null,
     };
     ui.analysis = null;
+    ui.selected = null;
     ui.open = null;
     ui.reveal = null;
     ui.lastDanger = null;

@@ -1540,7 +1540,7 @@ body {
 }
 
 .slot.selected {
-    transform: translateY(-10px);
+    transform: translateY(-18px);
 }
 
 .slot:disabled .tile {
