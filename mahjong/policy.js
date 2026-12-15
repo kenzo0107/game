@@ -55,6 +55,7 @@ export function standingOf({ scores, seat, round, rounds }) {
     return {
         allLast: round === rounds - 1,
         rank,
+        above: rank === 1 ? null : order[rank - 2],
         toAbove: rank === 1 ? 0 : scores[order[rank - 2]] - scores[seat],
         toBelow: rank === 4 ? 0 : scores[seat] - scores[order[rank]],
     };
@@ -73,6 +74,29 @@ export const pushSaferCost = (t, { c14, visible, threats }) => (threats.length ?
 
 /* 1・9・字牌が1枚残るだけでも断幺九の鳴きを許すと、鳴いた後にアガれない手が増えた。0枚・2枚を比べ、0枚だけが勝ちにつながった */
 export const teacher = { ...cpuBasic, discardCost: (t, ctx) => keepValueCost(t, ctx) + pushSaferCost(t, ctx), call: callAdviceWith(0) };
+
+const DAMA_ENOUGH = 7700;
+
+export function riichiJudge({ dama, riichi, standing, need }) {
+    if (dama.max === 0) return { riichi: true, reason: '役がないのでリーチしないとロンできない' };
+    if (standing.allLast && standing.rank === 1) {
+        return dama.min > 0
+            ? { riichi: false, reason: 'オーラスのトップ目。アガれば終わりなので、ダマで出アガリを逃さない' }
+            : { riichi: true, reason: 'オーラスのトップ目だが、待ちによっては役がない。リーチで確実にアガれる形にする' };
+    }
+    if (standing.allLast) {
+        if (dama.min > 0 && dama.min >= need) return { riichi: false, reason: `ダマでも${dama.min.toLocaleString()}点で順位が上がる。リーチで警戒されるより出アガリ` };
+        if (riichi >= need) return { riichi: true, reason: `ダマ${dama.max.toLocaleString()}点では足りない。リーチして${riichi.toLocaleString()}点にすれば順位が上がる` };
+        return { riichi: true, reason: `逆転には${need.toLocaleString()}点必要。リーチしてツモ・裏ドラで届かせる` };
+    }
+    if (dama.min >= DAMA_ENOUGH) return { riichi: false, reason: `ダマでも${dama.min.toLocaleString()}点ある。リーチで警戒されるより出アガリ` };
+    return { riichi: true, reason: dama.min > 0 ? `ダマだと${dama.min.toLocaleString()}点。リーチで打点を上げる` : '待ちによっては役がない。リーチで役を付ける' };
+}
+
+/* CPU「つよい」は先生と同じ打ち方に、ダマとオーラスの順位判断を足す。sim ではダマ（dama-if-7700）もオーラスの判断も勝ち負けに差が出なかったので、先生の★には入れず、リーチで待ちを教えてくれない相手として使う */
+export const cpuStrong = { ...teacher, riichi: (s) => riichiAdvice(s) && riichiJudge(s.judge()).riichi };
+
+export const CPU_LEVELS = { normal: cpuBasic, strong: cpuStrong };
 
 export const analyzeWith = (policy, c14, ctx) =>
     analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf && ((t, threats, seen) => policy.dangerOf(t, threats, seen, ctx)), discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });

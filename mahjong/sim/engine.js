@@ -1,5 +1,6 @@
 import { shanten, waitsOf } from '../logic.js';
 import { analyzeWith, ownTiles, standingOf } from '../policy.js';
+import { judgeInput, tenpaiValues } from '../standing.js';
 import { evaluateWin } from '../score.js';
 import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isAka, kindOf, suitOf } from '../tiles.js';
 
@@ -193,7 +194,12 @@ function decide(K, policies, table, p) {
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);
-    const riichi = policies[p].riichi({ analysis, menzen, score: scores[p], wallCount: K.wall.length, damaValue });
+    const judge = () => {
+        const c = K.hands[p].slice();
+        c[analysis.best.tile]--;
+        return judgeInput({ values: tenpaiValues(c, (w) => winCtx(K, p, w, false)), standing: ctx.standing, seat: p, honba: table.honba, sticks: table.sticks });
+    };
+    const riichi = policies[p].riichi({ analysis, menzen, score: scores[p], wallCount: K.wall.length, damaValue, judge });
     return { tile: analysis.best.tile, riichi, fold: analysis.fold, tsumogiri: false };
 }
 

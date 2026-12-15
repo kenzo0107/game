@@ -1,5 +1,5 @@
 import { dangerOf, shanten, shouldFold, ukeire, waitsOf } from '../logic.js';
-import { cpuBasic, keepValueCost, ownTiles, teacher } from '../policy.js';
+import { cpuBasic, cpuStrong, keepValueCost, ownTiles, teacher } from '../policy.js';
 import { predictWaits } from '../insight.js';
 import { isHonor, isYaochu, numOf } from '../tiles.js';
 
@@ -110,6 +110,7 @@ const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 export const POLICIES = {
     cpuBasic,
     teacher,
+    cpuStrong,
     'push-1shanten': { ...teacher, shouldFold: (bestShanten) => bestShanten >= 2 },
     'fold-1shanten': { ...teacher, shouldFold: (bestShanten) => bestShanten >= 1 },
     'no-call': { ...teacher, call: () => null },
