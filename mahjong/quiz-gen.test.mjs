@@ -80,3 +80,25 @@ test('三倍満でも異なる4つの選択肢が出る', () => {
     const r = { han: 12, fu: 40, pay: payment(12, 40, false) };
     assert.equal(new Set(makeChoices(createRng(1), r, { tsumo: false, dealer: false }).choices).size, 4);
 });
+
+const formSum = ({ blocks, base }) => base.reduce((s, [, fu]) => s + fu, 0) + blocks.reduce((s, b) => s + b.fu + (b.wait?.fu ?? 0), 0);
+
+test('手牌の形ごとの符は、面子・雀頭・待ちに分かれ、合計が符の内訳と一致する', () => {
+    const r = evaluateWin(toCounts(parseTiles('13m456p789s777z2z2z')).map((n, t) => n + (t === 1 ? 1 : 0)), ctxOf({ winTile: 1 }));
+    const { blocks, base } = r.form;
+    assert.deepEqual(base.map(([n, fu]) => [n, fu]), [['副底', 20], ['門前ロン', 10]]);
+    assert.deepEqual(blocks.map((b) => [b.kind, b.fu]), [['雀頭', 0], ['順子', 0], ['順子', 0], ['順子', 0], ['暗刻', 8]]);
+    const win = blocks.find((b) => b.wait);
+    assert.deepEqual(win.tiles, [0, 1, 2]);
+    assert.deepEqual(win.wait, { name: '嵌張待ち', fu: 2, winAt: 1 });
+    assert.equal(formSum(r.form), 40);
+});
+
+test('出題される手の、形ごとの符の合計は、符の内訳の合計と一致する', () => {
+    const rng = createRng(11);
+    for (let i = 0; i < 300; i++) {
+        const { result } = createQuestion(rng);
+        assert.equal(formSum(result.form), result.fuParts.reduce((s, [, fu]) => s + fu, 0));
+        assert.equal(result.form.blocks.filter((b) => b.wait).length, 1);
+    }
+});

@@ -190,7 +190,7 @@ export function payment(han, fu, dealer) {
     };
 }
 
-function finish(yaku, { fu, parts }, c, ctx) {
+function finish(yaku, { fu, parts, form = null }, c, ctx) {
     const yakumanHan = yaku.filter(([, h]) => h >= 13).reduce((s, [, h]) => s + h, 0);
     let han;
     let list = yaku;
@@ -211,7 +211,48 @@ function finish(yaku, { fu, parts }, c, ctx) {
     }
     const pay = payment(han, fu, ctx.dealer);
     const total = ctx.tsumo ? (ctx.dealer ? pay.tsumoOther * 3 : pay.tsumoDealer + pay.tsumoOther * 2) : pay.ron;
-    return { han, fu, fuParts: parts, yaku: list, pay, total };
+    return { han, fu, fuParts: parts, form, yaku: list, pay, total };
+}
+
+const WAIT_FORMS = { ryanmen: ['両面待ち', 0], shanpon: ['双碰待ち', 0], kanchan: ['嵌張待ち', 2], penchan: ['辺張待ち', 2], tanki: ['単騎待ち', 2] };
+const blockTiles = (m) => (m.type === 'seq' ? [m.tile, m.tile + 1, m.tile + 2] : Array(m.kan ? 4 : 3).fill(m.tile));
+
+function headWhy(t, ctx) {
+    const why = [];
+    if (isDragon(t)) why.push('役牌');
+    if (t === ctx.seatWind) why.push('自風');
+    if (t === ctx.roundWind) why.push('場風');
+    return why;
+}
+
+function fuForm(d, wait, ctx, pinfu) {
+    const head = headWhy(d.head, ctx);
+    const blocks = [
+        {
+            tiles: [d.head, d.head],
+            kind: '雀頭',
+            fu: pinfu ? 0 : head.length * 2,
+            why: head.length ? `${head.join('・')}の雀頭は1つにつき2符` : '役牌でない雀頭は0符',
+        },
+        ...d.melds.map((m, i) => {
+            if (m.type === 'seq') return { tiles: blockTiles(m), kind: m.open ? 'チー' : '順子', fu: 0, why: '順子は0符', open: m.open };
+            const ronShanpon = !m.open && !ctx.tsumo && wait.type === 'shanpon' && wait.meld === i;
+            const open = m.open || ronShanpon;
+            const kind = m.kan ? (open ? '明槓' : '暗槓') : open ? '明刻' : '暗刻';
+            const fu = ((isYaochu(m.tile) ? 8 : 4) / (open ? 2 : 1)) * (m.kan ? 4 : 1);
+            const why = `${isYaochu(m.tile) ? '1・9・字牌' : '2〜8'}の${kind}${ronShanpon ? '（ロンで完成したので明刻扱い）' : ''}`;
+            return { tiles: blockTiles(m), kind, fu, why, open: m.open };
+        }),
+    ];
+    const [name, waitFu] = WAIT_FORMS[wait.type];
+    const at = wait.type === 'tanki' ? 0 : wait.meld + 1;
+    blocks[at].wait = { name, fu: pinfu ? 0 : waitFu, winAt: blocks[at].tiles.indexOf(ctx.winTile) };
+    const base = pinfu && ctx.tsumo ? [['平和ツモ', 20, '平和をツモでアガると20符ちょうど']] : [['副底', 20, 'どの手にも付く基本の符']];
+    if (!pinfu || !ctx.tsumo) {
+        if (ctx.tsumo) base.push(['ツモ', 2, 'ツモでアガった']);
+        else if (ctx.menzen) base.push(['門前ロン', 10, '鳴かずにロンでアガった']);
+    }
+    return { blocks, base };
 }
 
 export const blockOf = (meld) => ({ type: meld.kind === 'chi' ? 'seq' : 'tri', tile: meld.tiles[0], open: meld.kind !== 'ankan', kan: meld.tiles.length === 4 });
@@ -238,13 +279,17 @@ export function evaluateWin(closed, winCtx) {
             if (tiles.every(isYaochu)) y.push(['混老頭', 2]);
             suitYaku(tiles, y, ctx);
         }
-        results.push(finish(y, { fu: 25, parts: [['七対子', 25]] }, c, ctx));
+        const pairs7 = tiles.filter((t, i) => i % 2 === 0).map((t) => ({ tiles: [t, t], kind: '対子', fu: 0, why: '' }));
+        const win = pairs7.find((b) => b.tiles[0] === ctx.winTile);
+        if (win) win.wait = { name: '単騎待ち', fu: 0, winAt: 0 };
+        results.push(finish(y, { fu: 25, parts: [['七対子', 25]], form: { blocks: pairs7, base: [['七対子', 25, '七対子は25符ちょうど。待ちや対子の符は数えない']] } }, c, ctx));
     }
     for (const d of decompositions(closed)) {
         const full = { head: d.head, melds: [...d.melds, ...fixed] };
         for (const wait of waitTypes(d, ctx.winTile)) {
             const y = regularYaku(full, wait, ctx);
-            results.push(finish(y, regularFu(full, wait, ctx, y), c, ctx));
+            const pinfu = y.some(([n]) => n === '平和');
+            results.push(finish(y, { ...regularFu(full, wait, ctx, y), form: fuForm(full, wait, ctx, pinfu) }, c, ctx));
         }
     }
     return results.filter(Boolean).sort((a, b) => b.total - a.total || b.han - a.han)[0] ?? null;

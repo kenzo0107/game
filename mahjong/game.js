@@ -4,6 +4,7 @@ import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.
 import { CPU_LEVELS, analyzeWith, ownTiles, riichiJudge, standingOf, teacher } from './policy.js';
 import { judgeInput, rankConditions, tenpaiValues } from './standing.js';
 import { evaluateWin } from './score.js';
+import { scoreBreakdownHtml } from './score-view.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
 import { announceCall, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
@@ -807,6 +808,7 @@ async function settleWin(winner, from, winTile, ronResult, ronFace) {
             winTile: winFace,
             lines: [`${lines[0]} ${scoreSummary(result)} ${result.total.toLocaleString()}点`],
             lesson: winLesson(winner, from, result),
+            breakdown: { html: scoreBreakdownHtml(result, { tsumo, dealer: winner === dealer }), open: winner === 0 },
             reveal: revealHands(winner),
             waitChecks: waitChecks(),
             rivers: K.rivers,

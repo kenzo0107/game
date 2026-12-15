@@ -622,9 +622,10 @@ function selfReviewHtml(moves) {
         ${items ? `<ul class="sr-list">${items}</ul>${more}` : '<p class="small">すべて先生と同じ判断でした！</p>'}</div>`;
 }
 
-export function resultHtml({ tiles, melds, winTile, lines, lesson, reveal, waitChecks, rivers, names, moves }) {
+export function resultHtml({ tiles, melds, winTile, lines, lesson, breakdown, reveal, waitChecks, rivers, names, moves }) {
     const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}${meldsHtml(melds, 0, '')}</div>` : '';
     const info = lines.map((l) => `<p>${l}</p>`).join('');
     const review = `${selfReviewHtml(moves)}${waitCheckHtml(waitChecks)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
-    return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;
+    const score = breakdown ? `<details class="review-more score-more" ${breakdown.open ? 'open' : ''}><summary>点数の内訳</summary>${breakdown.html}</details>` : '';
+    return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${score}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;
 }

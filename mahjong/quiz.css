@@ -183,7 +183,7 @@
     gap: 16px;
 }
 
-#explain h3 {
+.score-break h3 {
     margin: 10px 0 4px;
     font-size: 15px;
     color: var(--yellow);
