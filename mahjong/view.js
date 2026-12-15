@@ -59,11 +59,16 @@ function riichiStickHtml(v, p) {
 const CALL_KINDS = { riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', pon: 'ポン', chi: 'チー', kan: 'カン' };
 
 const PRAISE_MS = 1300;
+const PRAISE_GAP = 6;
 let praiseTimer = 0;
 
 export function praiseMove(text) {
     const el = $('praise');
     el.innerHTML = `<img class="face" src="art/sensei-face.webp" alt="" width="40" height="40"><b>${text}</b>`;
+    const board = el.closest('.board').getBoundingClientRect();
+    const mid = document.querySelector('.board .mid').getBoundingClientRect();
+    el.style.left = `${mid.right - board.left + PRAISE_GAP}px`;
+    el.style.top = `${mid.top + mid.height / 2 - board.top}px`;
     el.hidden = false;
     el.classList.remove('show');
     void el.offsetWidth;
