@@ -21,8 +21,8 @@ function doraHtml(tiles) {
 function seatTag(v, p) {
     const readable = v.readable?.includes(p);
     const cls = `tag p${p} ${v.turn === p ? 'turn' : ''} ${v.riichi[p] ? 'riichi' : ''} ${readable ? 'readable' : ''} ${v.reading === p ? 'reading' : ''}`;
-    const attrs = readable ? `role="button" tabindex="0" data-read="${p}" aria-pressed="${v.reading === p}" aria-label="${v.names[p]}の待ち予想を見る"` : '';
-    const cue = readable ? '<em class="read-cue">待ち予想</em>' : '';
+    const attrs = readable ? `role="button" tabindex="0" data-read="${p}" aria-pressed="${v.reading === p}" aria-label="${v.names[p]}の待ちを読む"` : '';
+    const cue = readable ? '<em class="read-cue">待ちを読む</em>' : '';
     return `<div class="${cls}" ${attrs}>${faceHtml(v.names[p])}<span class="who"><span>${v.names[p]}</span>${v.riichi[p] ? '<em class="riichi-badge">リーチ</em>' : ''}${cue}</span>${drawBadge(v.reveal?.find((r) => r.p === p))}</div>`;
 }
 
@@ -136,10 +136,12 @@ function seatScoreHtml(v, p) {
     return `<span class="${cls}" aria-label="${v.names[p]}は${wind}家 ${v.scores[p]}点${v.riichi[p] ? ' リーチ' : ''}"><b class="seat-wind">${wind}</b><span class="pts">${segmentHtml(v.scores[p])}</span>${riichiStickHtml(v, p)}</span>`;
 }
 
+export const roundName = (round) => `${'東南'[Math.floor(round / 4)]}${(round % 4) + 1}局`;
+
 function renderRoundInfo(v) {
-    const label = `東${v.round + 1}局 ${v.honba}本場 供託リーチ棒${v.sticks}本 残り${v.wallCount}枚`;
+    const label = `${roundName(v.round)} ${v.honba}本場 供託リーチ棒${v.sticks}本 残り${v.wallCount}枚`;
     $('round-info').setAttribute('aria-label', label);
-    $('round-info').innerHTML = `<b class="round">東${v.round + 1}局</b>
+    $('round-info').innerHTML = `<b class="round">${roundName(v.round)}</b>
         <span class="sticks"><span><i class="stick-icon riichi"></i>×${v.sticks}</span><span><i class="stick-icon honba"></i>×${v.honba}</span></span>
         <span class="left">残<b>${v.wallCount}</b></span>`;
 }
@@ -259,6 +261,7 @@ export function renderPreview(info, onClose) {
         <button type="button" class="pv-close" aria-label="閉じる">×</button>
         <p class="pv-head">${chip(forecast.compare)}</p>
         <div class="pv-row"><span class="pv-label">${progressLabel(cand.shanten)}</span><div class="progress">${progress || '<span class="why">なし</span>'}</div></div>
+        ${info.riichi ? `<p class="pv-row riichi-tip">リーチ判断: <b>${info.riichi.riichi ? 'リーチ' : 'ダマ'}</b>（${info.riichi.reason}）</p>` : ''}
         <p class="pv-row why">${tenpaiText(forecast)}手の方向: ${direction.join(' ／ ')}</p>`;
     box.querySelector('.pv-close').addEventListener('click', onClose);
     $('eta').innerHTML = etaText(cand.shanten);
@@ -295,6 +298,35 @@ export function renderAims(aims, onClose) {
     box.querySelector('.pv-close').addEventListener('click', onClose);
 }
 
+const condText = (c) => (c ? `${c.name}（${c.points.toLocaleString()}点）` : '役満でも届かない');
+
+function standingRowHtml({ name, score, diff, cond }) {
+    const gap = diff > 0 ? `<span class="chip danger">${diff.toLocaleString()}点上</span>` : diff < 0 ? `<span class="chip safe">${(-diff).toLocaleString()}点下</span>` : '<span class="chip">同点</span>';
+    const need = cond ? `<small>抜くには 直撃ロン ${condText(cond.direct)} ／ 他家からロン ${condText(cond.ron)} ／ ツモ ${condText(cond.tsumo)}</small>` : '';
+    return `<li class="aim"><div class="aim-head">${faceHtml(name)}<b>${name}</b><span>${score.toLocaleString()}点</span>${gap}</div>${need}</li>`;
+}
+
+export function renderStanding(s, onClose) {
+    const box = $('preview');
+    box.hidden = false;
+    $('eta').hidden = true;
+    $('eta').innerHTML = '';
+    const when = s.allLast ? '<span class="chip danger">オーラス</span>' : `<span class="chip">残り${s.roundsLeft}局</span>`;
+    const tip = s.allLast
+        ? s.rank === 1
+            ? 'トップ目のオーラス。安くてもアガれば終わり。危ない牌は切らず、テンパイしたら役があればダマで出アガリを狙おう'
+            : '条件を満たす手で進めよう。安い手でアガっても順位が変わらないなら、リーチや手役で打点を上げる'
+        : s.rank === 1
+          ? 'トップ目。大きな放銃を避けると逃げ切りやすい'
+          : '上との点差を見て、どれくらいの手が要るかを意識しよう';
+    box.innerHTML = `
+        <button type="button" class="pv-close" aria-label="閉じる">×</button>
+        <p class="pv-head"><b>順位と条件</b> あなたは<b>${s.rank}位</b> ${when}</p>
+        <ol class="aims">${s.rows.map(standingRowHtml).join('')}</ol>
+        <p class="pv-row why">${tip}${s.bonus && s.rank > 1 ? `。条件は本場・供託の +${s.bonus.toLocaleString()}点込み` : ''}</p>`;
+    box.querySelector('.pv-close').addEventListener('click', onClose);
+}
+
 const readTiles = (group, mine) => group.map((x) => tileHtml(x.tile, `mini ${mine.has(x.tile) ? 'mine' : ''}`)).join('');
 
 function readReason(x) {
@@ -303,17 +335,45 @@ function readReason(x) {
 }
 
 /* 比較的安全・現物は数が多く一覧しても切る牌を選べないので、自分の手牌にある牌だけ出す */
-export function renderWaitRead(read, { name, mine, onClose }) {
+const GUESS_ROWS = [
+    [0, 9],
+    [9, 18],
+    [18, 27],
+    [27, 34],
+];
+
+function guessGridHtml(read, guess) {
+    const safe = new Set(read.genbutsu);
+    const cell = (t) =>
+        `<button type="button" class="guess ${guess.has(t) ? 'on' : ''}" data-t="${t}" ${safe.has(t) ? 'disabled' : ''} aria-pressed="${guess.has(t)}" aria-label="${tileName(t)}${safe.has(t) ? '（現物）' : ''}">${tileHtml(t, 'mini')}</button>`;
+    return `<div class="guess-grid">${GUESS_ROWS.map(([a, b]) => `<div class="guess-row">${Array.from({ length: b - a }, (_, i) => cell(a + i)).join('')}</div>`).join('')}</div>`;
+}
+
+export function renderWaitRead(read, { name, mine, guess, maxGuesses, answered, canAnswer, onGuess, onAnswer, onClose }) {
     const box = $('preview');
     box.hidden = false;
     $('eta').hidden = true;
     $('eta').innerHTML = '';
+    if (!answered) {
+        const declared = read.declared === null ? '' : `<span class="chip">宣言牌 ${tileName(read.declared)}</span>`;
+        box.innerHTML = `
+            <button type="button" class="pv-close" aria-label="閉じる">×</button>
+            <p class="pv-head"><b>${name}の待ちを読もう</b> ${declared}</p>
+            <p class="pv-row why">当たりそうな牌を${maxGuesses}つまで選ぶ（暗い牌は現物）。手がかり: 宣言牌の周り・序盤に切った色・スジ・壁</p>
+            ${guessGridHtml(read, guess)}
+            <p class="pv-row">${canAnswer ? `<button type="button" class="guess-answer" ${guess.size ? '' : 'disabled'}>先生の読みと比べる</button>` : '<span class="why">ヒント OFF のときは、局の終わりに答え合わせします</span>'}</p>`;
+        box.querySelector('.pv-close').addEventListener('click', onClose);
+        box.querySelectorAll('.guess').forEach((el) => el.addEventListener('click', () => onGuess(Number(el.dataset.t))));
+        box.querySelector('.guess-answer')?.addEventListener('click', onAnswer);
+        return;
+    }
     const inHand = (group) => group.filter((x) => mine.has(x.tile));
     const row = (label, tone, group, marks = mine) => `<div class="pv-row"><span class="pv-label ${tone}">${label}</span><div class="progress">${readTiles(group, marks) || '<span class="why">なし</span>'}</div></div>`;
     const declared = read.declared === null ? '' : `<span class="chip">宣言牌 ${tileName(read.declared)}</span>`;
     box.innerHTML = `
         <button type="button" class="pv-close" aria-label="閉じる">×</button>
         <p class="pv-head"><b>${name}の待ち予想</b> ${declared}</p>
+        ${row('あなたの読み', '', [...guess].map((tile) => ({ tile })), new Set())}
         ${row('本命', 'danger', read.likely)}
         <p class="pv-row why">${read.likely.map(readReason).join('<br>')}</p>
         ${row('要注意', 'warn', read.caution)}
@@ -427,14 +487,15 @@ function revealHtml(reveal) {
 
 function waitCheckHtml(checks) {
     if (!checks?.length) return '';
-    const rows = checks.map(({ name, waits, prediction, grade }) => {
+    const rows = checks.map(({ name, waits, prediction, grade, guess, guessGrade }) => {
         const hit = (group) => group.map((x) => tileHtml(x.tile, `mini ${waits.includes(x.tile) ? 'hit' : ''}`)).join('');
-        return `<div class="reveal-row"><b>${faceHtml(name)}${name}</b> <span class="chip ${grade.tone}">${grade.text}</span>
-            <div class="wc-line"><span>実際の待ち</span>${tilesHtml(waits)}</div>
+        const mine = guessGrade ? `<div class="wc-line"><span>あなたの読み</span>${hit(guess.map((tile) => ({ tile })))} <span class="chip ${guessGrade.tone}">${guessGrade.text}</span></div>` : '';
+        return `<div class="reveal-row"><b>${faceHtml(name)}${name}</b> <span class="chip ${grade.tone}">先生: ${grade.text}</span>
+            <div class="wc-line"><span>実際の待ち</span>${tilesHtml(waits)}</div>${mine}
             <div class="wc-line"><span>本命</span>${hit(prediction.likely)}</div>
             <div class="wc-line"><span>要注意</span>${hit(prediction.caution)}</div></div>`;
     });
-    return `<div class="reveal"><h2>待ち予想の答え合わせ</h2><p class="small">最後にあなたが牌を切ったときの予想です</p>${rows.join('')}</div>`;
+    return `<div class="reveal"><h2>待ち予想の答え合わせ</h2><p class="small">先生の予想は、最後にあなたが牌を切ったときのものです</p>${rows.join('')}</div>`;
 }
 
 function riverReviewHtml(rivers, names) {

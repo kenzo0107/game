@@ -1,17 +1,18 @@
 import { handAims } from './aims.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
-import { analyzeWith, cpuBasic, ownTiles, standingOf, teacher } from './policy.js';
+import { CPU_LEVELS, analyzeWith, ownTiles, riichiJudge, standingOf, teacher } from './policy.js';
+import { judgeInput, rankConditions, tenpaiValues } from './standing.js';
 import { evaluateWin } from './score.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { announceCall, bindRiverReview, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
-const policyOf = (p) => (p === 0 ? teacher : cpuBasic);
+const policyOf = (p) => (p === 0 ? teacher : CPU_LEVELS[game.cpu]);
 const WIND_NAMES = ['東', '南', '西', '北'];
 const START_SCORE = 25000;
-const ROUNDS = 4;
+const SETTINGS_KEY = 'mahjong-settings';
 const CPU_DELAY_MS = 450;
 const RIICHI_CALL_MS = 900;
 const MELD_CALL_MS = 800;
@@ -25,13 +26,15 @@ const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
 const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
-const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true };
+const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true, cpu: 'normal', rounds: 4 };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, aims: false };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
-const yakuhaiOf = (p) => new Set([...DRAGONS, seatWind(p), EAST]);
+const roundWind = () => EAST + Math.floor(game.round / 4);
+const yakuhaiOf = (p) => new Set([...DRAGONS, seatWind(p), roundWind()]);
+const standingFor = (p) => standingOf({ scores: game.scores, seat: p, round: game.round, rounds: game.rounds });
 const isMenzen = (p) => K.melds[p].every((m) => m.kind === 'ankan');
 const riverTiles = (p) => K.rivers[p].filter((d) => !d.taken).map((d) => d.tile);
 const meldTiles = (p) => K.melds[p].flatMap((m) => m.tiles);
@@ -76,7 +79,7 @@ function threatsFor(p) {
     return threatSeatsFor(p).map((q) => new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]));
 }
 
-const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(p).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores: game.scores, seat: p, round: game.round, rounds: ROUNDS }) });
+const ctxFor = (p) => ({ visible: visibleFor(), threats: threatsFor(p), yakuhai: yakuhaiOf(p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: new Set(closedAka(p)), discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(p).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingFor(p) });
 
 function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
     return {
@@ -91,10 +94,17 @@ function winCtx(p, winTile, tsumo, chankan = false, winRed = false) {
         melds: K.melds[p],
         dealer: p === game.dealer,
         seatWind: seatWind(p),
-        roundWind: EAST,
+        roundWind: roundWind(),
         dora: K.dora,
         ura: K.ura,
     };
+}
+
+function judgeFor(p, discardTile) {
+    const c = handCounts(p);
+    c[discardTile]--;
+    const aka = akaCount(p) - (discardsRed(p, discardTile) ? 1 : 0);
+    return judgeInput({ values: tenpaiValues(c, (w) => ({ ...winCtx(p, w, false), aka })), standing: standingFor(p), seat: p, honba: game.honba, sticks: game.sticks });
 }
 
 function ronCheck(p, tile, chankan = false, red = false) {
@@ -163,9 +173,35 @@ function aimsOf() {
 
 function setAims(on) {
     ui.aims = on;
-    const button = document.getElementById('aims');
-    button.setAttribute('aria-pressed', String(on));
+    if (on) ui.standing = false;
+    syncToggles();
     if (K) render();
+}
+
+function setStanding(on) {
+    ui.standing = on;
+    if (on) ui.aims = false;
+    syncToggles();
+    if (K) render();
+}
+
+function syncToggles() {
+    document.getElementById('aims').setAttribute('aria-pressed', String(ui.aims));
+    const standing = document.getElementById('standing');
+    standing.setAttribute('aria-pressed', String(ui.standing));
+    standing.classList.toggle('alert', Boolean(K) && standingFor(0).allLast);
+}
+
+function standingOf0() {
+    const conds = rankConditions({ scores: game.scores, seat: 0, dealer: game.dealer, honba: game.honba, sticks: game.sticks });
+    const s = standingFor(0);
+    return {
+        rank: s.rank,
+        allLast: s.allLast,
+        roundsLeft: game.rounds - game.round,
+        rows: CPU_SEATS.map((q) => ({ name: NAMES[q], score: game.scores[q], diff: game.scores[q] - game.scores[0], cond: conds.find((c) => c.seat === q) ?? null })).sort((a, b) => b.score - a.score),
+        bonus: game.honba * 300 + game.sticks * 1000,
+    };
 }
 
 function waitReadOf(q) {
@@ -174,7 +210,7 @@ function waitReadOf(q) {
     return predictWaits({ river: K.rivers[q], passed: K.passed[q], seen });
 }
 
-const readableSeats = () => (game.hint ? CPU_SEATS.filter((q) => K.riichi[q]) : []);
+const readableSeats = () => CPU_SEATS.filter((q) => K.riichi[q]);
 
 function toggleWaitRead(q) {
     ui.waitSeat = ui.waitSeat === q ? null : q;
@@ -182,11 +218,22 @@ function toggleWaitRead(q) {
     render();
 }
 
+const MAX_GUESSES = 3;
+
+function toggleGuess(q, t) {
+    const g = (ui.guesses[q] ??= new Set());
+    if (g.has(t)) g.delete(t);
+    else if (g.size < MAX_GUESSES) g.add(t);
+    render();
+}
+
 /* 答え合わせは、最後に自分が打牌を決めたときに見えていた情報での予想と比べる。局の終わりの河で読むと、アガリ牌まで現物に数えてしまう */
 function waitChecks() {
     return CPU_SEATS.filter((q) => K.riichi[q] && ui.waitSnap[q]).map((q) => {
         const waits = waitsOf(toCounts(K.hands[q]));
-        return { name: NAMES[q], waits, prediction: ui.waitSnap[q], grade: gradePrediction(ui.waitSnap[q], waits) };
+        const guess = [...(ui.guesses[q] ?? [])].sort((a, b) => a - b);
+        const guessGrade = guess.length ? (guess.some((t) => waits.includes(t)) ? { tone: 'safe', text: 'あなたの読みが的中' } : { tone: 'danger', text: 'あなたの読みは外れ' }) : null;
+        return { name: NAMES[q], waits, prediction: ui.waitSnap[q], grade: gradePrediction(ui.waitSnap[q], waits), guess, guessGrade };
     });
 }
 
@@ -201,13 +248,32 @@ function render() {
     const inspecting = myTurn && game.hint && ui.selected !== null;
     const myReveal = ui.reveal?.find((r) => r.p === 0);
     const info = inspecting ? inspectTile(ui.selected, inspectState()) : null;
+    if (info && canRiichi() && info.cand.shanten === 0) info.riichi = riichiJudge(judgeFor(0, ui.selected));
     if (myTurn) for (const q of CPU_SEATS.filter((x) => K.riichi[x])) ui.waitSnap[q] = waitReadOf(q);
     if (!readableSeats().includes(ui.waitSeat)) ui.waitSeat = null;
     renderTable({ ...view, selected: myTurn ? ui.selected : null, readable: readableSeats(), reading: ui.waitSeat, onReadWaits: toggleWaitRead });
     if (ui.waitSeat !== null) {
-        renderWaitRead(waitReadOf(ui.waitSeat), { name: NAMES[ui.waitSeat], mine: new Set(tilesOf(handCounts(0))), onClose: () => toggleWaitRead(ui.waitSeat) });
+        const q = ui.waitSeat;
+        const read = waitReadOf(q);
+        for (const t of read.genbutsu) ui.guesses[q]?.delete(t);
+        renderWaitRead(read, {
+            name: NAMES[q],
+            mine: new Set(tilesOf(handCounts(0))),
+            guess: ui.guesses[q] ?? new Set(),
+            maxGuesses: MAX_GUESSES,
+            answered: game.hint && Boolean(ui.answered[q]),
+            canAnswer: game.hint,
+            onGuess: (t) => toggleGuess(q, t),
+            onAnswer: () => {
+                ui.answered[q] = true;
+                render();
+            },
+            onClose: () => toggleWaitRead(q),
+        });
     } else if (!info && ui.aims) {
         renderAims(aimsOf(), () => setAims(false));
+    } else if (!info && ui.standing) {
+        renderStanding(standingOf0(), () => setStanding(false));
     } else {
         renderPreview(info, () => {
             ui.selected = null;
@@ -281,7 +347,7 @@ function actionButtons() {
     }
     if (canRiichi()) {
         buttons.push({
-            label: ui.riichiMode ? 'リーチ取消' : 'リーチ',
+            label: ui.riichiMode ? 'リーチ取消' : `${game.hint && ui.riichiTip?.riichi ? '★' : ''}リーチ`,
             cls: ui.riichiMode ? 'on' : '',
             onClick: () => {
                 ui.riichiMode = !ui.riichiMode;
@@ -333,6 +399,8 @@ function playerTurn() {
         /* 鳴いた直後は引く前の手がないので、引いて手が進んだかを比べない */
         ui.baseShanten = K.drawn[0] === null ? null : shanten(toCounts(K.hands[0]));
         ui.canTsumo = canTsumo(0);
+        const tenpai = ui.analysis.cands.find((c) => c.shanten === 0);
+        ui.riichiTip = canRiichi() && tenpai ? riichiJudge(judgeFor(0, tenpai.tile)) : null;
         ui.kans = selfKanOptions(0);
         render();
         if (K.riichi[0] && !ui.canTsumo && !ui.kans.length) setTimeout(() => ui.resolve === resolve && discardByPlayer(K.drawn[0], shownDrawn(0)), 700);
@@ -346,14 +414,14 @@ async function cpuTurn(p) {
     const kan = cpuKan(p);
     if (kan) return { type: 'kan', ...kan };
     if (K.riichi[p]) return { type: 'discard', tile: K.drawn[p], face: shownDrawn(p), why: explainDiscard({ inRiichi: true }) };
-    const a = analyzeWith(cpuBasic, c, ctxFor(p));
-    const riichi = cpuBasic.riichi({ analysis: a, menzen: isMenzen(p), score: game.scores[p], wallCount: K.wall.length });
+    const a = analyzeWith(policyOf(p), c, ctxFor(p));
+    const riichi = policyOf(p).riichi({ analysis: a, menzen: isMenzen(p), score: game.scores[p], wallCount: K.wall.length, judge: () => judgeFor(p, a.best.tile) });
     const why = explainDiscard({ tile: a.best.tile, analysis: a, inRiichi: false, declaring: riichi, threatNames: threatNames(p) });
     return { type: 'discard', tile: a.best.tile, riichi, why };
 }
 
 function cpuKan(p) {
-    return cpuBasic.kan({ options: selfKanOptions(p), c: handCounts(p), riichi: K.riichi[p], threatened: threatsFor(p).length > 0 });
+    return policyOf(p).kan({ options: selfKanOptions(p), c: handCounts(p), riichi: K.riichi[p], threatened: threatsFor(p).length > 0 });
 }
 
 function canTsumo(p) {
@@ -426,7 +494,7 @@ function kuikaeOf(meld, called) {
 const hasYakuhaiMeld = (q) => K.melds[q].some((m) => m.kind !== 'chi' && yakuhaiOf(q).has(m.tiles[0]));
 
 function callAdvice(q, options, tile) {
-    return policyOf(q).call({ c: toCounts(K.hands[q]), options, tile, yakuhai: yakuhaiOf(q), meldTiles: meldTiles(q), hasYakuhaiMeld: hasYakuhaiMeld(q), threatened: threatsFor(q).length > 0, standing: standingOf({ scores: game.scores, seat: q, round: game.round, rounds: ROUNDS }) });
+    return policyOf(q).call({ c: toCounts(K.hands[q]), options, tile, yakuhai: yakuhaiOf(q), meldTiles: meldTiles(q), hasYakuhaiMeld: hasYakuhaiMeld(q), threatened: threatsFor(q).length > 0, standing: standingFor(q) });
 }
 
 function askPlayerCall(options, tile, face) {
@@ -607,6 +675,9 @@ function setupKyoku() {
     ui.lastDanger = null;
     ui.waitSeat = null;
     ui.waitSnap = {};
+    ui.guesses = {};
+    ui.answered = {};
+    syncToggles();
 }
 
 async function playKyoku() {
@@ -791,7 +862,7 @@ async function abortiveDraw() {
 
 async function playGame() {
     Object.assign(game, { scores: [START_SCORE, START_SCORE, START_SCORE, START_SCORE], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 } });
-    while (game.round < ROUNDS && game.scores.every((s) => s >= 0)) {
+    while (game.round < game.rounds && game.scores.every((s) => s >= 0)) {
         const { draw, renchan } = await playKyoku();
         game.honba = renchan || draw ? game.honba + 1 : 0;
         if (!renchan) {
@@ -823,8 +894,30 @@ document.getElementById('hint').addEventListener('click', (e) => {
 
 
 document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
+document.getElementById('standing').addEventListener('click', () => setStanding(!ui.standing));
+
+function loadSettings() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
+        if (Object.hasOwn(CPU_LEVELS, saved.cpu)) game.cpu = saved.cpu;
+        if (saved.rounds === 4 || saved.rounds === 8) game.rounds = saved.rounds;
+    } catch {
+        /* 壊れた設定は既定値で始め直す */
+    }
+    for (const el of document.querySelectorAll('input[name="cpu"]')) el.checked = el.value === game.cpu;
+    for (const el of document.querySelectorAll('input[name="rounds"]')) el.checked = Number(el.value) === game.rounds;
+}
+
+function saveSettings() {
+    game.cpu = document.querySelector('input[name="cpu"]:checked').value;
+    game.rounds = Number(document.querySelector('input[name="rounds"]:checked').value);
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ cpu: game.cpu, rounds: game.rounds }));
+}
+
+loadSettings();
 
 document.getElementById('start').onclick = async () => {
+    saveSettings();
     document.getElementById('overlay').hidden = true;
     for (;;) await playGame();
 };

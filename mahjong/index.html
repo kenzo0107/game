@@ -15,6 +15,7 @@
     <main class="table">
         <div class="top-bar">
             <div class="top-tools">
+                <button type="button" id="standing" class="toggle" aria-pressed="false">順位と条件</button>
                 <button type="button" id="aims" class="toggle" aria-pressed="false">狙える手</button>
                 <button type="button" id="hint" class="toggle" aria-pressed="true">ヒント ON</button>
             </div>
@@ -44,6 +45,17 @@
             <h1 id="overlay-title">麻雀せんせい</h1>
             <div id="overlay-body">
                 <p>さとう先生が となりで ずっと教えてくれる麻雀です。</p>
+                <fieldset class="setting">
+                    <legend>相手の強さ</legend>
+                    <label><input type="radio" name="cpu" value="normal" checked>ふつう</label>
+                    <label><input type="radio" name="cpu" value="strong">つよい</label>
+                </fieldset>
+                <fieldset class="setting">
+                    <legend>長さ</legend>
+                    <label><input type="radio" name="rounds" value="4" checked>東風戦</label>
+                    <label><input type="radio" name="rounds" value="8">半荘戦</label>
+                </fieldset>
+                <p class="small setting-note">つよい: 先生と同じ打ち方で、高い手やオーラスの条件を満たす手はリーチせずダマで待ちます</p>
                 <details class="howto">
                     <summary>あそびかた</summary>
                     <ul>
@@ -51,9 +63,11 @@
                         <li><b>もう1回タップ</b>で切る</li>
                         <li>牌の下の <b>★</b> が先生のおすすめ。数字は「次に手が進む牌の残り枚数」</li>
                         <li>誰かがリーチすると、手牌の<b>色で危険度</b>（緑=安全・黄=注意・赤=危険）</li>
+                        <li>リーチした相手の名札をタップすると、<b>待ちを読む練習</b>ができます。当たりそうな牌を選んで、先生の読みと比べよう（答え合わせは局の終わりにも出ます）</li>
+                        <li><b>順位と条件</b>で、上の相手を抜くのに要る手（直撃・ロン・ツモ）が見られます。テンパイした牌を選ぶと、リーチかダマかの判断も出ます</li>
                         <li>相手の捨て牌で<b>ポン・チー・カン</b>できるときはボタンが出ます。鳴くとリーチ・ツモ・平和の役がなくなるので、役牌か断幺九があるときに鳴こう</li>
                     </ul>
-                    <p class="small">東風戦・鳴きあり（喰いタン・槍槓・四槓散了あり）・赤ドラあり（5萬・5筒・5索に1枚ずつ）・CPU 3人と対局</p>
+                    <p class="small">東風戦または半荘戦・鳴きあり（喰いタン・槍槓・四槓散了あり）・赤ドラあり（5萬・5筒・5索に1枚ずつ）・CPU 3人と対局</p>
                 </details>
             </div>
             <button type="button" id="start" class="primary" disabled>スタート</button>
