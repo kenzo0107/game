@@ -907,6 +907,12 @@ document.getElementById('hint').addEventListener('click', (e) => {
     if (K) render();
 });
 
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !ui.callChoice || e.repeat) return;
+    e.preventDefault();
+    ui.callChoice.choose(null);
+});
+
 document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
 document.getElementById('standing').addEventListener('click', () => setStanding(!ui.standing));
 
