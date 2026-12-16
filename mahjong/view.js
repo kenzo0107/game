@@ -497,15 +497,6 @@ export function showOverlay(title, bodyHtml, buttonLabel) {
     });
 }
 
-function revealHtml(reveal) {
-    if (!reveal?.length) return '';
-    const rows = reveal.map(
-        (r) => `<div class="reveal-row"><b>${faceHtml(r.name)}${r.name}</b><div class="result-hand">${tilesHtml(r.tiles, '')}${meldsHtml(r.melds, 0, '')}</div>
-            <p class="small">読み: ${r.reads.map((x) => x.aim).join('・') || 'なし'} ／ 実際: ${r.traits.join('・')}</p></div>`,
-    );
-    return `<div class="reveal"><h2>答え合わせ（相手の手牌）</h2>${rows.join('')}</div>`;
-}
-
 function waitCheckHtml(checks) {
     if (!checks?.length) return '';
     const rows = checks.map(({ name, waits, prediction, grade, guess, guessGrade }) => {
@@ -519,14 +510,29 @@ function waitCheckHtml(checks) {
     return `<div class="reveal"><h2>待ち予想の答え合わせ</h2><p class="small">先生の予想は、最後にあなたが牌を切ったときのものです</p>${rows.join('')}</div>`;
 }
 
-function riverReviewHtml(rivers, names) {
-    if (!rivers) return '';
-    const rows = rivers.map(
-        (river, p) => `<div class="rv-row"><b>${faceHtml(names[p])}${names[p]}</b><div class="rv-tiles">${river
-            .map((d, i) => `<button type="button" class="rv-tile" data-p="${p}" data-i="${i}" aria-label="${names[p]} ${i + 1}巡目 ${tileName(riverFace(d))}">${tileHtml(riverFace(d), `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''}`)}</button>`)
-            .join('')}</div></div>`,
-    );
-    return `<div class="rv"><h2>捨て牌をふり返る</h2><p class="small">牌をタップすると、なぜその牌を切ったかが出ます</p>${rows.join('')}<div class="rv-detail" id="rv-detail" hidden></div></div>`;
+function endRiverHtml(river, p, name) {
+    const tenpaiAt = river.findIndex((d) => d.note.tenpai);
+    return river
+        .map((d, i) => {
+            const cls = `rv-tile ${i === tenpaiAt ? 'tenpai-from' : ''}`;
+            return `<button type="button" class="${cls}" data-p="${p}" data-i="${i}" aria-label="${name} ${i + 1}巡目 ${tileName(riverFace(d))}">${tileHtml(riverFace(d), `mini ${d.riichi ? 'sideways' : ''} ${d.called ? 'called' : ''}`)}</button>`;
+        })
+        .join('');
+}
+
+function tableHtml(table) {
+    if (!table) return '';
+    const rows = table.map((r, p) => {
+        const tag = r.tag ? `<span class="chip ${r.tag === '放銃' ? 'danger' : 'safe'}">${r.tag}</span>` : '';
+        const win = r.winTile === null ? '' : `<span class="rv-gap"></span>${tileHtml(r.winTile, 'mini last')}`;
+        const reads = r.reads ? `<p class="small">河の読み: ${r.reads.aims.join('・') || 'なし'} ／ 実際: ${r.reads.traits.join('・')}</p>` : '';
+        return `<div class="end-row"><b>${faceHtml(r.name)}${r.name}${tag}</b>
+            <div class="end-hand">${tilesHtml(r.tiles, 'mini')}${win}${meldsHtml(r.melds, p, 'mini')}</div>
+            <div class="rv-tiles">${endRiverHtml(r.river, p, r.name)}</div>${reads}</div>`;
+    });
+    return `<div class="rv end-table"><h2>全員の手牌と捨て牌</h2>
+        <p class="small">上段が手牌、下段が捨て牌。<span class="tenpai-key"></span>の牌を切った時点でテンパイ。牌をタップすると、切ったときの手牌と理由が出ます</p>
+        ${rows.join('')}<div class="rv-detail" id="rv-detail" hidden></div></div>`;
 }
 
 function discardDetailHtml(d, name) {
@@ -621,16 +627,21 @@ function selfReviewHtml(moves) {
         .slice(0, 3)
         .map((m) => `<li><span class="sr-turn">${m.turn}巡目</span>${tileHtml(m.tile, 'mini')}<span>${m.review}</span></li>`)
         .join('');
-    const more = misses.length > 3 ? `<p class="small">ほか ${misses.length - 3} 打は下の「捨て牌をふり返る」で確認できます</p>` : '';
+    const more = misses.length > 3 ? `<p class="small">ほか ${misses.length - 3} 打は「全員の手牌と捨て牌」で自分の牌をタップすると確認できます</p>` : '';
     return `<div class="self-review"><h2>あなたの打牌</h2>
         <p>先生のおすすめと一致: <b>${best} / ${moves.length}</b> 打</p>
         ${items ? `<ul class="sr-list">${items}</ul>${more}` : '<p class="small">すべて先生と同じ判断でした！</p>'}</div>`;
 }
 
-export function resultHtml({ tiles, melds, winTile, lines, lesson, breakdown, reveal, waitChecks, rivers, names, moves }) {
-    const hand = tiles ? `<div class="result-hand">${tilesHtml(tiles, '')}${winTile !== undefined ? `<span style="width:8px"></span>${tileHtml(winTile, 'last')}` : ''}${meldsHtml(melds, 0, '')}</div>` : '';
+function lessonHtml(lesson) {
+    const lines = [lesson ?? []].flat();
+    if (!lines.length) return '';
+    return `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56"><div>${lines.map((l) => `<p>${l}</p>`).join('')}</div></div>`;
+}
+
+export function resultHtml({ lines, lesson, breakdown, table, waitChecks, moves }) {
     const info = lines.map((l) => `<p>${l}</p>`).join('');
-    const review = `${selfReviewHtml(moves)}${waitCheckHtml(waitChecks)}${revealHtml(reveal)}${riverReviewHtml(rivers, names)}`;
+    const review = `${selfReviewHtml(moves)}${waitCheckHtml(waitChecks)}`;
     const score = breakdown ? `<details class="review-more score-more" ${breakdown.open ? 'open' : ''}><summary>点数の内訳</summary>${breakdown.html}</details>` : '';
-    return `${hand}${info}${lesson ? `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56">${lesson}</div>` : ''}${score}${review ? `<details class="review-more"><summary>振り返る</summary>${review}</details>` : ''}`;
+    return `${info}${lessonHtml(lesson)}${tableHtml(table)}${score}${review ? `<details class="review-more"><summary>あなたの打牌と待ち読み</summary>${review}</details>` : ''}`;
 }

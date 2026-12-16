@@ -1,4 +1,5 @@
 import { handAims } from './aims.js';
+import { kyokuLessons } from './kyoku-review.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
 import { CPU_LEVELS, analyzeWith, ownTiles, riichiJudge, standingOf, teacher } from './policy.js';
@@ -238,8 +239,16 @@ function waitChecks() {
     });
 }
 
-function revealHands(except) {
-    return CPU_SEATS.filter((p) => p !== except).map((p) => ({ name: NAMES[p], tiles: shownHand(p), melds: K.melds[p], reads: readsOf(p), traits: handTraits(toCounts(K.hands[p])) }));
+function tableAtEnd({ winner = null, from = null, winFace = null } = {}) {
+    return [0, 1, 2, 3].map((p) => ({
+        name: NAMES[p],
+        tiles: shownHand(p),
+        melds: K.melds[p],
+        winTile: p === winner ? winFace : null,
+        river: K.rivers[p],
+        tag: p === winner ? 'アガリ' : p === from ? '放銃' : null,
+        reads: p === 0 ? null : { aims: readsOf(p).map((x) => x.aim), traits: handTraits(toCounts(K.hands[p])) },
+    }));
 }
 
 function render() {
@@ -389,7 +398,8 @@ function discardByPlayer(t, face) {
             praiseMove(t === ui.analysis.best.tile ? 'ナイス！' : 'グッド！');
         }
     }
-    ui.lastDanger = ui.analysis.cands.find((c) => c.tile === t).danger;
+    ui.turnLog.chosen = t;
+    ui.turnLog.miss = !K.riichi[0] && review.grade === 'miss';
     if (K.riichi[0] && ui.analysis.agari) K.riichiFuriten[0] = true;
     const why = explainDiscard({ tile: t, analysis: ui.analysis, inRiichi: K.riichi[0], declaring: ui.riichiMode, threatNames: threatNames(0) });
     finishTurn({ type: 'discard', tile: t, face, riichi: ui.riichiMode, why, review: K.riichi[0] ? null : review });
@@ -407,7 +417,10 @@ function playerTurn() {
     return new Promise((resolve) => {
         ui.resolve = resolve;
         if (ui.selected !== null && (!handCounts(0)[ui.selected] || K.forbidden[0]?.has(ui.selected))) ui.selected = null;
-        ui.analysis = analyzeWith(teacher, handCounts(0), ctxFor(0));
+        const ctx = ctxFor(0);
+        ui.analysis = analyzeWith(teacher, handCounts(0), ctx);
+        ui.turnLog = { kind: 'turn', turn: K.rivers[0].length + 1, c14: handCounts(0), drawn: K.drawn[0], ctx, best: ui.analysis.best.tile, menzen: isMenzen(0), riichi: K.riichi[0], score: game.scores[0], wallCount: K.wall.length };
+        K.log.push(ui.turnLog);
         /* 鳴いた直後は引く前の手がないので、引いて手が進んだかを比べない */
         ui.baseShanten = K.drawn[0] === null ? null : shanten(toCounts(K.hands[0]));
         ui.canTsumo = canTsumo(0);
@@ -454,6 +467,10 @@ function discard(p, tile, face, riichi, why, review) {
     K.drawn[p] = null;
     if (K.riichi[p]) K.ippatsu[p] = false;
     K.tempFuriten[p] = false;
+    const left = toCounts(K.hands[p]);
+    const waits = waitsOf(left);
+    note.tenpai = waits.length > 0;
+    K.log.push({ kind: 'discard', p, tile, turn: note.turn, waits, shanten: shanten(left), riichi });
     K.rivers[p].push({ tile, red, riichi, note });
     K.lastDiscard = { p, i: K.rivers[p].length - 1 };
     for (let q = 0; q < 4; q++) if (q !== p && K.riichi[q]) K.passed[q].add(tile);
@@ -567,6 +584,7 @@ async function applyCall(q, from, meld, tile) {
     const calledFace = riverFace(K.rivers[from].at(-1));
     K.melds[q].push({ ...meld, faces: [...own, calledFace], called: tile, calledFace, from });
     K.rivers[from].at(-1).taken = true;
+    K.log.push({ kind: 'call', p: q });
     K.lastDiscard = null;
     K.ippatsu.fill(false);
     K.turn = q;
@@ -596,6 +614,7 @@ function keepsWaits(p, t) {
 
 async function declareSelfKan(p, { kind, tile }) {
     const four = [tile, tile, tile, tile];
+    K.log.push({ kind: 'call', p });
     let added;
     if (kind === 'ankan') {
         const faces = removeFromHand(p, four);
@@ -680,12 +699,12 @@ function setupKyoku() {
         passed: [0, 1, 2, 3].map(() => new Set()),
         turn: game.dealer,
         lastDiscard: null,
+        log: [],
     };
     ui.analysis = null;
     ui.selected = null;
     ui.open = null;
     ui.reveal = null;
-    ui.lastDanger = null;
     ui.waitSeat = null;
     ui.waitSnap = {};
     ui.guesses = {};
@@ -743,24 +762,10 @@ async function playKyoku() {
     }
 }
 
-function winLesson(winner, from, result) {
-    const names = result.yaku.map(([n]) => n).join('・');
-    if (winner === 0) {
-        const tips = [];
-        if (result.yaku.some(([n]) => n === 'リーチ')) tips.push('リーチは門前なら誰でも付けられる一番かんたんな役。');
-        if (result.yaku.some(([n]) => n === '平和')) tips.push('平和は「全部順子・両面待ち」。形がきれいなほど受け入れも広い。');
-        if (result.yaku.some(([n]) => n === '断幺九')) tips.push('断幺九は2〜8だけで作る役。真ん中の牌を残す打ち方と相性が良い。');
-        return `おめでとう！ ${names} でアガリ。${tips.join('')}`;
-    }
-    if (from === 0 && result.yaku.some(([n]) => n === '槍槓')) {
-        return `カンした牌で${NAMES[winner]}にロンされました（槍槓）。加槓する牌は、相手の当たり牌かもしれません。リーチ者がいるときの加槓は慎重に。`;
-    }
-    if (from === 0) {
-        const d = ui.lastDanger;
-        const why = d ? `その牌は「${d.reason}」でした。` : 'リーチしていない相手でも、テンパイしていることがあります。';
-        return `${NAMES[winner]}に放銃（振り込み）しました。${why}リーチ者がいる時は、手が遠ければ現物（その人が切った牌）を切ってオリるのが基本です。`;
-    }
-    return `${NAMES[winner]}のアガリ（${names}）。リーチ者の河（捨て牌）をよく見て、安全な牌を覚えていこう。`;
+function winLesson(winner, from, tile, result) {
+    const lines = kyokuLessons({ log: K.log, end: { winner, from, tile, waits: waitsOf(toCounts(K.hands[winner])), open: !isMenzen(winner) }, names: NAMES });
+    if (from === 0 && result.yaku.some(([n]) => n === '槍槓')) lines.unshift(`カンした牌で${NAMES[winner]}にロンされました（槍槓）。リーチ者がいるときの加槓は、相手の当たり牌かもしれません。`);
+    return lines;
 }
 
 const myMoves = () => K.rivers[0].filter((d) => d.note.grade).map((d) => ({ turn: d.note.turn, tile: riverFace(d), grade: d.note.grade, review: d.note.review }));
@@ -803,16 +808,11 @@ async function settleWin(winner, from, winTile, ronResult, ronFace) {
     const closed = showOverlay(
         'アガリ',
         resultHtml({
-            tiles: handTiles,
-            melds,
-            winTile: winFace,
             lines: [`${lines[0]} ${scoreSummary(result)} ${result.total.toLocaleString()}点`],
-            lesson: winLesson(winner, from, result),
+            lesson: winLesson(winner, from, winTile, result),
             breakdown: { html: scoreBreakdownHtml(result, { tsumo, dealer: winner === dealer }), open: winner === 0 },
-            reveal: revealHands(winner),
+            table: tableAtEnd({ winner, from, winFace }),
             waitChecks: waitChecks(),
-            rivers: K.rivers,
-            names: NAMES,
             moves: myMoves(),
         }),
         '次の局へ',
@@ -840,13 +840,14 @@ async function exhaustiveDraw() {
         for (let q = 0; q < 4; q++) game.scores[q] += tenpai.includes(q) ? gain : -loss;
     }
     const me = tenpai.includes(0);
-    const lesson = me
-        ? 'テンパイで流局すると、ノーテンの人から点数（ノーテン罰符）がもらえます。'
-        : '流局時にノーテンだと罰符を払います。終盤は形式テンパイ（役がなくてもテンパイ）を目指すのも手。';
+    const lesson = [
+        ...kyokuLessons({ log: K.log, end: { draw: true }, names: NAMES }),
+        me ? 'テンパイで流局すると、ノーテンの人から点数（ノーテン罰符）がもらえます。' : '流局時にノーテンだと罰符を払います。終盤は形式テンパイ（役がなくてもテンパイ）を目指すのも手。',
+    ];
     render();
     const closed = showOverlay(
         '流局',
-        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson, reveal: revealHands(null), waitChecks: waitChecks(), rivers: K.rivers, names: NAMES, moves: myMoves() }),
+        resultHtml({ lines: [`テンパイ: ${tenpai.map((q) => NAMES[q]).join('・') || 'なし'}`], lesson, table: tableAtEnd(), waitChecks: waitChecks(), moves: myMoves() }),
         '次の局へ',
     );
     bindRiverReview(K.rivers, NAMES);
@@ -861,10 +862,8 @@ async function abortiveDraw() {
         resultHtml({
             lines: ['四槓散了：2人以上で合わせて4回カンしたので、この局は流れました'],
             lesson: '途中流局では点数のやりとりはありません。親はそのまま続け、本場が1本増えます。',
-            reveal: revealHands(null),
+            table: tableAtEnd(),
             waitChecks: waitChecks(),
-            rivers: K.rivers,
-            names: NAMES,
             moves: myMoves(),
         }),
         '次の局へ',

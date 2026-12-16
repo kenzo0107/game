@@ -2298,6 +2298,71 @@ p.pv-row {
     width: 6px;
 }
 
+.end-row {
+    padding: 6px 0;
+    font-size: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.end-row > b {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.end-row .face {
+    width: 28px;
+    height: 28px;
+}
+
+.end-hand {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1px;
+    margin: 4px 0;
+    --w: 22px;
+}
+
+.end-hand .melds {
+    margin-left: 6px;
+}
+
+.end-row .rv-tiles {
+    padding: 4px;
+    background: rgba(0, 0, 0, 0.18);
+    border-radius: 6px;
+}
+
+.end-row p.small {
+    margin: 4px 0 0;
+    line-height: 1.5;
+}
+
+.rv-tile.tenpai-from .tile,
+.tenpai-key {
+    box-shadow: 0 0 0 2px #ff8a5c;
+}
+
+.tenpai-key {
+    display: inline-block;
+    width: 14px;
+    height: 10px;
+    margin: 0 2px;
+    vertical-align: middle;
+    background: #f6f1e1;
+    border-radius: 2px;
+}
+
+.lesson p {
+    margin: 0 0 6px;
+    line-height: 1.6;
+}
+
+.lesson p:last-child {
+    margin-bottom: 0;
+}
+
 .rv-tile .tile.sideways {
     margin: 0 4px;
 }
