@@ -325,7 +325,7 @@ const byKind = (a, b) => kindOf(a.face) - kindOf(b.face);
 
 function callTiles(option) {
     const { tile, face } = ui.callChoice;
-    const own = ownFaces(0, ownTiles(option, tile)).map((f) => ({ face: f, called: false }));
+    const own = ownFaces(0, ownTiles(option, tile), option.useRed).map((f) => ({ face: f, called: false }));
     return [...own, { face, called: true }].sort(byKind);
 }
 
@@ -556,7 +556,7 @@ async function findCall(from, tile) {
         if (meld) return { q: ponner, meld };
     }
     if (options[0].length) {
-        const meld = await askPlayerCall(options[0], tile, riverFace(K.rivers[from].at(-1)));
+        const meld = await askPlayerCall(withRedChoices(0, options[0], tile), tile, riverFace(K.rivers[from].at(-1)));
         if (meld) return { q: 0, meld };
     }
     const next = (from + 1) % 4;
@@ -568,14 +568,21 @@ async function findCall(from, tile) {
 }
 
 /* 鳴きに使う5は、手に同じ5が残るなら普通の5を出す。赤5を手に残しても面子に入れても1翻なので、手に残して打牌の自由を保つ */
-function ownFaces(p, tiles) {
+function ownFaces(p, tiles, useRed = false) {
     const c = handCounts(p);
     for (const t of tiles) c[t]--;
-    return facesOf(tiles, closedAka(p).filter((t) => tiles.includes(t) && c[t] === 0));
+    return facesOf(tiles, closedAka(p).filter((t) => tiles.includes(t) && (useRed || c[t] === 0)));
 }
 
-function removeFromHand(p, tiles) {
-    const faces = ownFaces(p, tiles);
+const hasRedChoice = (p, tiles) => ownFaces(p, tiles).join() !== ownFaces(p, tiles, true).join();
+
+/* 赤5を残すか晒すかは見た目と相手への情報が変わるので、プレイヤーには両方を選ばせる。推奨は赤5を残す元の候補のまま */
+function withRedChoices(p, options, called) {
+    return options.flatMap((o) => (hasRedChoice(p, ownTiles(o, called)) ? [o, { ...o, useRed: true }] : [o]));
+}
+
+function removeFromHand(p, tiles, useRed = false) {
+    const faces = ownFaces(p, tiles, useRed);
     const c = handCounts(p);
     mergeDrawn(p);
     for (const t of tiles) c[t]--;
@@ -585,8 +592,8 @@ function removeFromHand(p, tiles) {
     return faces;
 }
 
-async function applyCall(q, from, meld, tile) {
-    const own = removeFromHand(q, ownTiles(meld, tile));
+async function applyCall(q, from, { useRed, ...meld }, tile) {
+    const own = removeFromHand(q, ownTiles(meld, tile), useRed);
     const calledFace = riverFace(K.rivers[from].at(-1));
     K.melds[q].push({ ...meld, faces: [...own, calledFace], called: tile, calledFace, from });
     K.rivers[from].at(-1).taken = true;
