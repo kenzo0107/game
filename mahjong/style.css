@@ -928,7 +928,44 @@ body {
 }
 
 .praise.show {
-    animation: praise-in 1.3s ease-out both;
+    animation: praise-in var(--praise-ms, 1.3s) ease-out both;
+}
+
+.praise.advice {
+    padding-right: 12px;
+    white-space: normal;
+    border-color: #8fb8e8;
+    border-radius: 22px;
+}
+
+.praise.advice .say {
+    display: flex;
+    flex-direction: column;
+    width: max-content;
+    max-width: min(240px, 50vw);
+}
+
+.praise.advice b {
+    font-size: 15px;
+}
+
+.praise.advice.close b {
+    color: #c98a00;
+}
+
+.praise.advice.far b {
+    color: #3a6fb0;
+}
+
+.praise.advice b::before {
+    content: '💭 ';
+}
+
+.praise.advice span {
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #333;
 }
 
 @keyframes praise-in {

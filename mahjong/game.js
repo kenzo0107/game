@@ -7,7 +7,7 @@ import { judgeInput, rankConditions, tenpaiValues } from './standing.js';
 import { evaluateWin } from './score.js';
 import { scoreBreakdownHtml } from './score-view.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
-import { announceCall, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { adviseMove, announceCall, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -396,6 +396,8 @@ function discardByPlayer(t, face) {
         if (review.grade === 'best') {
             game.stats.best++;
             praiseMove(t === ui.analysis.best.tile ? 'ナイス！' : 'グッド！');
+        } else {
+            adviseMove(review.advice, review.close);
         }
     }
     ui.turnLog.chosen = t;
@@ -904,7 +906,6 @@ document.getElementById('hint').addEventListener('click', (e) => {
     e.currentTarget.textContent = game.hint ? 'ヒント ON' : 'ヒント OFF';
     if (K) render();
 });
-
 
 document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
 document.getElementById('standing').addEventListener('click', () => setStanding(!ui.standing));

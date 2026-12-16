@@ -59,24 +59,34 @@ function riichiStickHtml(v, p) {
 const CALL_KINDS = { riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', pon: 'ポン', chi: 'チー', kan: 'カン' };
 
 const PRAISE_MS = 1300;
+const ADVICE_MS = 3200;
 const PRAISE_GAP = 6;
 let praiseTimer = 0;
 
 export function praiseMove(text) {
+    senseiSays(`<b>${text}</b>`, 'praise', PRAISE_MS);
+}
+
+export function adviseMove({ verdict, text }, close) {
+    senseiSays(`<div class="say"><b>${verdict}</b><span>${text}</span></div>`, `praise advice ${close ? 'close' : 'far'}`, ADVICE_MS);
+}
+
+function senseiSays(body, cls, ms) {
     const el = $('praise');
-    el.innerHTML = `<img class="face" src="art/sensei-face.webp" alt="" width="40" height="40"><b>${text}</b>`;
+    el.innerHTML = `<img class="face" src="art/sensei-face.webp" alt="" width="40" height="40">${body}`;
     const board = el.closest('.board').getBoundingClientRect();
     const mid = document.querySelector('.board .mid').getBoundingClientRect();
     el.style.left = `${mid.right - board.left + PRAISE_GAP}px`;
     el.style.top = `${mid.top + mid.height / 2 - board.top}px`;
+    el.style.setProperty('--praise-ms', `${ms}ms`);
+    el.className = cls;
     el.hidden = false;
-    el.classList.remove('show');
     void el.offsetWidth;
     el.classList.add('show');
     clearTimeout(praiseTimer);
     praiseTimer = setTimeout(() => {
         el.hidden = true;
-    }, PRAISE_MS);
+    }, ms);
 }
 
 export function announceCall(kind, name, ms, tile = null) {

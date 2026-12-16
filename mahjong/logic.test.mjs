@@ -73,6 +73,17 @@ test('受け入れの少ない打牌には、最善手との差を伝える', ()
     assert.equal(reviewDiscard(a, 1).grade, 'miss');
 });
 
+test('最善でない打牌には、近いかどうかと先生のおすすめを伝える', () => {
+    const a = analyzeHand(counts('23m57m134p68s5z77z1s'), { visible: none(), threats: [], yakuhai: new Set() });
+    const near = reviewDiscard(a, 9 + 3);
+    assert.equal(near.close, true);
+    assert.equal(near.advice.verdict, 'おしい！');
+    assert.match(near.advice.text, /白 なら受け入れ \+4枚/);
+    const far = reviewDiscard(a, 1);
+    assert.equal(far.close, false);
+    assert.match(far.advice.text, /シャンテン数が戻った/);
+});
+
 test('平和ツモは20符で、門前清自摸和と断幺九も付く', () => {
     const r = evaluateWin(counts('234m456p678s22m567s'), ctxOf({ tsumo: true, winTile: 18 + 4 }));
     const names = r.yaku.map(([n]) => n);

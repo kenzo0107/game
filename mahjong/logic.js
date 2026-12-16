@@ -261,16 +261,31 @@ export function reviewDiscard(analysis, tile) {
     if (chosen.tile === best.tile || chosen.grade === 'good') {
         return { grade: 'best', text: chosen.tile === best.tile ? '◎ 最善手！' : '○ 好打。ほぼ最善と同じ価値です' };
     }
+    const close = chosen.grade === 'ok';
+    const verdict = close ? 'おしい！' : 'うーん…';
     if (analysis.fold) {
         return {
             grade: 'miss',
+            close,
+            advice: { verdict: close ? 'おしい！' : 'あぶない！', text: `オリるなら ${tileName(best.tile)} が安全（${best.danger.reason}）` },
             text: `△ オリるなら ${tileName(best.tile)}（${best.danger.reason}）が安全でした。${tileName(tile)} は ${chosen.danger.reason}`,
         };
     }
     if (chosen.shanten > best.shanten) {
-        return { grade: 'miss', text: `✕ シャンテン数が戻りました。${tileName(best.tile)} を切れば ${resultText(best)}` };
+        return {
+            grade: 'miss',
+            close,
+            advice: { verdict, text: `シャンテン数が戻ったよ。${tileName(best.tile)} を切ろう` },
+            text: `✕ シャンテン数が戻りました。${tileName(best.tile)} を切れば ${resultText(best)}`,
+        };
     }
-    return { grade: 'miss', text: `△ ${tileName(best.tile)} を切れば受け入れが ${best.total - chosen.total} 枚多くなりました` };
+    const more = best.total - chosen.total;
+    return {
+        grade: 'miss',
+        close,
+        advice: { verdict, text: more > 0 ? `${tileName(best.tile)} なら受け入れ +${more}枚` : `${tileName(best.tile)} を切るほうが手が育つよ` },
+        text: `△ ${tileName(best.tile)} を切れば受け入れが ${more} 枚多くなりました`,
+    };
 }
 
 export function situationTip({ analysis, turn, threatNames, hasYakuDama }) {
