@@ -30,7 +30,7 @@ const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
 const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true, cpu: 'normal', rounds: 4 };
 let K = null;
-const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
+const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, selectedSlot: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
 
 const seatWind = (p) => EAST + ((p - game.dealer + 4) % 4);
 const handCounts = (p) => toCounts(K.drawn[p] === null ? K.hands[p] : [...K.hands[p], K.drawn[p]]);
@@ -301,6 +301,7 @@ function render() {
         analysis: myTurn ? ui.analysis : null,
         baseShanten: ui.baseShanten,
         selected: ui.selected,
+        selectedSlot: ui.selectedSlot,
         selectedLeft: myTurn && ui.selected !== null ? tilesLeft(ui.selected) : null,
         safety: info?.safety,
         hint: game.hint,
@@ -373,18 +374,21 @@ const canRiichi = () => !K.riichi[0] && isMenzen(0) && game.scores[0] >= 1000 &&
 
 const canPreselect = () => !K.riichi[0] && !ui.open && !ui.reveal;
 
-function onTap(t, isDrawn, face) {
+function onTap(t, isDrawn, face, slot) {
+    const same = ui.selected === t && ui.selectedSlot === slot;
     if (!ui.resolve) {
         if (!canPreselect()) return;
-        ui.selected = ui.selected === t ? null : t;
+        ui.selected = same ? null : t;
+        ui.selectedSlot = slot;
         render();
         return;
     }
-    if (ui.selected === t || (K.riichi[0] && isDrawn)) {
+    if (same || (K.riichi[0] && isDrawn)) {
         discardByPlayer(t, face);
         return;
     }
     ui.selected = t;
+    ui.selectedSlot = slot;
     ui.waitSeat = null;
     render();
 }

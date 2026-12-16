@@ -435,13 +435,13 @@ function topTag(c, hint, baseShanten, left) {
 const safetyVars = (safety) => safety.map((x) => `--s${x.seat}:var(--risk-${x.label.tone});`).join('');
 const safetyText = (safety) => safety.map((x) => `${x.name}に${x.label.text}（${x.reason}）`).join('、');
 
-export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, selected, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false, facedown = false, status = null, settled = false }) {
+export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, selected, selectedSlot = null, selectedLeft, safety, hint, recommend, enabled, doraSet, onTap, open = false, facedown = false, status = null, settled = false }) {
     const hand = $('hand');
     hand.classList.toggle('open', open);
     const byTile = new Map(analysis?.cands.map((c) => [c.tile, c]) ?? []);
     const slots = [...tiles.map((face) => ({ face, t: kindOf(face), drawn: false })), ...(drawn !== null ? [{ face: drawn, t: kindOf(drawn), drawn: true }] : [])];
     const drawnIndex = slots.findIndex((s) => s.drawn && s.t === selected);
-    const raised = drawnIndex >= 0 ? drawnIndex : slots.findIndex((s) => s.t === selected);
+    const raised = slots[selectedSlot]?.t === selected ? selectedSlot : drawnIndex >= 0 ? drawnIndex : slots.findIndex((s) => s.t === selected);
     const pick = recommend && hint && analysis && selected === null ? slots.findLastIndex((s) => s.t === analysis.best.tile) : -1;
     hand.innerHTML = slots
         .map(({ t, face, drawn: isDrawn }, i) => {
@@ -462,8 +462,9 @@ export function renderHand({ tiles, melds, drawn, analysis, baseShanten = null, 
     if (drawn === null && tiles.length % 3 === 1) hand.insertAdjacentHTML('beforeend', `<span class="slot drawn ghost" aria-hidden="true">${tileHtml(tiles[0], '')}<span class="badge hidden">-</span></span>`);
     hand.querySelectorAll('button.slot').forEach((el) => {
         el.addEventListener('click', () => {
-            const s = slots[Number(el.dataset.i)];
-            onTap(s.t, s.drawn, s.face);
+            const i = Number(el.dataset.i);
+            const s = slots[i];
+            onTap(s.t, s.drawn, s.face, i);
         });
     });
     placeEta();
