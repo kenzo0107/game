@@ -117,7 +117,7 @@ function splitStage(): Stage {
       id: 'sp-1',
       caption: '相手の 中盤 2人の うしろに、フリーの 味方が いる。どこへ 出す？',
       holder: 'h6',
-      positions: at({ h4: [-8, -16], h6: [0, -8], h10: [1, 9], h2: [22, -2], h9: [-11, 24], h7: [12, 20], a8: [-4.5, 1], a6: [4.5, 1], a4: [-9, 22], a5: [4, 19], a3: [11, 21.5], gk: [0, 51] }),
+      positions: at({ h4: [-8, -16], h6: [0, -8], h10: [1, 9], h2: [22, -2], h9: [-11, 21], h7: [12, 20], a8: [-4.5, 1], a6: [4.5, 1], a4: [-10, 22.5], a5: [4, 19], a3: [11, 21.5], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h10', grade: 'good', result: { type: 'next', beat: 'sp-2' }, note: '中盤 2人の 間を通した！ パス 1本で、相手 2人を まとめて 追いこしたよ' },
         { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 'sp-1b' }, note: 'つながった。でも 相手の 中盤 2人は まだ ボールの前。間を通せば 一気に 進めた' },
@@ -129,7 +129,7 @@ function splitStage(): Stage {
       id: 'sp-1b',
       caption: 'サイドへ 出したら、相手が 寄ってきて 間が せまくなった',
       holder: 'h2',
-      positions: at({ h4: [-6, -14], h6: [3, -6], h10: [6, 8], h2: [22, 0], h9: [-8, 24], h7: [18, 18], a8: [5, 3], a6: [15, 2], a4: [-6, 21], a5: [5, 18], a3: [18.5, 15], gk: [0, 51] }),
+      positions: at({ h4: [-6, -14], h6: [3, -6], h10: [6, 8], h2: [22, 0], h9: [-8, 20.5], h7: [18, 18], a8: [5, 3], a6: [15, 2], a4: [-6, 21], a5: [5, 18], a3: [18.5, 15], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h6', grade: 'good', result: { type: 'next', beat: 'sp-1' }, note: 'あわてず 戻して やり直し。間が あいているうちに 通そう' },
         { kind: 'pass', to: 'h10', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手が 寄ってきて、間が しまっていた' },
@@ -138,11 +138,12 @@ function splitStage(): Stage {
     },
     {
       id: 'sp-2',
-      caption: '相手の 中盤 2人を 追いこして、前を向けた！ DF が あわてて 出てくる',
+      caption: '相手の 中盤 2人を 追いこして、前を向けた！ DF が あわてて 出てくる。FW は 2人とも 裏を ねらっている',
       holder: 'h10',
-      positions: at({ h4: [-6, -10], h6: [0, -2], h10: [1, 11], h2: [20, 6], h9: [-9, 27], h7: [8, 32], a8: [-3, 6], a6: [4, 7], a4: [-7, 25], a5: [2, 22], a3: [13, 24], gk: [0, 51] }),
+      positions: at({ h4: [-6, -10], h6: [0, -2], h10: [1, 11], h2: [20, 6], h9: [-7, 24], h7: [5.5, 24], a8: [-3, 6], a6: [4, 7], a4: [-12, 25], a5: [2, 23], a3: [12, 24], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'sp-3b' }, note: '左の FW の 走りに 合わせて、DF の 間へ スルーパス！' },
         { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'sp-1' }, note: '安全に 戻した。でも せっかく 前を向けていた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '出てきた DF に つかまった' },
       ],
@@ -152,6 +153,13 @@ function splitStage(): Stage {
       caption: 'キーパーと 1対1！ 決めよう',
       holder: 'h7',
       positions: at({ h4: [-5, -4], h6: [0, 4], h10: [2, 16], h2: [20, 14], h9: [-8, 32], h7: [6, 36], a8: [-2, 12], a6: [5, 12], a4: [-6, 31], a5: [2, 28], a3: [12, 30], gk: [1.5, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '間を通す パス 2本で、相手 4人を 追いこして ゴール前へ' }],
+    },
+    {
+      id: 'sp-3b',
+      caption: '左の FW が 抜け出した！ 決めよう',
+      holder: 'h9',
+      positions: at({ h4: [-5, -4], h6: [0, 4], h10: [2, 16], h2: [20, 14], h9: [-4, 36], h7: [8, 33], a8: [-2, 12], a6: [5, 12], a4: [-9, 31], a5: [0, 30], a3: [10, 30], gk: [-1.5, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '間を通す パス 2本で、相手 4人を 追いこして ゴール前へ' }],
     },
   ];

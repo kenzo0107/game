@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
 import { SHOT_MIN_POWER, flickPower, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
-import type { Beat, DecisionRecord, Grade, Vec } from './types';
+import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
@@ -162,16 +162,35 @@ describe('ステージのデータ', () => {
 describe('間を通すパス', () => {
   const across = (p: Vec, a: Vec, b: Vec) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
   it.each([
-    ['sp-1', 'a8', 'a6'],
-    ['sp-2', 'a5', 'a3'],
-  ])('%s の 良いパスは %s と %s の 間を通り、どちらにも ふさがれない', (id, left, right) => {
+    ['sp-1', 'h10', 'a8', 'a6'],
+    ['sp-2', 'h7', 'a5', 'a3'],
+    ['sp-2', 'h9', 'a4', 'a5'],
+  ])('%s の %s への 良いパスは %s と %s の 間を通り、どちらにも ふさがれない', (id, receiver, left, right) => {
     const b = beat('split', id);
-    const option = b.options.find((o) => o.grade === 'good')!;
+    const option = b.options.find((o) => o.grade === 'good' && o.to === receiver)!;
     const from = b.positions[b.holder];
     const to = b.positions[option.to!];
     expect(across(b.positions[left], from, to) * across(b.positions[right], from, to)).toBe(-1);
     for (const d of [left, right]) expect(distanceToSegment(b.positions[d], from, to)).toBeGreaterThan(1.4);
   });
+});
+
+describe('オフサイド', () => {
+  const offside = (b: Beat, s: Stage, id: string) => {
+    const p = b.positions[id];
+    const holder = b.positions[b.holder];
+    const opponents = s.players.filter((pl) => pl.team === 'away').map((pl) => b.positions[pl.id].y).sort((x, y) => y - x);
+    return p.y > 0 && p.y > holder.y && p.y > opponents[1];
+  };
+  for (const s of STAGES.filter((st) => st.players.some((p) => p.keeper))) {
+    it(`${s.title}：パスを受ける味方は オフサイドの位置に いない`, () => {
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind === 'pass') expect(offside(b, s, o.to!), `${b.id} → ${o.to}`).toBe(false);
+        }
+      }
+    });
+  }
 });
 
 describe('ガイド', () => {
