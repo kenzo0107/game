@@ -18,6 +18,8 @@ import { isGameObject, type GameObject, type LessonQuestion, type ObjectColor, t
 type NotificationType = 'info' | 'success' | 'error';
 
 /** 答え合わせのあと、動きの再生を始めるまでの間 (「正解！」を読む時間) */
+// アーケード版はクイズだけを遊ばせる。編集用の要素は消さずに隠すのは、各処理が要素の存在を前提にしているため
+const QUIZ_ONLY = true;
 const QUIZ_MOTION_START_DELAY_MS = 700;
 
 /** 次の問題へ自動で送るまでの間 (「次のクイズへ」を読む時間) */
@@ -165,6 +167,7 @@ class App {
       this.setMuted(localStorage.getItem(MUTED_KEY) === '1');
       this.effects = new GameEffects(byId('fieldContainer'));
 
+      document.body.classList.toggle('quiz-only', QUIZ_ONLY);
       this.setupEventListeners();
       this.setupMenuListeners();
       this.setupQuizListeners();
@@ -256,6 +259,7 @@ class App {
     try {
       await this.presetManager.loadPresets();
       this.renderPresets();
+      if (QUIZ_ONLY) this.openMenu();
     } catch (error) {
       console.error('プリセット初期化エラー:', error);
       const presetList = document.querySelector('.preset-list');
@@ -270,7 +274,7 @@ class App {
 
   renderPresets(): void {
     const presetList = document.querySelector('.preset-list');
-    const presets = this.presetManager.getPresets();
+    const presets = this.presetManager.getPresets().filter((p) => !QUIZ_ONLY || PresetManager.quizCount(p) > 0);
 
     if (!presetList) return;
 
@@ -363,12 +367,19 @@ class App {
       item.addEventListener('click', () => {
         const presetId = item.dataset.preset;
         if (presetId) this.loadPreset(presetId);
+        if (QUIZ_ONLY) this.startQuiz();
         this.closeMenu();
       });
     });
   }
 
+  openMenu(): void {
+    byId('menuOverlay').classList.add('active');
+    byId('sideMenu').classList.add('active');
+  }
+
   closeMenu(): void {
+    if (QUIZ_ONLY && !this.state.quiz) return;
     byId('menuOverlay').classList.remove('active');
     byId('sideMenu').classList.remove('active');
   }
@@ -541,22 +552,11 @@ class App {
   setupMenuListeners(): void {
     const menuButton = byId('menuButton');
     const menuOverlay = byId('menuOverlay');
-    const sideMenu = byId('sideMenu');
     const closeSideMenu = byId('closeSideMenu');
 
-    const openMenu = (): void => {
-      menuOverlay.classList.add('active');
-      sideMenu.classList.add('active');
-    };
-
-    const closeMenu = (): void => {
-      menuOverlay.classList.remove('active');
-      sideMenu.classList.remove('active');
-    };
-
-    menuButton.addEventListener('click', openMenu);
-    closeSideMenu.addEventListener('click', closeMenu);
-    menuOverlay.addEventListener('click', closeMenu);
+    menuButton.addEventListener('click', () => this.openMenu());
+    closeSideMenu.addEventListener('click', () => this.closeMenu());
+    menuOverlay.addEventListener('click', () => this.closeMenu());
 
     byId('saveAnimation').addEventListener('click', () => {
       const name = prompt('Enter animation name:');
@@ -857,6 +857,7 @@ class App {
   }
 
   setupDoubleClickHandler(): void {
+    if (QUIZ_ONLY) return;
     this.dragDrop.setDoubleClickCallback((player) => this.openPlayerSettings(player));
   }
 
@@ -1223,6 +1224,7 @@ class App {
     this.animation.stop();
     this.state.setQuiz(null);
     if (this.state.steps.length > 0) this.state.loadStep(0);
+    if (QUIZ_ONLY) this.openMenu();
   }
 
   /** 自動で次へ送る / クイズを始めるタイマー、スライダーの遅延移動、答えの動きの再生を止める */
