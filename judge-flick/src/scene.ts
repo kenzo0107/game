@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
+import { CAMERA_LEAD, framingFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
 
 const FIELD = { width: 68, length: 105 };
@@ -14,19 +15,12 @@ const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
 const GHOST_OPACITY = 0.14;
 const FADE_PER_SEC = 2.5;
-/** 画面の端・上の説明文・下の操作表示に かからない範囲（NDC） */
-const FOCUS_EDGE = { x: 0.82, top: 0.55, bottom: -0.6 };
-const MAX_ZOOM_OUT = 2.2;
 const HOLDER_COLOR = 0xffd400;
 const HOLDER_RING_OPACITY = 0.95;
 const HOLDER_FILL_OPACITY = 0.5;
 const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
-
-function toWorld(p: Vec, height = 0): THREE.Vector3 {
-  return new THREE.Vector3(p.x, height, -p.y);
-}
 
 function fieldTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -546,6 +540,9 @@ export class Pitch {
   private focusPoints: Vec[] | null = null;
   private zoom = 1;
   private focusX = 0;
+  private lead = CAMERA_LEAD;
+  private framingKey = '';
+  private framingCache: Framing | null = null;
   private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
@@ -705,11 +702,12 @@ export class Pitch {
       if (this.lookTimer <= 0) this.yawTarget = 0;
     }
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, dt * 7);
-    const { x: wantX, zoom: wantZoom } = this.framingFor(this.focusPoints);
-    this.focusX += (wantX - this.focusX) * Math.min(1, dt * 4);
-    this.zoom += (wantZoom - this.zoom) * Math.min(1, dt * 3);
+    const want = this.cachedFraming();
+    this.focusX += (want.x - this.focusX) * Math.min(1, dt * 4);
+    this.lead += (want.lead - this.lead) * Math.min(1, dt * 3);
+    this.zoom += (want.zoom - this.zoom) * Math.min(1, dt * 3);
     const scale = this.framing * this.zoom;
-    const focus = toWorld({ x: this.focusX, y: this.ballPos.y + 7 * scale });
+    const focus = toWorld({ x: this.focusX, y: this.ballPos.y + this.lead });
     this.camTarget.lerp(focus, Math.min(1, dt * 4));
     const look = this.camTarget.clone().add(new THREE.Vector3(this.yaw * LOOK_SHIFT, 0, 0));
     const angle = this.yaw * LOOK_YAW;
@@ -720,11 +718,21 @@ export class Pitch {
     this.renderer.render(this.scene, this.camera);
   }
 
+  private cachedFraming(): Framing {
+    const key = JSON.stringify([this.ballPos.x, this.ballPos.y, this.focusPoints, this.framing, this.camera.aspect]);
+    if (key !== this.framingKey) {
+      this.framingKey = key;
+      this.framingCache = framingFor(this.ballPos, this.focusPoints, this.framing, this.camera, this.probeCamera);
+    }
+    return this.framingCache!;
+  }
+
   snapCamera(): void {
     this.focusPoints = null;
     this.zoom = 1;
     this.focusX = this.ballPos.x * 0.85;
-    this.camTarget.copy(toWorld({ x: this.focusX, y: this.ballPos.y + 7 * this.framing }));
+    this.lead = CAMERA_LEAD * this.framing;
+    this.camTarget.copy(toWorld({ x: this.focusX, y: this.ballPos.y + this.lead }));
     this.yaw = this.yawTarget = 0;
   }
 
@@ -733,30 +741,5 @@ export class Pitch {
     this.focusPoints = points;
   }
 
-  private framingFor(points: Vec[] | null): { x: number; zoom: number } {
-    const ballX = this.ballPos.x * 0.85;
-    if (!points || points.length === 0) return { x: ballX, zoom: 1 };
-    const all = [this.ballPos, ...points];
-    const xs = all.map((p) => p.x);
-    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
-    const probe = this.probeCamera;
-    probe.fov = this.camera.fov;
-    probe.aspect = this.camera.aspect;
-    probe.updateProjectionMatrix();
-    const ndc = new THREE.Vector3();
-    for (let zoom = 1; zoom < MAX_ZOOM_OUT; zoom += 0.05) {
-      const scale = this.framing * zoom;
-      const look = toWorld({ x, y: this.ballPos.y + 7 * scale });
-      probe.position.set(look.x, 19 * scale, look.z + 19 * scale);
-      probe.lookAt(look);
-      probe.updateMatrixWorld();
-      const fits = all.every((p) => {
-        ndc.copy(toWorld(p)).project(probe);
-        return Math.abs(ndc.x) < FOCUS_EDGE.x && ndc.y > FOCUS_EDGE.bottom && ndc.y < FOCUS_EDGE.top;
-      });
-      if (fits) return { x, zoom };
-    }
-    return { x, zoom: MAX_ZOOM_OUT };
-  }
 
 }

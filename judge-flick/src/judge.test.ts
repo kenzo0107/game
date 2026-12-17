@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { framingFor } from './framing';
 import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
 import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
@@ -295,4 +296,18 @@ describe('ガイド', () => {
     expect(guideFor(beat('scan', 's2-1'), null)?.lookSides).toEqual(['left']);
     expect(guideFor(beat('scan', 's2-2'), null)?.lookSides).toEqual([]);
   });
+});
+
+describe('スマホの 縦画面', () => {
+  const phone = { fov: 58, aspect: 390 / 844 };
+  for (const s of STAGES) {
+    it(`${s.title}：選べる パスの 受け手が ボールと いっしょに 画面に 入る`, () => {
+      const outside: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        const targets = b.options.flatMap((o) => (o.kind === 'pass' && o.to ? [b.positions[o.to]] : []));
+        if (!framingFor(b.positions[b.holder], targets, s.cones ? 0.72 : 1, phone).fits) outside.push(b.id);
+      }
+      expect(outside).toEqual([]);
+    });
+  }
 });
