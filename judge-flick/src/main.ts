@@ -114,7 +114,10 @@ class Game {
       this.renderMute();
     });
     $('quit').addEventListener('click', () => this.showMenu());
-    $('start').addEventListener('click', () => this.kickoff());
+    $('intro').addEventListener('click', (e) => {
+      if (this.phase !== 'intro' || (e.target as HTMLElement).closest('#introMore')) return;
+      this.kickoff();
+    });
     $('retry').addEventListener('click', () => this.startStage(this.stage));
     $('next').addEventListener('click', () => {
       const next = STAGES[STAGES.indexOf(this.stage) + 1];
@@ -193,10 +196,14 @@ class Game {
     this.phase = 'intro';
     $('introNo').textContent = `STAGE ${STAGES.indexOf(stage) + 1}`;
     $('introTitle').textContent = stage.title;
-    $('introTheme').textContent = stage.theme;
+    $('missionGoal').textContent = stage.mission.goal;
+    $('missionKey').textContent = stage.mission.key;
     $('introTip').textContent = stage.tip;
+    $<HTMLDetailsElement>('introMore').open = false;
     $('introGuide').hidden = !this.guided;
     this.show('intro');
+    restartAnimations($('introCard'));
+    this.sfx.shakin();
   }
 
   private kickoff(): void {
@@ -786,3 +793,12 @@ class Game {
 }
 
 new Game(await loadPlayerAsset(`${import.meta.env.BASE_URL}models/player.glb`));
+
+/** パネルを出し直しても 同じ演出が もう一度 走るように、アニメーションを 最初から やり直す */
+function restartAnimations(root: HTMLElement): void {
+  for (const el of [root, ...root.querySelectorAll<HTMLElement>('*')]) {
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
+}

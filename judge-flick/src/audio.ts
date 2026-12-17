@@ -5,6 +5,9 @@ const CHEER_S = 3.6;
 const CHEER_VOICES = 28;
 const SWOOSH_VOLUME = 0.22;
 const SWOOSH_S = 0.28;
+const SHAKIN_VOLUME = 0.25;
+const SHAKIN_BASE_HZ = 1320;
+const SHAKIN_RING_S = 1.1;
 
 export class Sfx {
   private context: AudioContext | null = null;
@@ -132,6 +135,28 @@ export class Sfx {
 
   look(): void {
     this.noise(0.18, 0.05, 900, 0.05);
+  }
+
+  shakin(): void {
+    const ctx = this.ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const slash = ctx.createBufferSource();
+    slash.buffer = this.noiseBuffer(ctx, 0.18, () => Math.random() * 2 - 1);
+    const high = ctx.createBiquadFilter();
+    high.type = 'highpass';
+    high.frequency.setValueAtTime(1500, t);
+    high.frequency.exponentialRampToValueAtTime(7000, t + 0.16);
+    const slashGain = ctx.createGain();
+    slashGain.gain.setValueAtTime(0.0001, t);
+    slashGain.gain.exponentialRampToValueAtTime(SHAKIN_VOLUME, t + 0.1);
+    slashGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    slash.connect(high).connect(slashGain).connect(ctx.destination);
+    slash.start(t);
+    // 整数倍の倍音だと 楽器の音に聞こえるため、金属が鳴るような 非整数比の 部分音を重ねる
+    for (const [ratio, level] of [[1, 1], [2.76, 0.6], [5.4, 0.35], [8.93, 0.2]]) {
+      this.tone(SHAKIN_BASE_HZ * ratio, 0.1, SHAKIN_RING_S / ratio ** 0.3, 'sine', SHAKIN_VOLUME * 0.5 * level);
+    }
   }
 
   swoosh(): void {

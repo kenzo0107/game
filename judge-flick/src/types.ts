@@ -43,6 +43,7 @@ export interface Stage {
   title: string;
   theme: string;
   tip: string;
+  mission: { goal: string; key: string };
   players: PlayerDef[];
   start: string;
   kickFrom?: string;

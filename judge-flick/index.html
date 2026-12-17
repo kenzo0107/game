@@ -30,12 +30,21 @@
   </section>
 
   <section id="intro" class="panel" hidden>
-    <span id="introNo" class="no"></span>
-    <h2 id="introTitle"></h2>
-    <p id="introTheme" class="theme"></p>
-    <p id="introTip"></p>
+    <div id="introCard">
+      <span id="introNo"></span>
+      <h2 id="introTitle"></h2>
+      <div id="introMission">
+        <span class="mission-label">MISSION</span>
+        <p id="missionGoal"></p>
+        <p id="missionKey"></p>
+      </div>
+      <details id="introMore">
+        <summary>くわしく</summary>
+        <p id="introTip"></p>
+      </details>
+    </div>
     <p id="introGuide" class="guide-note" hidden>ガイド ON：緑の矢印が お手本だよ。見るべき方向も 教えるね</p>
-    <button id="start" type="button" class="primary">キックオフ</button>
+    <p id="start">タップで キックオフ</p>
   </section>
 
   <section id="highlight" class="panel" hidden>
