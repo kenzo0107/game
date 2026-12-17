@@ -7,7 +7,7 @@ import { DRAGONS, EAST, KINDS, createRng, createWall, doraOf, isAka, kindOf, sui
 const START_SCORE = 25000;
 const ROUNDS = 4;
 
-const newStats = () => ({ kyoku: 0, wins: 0, tsumo: 0, winPoints: 0, dealIns: 0, dealInPoints: 0, dealInFolding: 0, dealInToRiichi: 0, riichi: 0, riichiWins: 0, called: 0, calledWins: 0, drawTenpai: 0 });
+const newStats = () => ({ kyoku: 0, wins: 0, tsumo: 0, winPoints: 0, dealIns: 0, dealInPoints: 0, dealInFolding: 0, dealInToRiichi: 0, dealInToOpen: 0, dealInToDama: 0, dealInSilentTenpai: 0, dealInSilentLate: 0, riichi: 0, riichiWins: 0, called: 0, calledWins: 0, drawTenpai: 0 });
 
 function setupKyoku(rng, dealer) {
     const wall = createWall(rng);
@@ -190,7 +190,7 @@ function damaRonValue(K, p, discardTile) {
 function decide(K, policies, table, p) {
     const { scores } = table;
     if (K.riichi[p]) return { tile: K.drawn[p], riichi: false, fold: false, tsumogiri: true };
-    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(K, p, policies[p]).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }), dealer: p === K.dealer, late: table.round >= ROUNDS / 2, wallCount: K.wall.length };
+    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, meldTiles: K.melds[q].filter((m) => m.kind !== 'ankan').flatMap((m) => m.tiles), river: K.rivers[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(K, p, policies[p]).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }), dealer: p === K.dealer, late: table.round >= ROUNDS / 2, wallCount: K.wall.length };
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);
@@ -229,7 +229,7 @@ function playKyoku(rng, policies, table) {
             const res = ronCheck(K, q, tile, red);
             if (!res) continue;
             if (res.result) {
-                events[p].dealIn = { folding: K.folding[p], toRiichi: K.riichi[q] };
+                events[p].dealIn = { folding: K.folding[p], toRiichi: K.riichi[q], toOpen: K.melds[q].some((m) => m.kind !== 'ankan'), tenpai: shanten(K.hands[p]) === 0, wall: K.wall.length };
                 return { K, events, winner: q, from: p, result: res.result };
             }
             if (res.furiten) continue;
@@ -308,6 +308,10 @@ function record(stats, out) {
         d.dealInPoints += out.result.total;
         if (e.folding) d.dealInFolding++;
         if (e.toRiichi) d.dealInToRiichi++;
+        if (!e.toRiichi && e.toOpen) d.dealInToOpen++;
+        if (!e.toRiichi && !e.toOpen) d.dealInToDama++;
+        if (!e.toRiichi && e.tenpai) d.dealInSilentTenpai++;
+        if (!e.toRiichi && e.wall <= 24) d.dealInSilentLate++;
     }
 }
 

@@ -118,6 +118,17 @@ const keishikiCall = (wall) => (a) => {
     }
     return teacher.call(a);
 };
+const openOpponents = (pick) => (w) => (t, { c14, visible, opponents }) => {
+    const soft = opponents.filter((o) => !o.riichi && o.melds >= 1 && pick(o)).map((o) => o.safe);
+    return soft.length ? w * dangerOf(t, soft, c14.map((n, u) => n + visible[u])).level : 0;
+};
+/* 鳴いた数字の牌が1色にそろっていれば、その色で手を作っている（混一色・清一色）とみて、その色と字牌を危険とみる */
+const flushSuitOf = (o) => {
+    const suits = new Set(o.meldTiles.filter((t) => !isHonor(t)).map((t) => Math.floor(t / 9)));
+    return suits.size === 1 ? [...suits][0] : null;
+};
+const flushCost = (w) => (t, { opponents }) =>
+    opponents.some((o) => !o.riichi && !o.safe.has(t) && flushSuitOf(o) !== null && (isHonor(t) || Math.floor(t / 9) === flushSuitOf(o))) ? w : 0;
 const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 
 export const POLICIES = {
@@ -167,5 +178,9 @@ export const POLICIES = {
     'dealer-push': { ...teacher, shouldFold: (s, total, { dealer }) => (dealer ? s >= 2 : shouldFold(s, total)) },
     'keishiki-12': { ...teacher, call: keishikiCall(12) },
     'keishiki-24': { ...teacher, call: keishikiCall(24) },
+    'soft-open1-half': { ...teacher, discardCost: plus(teacher.discardCost, openOpponents(() => true)(0.5)) },
+    'soft-open1-1': { ...teacher, discardCost: plus(teacher.discardCost, openOpponents(() => true)(1)) },
+    'soft-open-late-1': { ...teacher, discardCost: plus(teacher.discardCost, openOpponents((o) => o.river >= 8)(1)) },
+    'flush-read-3': { ...teacher, discardCost: plus(teacher.discardCost, flushCost(3)) },
     'soft-melds-1': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(1)) },
 };

@@ -71,6 +71,10 @@ function summarize(rows) {
         calledWinRate: rate(st.calledWins, st.called),
         dealInFoldingShare: rate(st.dealInFolding, st.dealIns),
         dealInToRiichiShare: rate(st.dealInToRiichi, st.dealIns),
+        dealInToOpenShare: rate(st.dealInToOpen, st.dealIns),
+        dealInToDamaShare: rate(st.dealInToDama, st.dealIns),
+        silentTenpaiShare: rate(st.dealInSilentTenpai, st.dealIns - st.dealInToRiichi),
+        silentLateShare: rate(st.dealInSilentLate, st.dealIns - st.dealInToRiichi),
         drawTenpaiRate: rate(st.drawTenpai, st.kyoku),
     };
 }
@@ -121,6 +125,10 @@ if (values.json) {
         ['副露和了率', pct, 'calledWinRate'],
         ['放銃のうちオリ中', pct, 'dealInFoldingShare'],
         ['放銃のうちリーチ者へ', pct, 'dealInToRiichiShare'],
+        ['放銃のうち鳴いた相手へ', pct, 'dealInToOpenShare'],
+        ['放銃のうちダマへ', pct, 'dealInToDamaShare'],
+        ['リーチ者以外への放銃のうち自分テンパイ', pct, 'silentTenpaiShare'],
+        ['リーチ者以外への放銃のうち残り24枚以下', pct, 'silentLateShare'],
         ['流局テンパイ率', pct, 'drawTenpaiRate'],
     ];
     console.log(`| 指標 | ${baseName}（基準） | ${values.hero} |\n|---|---|---|`);
