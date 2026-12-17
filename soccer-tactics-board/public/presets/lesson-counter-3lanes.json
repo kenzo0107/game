@@ -1,0 +1,619 @@
+{
+  "version": "1.0.0",
+  "title": "速攻は3つのレーンに分かれる",
+  "description": "カウンターは、真ん中・右・左の3つのレーンに分かれて走る",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-21T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774300000000,
+      "objects": [
+        {
+          "id": "lane-left",
+          "type": "zone",
+          "color": "orange",
+          "x": 54.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-right",
+          "type": "zone",
+          "color": "orange",
+          "x": 266.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 307.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 188.0,
+          "y": 292.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 132.0,
+          "y": 292.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 128.0,
+          "y": 169.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 192.0,
+          "y": 169.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 162.4,
+          "y": 302.5,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ボールをうばった、チャンス！だんごにならず、真ん中・右・左の3つのレーンに分かれよう",
+          "position": {
+            "x": 16.0,
+            "y": 368.7
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774300001000,
+      "objects": [
+        {
+          "id": "lane-left",
+          "type": "zone",
+          "color": "orange",
+          "x": 54.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-right",
+          "type": "zone",
+          "color": "orange",
+          "x": 266.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 244.0,
+          "y": 230.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 76.0,
+          "y": 230.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 132.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 163.3
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 188.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 161.5,
+          "y": 238.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ボールを持つ人は真ん中を運ぶと、右にも左にもパスできる。2人は別のレーンへ広がって走る",
+          "position": {
+            "x": 16.0,
+            "y": 361.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774300002000,
+      "objects": [
+        {
+          "id": "lane-left",
+          "type": "zone",
+          "color": "orange",
+          "x": 54.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-right",
+          "type": "zone",
+          "color": "orange",
+          "x": 266.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 203.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 252.0,
+          "y": 196.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 72.0,
+          "y": 196.2,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 148.0,
+          "y": 176.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 160.6
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 196.4,
+          "y": 153.1,
+          "radius": 14,
+          "number": 2,
+          "direction": 190
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 163.9,
+          "y": 199.6,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ドリブルでDFを引きつける！DFがボールに食いつくと、どこかのレーンが空く",
+          "position": {
+            "x": 16.0,
+            "y": 353.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774300003000,
+      "objects": [
+        {
+          "id": "lane-left",
+          "type": "zone",
+          "color": "orange",
+          "x": 54.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-right",
+          "type": "zone",
+          "color": "orange",
+          "x": 266.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 164.0,
+          "y": 192.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 45
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 252.0,
+          "y": 169.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 76.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 144.0,
+          "y": 170.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 199.6,
+          "y": 156.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 244.0,
+          "y": 177.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "空いたレーンへパス！3レーンに分かれていたから、DF2人では守りきれない",
+          "position": {
+            "x": 16.0,
+            "y": 353.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 4,
+      "timestamp": 1774300004000,
+      "objects": [
+        {
+          "id": "lane-left",
+          "type": "zone",
+          "color": "orange",
+          "x": 54.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-right",
+          "type": "zone",
+          "color": "orange",
+          "x": 266.0,
+          "y": 246.0,
+          "radius": 10,
+          "width": 106.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 164.0,
+          "y": 142.5,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 240.0,
+          "y": 104.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 112.0,
+          "y": 111.8,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 149.9,
+          "y": 109.4,
+          "radius": 14,
+          "number": 1,
+          "direction": 74.5
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 215.2,
+          "y": 128.4,
+          "radius": 14,
+          "number": 2,
+          "direction": 34.4
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 234.4,
+          "y": 95.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "反対側の味方もゴール前へ走りこむ。真ん中と大外、ねらえるコースが2つ！",
+          "position": {
+            "x": 16.0,
+            "y": 353.3
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "center-lane",
+      "stepId": 0,
+      "question": "ボールを持った人が運ぶといいレーンはどこ？",
+      "answer": {
+        "x": 160,
+        "y": 246,
+        "width": 106,
+        "height": 460
+      },
+      "hint": "右にも左にもパスできるのはどこだろう",
+      "explanation": "真ん中のレーン。右にも左にもパスを出せる"
+    },
+    {
+      "id": "spread-wide",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "だんごにならないように、赤③はどのレーンへ広がって走る？",
+      "answer": {
+        "x": 54,
+        "y": 246,
+        "width": 106,
+        "height": 460
+      },
+      "hint": "赤③がいるがわの、外のレーン",
+      "explanation": "左のレーンへ広がる。3つのレーンに分かれると、DF2人では守りきれない"
+    },
+    {
+      "id": "draw-defender",
+      "stepId": 1,
+      "playSteps": [
+        2
+      ],
+      "question": "真ん中を運ぶとレーンが空くのはなぜ？ ボールに食いついてくる相手をタップしよう",
+      "answer": {
+        "x": 132,
+        "y": 177,
+        "radius": 32
+      },
+      "hint": "ボールに近い、左がわの青い選手",
+      "explanation": "DFがボールに食いつくと、その選手が守っていたレーンが空く"
+    },
+    {
+      "id": "open-lane",
+      "stepId": 2,
+      "question": "DFがボールに食いついた。次にパスを出すのはどのレーン？",
+      "answer": {
+        "x": 266,
+        "y": 246,
+        "width": 106,
+        "height": 460
+      },
+      "hint": "DFが寄っていない、空いている側",
+      "explanation": "空いた右のレーンへパス。3レーンに分かれていたからDF2人では守りきれない"
+    },
+    {
+      "id": "far-lane-runner",
+      "stepId": 3,
+      "playSteps": [
+        4
+      ],
+      "question": "パスは右へ通った。反対がわからゴール前へ走りこむ味方は誰？",
+      "answer": {
+        "x": 76,
+        "y": 177,
+        "radius": 36
+      },
+      "hint": "ボールと反対の、左のレーンにいる味方",
+      "explanation": "反対の大外からもゴール前へ。真ん中と大外、ねらえるコースが2つできる"
+    },
+    {
+      "id": "center-option",
+      "stepId": 4,
+      "question": "ゴール前、ねらえるコースは2つ。「真ん中」でパスを待っている味方は誰？",
+      "answer": {
+        "x": 164,
+        "y": 143,
+        "radius": 30
+      },
+      "hint": "ボールを運んできた、真ん中レーンの選手",
+      "explanation": "真ん中の赤①と、反対がわから走りこんだ赤③。コースが2つあるとDFは守りきれない"
+    }
+  ]
+}

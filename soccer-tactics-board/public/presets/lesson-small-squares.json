@@ -1,0 +1,456 @@
+{
+  "version": "1.0.0",
+  "title": "小さな四角形でプレスをかわす",
+  "description": "後ろの4人で四角形を作り、ハイプレスをかわして前進する",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-18T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774000000000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 445.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 0,
+          "name": "GK"
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 224.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 345.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 200.0,
+          "y": 345.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 90.4,
+          "y": 382.5,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "キーパーと後ろの4人で「小さな四角形」を作る。角が4つ＝パスの道がいつもある",
+          "position": {
+            "x": 16.0,
+            "y": 108.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774000001000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 445.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 0,
+          "name": "GK"
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 224.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 114.0,
+          "y": 364.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 200.0,
+          "y": 345.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 154.4,
+          "y": 436.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "相手が来てもあわてない。四角形の別の角へ＝まずキーパーへ戻す",
+          "position": {
+            "x": 16.0,
+            "y": 108.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774000002000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 445.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 45,
+          "name": "GK"
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 224.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 124.0,
+          "y": 407.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 186.6,
+          "y": 364.8,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 217.6,
+          "y": 382.5,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "相手の反対側の角はフリー。ななめのパスでプレスを外す！",
+          "position": {
+            "x": 16.0,
+            "y": 108.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774000003000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 445.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 0,
+          "name": "GK"
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 391.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 233.6,
+          "y": 307.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 152.0,
+          "y": 284.3,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 132.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 197.0,
+          "y": 354.9,
+          "radius": 14,
+          "number": 2,
+          "direction": 160
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 228.0,
+          "y": 298.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "フリーの角から、運ぶドリブルで前進。四角形の勝ち！",
+          "position": {
+            "x": 16.0,
+            "y": 108.0
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "presser",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "ボールを持った赤②にプレスに来るDFは誰？ タップしよう",
+      "answer": {
+        "x": 120,
+        "y": 346,
+        "radius": 30
+      },
+      "hint": "赤②に近いほうの青い選手",
+      "explanation": "青①が寄ってくる。でも四角形なら角が4つ、パスの道はいつもある"
+    },
+    {
+      "id": "gk-outlet",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "相手2人がプレスに来た。まず安全にボールをあずけられる味方は誰？",
+      "answer": {
+        "x": 160,
+        "y": 445,
+        "radius": 34
+      },
+      "hint": "四角形の一番後ろの角にいる味方",
+      "explanation": "あわてず四角形の別の角＝キーパーへ戻す。角が4つあるからパスの道はいつもある"
+    },
+    {
+      "id": "free-corner",
+      "stepId": 1,
+      "question": "相手のプレスの反対側でフリーになっている味方は誰？ その選手をタップしよう",
+      "answer": {
+        "x": 224,
+        "y": 392,
+        "radius": 32
+      },
+      "hint": "相手2人から遠い、四角形の角",
+      "explanation": "ボールから遠い角がフリー。ななめのパスでプレスを外せる"
+    },
+    {
+      "id": "diagonal-pass",
+      "stepId": 1,
+      "playSteps": [
+        2
+      ],
+      "question": "キーパーから、フリーになっている角へのパスのコースを指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 154,
+          "y": 436,
+          "radius": 32
+        },
+        "to": {
+          "x": 224,
+          "y": 388,
+          "radius": 42
+        },
+        "avoid": [
+          {
+            "x": 114,
+            "y": 364,
+            "radius": 26
+          }
+        ]
+      },
+      "hint": "相手のいない右がわへ、ななめに",
+      "explanation": "ななめのパスは相手のあいだを通せる。四角形の反対の角までとどけばプレスは外れる"
+    },
+    {
+      "id": "carry-after-escape",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "プレスを外した赤③は、このあとどこまでボールを運ぶ？ 運んでいく先をタップしよう",
+      "answer": {
+        "x": 234,
+        "y": 307,
+        "radius": 46
+      },
+      "hint": "前があいている。右がわをまっすぐ前へ",
+      "explanation": "フリーの角から運ぶドリブルで前進。小さな四角形でハイプレスをかわしきれた"
+    },
+    {
+      "id": "next-square",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "赤③が運ぶドリブルで前進。いっしょに前へ上がって、次の四角形を作る味方は誰？ タップしよう",
+      "answer": {
+        "x": 160,
+        "y": 338,
+        "radius": 32
+      },
+      "hint": "四角形の一番上の角にいる赤の選手",
+      "explanation": "赤④も前へ上がる。前進したら、また新しい四角形を作るのがコツ"
+    }
+  ]
+}

@@ -1,0 +1,385 @@
+{
+  "version": "1.0.0",
+  "title": "走るコースを途中で変える",
+  "description": "走るコースを途中で変えれば、1対2も1対1にできる",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-22T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774400000000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 91,
+          "y": 285.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 132.8,
+          "y": 248.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 96.7,
+          "y": 175.5,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 167.2,
+          "y": 154.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 94.9,
+          "y": 277.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "赤②の前にはDFが2人。1対2で不利…。でも走るコースの工夫で1対1に変えられる！",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774400001000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.9,
+          "y": 283.6,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 132.2,
+          "y": 200.4,
+          "radius": 14,
+          "number": 2,
+          "direction": 338.4
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 96.1,
+          "y": 182.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 161.3
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 168.1,
+          "y": 156.6,
+          "radius": 14,
+          "number": 2,
+          "direction": 216.5
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 99.4,
+          "y": 279.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "まずDF2人の「間」に向かってまっすぐ走る。2人とも自分を気にして動けなくなる",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774400002000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 94.8,
+          "y": 278.4,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 224,
+          "y": 178.5,
+          "radius": 14,
+          "number": 2,
+          "direction": 44.1
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 88.1,
+          "y": 189.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 141.9
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 216.5,
+          "y": 126.9,
+          "radius": 14,
+          "number": 2,
+          "direction": 150
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 98.7,
+          "y": 273.9,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "途中でグイッとコースチェンジ！ついてこられるDFは1人だけ。1対1になった",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774400003000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 88.1,
+          "y": 275.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 20
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 248.0,
+          "y": 150.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 259.2
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 92.3,
+          "y": 185.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 119.8
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 235.5,
+          "y": 118.9,
+          "radius": 14,
+          "number": 2,
+          "direction": 148.9
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 238.4,
+          "y": 156.4,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "1対1ならパスが通る！「一度スタートした動きを止めない」「まっすぐだけじゃない」が合言葉",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "between-dfs",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "赤②がまず走っていく、DF2人の「間」はどこ？",
+      "answer": {
+        "x": 132,
+        "y": 165,
+        "radius": 32
+      },
+      "hint": "DF2人のちょうど真ん中",
+      "explanation": "2人の間へ走ると、どちらも自分を気にして動けなくなる"
+    },
+    {
+      "id": "change-direction",
+      "stepId": 1,
+      "playSteps": [
+        2
+      ],
+      "question": "DF2人が動けなくなった。ここでコースを変えて走っていく場所をタップしよう",
+      "answer": {
+        "x": 224,
+        "y": 178,
+        "radius": 48
+      },
+      "hint": "間へ走ったあと、グイッと右へ",
+      "explanation": "コースを変えると、ついてこられるDFは1人だけ。1対2が1対1になる"
+    },
+    {
+      "id": "following-df",
+      "stepId": 2,
+      "question": "コースチェンジについてこられたDFは1人だけ。ついてきたDFは誰？ タップしよう",
+      "answer": {
+        "x": 217,
+        "y": 127,
+        "radius": 30
+      },
+      "hint": "赤②のすぐ近くにいる青い選手",
+      "explanation": "青②だけがついてきた。1対2が1対1になった"
+    },
+    {
+      "id": "left-behind-df",
+      "stepId": 2,
+      "question": "コースチェンジで置いていかれた（ついてこられなかった）DFは誰？ タップしよう",
+      "answer": {
+        "x": 88,
+        "y": 189,
+        "radius": 30
+      },
+      "hint": "赤②から遠くなった青い選手",
+      "explanation": "青①は間に向かって走った赤②を気にして止まった。コースを変えたら追いつけない"
+    },
+    {
+      "id": "trajectory-change-line",
+      "stepId": 0,
+      "playSteps": [
+        1,
+        2,
+        3
+      ],
+      "question": "赤②はどんなコースで走る？ ②から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 133,
+          "y": 248,
+          "radius": 30
+        },
+        "via": [
+          {
+            "x": 132,
+            "y": 168,
+            "radius": 30
+          }
+        ],
+        "to": {
+          "x": 238,
+          "y": 168,
+          "radius": 48
+        }
+      },
+      "hint": "まずDF2人の間へまっすぐ。そのあとグイッと右へコースを変えよう",
+      "explanation": "間へ走ると2人とも止まる。そこでコースを変えれば、ついてこられるのは1人だけ。1対2が1対1になる"
+    },
+    {
+      "id": "through-pass-line",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "1対1になった赤②へのパスのコースを、①から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 99,
+          "y": 274,
+          "radius": 30
+        },
+        "to": {
+          "x": 240,
+          "y": 152,
+          "radius": 45
+        },
+        "avoid": [
+          {
+            "x": 216,
+            "y": 127,
+            "radius": 26
+          }
+        ]
+      },
+      "hint": "DFにぶつからないように、走っている赤②の前へ",
+      "explanation": "コースを変えて空いた場所へパス。動き出しとパスのタイミングが合うと止められない"
+    }
+  ]
+}

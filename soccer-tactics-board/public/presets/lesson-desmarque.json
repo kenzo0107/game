@@ -1,0 +1,390 @@
+{
+  "version": "1.0.0",
+  "title": "マークの外し方（デスマルケ）",
+  "description": "DFの死角（見えない場所）を使ってマークを外し、裏でパスを受ける",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-21T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774000000000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 292.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 12.6
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 212.0,
+          "y": 164.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 197.5
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 199.9,
+          "y": 142.1,
+          "radius": 14,
+          "number": 1,
+          "direction": 209.1
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 112.0,
+          "y": 161.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 100.5,
+          "y": 283.6,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "マークを外すコツは、DFの死角（見えない場所）を使うこと",
+          "position": {
+            "x": 16.0,
+            "y": 361.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774000001000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 99.5,
+          "y": 288.1,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 201.7,
+          "y": 221.4,
+          "radius": 14,
+          "number": 2,
+          "direction": 200
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 190.2,
+          "y": 196.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 112.0,
+          "y": 161.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 101.0,
+          "y": 282.5,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "まず足元へ来るフリ。DFをさそい出す",
+          "position": {
+            "x": 16.0,
+            "y": 361.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774000002000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 104.0,
+          "y": 276.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 30
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 224.5,
+          "y": 231.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 186.3,
+          "y": 224.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 200
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 110.2,
+          "y": 219.6,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 112.3,
+          "y": 267.1,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "DFがボールを見た瞬間、死角から裏へダッシュ！",
+          "position": {
+            "x": 16.0,
+            "y": 361.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774000003000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 108.0,
+          "y": 269.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 30
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 233.2,
+          "y": 119.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 206.7,
+          "y": 188.1,
+          "radius": 14,
+          "number": 1,
+          "direction": 13.8
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 110.5,
+          "y": 238.1,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 218.9,
+          "y": 98.2,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "死角からの飛び出しにDFは反応できない。裏でフリー！",
+          "position": {
+            "x": 16.0,
+            "y": 361.0
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "marker",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "赤②をマークしている相手は誰？ タップしよう",
+      "answer": {
+        "x": 200,
+        "y": 142,
+        "radius": 18
+      },
+      "hint": "赤②のすぐ後ろ（ゴールがわ）にいる青い選手",
+      "explanation": "青①がマーク役。この選手の死角（見えない場所）を使って外す"
+    },
+    {
+      "id": "fake-first",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "マークを外す1歩め。赤②が「足元で受けるフリ」をする場所をタップしよう",
+      "answer": {
+        "x": 202,
+        "y": 221,
+        "radius": 42
+      },
+      "hint": "ボールの方へ少し近づく",
+      "explanation": "まず足元へ来るフリでDFをさそい出す。DFが前に出るほど、その裏は大きく空く"
+    },
+    {
+      "id": "df-looks-ball",
+      "stepId": 2,
+      "question": "赤②が裏へダッシュするタイミングは、DFが「何」を見た瞬間？ それをタップしよう",
+      "answer": {
+        "x": 112,
+        "y": 267,
+        "radius": 32
+      },
+      "hint": "DFの目が向くもの。赤①の足元にある",
+      "explanation": "DFがボールを見た瞬間は、赤②が見えていない＝死角。そのすきに走り出す"
+    },
+    {
+      "id": "blind-side",
+      "stepId": 1,
+      "question": "赤②はこのあとDFの死角を通ってどこへ走る？ 走っていく場所をタップしよう",
+      "answer": {
+        "x": 226,
+        "y": 112,
+        "radius": 58
+      },
+      "hint": "DFの後ろ、ゴールに近い側",
+      "explanation": "DFの死角から裏へ飛び出す。DFはボールを見ているから反応できない"
+    },
+    {
+      "id": "through-pass-line",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "死角から飛び出した赤②へ、赤①からのパスのコースを、①から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 108,
+          "y": 272,
+          "radius": 30
+        },
+        "to": {
+          "x": 228,
+          "y": 115,
+          "radius": 55
+        },
+        "avoid": [
+          {
+            "x": 186,
+            "y": 224,
+            "radius": 22
+          },
+          {
+            "x": 110,
+            "y": 220,
+            "radius": 22
+          }
+        ]
+      },
+      "hint": "DFに当たらないように、赤②が走っていく右上の裏の場所へ",
+      "explanation": "赤②が走りこむ裏の場所へパス。死角からの飛び出しにDFは反応できない"
+    },
+    {
+      "id": "desmarque-line",
+      "stepId": 0,
+      "playSteps": [
+        1,
+        2,
+        3
+      ],
+      "question": "赤②がマークを外して裏で受けるまでのコースを、②から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 212,
+          "y": 164,
+          "radius": 28
+        },
+        "via": [
+          {
+            "x": 204,
+            "y": 224,
+            "radius": 34
+          }
+        ],
+        "to": {
+          "x": 233,
+          "y": 120,
+          "radius": 45
+        }
+      },
+      "hint": "①足元へ来るフリで少し下がる →②そこから裏へダッシュ",
+      "explanation": "さそってから裏。DFの目がボールに向いた瞬間に動き出すのがコツ"
+    }
+  ]
+}

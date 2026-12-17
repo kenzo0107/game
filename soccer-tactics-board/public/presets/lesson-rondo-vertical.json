@@ -1,0 +1,834 @@
+{
+  "version": "1.0.0",
+  "title": "ロンド：たてパスの通し方",
+  "description": "よこパスでDFをくぎづけにして、間が開いたら、たてパス！",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-19T00:00:00.000Z",
+  "updatedAt": "2026-08-19T00:00:00.000Z",
+  "background": "grass",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774100000000,
+      "objects": [
+        {
+          "id": "z2",
+          "type": "zone",
+          "color": "yellow",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 26.0,
+          "name": ""
+        },
+        {
+          "id": "z3",
+          "type": "zone",
+          "color": "yellow",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 26.0,
+          "name": ""
+        },
+        {
+          "id": "z4",
+          "type": "zone",
+          "color": "red",
+          "x": 160.0,
+          "y": 170.0,
+          "radius": 28.0,
+          "name": "たて"
+        },
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 45
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 315
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 170.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 130.0,
+          "y": 320.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 190.0,
+          "y": 320.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 154.0,
+          "y": 410.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "パスコースは、よこ2つと遠くのたて1つ。たてパスが通れば大成功！でもDF2人が間にいる…",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774100001000,
+      "objects": [
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 270
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 315
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 170.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 112.0,
+          "y": 328.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 225
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 190.0,
+          "y": 320.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 72.0,
+          "y": 342.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "まず、よこパス。DF①が食いついてきた",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774100002000,
+      "objects": [
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 315
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 170.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 102.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 135
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 178.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 154.0,
+          "y": 410.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "すぐもどす（パスのくり返し）。DF①は左にくぎづけ！",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774100003000,
+      "objects": [
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 45
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 270
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 170.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 112.0,
+          "y": 344.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 208.0,
+          "y": 340.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 315
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 248.0,
+          "y": 340.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "こんどは反対のよこへ。DF②もつられて外へ動く。まん中がずれてきた",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 4,
+      "timestamp": 1774100004000,
+      "objects": [
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 45
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 335
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 176.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 340.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 45
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 232.0,
+          "y": 346.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 166.0,
+          "y": 186.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "間が開いた、今だ！たてパス！（超えるサポート）",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 5,
+      "timestamp": 1774100005000,
+      "objects": [
+        {
+          "id": "m1",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m2",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 180.0,
+          "radius": 8
+        },
+        {
+          "id": "m3",
+          "type": "marker",
+          "color": "purple",
+          "x": 64.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "m4",
+          "type": "marker",
+          "color": "purple",
+          "x": 256.0,
+          "y": 452.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 420.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 64.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 45
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 256.0,
+          "y": 330.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 335
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 166.0,
+          "y": 168.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 126.0,
+          "y": 334.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 226.0,
+          "y": 340.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 172.0,
+          "y": 158.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "受けたら体の向きをととのえる。間に合わない時は「落とし」でやり直せばOK。合言葉は「よこ・よこ・たて！」",
+          "position": {
+            "x": 16.0,
+            "y": 52.0
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "vertical-target",
+      "stepId": 0,
+      "question": "「たてパス」を通したい味方は誰？ タップしよう",
+      "answer": {
+        "x": 160,
+        "y": 170,
+        "radius": 34
+      },
+      "hint": "よこ2人ではなく、遠くの1人",
+      "explanation": "遠くの赤④へのパスが「たてパス」。通ればDF2人を一気にこえられる"
+    },
+    {
+      "id": "side-pass-defender",
+      "stepId": 1,
+      "question": "よこパスに食いついてきたDFは誰？ タップしよう",
+      "answer": {
+        "x": 112,
+        "y": 328,
+        "radius": 28
+      },
+      "hint": "ボールのがわへ寄ってきた青い選手",
+      "explanation": "よこパスでDFを動かせる。動いたぶん、真ん中はずれていく"
+    },
+    {
+      "id": "second-side-target",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "もどしたあと、こんどは反対のよこパス。だれに出す？ タップしよう",
+      "answer": {
+        "x": 256,
+        "y": 330,
+        "radius": 32
+      },
+      "hint": "右がわの角にいる赤の選手",
+      "explanation": "赤③へ。よこ・よことふると、DF2人が外につられて、まん中がずれてくる"
+    },
+    {
+      "id": "pulled-df",
+      "stepId": 3,
+      "question": "反対のよこパスにつられて、外へ動いたDFは誰？ タップしよう",
+      "answer": {
+        "x": 208,
+        "y": 340,
+        "radius": 30
+      },
+      "hint": "赤③のほうへ寄っていった青い選手",
+      "explanation": "青②が外へつられた。DF2人の間が開いた、たてパスのチャンス！"
+    },
+    {
+      "id": "gap-open",
+      "stepId": 3,
+      "playSteps": [
+        4
+      ],
+      "question": "よこ・よことパスしてDF2人が外へつられた。たてパスを通す「間」はどこ？ タップしよう",
+      "answer": {
+        "x": 160,
+        "y": 342,
+        "radius": 34
+      },
+      "hint": "青2人のちょうど真ん中",
+      "explanation": "間が開いた瞬間がたてパスのチャンス。合言葉は「よこ・よこ・たて！」"
+    },
+    {
+      "id": "vertical-pass-line",
+      "stepId": 3,
+      "playSteps": [
+        4
+      ],
+      "question": "DF2人の間を通して赤④へたてパス！ そのコースを、ボールから指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 248,
+          "y": 340,
+          "radius": 32
+        },
+        "via": [
+          {
+            "x": 205,
+            "y": 262,
+            "radius": 42
+          }
+        ],
+        "to": {
+          "x": 162,
+          "y": 180,
+          "radius": 42
+        }
+      },
+      "hint": "外から真ん中の間を通して、まっすぐ遠くの味方へ",
+      "explanation": "よこパスでくぎづけ→間が開いたらたてパス。これがロンドの一番の見せ場"
+    }
+  ]
+}

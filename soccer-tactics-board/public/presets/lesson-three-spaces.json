@@ -1,0 +1,810 @@
+{
+  "version": "1.0.0",
+  "title": "ボールの周りの「3つの場所」",
+  "description": "ボールから遠くても、みんなプレーに参加している",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-18T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774100000000,
+      "objects": [
+        {
+          "id": "zone-near",
+          "type": "zone",
+          "color": "red",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 52,
+          "name": "近い"
+        },
+        {
+          "id": "zone-mid",
+          "type": "zone",
+          "color": "yellow",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 120,
+          "name": "少し近い"
+        },
+        {
+          "id": "zone-far",
+          "type": "zone",
+          "color": "white",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 200,
+          "name": "遠い"
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 276.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 152.0,
+          "y": 315.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 148.0,
+          "y": 234.5,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 264.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-red-5",
+          "type": "player",
+          "color": "red",
+          "x": 184.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 5,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 108.0,
+          "y": 236.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 160.0,
+          "y": 192.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-3",
+          "type": "player",
+          "color": "blue",
+          "x": 232.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-4",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ボールの周りには3つの場所がある。近い・少し近い・遠いで、役割がちがう",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774100001000,
+      "objects": [
+        {
+          "id": "zone-near",
+          "type": "zone",
+          "color": "red",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 52,
+          "name": "近い"
+        },
+        {
+          "id": "zone-mid",
+          "type": "zone",
+          "color": "yellow",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 120,
+          "name": "少し近い"
+        },
+        {
+          "id": "zone-far",
+          "type": "zone",
+          "color": "white",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 200,
+          "name": "遠い"
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 276.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 152.0,
+          "y": 315.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 148.0,
+          "y": 234.5,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 264.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-red-5",
+          "type": "player",
+          "color": "red",
+          "x": 184.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 5,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 106.4,
+          "y": 239.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 160.0,
+          "y": 192.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-3",
+          "type": "player",
+          "color": "blue",
+          "x": 232.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-4",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "①すぐ近くは「戦う場所」。赤①と青①がボールを取り合うところ",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774100002000,
+      "objects": [
+        {
+          "id": "zone-near",
+          "type": "zone",
+          "color": "red",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 52,
+          "name": "近い"
+        },
+        {
+          "id": "zone-mid",
+          "type": "zone",
+          "color": "yellow",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 120,
+          "name": "少し近い"
+        },
+        {
+          "id": "zone-far",
+          "type": "zone",
+          "color": "white",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 200,
+          "name": "遠い"
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 276.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 148.0,
+          "y": 311.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 152.0,
+          "y": 238.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 264.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-red-5",
+          "type": "player",
+          "color": "red",
+          "x": 184.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 5,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 106.4,
+          "y": 239.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 156.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-3",
+          "type": "player",
+          "color": "blue",
+          "x": 232.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-4",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "②少し近くは「助ける場所」。赤②③はすぐパスを受けて助けられる",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774100003000,
+      "objects": [
+        {
+          "id": "zone-near",
+          "type": "zone",
+          "color": "red",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 52,
+          "name": "近い"
+        },
+        {
+          "id": "zone-mid",
+          "type": "zone",
+          "color": "yellow",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 120,
+          "name": "少し近い"
+        },
+        {
+          "id": "zone-far",
+          "type": "zone",
+          "color": "white",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 200,
+          "name": "遠い"
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 96.0,
+          "y": 276.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 148.0,
+          "y": 311.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 148.8,
+          "y": 221.5,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 268.0,
+          "y": 242.2,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-red-5",
+          "type": "player",
+          "color": "red",
+          "x": 184.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 5,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 103.9,
+          "y": 230.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 158.0,
+          "y": 194.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-3",
+          "type": "player",
+          "color": "blue",
+          "x": 232.0,
+          "y": 177.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-4",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 90.4,
+          "y": 266.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "③遠くは「備える場所」。赤④⑤は大きなパスを待ったり、取られたときに備えたりする",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 4,
+      "timestamp": 1774100004000,
+      "objects": [
+        {
+          "id": "zone-near",
+          "type": "zone",
+          "color": "red",
+          "x": 274.0,
+          "y": 205.0,
+          "radius": 52,
+          "name": "近い"
+        },
+        {
+          "id": "zone-mid",
+          "type": "zone",
+          "color": "yellow",
+          "x": 274.0,
+          "y": 205.0,
+          "radius": 120,
+          "name": "少し近い"
+        },
+        {
+          "id": "zone-far",
+          "type": "zone",
+          "color": "white",
+          "x": 274.0,
+          "y": 205.0,
+          "radius": 200,
+          "name": "遠い"
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 100.0,
+          "y": 272.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 45
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 148.0,
+          "y": 311.2,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 148.8,
+          "y": 221.5,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 272.0,
+          "y": 215.3,
+          "radius": 14,
+          "number": 4,
+          "direction": 8
+        },
+        {
+          "id": "player-red-5",
+          "type": "player",
+          "color": "red",
+          "x": 184.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 5,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 109.5,
+          "y": 237.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 158.0,
+          "y": 194.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-3",
+          "type": "player",
+          "color": "blue",
+          "x": 236.0,
+          "y": 184.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-4",
+          "type": "player",
+          "color": "blue",
+          "x": 120.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 274.0,
+          "y": 205.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "遠くの赤④へ大きなパス！ボールにさわっていなくても、いい場所にいればずっとプレーに参加している",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "near",
+      "stepId": 0,
+      "question": "ボールを取り合う「戦う場所」はどこ？ タップしてみよう",
+      "answer": {
+        "x": 90,
+        "y": 267,
+        "radius": 52
+      },
+      "hint": "ボールからの近さで考えよう",
+      "explanation": "ボールのすぐ近く。1対1でボールを取り合う場所だ"
+    },
+    {
+      "id": "fighter-df",
+      "stepId": 1,
+      "question": "「戦う場所」で赤①とボールを取り合っている青のDFは誰？ タップしよう",
+      "answer": {
+        "x": 106,
+        "y": 240,
+        "radius": 30
+      },
+      "hint": "ボールのすぐ近くにいる青い選手",
+      "explanation": "青①が戦う場所にいる。ここはボールを取り合う場所"
+    },
+    {
+      "id": "mid",
+      "stepId": 0,
+      "question": "すぐパスを受けて助けられる「助ける場所」はどこ？",
+      "answer": {
+        "x": 90,
+        "y": 267,
+        "radius": 120,
+        "innerRadius": 52
+      },
+      "hint": "戦う場所より、少し外側のリング",
+      "explanation": "少し近くが助ける場所。赤②③がいたあたり"
+    },
+    {
+      "id": "far",
+      "stepId": 0,
+      "question": "大きなパスを待ったり、取られたときに備える「備える場所」はどこ？",
+      "answer": {
+        "x": 90,
+        "y": 267,
+        "radius": 200,
+        "innerRadius": 120
+      },
+      "hint": "一番外側のリング",
+      "explanation": "遠くが備える場所。ボールにさわらなくてもプレーに参加している"
+    },
+    {
+      "id": "far-receiver",
+      "stepId": 3,
+      "playSteps": [
+        4
+      ],
+      "question": "右がわの遠くで、大きなパスを待っている味方は誰？",
+      "answer": {
+        "x": 268,
+        "y": 242,
+        "radius": 40
+      },
+      "hint": "ボールから一番遠い、右にいる味方",
+      "explanation": "遠くの赤④。ボールにさわっていなくても、いい場所で待つのが仕事"
+    },
+    {
+      "id": "near-moved",
+      "stepId": 4,
+      "question": "ボールが右上へ動いた。今の「戦う場所」はどこ？",
+      "answer": {
+        "x": 274,
+        "y": 205,
+        "radius": 52
+      },
+      "hint": "3つの場所はボールと一緒に動くよ",
+      "explanation": "戦う場所はいつもボールのすぐ近く。ボールが動けば、みんなの役割も入れかわる"
+    },
+    {
+      "id": "mid-moved",
+      "stepId": 4,
+      "question": "ボールが右上へ動いた。今の「助ける場所」はどこ？",
+      "answer": {
+        "x": 274,
+        "y": 205,
+        "radius": 120,
+        "innerRadius": 52
+      },
+      "hint": "新しいボールの場所から、少し近いところ",
+      "explanation": "ボールが動くと3つの場所も動く。いつも今のボールから考えよう"
+    }
+  ]
+}

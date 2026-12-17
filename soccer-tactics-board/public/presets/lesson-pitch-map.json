@@ -1,0 +1,547 @@
+{
+  "version": "1.0.0",
+  "title": "ピッチの地図（ゾーンとレーン）",
+  "description": "たて4つのゾーンと横5つのレーン。名前がわかると作戦を話せる",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-19T00:00:00.000Z",
+  "updatedAt": "2026-08-19T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774100000000,
+      "objects": [
+        {
+          "id": "zone-finish",
+          "type": "zone",
+          "color": "red",
+          "x": 160.0,
+          "y": 73.5,
+          "radius": 10,
+          "name": "フィニッシュ",
+          "width": 320.0,
+          "height": 115.0
+        },
+        {
+          "id": "zone-advance",
+          "type": "zone",
+          "color": "orange",
+          "x": 160.0,
+          "y": 188.5,
+          "radius": 10,
+          "name": "前進",
+          "width": 320.0,
+          "height": 115.0
+        },
+        {
+          "id": "zone-build",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 303.5,
+          "radius": 10,
+          "name": "構築",
+          "width": 320.0,
+          "height": 115.0
+        },
+        {
+          "id": "zone-start",
+          "type": "zone",
+          "color": "white",
+          "x": 160.0,
+          "y": 418.5,
+          "radius": 10,
+          "name": "スタート",
+          "width": 320.0,
+          "height": 115.0
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ピッチはたてに4つのゾーン。下から「スタート」「構築」「前進」「フィニッシュ」。ゾーンでやることが変わる",
+          "position": {
+            "x": 16.0,
+            "y": 384.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774100001000,
+      "objects": [
+        {
+          "id": "lane-out-l",
+          "type": "zone",
+          "color": "orange",
+          "x": 32.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-l",
+          "type": "zone",
+          "color": "white",
+          "x": 96.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "中央",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-r",
+          "type": "zone",
+          "color": "white",
+          "x": 224.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-out-r",
+          "type": "zone",
+          "color": "orange",
+          "x": 288.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "横には5つの道（レーン）。大外・内・中央・内・大外。名前がわかるとチームで作戦を話せる",
+          "position": {
+            "x": 16.0,
+            "y": 384.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774100002000,
+      "objects": [
+        {
+          "id": "lane-out-l",
+          "type": "zone",
+          "color": "orange",
+          "x": 32.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-l",
+          "type": "zone",
+          "color": "white",
+          "x": 96.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "中央",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-r",
+          "type": "zone",
+          "color": "white",
+          "x": 224.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-out-r",
+          "type": "zone",
+          "color": "orange",
+          "x": 288.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 232.0,
+          "y": 300.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 32.0,
+          "y": 220.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 170.0,
+          "y": 300.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 208.0,
+          "y": 240.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 136.0,
+          "y": 208.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 226.0,
+          "y": 291.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ボールが右の内レーンにあるとき、DFはボールに寄る。左の大外はガラあき＝チャンス！",
+          "position": {
+            "x": 16.0,
+            "y": 384.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774100003000,
+      "objects": [
+        {
+          "id": "lane-out-l",
+          "type": "zone",
+          "color": "orange",
+          "x": 32.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-l",
+          "type": "zone",
+          "color": "white",
+          "x": 96.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-center",
+          "type": "zone",
+          "color": "yellow",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "中央",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-in-r",
+          "type": "zone",
+          "color": "white",
+          "x": 224.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "内",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "lane-out-r",
+          "type": "zone",
+          "color": "orange",
+          "x": 288.0,
+          "y": 246.0,
+          "radius": 10,
+          "name": "大外",
+          "width": 64.0,
+          "height": 460.0
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 232.0,
+          "y": 300.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 270
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 32.0,
+          "y": 214.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 170.0,
+          "y": 300.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 208.0,
+          "y": 240.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 270
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 136.0,
+          "y": 208.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 270
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 38.0,
+          "y": 206.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "大きなサイドチェンジ！ゾーンとレーンの「地図」が頭にあると、チャンスが見えてくる",
+          "position": {
+            "x": 16.0,
+            "y": 384.0
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "finish",
+      "stepId": 0,
+      "question": "シュートをねらう「フィニッシュ」のゾーンはどこ？",
+      "answer": {
+        "x": 160,
+        "y": 74,
+        "width": 320,
+        "height": 115
+      },
+      "hint": "相手ゴールに近い側",
+      "explanation": "相手ゴールの前がフィニッシュ。ここまで運べたらシュートをねらう"
+    },
+    {
+      "id": "start",
+      "stepId": 0,
+      "question": "キーパーからパスを始める「スタート」のゾーンはどこ？",
+      "answer": {
+        "x": 160,
+        "y": 418,
+        "width": 320,
+        "height": 115
+      },
+      "hint": "自分のゴールに近い側",
+      "explanation": "自分のゴール前がスタート。あわてず四角形を作ってつなぐ"
+    },
+    {
+      "id": "build",
+      "stepId": 0,
+      "question": "スタートの次。パスをつないで攻撃を組み立てる「構築」のゾーンはどこ？",
+      "answer": {
+        "x": 160,
+        "y": 304,
+        "width": 320,
+        "height": 115
+      },
+      "hint": "下から2番め。スタートのすぐ上",
+      "explanation": "構築ゾーンでは、後ろの味方でパスを回して前へ進む準備をする"
+    },
+    {
+      "id": "advance",
+      "stepId": 0,
+      "question": "相手をこえて進んでいく「前進」のゾーンはどこ？",
+      "answer": {
+        "x": 160,
+        "y": 188,
+        "width": 320,
+        "height": 115
+      },
+      "hint": "フィニッシュの1つ手前",
+      "explanation": "前進ゾーン。ここをこえられたらシュートがねらえる"
+    },
+    {
+      "id": "lane-out",
+      "stepId": 1,
+      "question": "左の「大外レーン」はどこ？",
+      "answer": {
+        "x": 32,
+        "y": 246,
+        "width": 64,
+        "height": 460
+      },
+      "hint": "一番外側のたての道",
+      "explanation": "大外レーン。ボールが反対側にあるとき、ここがガラ空きになる"
+    },
+    {
+      "id": "lane-center",
+      "stepId": 1,
+      "question": "まん中の「中央レーン」はどこ？",
+      "answer": {
+        "x": 160,
+        "y": 246,
+        "width": 64,
+        "height": 460
+      },
+      "hint": "5本のレーンの、ちょうどまん中",
+      "explanation": "中央レーンは右にも左にもパスできる。真ん中を運ぶと両がわのレーンが使える"
+    },
+    {
+      "id": "switch-target",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "ボールは右の内レーン。DFが右に寄っているとき、大きなパスを出せるフリーの味方は誰？",
+      "answer": {
+        "x": 32,
+        "y": 220,
+        "radius": 42
+      },
+      "hint": "ボールと反対がわの、一番外のレーン",
+      "explanation": "左の大外でフリーの赤②。ゾーンとレーンの地図が頭にあると、遠くのチャンスも見える"
+    },
+    {
+      "id": "switch-pass-line",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "右の内レーンから左の大外へ、大きなサイドチェンジのパスのコースを、①から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 230,
+          "y": 296,
+          "radius": 32
+        },
+        "to": {
+          "x": 36,
+          "y": 214,
+          "radius": 45
+        },
+        "avoid": [
+          {
+            "x": 208,
+            "y": 240,
+            "radius": 22
+          },
+          {
+            "x": 136,
+            "y": 208,
+            "radius": 22
+          }
+        ]
+      },
+      "hint": "DFに当たらないように、左の大外レーンでフリーの赤②へ",
+      "explanation": "DFがボールに寄ったら反対がわはガラあき。地図が頭にあるとチャンスが見えてくる"
+    }
+  ]
+}

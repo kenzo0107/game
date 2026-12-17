@@ -1,0 +1,579 @@
+{
+  "version": "1.0.0",
+  "title": "ロンド：どこに立って助ける？",
+  "description": "4対2のロンド（とりかご）で、どこに立って助けるかを学ぶ",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-22T00:00:00.000Z",
+  "background": "grass",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774000000000,
+      "objects": [
+        {
+          "id": "marker-1",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-2",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-3",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-4",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 80.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 154.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 240.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 270
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 145.4,
+          "y": 262.4,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 184.0,
+          "y": 223.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 154.4,
+          "y": 328.8,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ロンド（鳥かご）：外の4人でパスを回し、中の2人が奪う。サッカーの基本がつまった練習",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774000001000,
+      "objects": [
+        {
+          "id": "marker-1",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-2",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-3",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-4",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 80.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 154.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 240.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 270
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 128.0,
+          "y": 338.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 326
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 129.4,
+          "y": 262.4,
+          "radius": 14,
+          "number": 1,
+          "direction": 234
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 200
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 86.4,
+          "y": 255.2,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "ボールが動いたら、みんなも動く。となりの人は少し近づいて、パスの角度を作る",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774000002000,
+      "objects": [
+        {
+          "id": "marker-1",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-2",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-3",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-4",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 80.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 154.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 153
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 240.0,
+          "y": 238.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 270
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 105.6,
+          "y": 342.2,
+          "radius": 14,
+          "number": 4,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 109.3,
+          "y": 275.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 311
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 148.2,
+          "y": 207.4,
+          "radius": 14,
+          "number": 2,
+          "direction": 255
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 86.4,
+          "y": 255.2,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "いい場所に立つと、中の2人の「間」にパスコースが見えてくる",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774000003000,
+      "objects": [
+        {
+          "id": "marker-1",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-2",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 154.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-3",
+          "type": "marker",
+          "color": "purple",
+          "x": 80.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "marker-4",
+          "type": "marker",
+          "color": "purple",
+          "x": 240.0,
+          "y": 338.0,
+          "radius": 8
+        },
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 80.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 173.9,
+          "y": 153.6,
+          "radius": 14,
+          "number": 2,
+          "direction": 159
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 240.0,
+          "y": 238.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 270
+        },
+        {
+          "id": "player-red-4",
+          "type": "player",
+          "color": "red",
+          "x": 185.8,
+          "y": 341.0,
+          "radius": 14,
+          "number": 4,
+          "direction": 22
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 116.1,
+          "y": 281.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 90
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 151.6,
+          "y": 217.1,
+          "radius": 14,
+          "number": 2,
+          "direction": 90
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 230.4,
+          "y": 242.2,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "2人の間を通すパスが成功したら大成功！あせらず角度を作るのがコツ",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "defenders",
+      "stepId": 0,
+      "question": "ロンドで、中でボールを奪う役は2人。そのうちの1人をタップしよう",
+      "answer": {
+        "x": 164,
+        "y": 242,
+        "width": 90,
+        "height": 90
+      },
+      "hint": "四角形の中にいる青い選手",
+      "explanation": "外の4人でパスを回し、中の2人が奪う。4対2のロンドはサッカーの基本がつまった練習"
+    },
+    {
+      "id": "support-angle",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "ボールが左の赤①へわたる。となりの赤②は、パスの角度を作るためにどこへ動く？ タップしよう",
+      "answer": {
+        "x": 120,
+        "y": 154,
+        "radius": 40
+      },
+      "hint": "ボールのがわへ少し近づく",
+      "explanation": "ボールが動いたら自分も動く。少し近づくと、まっすぐでないパスの道（角度）ができる"
+    },
+    {
+      "id": "other-neighbor",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "ボールが赤①へわたる。もう1人のとなり、下の赤④はどこへ動いて角度を作る？ タップしよう",
+      "answer": {
+        "x": 124,
+        "y": 340,
+        "radius": 30
+      },
+      "hint": "ボールに少し近づく方向（左）へ",
+      "explanation": "となりの2人が少しボールに近づくと、パスの角度が3方向にできる"
+    },
+    {
+      "id": "between-gap",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "中の2人の「間」を通すパスをねらう。ボールを通す場所（2人の間）をタップしよう",
+      "answer": {
+        "x": 128,
+        "y": 242,
+        "radius": 30
+      },
+      "hint": "青①と青②のちょうど真ん中",
+      "explanation": "2人の間には必ずすき間がある。いい場所に立つと、その道が見えてくる"
+    },
+    {
+      "id": "through-line",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "赤①から、中の2人の間を通して赤③へパスするコースを指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 86,
+          "y": 255,
+          "radius": 30
+        },
+        "via": [
+          {
+            "x": 128,
+            "y": 244,
+            "radius": 26
+          }
+        ],
+        "to": {
+          "x": 236,
+          "y": 240,
+          "radius": 40
+        },
+        "avoid": [
+          {
+            "x": 109,
+            "y": 276,
+            "radius": 20
+          },
+          {
+            "x": 148,
+            "y": 207,
+            "radius": 20
+          }
+        ]
+      },
+      "hint": "青2人にぶつからないように、間をまっすぐ通そう",
+      "explanation": "2人の間を通すパスが決まれば大成功。あせらず角度を作るのがコツ"
+    }
+  ]
+}

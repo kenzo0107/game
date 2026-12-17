@@ -1,0 +1,320 @@
+{
+  "version": "1.0.0",
+  "title": "運ぶドリブル",
+  "description": "抜くためではなく、前へ運んで相手を動かすドリブル",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-18T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774000000000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 384.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 292.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 168.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 120.0,
+          "y": 374.8,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "運ぶドリブル＝相手を抜くためではなく、前へ進んで相手を動かすためのドリブル",
+          "position": {
+            "x": 16.0,
+            "y": 412.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774000001000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 128.0,
+          "y": 318.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 292.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 168.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 130.8,
+          "y": 305.3,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "誰も来ないなら、そのまま運んで前進すればOK",
+          "position": {
+            "x": 16.0,
+            "y": 384.0
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774000002000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 132.0,
+          "y": 299.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 209.6,
+          "y": 284.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 148.8,
+          "y": 259.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 200
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 139.4,
+          "y": 291.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "相手が食いついた！＝どこかで味方がフリーになった合図",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774000003000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 134.4,
+          "y": 295.8,
+          "radius": 14,
+          "number": 1,
+          "direction": 45
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 209.6,
+          "y": 276.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 152.8,
+          "y": 253.6,
+          "radius": 14,
+          "number": 1,
+          "direction": 200
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 207.8,
+          "y": 255.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "フリーになった味方へパス。ドリブルで相手を動かして崩せた！",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "dribbler",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "このレッスンで「運ぶドリブル」をするのは誰？ タップしよう",
+      "answer": {
+        "x": 120,
+        "y": 384,
+        "radius": 34
+      },
+      "hint": "ボールのすぐそばにいる赤の選手",
+      "explanation": "赤①がボールを持って前へ運ぶ。抜くためではなく、相手を動かすためのドリブルだよ"
+    },
+    {
+      "id": "carry-destination",
+      "stepId": 0,
+      "playSteps": [
+        1
+      ],
+      "question": "だれも寄ってこないとき、赤①はボールをどこまで運ぶ？ 運んでいく先をタップしよう",
+      "answer": {
+        "x": 130,
+        "y": 312,
+        "radius": 46
+      },
+      "hint": "止まらずに、まっすぐ前（上）へ",
+      "explanation": "相手が来ないならそのまま運んで前進。これだけでチームは前へ進める"
+    },
+    {
+      "id": "who-presses",
+      "stepId": 1,
+      "playSteps": [
+        2
+      ],
+      "question": "運ぶドリブルで近づくと、ボールに食いついてくる相手がいる。その相手をタップしよう",
+      "answer": {
+        "x": 168,
+        "y": 246,
+        "radius": 34
+      },
+      "hint": "前で守っている青い選手",
+      "explanation": "相手が食いついた＝相手が動いた合図。運ぶドリブルは相手を動かすためのドリブル"
+    },
+    {
+      "id": "freed-teammate",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "相手が食いついた＝どこかで味方がフリーになっている。フリーになった味方は誰？",
+      "answer": {
+        "x": 210,
+        "y": 284,
+        "radius": 36
+      },
+      "hint": "相手が守っていた場所の近くにいる味方",
+      "explanation": "青①が動いたぶん、赤②がフリーに。運んで相手を動かし、空いた味方へパス＝崩し方の基本"
+    },
+    {
+      "id": "pass-to-free-line",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "赤①から、フリーになった赤②へのパスのコースを、①から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 139,
+          "y": 292,
+          "radius": 30
+        },
+        "to": {
+          "x": 210,
+          "y": 280,
+          "radius": 36
+        },
+        "avoid": [
+          {
+            "x": 149,
+            "y": 259,
+            "radius": 22
+          }
+        ]
+      },
+      "hint": "食いついてきたDFに当たらないように、右の味方へ",
+      "explanation": "相手が食いついたらムリに抜かない。空いた味方へパスするのが運ぶドリブルのゴール"
+    }
+  ]
+}

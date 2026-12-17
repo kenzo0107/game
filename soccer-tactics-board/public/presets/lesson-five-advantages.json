@@ -1,0 +1,643 @@
+{
+  "version": "1.0.0",
+  "title": "かけ算で強くなる5つの有利",
+  "description": "人数・場所・コンビ・得意・環境。有利は重ねるほど強い",
+  "fieldDimensions": {
+    "width": 400,
+    "height": 600
+  },
+  "createdAt": "2026-08-18T00:00:00.000Z",
+  "updatedAt": "2026-08-18T00:00:00.000Z",
+  "steps": [
+    {
+      "stepId": 0,
+      "timestamp": 1774200000000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 322.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 307.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 128.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 192.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 114.4,
+          "y": 312.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "有利には5つの種類がある。かけ算のように重ねるほど強くなる。1つずつ重ねてみよう！",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 1,
+      "timestamp": 1774200001000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 322.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 307.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 128.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 192.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 114.4,
+          "y": 312.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "①人数の有利：このエリアは赤3人 vs 青2人。味方が1人多い！",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 2,
+      "timestamp": 1774200002000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 120.0,
+          "y": 322.7,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 307.3,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 180.8,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 112.7,
+          "y": 195.9,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 192.0,
+          "y": 200.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 114.4,
+          "y": 312.7,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "②場所の有利：赤③が青2人の「間」に立った。人数が同じでも、立つ場所しだいで有利になれる",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 3,
+      "timestamp": 1774200003000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 128.0,
+          "y": 269.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 208.0,
+          "y": 299.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 160.0,
+          "y": 184.7,
+          "radius": 14,
+          "number": 3,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 122.3,
+          "y": 203.6,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 202.7,
+          "y": 176.9,
+          "radius": 14,
+          "number": 2,
+          "direction": 180
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 156.8,
+          "y": 193.9,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "③コンビの有利：赤①→③のパスと同時に赤②が走り出す。息の合った2人は、1人ずつの守備より速い",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 4,
+      "timestamp": 1774200004000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 132.0,
+          "y": 246.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 220.0,
+          "y": 226.8,
+          "radius": 14,
+          "number": 2,
+          "direction": 0
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 164.0,
+          "y": 188.5,
+          "radius": 14,
+          "number": 3,
+          "direction": 90
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 139.0,
+          "y": 206.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 187.3,
+          "y": 172.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 200
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 214.4,
+          "y": 216.9,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "④得意の有利：ボールを受けた赤②は1対1のドリブルが得意。得意なプレーで上回るのも立派な有利！",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 5,
+      "timestamp": 1774200005000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 134.0,
+          "y": 220.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 232.0,
+          "y": 131.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 340
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 168.0,
+          "y": 169.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 148.0,
+          "y": 192.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 188.9,
+          "y": 188.1,
+          "radius": 14,
+          "number": 2,
+          "direction": 30
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 226.0,
+          "y": 122.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "青②を抜いた！有利はかけ算。人数×場所×コンビ×得意…重ねるほど成功しやすくなる",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    },
+    {
+      "stepId": 6,
+      "timestamp": 1774200006000,
+      "objects": [
+        {
+          "id": "player-red-1",
+          "type": "player",
+          "color": "red",
+          "x": 134.0,
+          "y": 220.0,
+          "radius": 14,
+          "number": 1,
+          "direction": 0
+        },
+        {
+          "id": "player-red-2",
+          "type": "player",
+          "color": "red",
+          "x": 234.0,
+          "y": 124.0,
+          "radius": 14,
+          "number": 2,
+          "direction": 340
+        },
+        {
+          "id": "player-red-3",
+          "type": "player",
+          "color": "red",
+          "x": 168.0,
+          "y": 169.3,
+          "radius": 14,
+          "number": 3,
+          "direction": 0
+        },
+        {
+          "id": "player-blue-1",
+          "type": "player",
+          "color": "blue",
+          "x": 148.0,
+          "y": 192.3,
+          "radius": 14,
+          "number": 1,
+          "direction": 180
+        },
+        {
+          "id": "player-blue-2",
+          "type": "player",
+          "color": "blue",
+          "x": 209.6,
+          "y": 184.7,
+          "radius": 14,
+          "number": 2,
+          "direction": 30
+        },
+        {
+          "id": "ball-1",
+          "type": "ball",
+          "color": "orange",
+          "x": 164.0,
+          "y": 10.0,
+          "radius": 10
+        }
+      ],
+      "comments": [
+        {
+          "id": "c1",
+          "text": "シュート、ゴール！⑤環境の有利（天気やグラウンドの広さ）も忘れずに",
+          "position": {
+            "x": 16.0,
+            "y": 376.3
+          }
+        }
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "fewer-team",
+      "stepId": 1,
+      "question": "「人数の有利」。このエリアで人数が少ないのは赤と青、どっち？ 少ないチームの選手をタップしよう",
+      "answer": {
+        "x": 160,
+        "y": 200,
+        "width": 112,
+        "height": 44
+      },
+      "hint": "数えてみよう。赤は3人、青は…？",
+      "explanation": "青は2人、赤は3人。味方が1人多いのが「人数の有利」"
+    },
+    {
+      "id": "space-advantage",
+      "stepId": 1,
+      "playSteps": [
+        2
+      ],
+      "question": "赤③はどこに立つと「場所の有利」を作れる？ 青2人の間をタップしよう",
+      "answer": {
+        "x": 160,
+        "y": 190,
+        "radius": 30
+      },
+      "hint": "青①と青②のちょうど真ん中",
+      "explanation": "2人の間に立つと、どちらも自分を気にして動けなくなる。人数が同じでも立つ場所で有利になれる"
+    },
+    {
+      "id": "combo-pass-target",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "「コンビの有利」。赤①がパスを出す相手は誰？ タップしよう",
+      "answer": {
+        "x": 160,
+        "y": 181,
+        "radius": 32
+      },
+      "hint": "青2人の間に立って「場所の有利」を作った味方",
+      "explanation": "赤①→③へのパスと同時に赤②が走り出す。息の合った2人は1人ずつの守備より速い"
+    },
+    {
+      "id": "combo-runner",
+      "stepId": 2,
+      "playSteps": [
+        3
+      ],
+      "question": "赤①が赤③へパスするのと同時に走り出すのは誰？ その味方をタップしよう",
+      "answer": {
+        "x": 208,
+        "y": 307,
+        "radius": 34
+      },
+      "hint": "まだボールにかかわっていない、右の味方",
+      "explanation": "パスと同時に赤②が走り出す。息の合った2人の動き＝コンビの有利で、守りは追いつけない"
+    },
+    {
+      "id": "dribble-target",
+      "stepId": 4,
+      "playSteps": [
+        5
+      ],
+      "question": "「得意の有利」。ドリブルが得意な赤②が、1対1でしかける相手は誰？ タップしよう",
+      "answer": {
+        "x": 187,
+        "y": 173,
+        "radius": 25
+      },
+      "hint": "赤②のすぐ前にいる青い選手",
+      "explanation": "青②と1対1。得意なプレーで上回るのも立派な有利だ"
+    },
+    {
+      "id": "strong-point",
+      "stepId": 4,
+      "playSteps": [
+        5,
+        6
+      ],
+      "question": "ドリブルが得意な赤②が、青②を抜いてゴールへ向かうコースを、②から指でなぞって書こう",
+      "answerLine": {
+        "from": {
+          "x": 218,
+          "y": 222,
+          "radius": 30
+        },
+        "via": [
+          {
+            "x": 236,
+            "y": 180,
+            "radius": 36
+          }
+        ],
+        "to": {
+          "x": 232,
+          "y": 124,
+          "radius": 50
+        },
+        "avoid": [
+          {
+            "x": 187,
+            "y": 173,
+            "radius": 26
+          }
+        ]
+      },
+      "hint": "青②にぶつからないように、外がわを通ってゴールへ",
+      "explanation": "得意なプレーで上回るのも立派な有利。人数×場所×コンビ×得意…と重ねるほど成功しやすくなる"
+    }
+  ]
+}
