@@ -249,6 +249,10 @@ class Game {
     this.motion = { duration, elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, onDone };
   }
 
+  private choicePoints(): Vec[] {
+    return this.beat.options.flatMap((o) => (o.kind === 'pass' && o.to ? [this.positions[o.to]] : []));
+  }
+
   private beginDecision(): void {
     this.phase = 'decide';
     this.timeLeft = this.timeLimit();
@@ -312,6 +316,7 @@ class Game {
       this.tickDecision(dt);
       this.updateAim();
     }
+    this.pitch.setFocus(this.phase === 'decide' ? this.choicePoints() : null);
     this.pitch.render(dt, rolling);
     requestAnimationFrame((t) => this.frame(t));
   }

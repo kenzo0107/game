@@ -7,11 +7,16 @@ const GOAL_SIZE = { width: 7.32, height: 2.44 };
 const PX_PER_M = 12;
 const COLORS = { home: 0x1e63d6, away: 0xf5b400, keeper: 0x2fa84f, skin: 0xf1c7a0, shorts: 0x1b1b2a };
 const BALL_RADIUS = 0.3;
+const BALL_DETAIL = 14;
+const PENTAGON_RADIUS = 0.36;
 const PLAYER_SCALE = 1.35;
 const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
 const GHOST_OPACITY = 0.14;
 const FADE_PER_SEC = 2.5;
+/** 画面の端・上の説明文・下の操作表示に かからない範囲（NDC） */
+const FOCUS_EDGE = { x: 0.82, top: 0.55, bottom: -0.6 };
+const MAX_ZOOM_OUT = 2.2;
 const HOLDER_COLOR = 0xffd400;
 const HOLDER_RING_OPACITY = 0.95;
 const HOLDER_FILL_OPACITY = 0.5;
@@ -73,6 +78,52 @@ function netTexture(): THREE.CanvasTexture {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(14, 5);
   return texture;
+}
+
+function paneledBallGeometry(): THREE.BufferGeometry {
+  const centers = pentagonCenters();
+  const geometry = new THREE.IcosahedronGeometry(BALL_RADIUS, BALL_DETAIL);
+  const position = geometry.getAttribute('position');
+  const colors = new Float32Array(position.count * 3);
+  const centroid = new THREE.Vector3();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  for (let i = 0; i < position.count; i += 3) {
+    a.fromBufferAttribute(position, i);
+    b.fromBufferAttribute(position, i + 1);
+    c.fromBufferAttribute(position, i + 2);
+    centroid.copy(a).add(b).add(c).normalize();
+    const shade = insidePentagon(centroid, centers) ? 0.08 : 0.95;
+    colors.fill(shade, i * 3, i * 3 + 9);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return geometry;
+}
+
+function pentagonCenters(): { center: THREE.Vector3; u: THREE.Vector3; v: THREE.Vector3 }[] {
+  const ico = new THREE.IcosahedronGeometry(1, 0).getAttribute('position');
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i < ico.count; i++) {
+    const p = new THREE.Vector3().fromBufferAttribute(ico, i).normalize();
+    if (!points.some((q) => q.distanceTo(p) < 1e-4)) points.push(p);
+  }
+  return points.map((center) => {
+    const neighbor = points.filter((p) => p !== center).sort((p, q) => q.dot(center) - p.dot(center))[0];
+    const u = neighbor.clone().sub(center.clone().multiplyScalar(neighbor.dot(center))).normalize();
+    return { center, u, v: new THREE.Vector3().crossVectors(center, u) };
+  });
+}
+
+function insidePentagon(dir: THREE.Vector3, centers: ReturnType<typeof pentagonCenters>): boolean {
+  const sector = (Math.PI * 2) / 5;
+  return centers.some(({ center, u, v }) => {
+    const angle = Math.acos(THREE.MathUtils.clamp(dir.dot(center), -1, 1));
+    if (angle > PENTAGON_RADIUS) return false;
+    const phi = Math.atan2(dir.dot(v), dir.dot(u));
+    const offset = ((phi % sector) + sector) % sector - sector / 2;
+    return angle <= (PENTAGON_RADIUS * Math.cos(sector / 2)) / Math.cos(offset);
+  });
 }
 
 class GroundArrow {
@@ -492,6 +543,10 @@ export class Pitch {
   ballPos: Vec = { x: 0, y: 0 };
   ballHeight = 0;
   framing = 1;
+  private focusPoints: Vec[] | null = null;
+  private zoom = 1;
+  private focusX = 0;
+  private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -518,10 +573,8 @@ export class Pitch {
     outer.position.y = -0.02;
     this.scene.add(outer, field, this.buildGoal(), this.stageObjects);
 
-    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_RADIUS, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, flatShading: true }));
+    this.ball = new THREE.Mesh(paneledBallGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45 }));
     this.ball.castShadow = true;
-    const patch = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_RADIUS * 1.01, 0), new THREE.MeshStandardMaterial({ color: 0x222222, wireframe: true }));
-    this.ball.add(patch);
     this.scene.add(this.ball);
 
     this.scene.add(this.aim.group, this.guide.group);
@@ -652,19 +705,58 @@ export class Pitch {
       if (this.lookTimer <= 0) this.yawTarget = 0;
     }
     this.yaw += (this.yawTarget - this.yaw) * Math.min(1, dt * 7);
-    const focus = toWorld({ x: this.ballPos.x * 0.85, y: this.ballPos.y + 7 * this.framing });
+    const { x: wantX, zoom: wantZoom } = this.framingFor(this.focusPoints);
+    this.focusX += (wantX - this.focusX) * Math.min(1, dt * 4);
+    this.zoom += (wantZoom - this.zoom) * Math.min(1, dt * 3);
+    const scale = this.framing * this.zoom;
+    const focus = toWorld({ x: this.focusX, y: this.ballPos.y + 7 * scale });
     this.camTarget.lerp(focus, Math.min(1, dt * 4));
     const look = this.camTarget.clone().add(new THREE.Vector3(this.yaw * LOOK_SHIFT, 0, 0));
     const angle = this.yaw * LOOK_YAW;
-    const dist = 19 * this.framing;
-    const height = 19 * this.framing;
+    const dist = 19 * scale;
+    const height = 19 * scale;
     this.camera.position.set(look.x - Math.sin(angle) * dist, height, look.z + Math.cos(angle) * dist);
     this.camera.lookAt(look);
     this.renderer.render(this.scene, this.camera);
   }
 
   snapCamera(): void {
-    this.camTarget.copy(toWorld({ x: this.ballPos.x * 0.85, y: this.ballPos.y + 7 * this.framing }));
+    this.focusPoints = null;
+    this.zoom = 1;
+    this.focusX = this.ballPos.x * 0.85;
+    this.camTarget.copy(toWorld({ x: this.focusX, y: this.ballPos.y + 7 * this.framing }));
     this.yaw = this.yawTarget = 0;
   }
+
+  /** パスを選ぶ場面で、選べる味方が画面の外にいると いるかどうかも分からないため、ボールと一緒に収まるよう引いて写す */
+  setFocus(points: Vec[] | null): void {
+    this.focusPoints = points;
+  }
+
+  private framingFor(points: Vec[] | null): { x: number; zoom: number } {
+    const ballX = this.ballPos.x * 0.85;
+    if (!points || points.length === 0) return { x: ballX, zoom: 1 };
+    const all = [this.ballPos, ...points];
+    const xs = all.map((p) => p.x);
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const probe = this.probeCamera;
+    probe.fov = this.camera.fov;
+    probe.aspect = this.camera.aspect;
+    probe.updateProjectionMatrix();
+    const ndc = new THREE.Vector3();
+    for (let zoom = 1; zoom < MAX_ZOOM_OUT; zoom += 0.05) {
+      const scale = this.framing * zoom;
+      const look = toWorld({ x, y: this.ballPos.y + 7 * scale });
+      probe.position.set(look.x, 19 * scale, look.z + 19 * scale);
+      probe.lookAt(look);
+      probe.updateMatrixWorld();
+      const fits = all.every((p) => {
+        ndc.copy(toWorld(p)).project(probe);
+        return Math.abs(ndc.x) < FOCUS_EDGE.x && ndc.y > FOCUS_EDGE.bottom && ndc.y < FOCUS_EDGE.top;
+      });
+      if (fits) return { x, zoom };
+    }
+    return { x, zoom: MAX_ZOOM_OUT };
+  }
+
 }
