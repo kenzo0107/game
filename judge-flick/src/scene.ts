@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader, SkeletonUtils } from './addons';
 import type { PlayerDef, Stage, Vec } from './types';
 
 const FIELD = { width: 68, length: 105 };
@@ -108,29 +109,122 @@ class GroundArrow {
   }
 }
 
+export interface PlayerAsset {
+  scene: THREE.Object3D;
+  animations: THREE.AnimationClip[];
+}
+
+export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> {
+  try {
+    const gltf = await new GLTFLoader().loadAsync(url);
+    return { scene: gltf.scene, animations: gltf.animations };
+  } catch (error) {
+    console.error('選手モデルの読み込みエラー:', error);
+    return null;
+  }
+}
+
+type Gait = 'Idle' | 'Walk' | 'Jog' | 'Sprint';
+
+/** 各モーションで足が地面を蹴る速さ（m/s、表示サイズ換算）。移動の速さとの比で再生速度を決め、足が滑って見えないようにする */
+const GAIT_SPEED: Record<Exclude<Gait, 'Idle'>, number> = { Walk: 1.4, Jog: 3.6, Sprint: 4.8 };
+/** 切り替えの境目で小刻みに往復しないよう、上げるときと下げるときの速さに差をつける */
+const GAIT_UP = { Walk: 0.5, Jog: 2.6, Sprint: 5.6 };
+const GAIT_DOWN = { Walk: 0.3, Jog: 2.1, Sprint: 4.8 };
+const CROSS_FADE_S = 0.18;
+const TURN_RATE = 14;
+const TELEPORT_M = 4;
+const KICK_S = 0.5;
+/** 持ち主の位置にボールを置いているので、体を少し後ろへずらしてボールと重ならないようにする */
+const HOLDER_BACK_M = 0.55;
+
+function capsuleFigure(shirt: number): THREE.Mesh[] {
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
+  body.position.y = 1.05;
+  const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.62, 10), new THREE.MeshStandardMaterial({ color: COLORS.shorts }));
+  legs.position.y = 0.31;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), new THREE.MeshStandardMaterial({ color: COLORS.skin }));
+  head.position.y = 1.78;
+  return [body, legs, head];
+}
+
+/** 0→1→0 を、振りかぶり・インパクト・戻りの 3 区間でつなぐ。インパクトの一瞬だけ速く振り抜くと蹴った感じが出る */
+function kickCurve(t: number): { thigh: number; calf: number } {
+  const ease = (a: number, b: number, k: number) => a + (b - a) * (1 - Math.cos(Math.PI * Math.min(1, Math.max(0, k)))) / 2;
+  if (t < 0.4) {
+    const k = t / 0.4;
+    return { thigh: ease(0, 0.55, k), calf: ease(0, 1.3, k) };
+  }
+  if (t < 0.6) {
+    const k = (t - 0.4) / 0.2;
+    return { thigh: ease(0.55, -1.0, k), calf: ease(1.3, 0.1, k) };
+  }
+  const k = (t - 0.6) / 0.4;
+  return { thigh: ease(-1.0, 0, k), calf: ease(0.1, 0, k) };
+}
+
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly alert: THREE.Mesh;
-  private readonly parts: THREE.Mesh[];
+  private readonly meshes: THREE.Mesh[] = [];
+  private readonly materials: THREE.MeshStandardMaterial[] = [];
+  private readonly ownsGeometry: boolean;
+  private readonly figure = new THREE.Group();
+  private readonly mixer: THREE.AnimationMixer | null = null;
+  private readonly actions = new Map<Gait, THREE.AnimationAction>();
+  private readonly thigh: THREE.Object3D | undefined;
+  private readonly calf: THREE.Object3D | undefined;
+  private active: THREE.AnimationAction | null = null;
+  private gait: Gait = 'Idle';
+  private speed = 0;
+  private last: Vec | null = null;
+  private yaw = 0;
+  private kickTime = -1;
+  private holding = false;
   private alertTime = 0;
-  private bob = 0;
   private presence = 1;
   private presenceTarget = 1;
 
-  constructor(def: PlayerDef) {
+  constructor(def: PlayerDef, asset: PlayerAsset | null) {
     const shirt = def.keeper ? COLORS.keeper : COLORS[def.team];
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
-    body.position.y = 1.05;
-    body.castShadow = true;
-    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.62, 10), new THREE.MeshStandardMaterial({ color: COLORS.shorts }));
-    legs.position.y = 0.31;
-    legs.castShadow = true;
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), new THREE.MeshStandardMaterial({ color: COLORS.skin }));
-    head.position.y = 1.78;
-    head.castShadow = true;
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: COLORS.skin }));
-    nose.position.set(0, 1.78, -0.24);
+    this.ownsGeometry = !asset;
+    if (asset) {
+      const model = SkeletonUtils.clone(asset.scene);
+      model.rotation.y = Math.PI;
+      model.traverse((child) => {
+        const mesh = child as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        const own = (mesh.material as THREE.MeshStandardMaterial).clone();
+        if (own.name === 'Shirt') own.color.setHex(shirt);
+        if (own.name === 'Shorts') own.color.setHex(COLORS.shorts);
+        if (own.name === 'Socks') own.color.setHex(shirt);
+        mesh.material = own;
+        mesh.frustumCulled = false;
+        this.meshes.push(mesh);
+      });
+      this.thigh = model.getObjectByName('thigh_r');
+      this.calf = model.getObjectByName('calf_r');
+      const mixer = new THREE.AnimationMixer(model);
+      for (const gait of ['Idle', 'Walk', 'Jog', 'Sprint'] as const) {
+        const clip = THREE.AnimationClip.findByName(asset.animations, gait);
+        if (clip) this.actions.set(gait, mixer.clipAction(clip));
+      }
+      this.mixer = mixer;
+      this.play('Idle', 0, 1);
+      mixer.update(Math.random() * 2);
+      this.figure.add(model);
+    } else {
+      for (const mesh of capsuleFigure(shirt)) {
+        this.meshes.push(mesh);
+        this.figure.add(mesh);
+      }
+    }
+    this.group.add(this.figure);
+    for (const mesh of this.meshes) {
+      mesh.castShadow = true;
+      this.materials.push(mesh.material as THREE.MeshStandardMaterial);
+    }
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.75, 1, 32),
       new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.95, depthWrite: false }),
@@ -144,13 +238,13 @@ class PlayerView {
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
-    this.parts = [body, legs, head, nose];
-    this.group.add(body, legs, head, nose, this.ring, this.alert);
+    this.group.add(this.ring, this.alert);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
   setHolder(on: boolean): void {
     this.ring.visible = on;
+    this.holding = on;
   }
 
   get present(): boolean {
@@ -166,34 +260,98 @@ class PlayerView {
 
   private applyPresence(): void {
     const solid = this.presence >= 0.999;
-    for (const part of this.parts) {
-      const mat = part.material as THREE.MeshStandardMaterial;
+    for (const mat of this.materials) {
       if (mat.transparent === solid) {
         mat.transparent = !solid;
         mat.needsUpdate = true;
       }
       mat.opacity = this.presence;
       mat.depthWrite = solid;
-      part.castShadow = this.presence > 0.6;
     }
+    for (const mesh of this.meshes) mesh.castShadow = this.presence > 0.6;
   }
 
   flashAlert(): void {
     this.alertTime = 1.2;
   }
 
-  place(p: Vec, facing: Vec | null, moving: boolean, dt: number): void {
+  kick(): void {
+    this.kickTime = 0;
+  }
+
+  /** 読み込んだモデルのジオメトリは全選手で共有しているので残す */
+  dispose(): void {
+    this.mixer?.stopAllAction();
+    this.figure.traverse((child) => {
+      const mesh = child as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
+    });
+    for (const mat of this.materials) mat.dispose();
+    if (this.ownsGeometry) for (const mesh of this.meshes) mesh.geometry.dispose();
+    for (const mark of [this.ring, this.alert]) {
+      mark.geometry.dispose();
+      (mark.material as THREE.Material).dispose();
+    }
+  }
+
+  private play(gait: Gait, fade: number, timeScale: number): void {
+    const next = this.actions.get(gait);
+    if (!next) return;
+    next.timeScale = timeScale;
+    if (next === this.active) return;
+    next.reset().setEffectiveWeight(1).play();
+    if (this.active) this.active.crossFadeTo(next, fade, false);
+    this.active = next;
+  }
+
+  private nextGait(): Gait {
+    const order: Gait[] = ['Idle', 'Walk', 'Jog', 'Sprint'];
+    let i = order.indexOf(this.gait);
+    while (i < 3 && this.speed > GAIT_UP[order[i + 1] as keyof typeof GAIT_UP]) i++;
+    while (i > 0 && this.speed < GAIT_DOWN[order[i] as keyof typeof GAIT_DOWN]) i--;
+    return order[i];
+  }
+
+  private animate(dt: number): void {
+    if (!this.mixer) return;
+    this.gait = this.nextGait();
+    const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
+    this.play(this.gait, CROSS_FADE_S, timeScale);
+    this.mixer.update(dt);
+    if (this.kickTime >= 0 && this.thigh && this.calf) {
+      this.kickTime += dt;
+      const t = this.kickTime / KICK_S;
+      if (t >= 1) {
+        this.kickTime = -1;
+        return;
+      }
+      const { thigh, calf } = kickCurve(t);
+      this.thigh.rotateX(thigh);
+      this.calf.rotateX(calf);
+    }
+  }
+
+  place(p: Vec, facing: Vec | null, dt: number): void {
     this.group.position.copy(toWorld(p));
+    const jump = this.last ? Math.hypot(p.x - this.last.x, p.y - this.last.y) : Infinity;
+    const teleported = jump > TELEPORT_M;
+    if (!teleported && dt > 0) this.speed += (jump / dt - this.speed) * Math.min(1, dt * 10);
+    if (teleported) this.speed = 0;
+    this.last = { ...p };
     if (facing && Math.hypot(facing.x, facing.y) > 1e-3) {
-      this.group.rotation.y = Math.atan2(-facing.x, facing.y);
+      const target = Math.atan2(-facing.x, facing.y);
+      const delta = Math.atan2(Math.sin(target - this.yaw), Math.cos(target - this.yaw));
+      this.yaw = teleported ? target : this.yaw + delta * Math.min(1, TURN_RATE * dt);
+      this.group.rotation.y = this.yaw;
     }
     if (this.presence !== this.presenceTarget) {
       const step = FADE_PER_SEC * dt;
       this.presence = this.presence < this.presenceTarget ? Math.min(this.presenceTarget, this.presence + step) : Math.max(this.presenceTarget, this.presence - step);
       this.applyPresence();
     }
-    this.bob = moving ? this.bob + dt * 14 : 0;
-    this.group.position.y = moving ? Math.abs(Math.sin(this.bob)) * 0.12 : 0;
+    const back = this.holding ? HOLDER_BACK_M : 0;
+    this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
+    this.animate(dt);
     if (this.alertTime > 0) {
       this.alertTime = Math.max(0, this.alertTime - dt);
       const mat = this.alert.material as THREE.MeshBasicMaterial;
@@ -223,7 +381,7 @@ export class Pitch {
   ballHeight = 0;
   framing = 1;
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
@@ -289,10 +447,11 @@ export class Pitch {
   }
 
   setStage(stage: Stage): void {
+    for (const view of this.views.values()) view.dispose();
     this.stageObjects.clear();
     this.views.clear();
     for (const def of stage.players) {
-      const view = new PlayerView(def);
+      const view = new PlayerView(def, this.playerAsset);
       this.views.set(def.id, view);
       this.stageObjects.add(view.group);
     }
@@ -304,8 +463,12 @@ export class Pitch {
     }
   }
 
-  placePlayer(id: string, p: Vec, facing: Vec | null, moving: boolean, dt: number): void {
-    this.views.get(id)?.place(p, facing, moving, dt);
+  placePlayer(id: string, p: Vec, facing: Vec | null, dt: number): void {
+    this.views.get(id)?.place(p, facing, dt);
+  }
+
+  kick(id: string): void {
+    this.views.get(id)?.kick();
   }
 
   setVisible(id: string, visible: boolean, instant = false): void {

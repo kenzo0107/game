@@ -4,7 +4,7 @@ import './style.css';
 import { Sfx } from './audio';
 import { DRAG_MIN_MS, GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
-import { Pitch } from './scene';
+import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { STAGES } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Stage, Vec } from './types';
 
@@ -75,9 +75,9 @@ class Game {
   private lastFrame = performance.now();
   private readonly fails = new Map<string, number>();
 
-  constructor() {
+  constructor(playerAsset: PlayerAsset | null) {
     const canvas = $<HTMLCanvasElement>('pitch');
-    this.pitch = new Pitch(canvas);
+    this.pitch = new Pitch(canvas, playerAsset);
     this.sfx.muted = localStorage.getItem(MUTED_KEY) === '1';
     this.renderMute();
     addEventListener('resize', () => this.pitch.resize());
@@ -183,6 +183,7 @@ class Game {
     const from = this.stage.kickFrom;
     if (from) {
       this.sfx.kick(2);
+      this.pitch.kick(from);
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
     } else {
       this.enterBeat(this.beat);
@@ -296,7 +297,7 @@ class Game {
     for (const p of this.stage.players) {
       const pos = this.positions[p.id];
       const face = moving.has(p.id) ? this.facing[p.id] : { x: this.pitch.ballPos.x - pos.x, y: this.pitch.ballPos.y - pos.y };
-      this.pitch.placePlayer(p.id, pos, face, moving.has(p.id), dt);
+      this.pitch.placePlayer(p.id, pos, face, dt);
     }
   }
 
@@ -433,6 +434,7 @@ class Game {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
       this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
       this.sfx.kick(flick.power);
+      this.pitch.kick(holder);
       this.loseBall(from, to, this.nearestDefender(to), 'ねらいが ずれた！');
       return;
     }
@@ -452,6 +454,7 @@ class Game {
     const result = option.result;
     const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
     this.sfx.kick(flick.power);
+    this.pitch.kick(this.beat.holder);
     if (result.type === 'lost') {
       const cut = closestOnSegment(this.positions[result.by], from, target);
       this.record(option, cut, option.note);
@@ -506,6 +509,7 @@ class Game {
   private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
     this.record(option, { x: 0, y: GOAL.y }, option.note);
     this.sfx.kick(flick.power + 1);
+    this.pitch.kick(this.beat.holder);
     const keeper = this.stage.players.find((p) => p.keeper);
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos);
@@ -604,4 +608,4 @@ class Game {
   }
 }
 
-new Game();
+new Game(await loadPlayerAsset(`${import.meta.env.BASE_URL}models/player.glb`));
