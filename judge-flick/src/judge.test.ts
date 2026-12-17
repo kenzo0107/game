@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { framingFor } from './framing';
 import { PASS_CLEARANCE_M, closestApproach } from './motion';
-import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
+import { STAGES, RONDO_PASSES, distanceToSegment, isOffside } from './stages';
 import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
-import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
+import type { Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
@@ -21,7 +21,7 @@ describe('フリックから選択肢を決める', () => {
   });
 
   it('どの選択肢とも 向きが合わなければ 選ばれない', () => {
-    expect(matchOption(beat('scan', 's2-1'), { dir: { x: 0, y: -1 }, power: 2, dribble: false })).toBeNull();
+    expect(matchOption(beat('scan', 's2-1'), { dir: { x: -1, y: -0.2 }, power: 2, dribble: false })).toBeNull();
   });
 
   it('ドリブルの選択肢が無い向きで 止めて待っても パスとして扱う', () => {
@@ -134,6 +134,16 @@ describe('ステージのデータ', () => {
         }
       });
 
+      it('パスを選ぶ場面では、どの 味方へ 出しても 結果が 決まっている', () => {
+        if (s.id.startsWith('rondo')) return;
+        const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);
+        for (const b of Object.values(s.beats)) {
+          if (!b.options.some((o) => o.kind === 'pass')) continue;
+          const reachable = new Set(b.options.map((o) => o.to));
+          expect(home.filter((id) => id !== b.holder && !reachable.has(id)), b.id).toEqual([]);
+        }
+      });
+
       it('どの場面にも 失敗しない選択肢がある', () => {
         for (const b of Object.values(s.beats)) {
           expect(b.options.some((o) => o.grade !== 'risky')).toBe(true);
@@ -178,17 +188,11 @@ describe('間を通すパス', () => {
 });
 
 describe('オフサイド', () => {
-  const offside = (b: Beat, s: Stage, id: string) => {
-    const p = b.positions[id];
-    const holder = b.positions[b.holder];
-    const opponents = s.players.filter((pl) => pl.team === 'away').map((pl) => b.positions[pl.id].y).sort((x, y) => y - x);
-    return p.y > 0 && p.y > holder.y && p.y > opponents[1];
-  };
   for (const s of STAGES.filter((st) => st.players.some((p) => p.keeper))) {
-    it(`${s.title}：パスを受ける味方は オフサイドの位置に いない`, () => {
+    it(`${s.title}：つながる パスの 受け手は オフサイドの位置に いない`, () => {
       for (const b of Object.values(s.beats)) {
         for (const o of b.options) {
-          if (o.kind === 'pass') expect(offside(b, s, o.to!), `${b.id} → ${o.to}`).toBe(false);
+          if (o.kind === 'pass' && o.grade !== 'risky') expect(isOffside(s, b, o.to!), `${b.id} → ${o.to}`).toBe(false);
         }
       }
     });
@@ -264,7 +268,8 @@ describe('ガイド', () => {
       for (const b of Object.values(s.beats)) {
         const g = guideFor(b, b.positions.gk ?? null)!;
         const option = matchOption(b, { dir: g.dir, power: 2.5, dribble: g.kind === 'dribble' });
-        expect(['cool', 'good'], `${s.id}/${b.id}`).toContain(option?.grade);
+        const best = b.options.some((o) => o.grade === 'cool' || o.grade === 'good') ? ['cool', 'good'] : ['ok'];
+        expect(best, `${s.id}/${b.id}`).toContain(option?.grade);
       }
     }
   });
@@ -291,7 +296,7 @@ describe('スマホの 縦画面', () => {
     it(`${s.title}：選べる パスの 受け手が ボールと いっしょに 画面に 入る`, () => {
       const outside: string[] = [];
       for (const b of Object.values(s.beats)) {
-        const targets = b.options.flatMap((o) => (o.kind === 'pass' && o.to ? [b.positions[o.to]] : []));
+        const targets = b.options.flatMap((o) => (o.kind === 'pass' && o.to && !o.implicit ? [b.positions[o.to]] : []));
         if (!framingFor(b.positions[b.holder], targets, s.cones ? 0.72 : 1, phone).fits) outside.push(b.id);
       }
       expect(outside).toEqual([]);

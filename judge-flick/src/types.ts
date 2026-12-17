@@ -26,6 +26,7 @@ export interface ActionOption {
   grade: Grade;
   result: OptionResult;
   note: string;
+  implicit?: boolean;
 }
 
 export interface Beat {

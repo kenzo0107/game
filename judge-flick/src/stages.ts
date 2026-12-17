@@ -967,16 +967,83 @@ function behindStage(): Stage {
   };
 }
 
+const MARKED_M = 2.5;
+const LONG_PASS_M = 20;
+const LONG_PASS_PRESSURE_M = 9;
+const RESET_CAPTION = 'ボールを 持ち直した。もう一度 前へ 進む 道を 探そう';
+
+export function isOffside(stage: Stage, beat: Beat, id: string): boolean {
+  const p = beat.positions[id];
+  const holder = beat.positions[beat.holder];
+  const opponents = stage.players.filter((pl) => pl.team === 'away').map((pl) => beat.positions[pl.id].y).sort((a, b) => b - a);
+  return stage.players.some((pl) => pl.keeper && pl.team === 'away') && p.y > 0 && p.y > holder.y && p.y > opponents[1];
+}
+
+function nearest(ids: string[], positions: Record<string, Vec>, metric: (q: Vec) => number): { id: string; d: number } {
+  return ids.map((id) => ({ id, d: metric(positions[id]) })).sort((a, b) => a.d - b.d)[0];
+}
+
+// 用意した 選択肢に ない 味方へ 出すと「ねらいが ずれた」に なり、見えている 味方に パスが 届かない 矛盾が 出るため、
+// 位置関係から 結果を 決めた 選択肢を 足す。フリーの 味方へは 同じ 配置のまま 持ち直す 場面を 作り、元の 場面へ 戻れるようにする
+function implicitPass(stage: Stage, beat: Beat, receiver: string, resetBeat: (receiver: string) => string): ActionOption {
+  const from = beat.positions[beat.holder];
+  const to = beat.positions[receiver];
+  const away = stage.players.filter((p) => p.team === 'away').map((p) => p.id);
+  const field = stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+  const blocker = nearest(away, beat.positions, (q) => distanceToSegment(q, from, to));
+  if (blocker.d <= PASS_CLEARANCE_M) {
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: blocker.id }, note: 'パスコースに 相手が いた。通る コースを 探そう', implicit: true };
+  }
+  const marker = nearest(field, beat.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y));
+  if (marker.d < MARKED_M) {
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: 'その 味方には 相手が ぴったり ついていた', implicit: true };
+  }
+  if (Math.hypot(to.x - from.x, to.y - from.y) >= LONG_PASS_M && marker.d < LONG_PASS_PRESSURE_M) {
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: '遠くへの パスは 届くまでに 時間が かかり、近くの 相手に 寄せられた', implicit: true };
+  }
+  if (isOffside(stage, beat, receiver)) {
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: 'オフサイド！ 相手の DF より 前で 待っていた 味方には 出せない', implicit: true };
+  }
+  const back = to.y < from.y - 2;
+  const note = back ? 'うしろへ つないで やり直し。安全だけど 前には 進めていない' : 'つながった。でも もっと ゴールに 近づける 選択が あった';
+  return { kind: 'pass', to: receiver, grade: 'ok', result: { type: 'next', beat: resetBeat(receiver) }, note, implicit: true };
+}
+
+function withImplicitPasses(stage: Stage): Stage {
+  const beats: Record<string, Beat> = { ...stage.beats };
+  const home = stage.players.filter((p) => p.team === 'home').map((p) => p.id);
+  const resetId = (origin: Beat, receiver: string) => (receiver === origin.holder ? origin.id : `${origin.id}~${receiver}`);
+  const fill = (beat: Beat, origin: Beat): Beat => {
+    const listed = new Set(beat.options.map((o) => o.to));
+    const extra = home
+      .filter((id) => id !== beat.holder && !listed.has(id))
+      .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
+    return { ...beat, options: [...beat.options, ...extra] };
+  };
+  for (const origin of Object.values(stage.beats)) {
+    if (!origin.options.some((o) => o.kind === 'pass')) continue;
+    const queue = [(beats[origin.id] = fill(origin, origin))];
+    while (queue.length > 0) {
+      for (const option of queue.pop()!.options) {
+        if (!option.implicit || option.result.type !== 'next' || beats[option.result.beat]) continue;
+        const reset: Beat = { id: option.result.beat, caption: RESET_CAPTION, holder: option.to!, positions: origin.positions, options: [] };
+        queue.push((beats[reset.id] = fill(reset, origin)));
+      }
+    }
+  }
+  return { ...stage, beats };
+}
+
 export const STAGES: Stage[] = [
   rondoStage(),
   rondo6Stage(),
-  splitStage(),
-  scanStage(),
-  bodyStage(),
-  overloadStage(),
-  thirdManStage(),
-  buildUpStage(),
-  pausaStage(),
-  switchStage(),
-  behindStage(),
+  withImplicitPasses(splitStage()),
+  withImplicitPasses(scanStage()),
+  withImplicitPasses(bodyStage()),
+  withImplicitPasses(overloadStage()),
+  withImplicitPasses(thirdManStage()),
+  withImplicitPasses(buildUpStage()),
+  withImplicitPasses(pausaStage()),
+  withImplicitPasses(switchStage()),
+  withImplicitPasses(behindStage()),
 ];

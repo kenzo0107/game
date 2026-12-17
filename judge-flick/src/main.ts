@@ -275,7 +275,10 @@ class Game {
   }
 
   private choicePoints(): Vec[] {
-    return this.beat.options.flatMap((o) => (o.kind === 'pass' && o.to ? [this.positions[o.to]] : []));
+    const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
+    const authored = passes.filter((o) => !o.implicit);
+    const shown = authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky');
+    return shown.map((o) => this.positions[o.to!]);
   }
 
   private beginDecision(): void {

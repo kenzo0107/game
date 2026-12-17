@@ -123,7 +123,7 @@ export interface Guide {
 }
 
 export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
-  const option = beat.options.find((o) => o.grade === 'cool') ?? beat.options.find((o) => o.grade === 'good');
+  const option = (['cool', 'good', 'ok'] as const).map((g) => beat.options.find((o) => o.grade === g)).find(Boolean);
   if (!option) return null;
   const holder = beat.positions[beat.holder];
   const lookSides = (['left', 'right'] as const).filter((side) => (beat.hidden?.[side]?.length ?? 0) > 0);
