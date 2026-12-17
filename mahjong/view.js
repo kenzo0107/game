@@ -71,6 +71,12 @@ export function adviseMove({ verdict, text }, close) {
     senseiSays(`<div class="say"><b>${verdict}</b><span>${text}</span></div>`, `praise advice ${close ? 'close' : 'far'}`, ADVICE_MS);
 }
 
+const PLAN_MS = 4200;
+
+export function announcePlan(plan) {
+    senseiSays(`<div class="say"><b>この局は「${plan.title}」</b><span>${plan.rules[0]}</span></div>`, 'praise advice plan', PLAN_MS);
+}
+
 function senseiSays(body, cls, ms) {
     const el = $('praise');
     el.innerHTML = `<img class="face" src="art/sensei-face.webp" alt="" width="40" height="40">${body}`;
@@ -343,18 +349,13 @@ export function renderStanding(s, onClose) {
     $('eta').hidden = true;
     $('eta').innerHTML = '';
     const when = s.allLast ? '<span class="chip danger">オーラス</span>' : `<span class="chip">残り${s.roundsLeft}局</span>`;
-    const tip = s.allLast
-        ? s.rank === 1
-            ? 'トップ目のオーラス。安くてもアガれば終わり。危ない牌は切らず、テンパイしたら役があればダマで出アガリを狙おう'
-            : '条件を満たす手で進めよう。安い手でアガっても順位が変わらないなら、リーチや手役で打点を上げる'
-        : s.rank === 1
-          ? 'トップ目。大きな放銃を避けると逃げ切りやすい'
-          : '上との点差を見て、どれくらいの手が要るかを意識しよう';
     box.innerHTML = `
         <button type="button" class="pv-close" aria-label="閉じる">×</button>
         <p class="pv-head"><b>順位と条件</b> あなたは<b>${s.rank}位</b> ${when}</p>
         <ol class="aims">${s.rows.map(standingRowHtml).join('')}</ol>
-        <p class="pv-row why">${tip}${s.bonus && s.rank > 1 ? `。条件は本場・供託の +${s.bonus.toLocaleString()}点込み` : ''}</p>`;
+        ${s.bonus && s.rank > 1 ? `<p class="pv-row why">条件は本場・供託の +${s.bonus.toLocaleString()}点込み</p>` : ''}
+        <p class="pv-row"><b>この局の方針「${s.plan.title}」</b></p>
+        <ul class="plan-rules">${s.plan.rules.map((r) => `<li>${r}</li>`).join('')}</ul>`;
     box.querySelector('.pv-close').addEventListener('click', onClose);
 }
 
@@ -650,9 +651,19 @@ function lessonHtml(lesson) {
     return `<div class="lesson"><img src="art/sensei-face.webp" alt="" width="56" height="56"><div>${lines.map((l) => `<p>${l}</p>`).join('')}</div></div>`;
 }
 
-export function resultHtml({ lines, lesson, breakdown, table, waitChecks, moves }) {
+const deltaHtml = (n) => `<b class="hc-delta ${n > 0 ? 'up' : n < 0 ? 'down' : ''}">${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toLocaleString()}</b>`;
+
+function hanchanHtml(review) {
+    if (!review) return '';
+    const rows = review.rows
+        .map((r) => `<li><span class="sr-turn">${r.label}</span><span class="hc-result">${r.result}<small>${r.plan}</small></span>${deltaHtml(r.delta)}<span class="hc-rank">${r.rank}位</span></li>`)
+        .join('');
+    return `<details class="review-more" open><summary>半荘の流れ</summary><div class="self-review"><h2>半荘の流れ</h2><p>${review.summary}</p><ul class="sr-list">${rows}</ul></div></details>`;
+}
+
+export function resultHtml({ lines, lesson, breakdown, table, waitChecks, moves, hanchan }) {
     const info = lines.map((l) => `<p>${l}</p>`).join('');
     const review = `${selfReviewHtml(moves)}${waitCheckHtml(waitChecks)}`;
     const score = breakdown ? `<details class="review-more score-more" ${breakdown.open ? 'open' : ''}><summary>点数の内訳</summary>${breakdown.html}</details>` : '';
-    return `${info}${lessonHtml(lesson)}${tableHtml(table)}${score}${review ? `<details class="review-more"><summary>あなたの打牌と待ち読み</summary>${review}</details>` : ''}`;
+    return `${info}${lessonHtml(lesson)}${hanchanHtml(hanchan)}${tableHtml(table)}${score}${review ? `<details class="review-more"><summary>あなたの打牌と待ち読み</summary>${review}</details>` : ''}`;
 }

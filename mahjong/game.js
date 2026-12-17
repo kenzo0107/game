@@ -1,5 +1,7 @@
 import { handAims } from './aims.js';
 import { createBgm } from './bgm.js';
+import { kyokuPlan, planCheck } from './game-plan.js';
+import { hanchanReview } from './hanchan-review.js';
 import { kyokuLessons } from './kyoku-review.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
@@ -8,7 +10,7 @@ import { judgeInput, rankConditions, tenpaiValues } from './standing.js';
 import { evaluateWin } from './score.js';
 import { scoreBreakdownHtml } from './score-view.js';
 import { DRAGONS, EAST, KINDS, akaOf, createRng, createWall, doraOf, isAka, kindOf, suitOf, toCounts } from './tiles.js';
-import { adviseMove, announceCall, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, scoreSummary, showOverlay, showWinBoard } from './view.js';
+import { adviseMove, announceCall, announcePlan, bindRiverReview, praiseMove, renderActions, renderAims, renderHand, renderPreview, riverFace, renderStanding, renderTable, renderWaitRead, resultHtml, roundName, scoreSummary, showOverlay, showWinBoard } from './view.js';
 
 const NAMES = ['あなた', 'ナナ', 'ゴウ', 'リン'];
 const CPU_SEATS = [1, 2, 3];
@@ -29,7 +31,7 @@ const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
 const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
-const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true, cpu: 'normal', rounds: 4, bgm: true };
+const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, records: [], hint: true, cpu: 'normal', rounds: 4, bgm: true };
 let K = null;
 const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, selectedSlot: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
 
@@ -204,6 +206,7 @@ function standingOf0() {
         roundsLeft: game.rounds - game.round,
         rows: CPU_SEATS.map((q) => ({ name: NAMES[q], score: game.scores[q], diff: game.scores[q] - game.scores[0], cond: conds.find((c) => c.seat === q) ?? null })).sort((a, b) => b.score - a.score),
         bonus: game.honba * 300 + game.sticks * 1000,
+        plan: K.plan,
     };
 }
 
@@ -733,6 +736,10 @@ function setupKyoku() {
         turn: game.dealer,
         lastDiscard: null,
         log: [],
+        plan: kyokuPlan({ scores: game.scores, seat: 0, dealer: game.dealer, round: game.round, rounds: game.rounds }),
+        before: game.scores.slice(),
+        end: null,
+        dealIn: null,
     };
     ui.analysis = null;
     ui.selected = null;
@@ -748,6 +755,7 @@ function setupKyoku() {
 async function playKyoku() {
     setupKyoku();
     render();
+    if (game.hint) announcePlan(K.plan);
     let p = game.dealer;
     let source = 'wall';
     for (;;) {
@@ -798,7 +806,16 @@ async function playKyoku() {
 function winLesson(winner, from, tile, result) {
     const lines = kyokuLessons({ log: K.log, end: { winner, from, tile, waits: waitsOf(toCounts(K.hands[winner])), open: !isMenzen(winner) }, names: NAMES });
     if (from === 0 && result.yaku.some(([n]) => n === '槍槓')) lines.unshift(`カンした牌で${NAMES[winner]}にロンされました（槍槓）。リーチ者がいるときの加槓は、相手の当たり牌かもしれません。`);
+    const check = planCheck(K.plan, { me: 0, end: K.end, dealIn: K.dealIn, after: game.scores });
+    if (check) lines.push(check);
     return lines;
+}
+
+/* 放銃牌を切った後の形で測ると、手を崩してオリている途中の放銃まで「遠い手で押した」とみなしてしまうため、先生の押し引き（shouldFold）と同じく14枚の最良形で測る */
+function dealInOf(winner, points) {
+    const turn = K.log.findLast((e) => e.kind === 'turn');
+    if (!turn) return null;
+    return { shanten: shanten(turn.c14), riichi: K.riichi[winner], mine: turn.riichi, points };
 }
 
 const myMoves = () => K.rivers[0].filter((d) => d.note.grade).map((d) => ({ turn: d.note.turn, tile: riverFace(d), grade: d.note.grade, review: d.note.review }));
@@ -821,7 +838,9 @@ async function settleWin(winner, from, winTile, ronResult, ronFace) {
         const pay = result.pay.ron + 300 * game.honba;
         game.scores[from] -= pay;
         game.scores[winner] += pay;
+        if (from === 0) K.dealIn = dealInOf(winner, pay);
     }
+    K.end = { type: 'win', winner, from, points: result.total };
     const bonus = game.honba * 300 + game.sticks * 1000;
     game.scores[winner] += game.sticks * 1000;
     game.sticks = 0;
@@ -872,6 +891,7 @@ async function exhaustiveDraw() {
         const loss = 3000 / (4 - tenpai.length);
         for (let q = 0; q < 4; q++) game.scores[q] += tenpai.includes(q) ? gain : -loss;
     }
+    K.end = { type: 'draw', tenpai };
     const me = tenpai.includes(0);
     const lesson = [
         ...kyokuLessons({ log: K.log, end: { draw: true }, names: NAMES }),
@@ -889,6 +909,7 @@ async function exhaustiveDraw() {
 }
 
 async function abortiveDraw() {
+    K.end = { type: 'abort' };
     render();
     const closed = showOverlay(
         '流局',
@@ -907,9 +928,12 @@ async function abortiveDraw() {
 }
 
 async function playGame() {
-    Object.assign(game, { scores: [START_SCORE, START_SCORE, START_SCORE, START_SCORE], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 } });
+    Object.assign(game, { scores: [START_SCORE, START_SCORE, START_SCORE, START_SCORE], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, records: [] });
     while (game.round < game.rounds && game.scores.every((s) => s >= 0)) {
+        const label = `${roundName(game.round)}${game.honba ? ` ${game.honba}本場` : ''}`;
+        const dealer = game.dealer;
         const { draw, renchan } = await playKyoku();
+        game.records.push({ label, dealer, plan: K.plan, before: K.before, after: game.scores.slice(), end: K.end, dealIn: K.dealIn });
         game.honba = renchan || draw ? game.honba + 1 : 0;
         if (!renchan) {
             game.dealer = (game.dealer + 1) % 4;
@@ -921,11 +945,13 @@ async function playGame() {
     game.sticks = 0;
     const rank = order.indexOf(0) + 1;
     const rate = game.stats.moves ? Math.round((game.stats.best / game.stats.moves) * 100) : 0;
+    const review = hanchanReview(game.records, game.scores, NAMES);
     await showOverlay(
         `${rank}位`,
         resultHtml({
             lines: [order.map((q, i) => `${i + 1}位 ${NAMES[q]} ${game.scores[q].toLocaleString()}点`).join('<br>'), `先生との一致率: <b>${rate}%</b>（${game.stats.best}/${game.stats.moves}）`],
-            lesson: rate >= 80 ? '牌効率はかなり身についています！ 次は押し引き（リーチへの対応）を意識しよう。' : '★の牌を選ぶ練習を続けると、自然と速いアガリが増えます。迷ったら先生の理由を読んでみよう。',
+            lesson: [...review.lessons, `<b>次の半荘のテーマ</b> ${review.theme}`],
+            hanchan: review,
         }),
         'もう一度',
     );

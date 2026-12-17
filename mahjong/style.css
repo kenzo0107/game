@@ -2822,3 +2822,49 @@ p.pv-row.riichi-tip {
     font-size: 14px;
     line-height: 1.8;
 }
+
+.praise.advice.plan b {
+    color: #1f7a4d;
+}
+
+.praise.advice.plan b::before {
+    content: '🧭 ';
+}
+
+.plan-rules {
+    margin: 4px 0 0;
+    padding-left: 1.2em;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.hc-result {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.hc-result small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.hc-delta {
+    margin-left: auto;
+    font-variant-numeric: tabular-nums;
+}
+
+.hc-delta.up {
+    color: var(--best);
+}
+
+.hc-delta.down {
+    color: var(--bad);
+}
+
+.hc-rank {
+    flex: none;
+    width: 2.5em;
+    text-align: right;
+    font-size: 12px;
+}
