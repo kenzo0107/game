@@ -140,7 +140,7 @@ function callOptions(K, q, from, t) {
 function adviseCall(K, policies, table, q, options, tile) {
     const yakuhai = yakuhaiOf(K, q);
     const hasYakuhaiMeld = K.melds[q].some((m) => m.kind !== 'chi' && yakuhai.has(m.tiles[0]));
-    return policies[q].call({ c: K.hands[q], options, tile, yakuhai, meldTiles: meldTiles(K, q), hasYakuhaiMeld, threatened: threatsFor(K, q, policies[q]).length > 0, standing: standingOf({ scores: table.scores, seat: q, round: table.round, rounds: ROUNDS }) });
+    return policies[q].call({ c: K.hands[q], options, tile, yakuhai, meldTiles: meldTiles(K, q), hasYakuhaiMeld, threatened: threatsFor(K, q, policies[q]).length > 0, standing: standingOf({ scores: table.scores, seat: q, round: table.round, rounds: ROUNDS }), dealer: q === K.dealer, late: table.round >= ROUNDS / 2, wallCount: K.wall.length });
 }
 
 function findCall(K, policies, table, from, tile) {
@@ -190,7 +190,7 @@ function damaRonValue(K, p, discardTile) {
 function decide(K, policies, table, p) {
     const { scores } = table;
     if (K.riichi[p]) return { tile: K.drawn[p], riichi: false, fold: false, tsumogiri: true };
-    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(K, p, policies[p]).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }) };
+    const ctx = { visible: visibleFor(K), threats: threatsFor(K, p, policies[p]), yakuhai: yakuhaiOf(K, p), forbidden: K.forbidden[p], doraSet: new Set(K.dora.map(doraOf)), akaKinds: K.reds[p], discarded: new Set(K.rivers[p].map((d) => d.tile)), opponents: [1, 2, 3].map((i) => (p + i) % 4).map((q) => ({ riichi: K.riichi[q], melds: K.melds[q].length, safe: new Set([...K.rivers[q].map((d) => d.tile), ...K.passed[q]]) })), threatReads: threatSeatsFor(K, p, policies[p]).map((q) => ({ river: K.rivers[q], passed: K.passed[q] })), standing: standingOf({ scores, seat: p, round: table.round, rounds: ROUNDS }), dealer: p === K.dealer, late: table.round >= ROUNDS / 2, wallCount: K.wall.length };
     const analysis = analyzeWith(policies[p], K.hands[p], ctx);
     const menzen = isMenzen(K, p);
     const damaValue = () => damaRonValue(K, p, analysis.best.tile);

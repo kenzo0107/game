@@ -66,7 +66,7 @@ function escapeLines(records, finalScores, names) {
         return [`${head}${push}${names[end.winner]}に ${fmt(end.points)}点を放銃してトップを失いました。`, 'トップ目で守るべきは「リードより高い手に放銃しないこと」。リーチを受けて2シャンテン以上なら、迷わず現物からオリるのが逃げ切りの基本です。'];
     }
     if (end.type === 'win') {
-        return [`${head}${names[end.winner]}のアガリでまくられました。`, '自分が振らなくてもトップは落ちます。トップ目の局は役牌・タンヤオで鳴いて、自分で早く安くアガって局を消すのが一番の守りです。'];
+        return [`${head}${names[end.winner]}のアガリでまくられました。`, '他家のアガリは防げません。リードを守る一番の方法は、トップ目でも打ち方を変えずに★どおり打ち、大きな放銃をしないことです。'];
     }
     return [`${head}流局の罰符で順位が入れ替わりました。終盤はテンパイを取りにいきましょう。`];
 }
@@ -109,7 +109,7 @@ function counts(records) {
 function themeOf(records, c, final) {
     if (c.foldMisses) return '押し引き: リーチを受けて2シャンテン以上なら、迷わず現物からオリる';
     const topLost = records.some((r) => isTop(r.before) && rankOf(r.after) > 1) && final > 1;
-    if (topLost) return '逃げ切り: トップ目の後半は、鳴いて早く安くアガって局を進める';
+    if (topLost) return '逃げ切り: トップ目でも打ち方を変えず★どおりに打ち、大きな放銃だけを避ける';
     if (!c.wins) return 'スピード: ★の牌を切ってテンパイを早くし、テンパイしたらリーチ';
     if (c.noten >= 2) return '終盤のテンパイ: 残り少ない局面はテンパイを優先してノーテン罰符を防ぐ';
     if (final === 1) return 'この打ち方を続ける: 局ごとの方針を決めてから打つ';

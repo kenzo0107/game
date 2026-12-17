@@ -105,6 +105,19 @@ const meldedCost = (w) => (t, { c14, visible, opponents }) => {
     const soft = opponents.filter((o) => !o.riichi && o.melds >= 2).map((o) => o.safe);
     return soft.length ? w * dangerOf(t, soft, c14.map((n, u) => n + visible[u])).level : 0;
 };
+/* 役がなくても流局時のテンパイは罰符をもらえるので、残り山が少ないときはテンパイになる鳴きを取る */
+const keishikiCall = (wall) => (a) => {
+    if (a.wallCount <= wall && !a.threatened) {
+        const o = a.options.find((x) => {
+            if (x.kind === 'minkan') return false;
+            const after = a.c.slice();
+            for (const t of ownTiles(x, a.tile)) after[t]--;
+            return shanten(after) === 0;
+        });
+        if (o) return o;
+    }
+    return teacher.call(a);
+};
 const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 
 export const POLICIES = {
@@ -149,5 +162,10 @@ export const POLICIES = {
     'read-danger': { ...teacher, dangerOf: readDangerOf(1), discardCost: plus(keepValueCost, readCost(1)) },
     'read-blend': { ...teacher, dangerOf: readDangerOf(0.5), discardCost: plus(keepValueCost, readCost(0.5)) },
     'soft-melds-half': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(0.5)) },
+    'plan-defend-call': { ...teacher, call: (a) => (a.late && a.standing.rank === 1 && a.standing.toBelow >= 8000 ? callLoose(1) : teacher.call)(a) },
+    'plan-value-push': { ...teacher, shouldFold: (s, total, { late, standing }) => (late && standing.rank === 4 && standing.toAbove >= 8000 ? s >= 2 : shouldFold(s, total)) },
+    'dealer-push': { ...teacher, shouldFold: (s, total, { dealer }) => (dealer ? s >= 2 : shouldFold(s, total)) },
+    'keishiki-12': { ...teacher, call: keishikiCall(12) },
+    'keishiki-24': { ...teacher, call: keishikiCall(24) },
     'soft-melds-1': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(1)) },
 };
