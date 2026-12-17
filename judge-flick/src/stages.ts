@@ -14,6 +14,7 @@ function roster(home: string[], away: string[], keeper?: string): PlayerDef[] {
 }
 
 export const RONDO_PASSES = 6;
+export const SPLIT_MULTIPLIER = 2;
 const LANE_BLOCK_RADIUS = 1.4;
 const RONDO_SPOTS: Vec[] = [
   { x: 0, y: -8 },
@@ -69,7 +70,7 @@ function rondoBeat(n: number, holderIndex: number): Beat {
         ? 'つながったけど、相手の 間を通すパスも あった。間を通せば 2人とも 置いていけるよ'
         : 'プレッシャーの来ない ほうへ逃がした。ナイス判断';
     const result: ActionOption['result'] = n + 1 >= RONDO_PASSES ? { type: 'clear' } : { type: 'next', beat: `r${n + 1}-${index}` };
-    return { kind: 'pass', to, grade, result, note };
+    return { kind: 'pass', to, grade, result, note, ...(split ? { multiplier: SPLIT_MULTIPLIER } : {}) };
   });
   const positions: Record<string, Vec> = { ...defenders };
   RONDO_SPOTS.forEach((spot, i) => (positions[`r${i}`] = spot));
@@ -95,7 +96,7 @@ function rondoStage(): Stage {
     id: 'rondo',
     title: 'ロンド',
     theme: '鳥かごで パスをつなぐ',
-    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。',
+    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。間を通すと 得点 2倍！',
     players: roster(['r0', 'r1', 'r2', 'r3'], ['d1', 'd2']),
     start: 'r0-0',
     cones: [

@@ -98,6 +98,15 @@ export function gradeWithScan(grade: Grade, beat: Beat, scanned: boolean): Grade
   return grade === 'good' && hasHidden(beat) && !scanned ? 'ok' : grade;
 }
 
+export function decisionPoints(grade: Grade, option: ActionOption | null): { points: number; multiplier: number } {
+  const multiplier = grade === 'risky' ? 1 : (option?.multiplier ?? 1);
+  return { points: GRADE_POINTS[grade] * multiplier, multiplier };
+}
+
+export function scoreOf(records: DecisionRecord[]): number {
+  return records.reduce((sum, r) => sum + r.points, 0);
+}
+
 export function pointsOf(records: DecisionRecord[]): number {
   return records.reduce((sum, r) => sum + GRADE_POINTS[r.grade], 0);
 }

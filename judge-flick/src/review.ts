@@ -6,7 +6,7 @@ export const GRADE_STYLE: Record<Grade, { color: string; label: string; icon: st
   risky: { color: '#ff5c5c', label: 'あぶない', icon: '×' },
 };
 
-export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[], end: Vec | null): void {
+export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[], end: Vec | null, focus: number | null = null): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -45,6 +45,8 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
   }
 
   records.forEach((r, i) => {
+    if (focus !== null && i > focus) return;
+    ctx.globalAlpha = focus === null || i === focus ? 1 : 0.35;
     const style = GRADE_STYLE[r.grade];
     const a = { x: sx(r.from.x), y: sy(r.from.y) };
     const b = { x: sx(r.to.x), y: sy(r.to.y) };
@@ -76,4 +78,5 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
     ctx.textBaseline = 'middle';
     ctx.fillText(String(i + 1), a.x, a.y);
   });
+  ctx.globalAlpha = 1;
 }

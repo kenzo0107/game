@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
-import { SHOT_MIN_POWER, flickPower, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { STAGES, RONDO_PASSES, SPLIT_MULTIPLIER, distanceToSegment } from './stages';
+import { SHOT_MIN_POWER, decisionPoints, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
 
 const MIN_GAP_M = 1.6;
@@ -100,7 +100,7 @@ describe('シュート', () => {
 
 describe('評価', () => {
   const records = (grades: Grade[]): DecisionRecord[] =>
-    grades.map((grade) => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null }));
+    grades.map((grade) => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null, points: 0, multiplier: 1 }));
 
   it('全部 良い判断で ゴールすれば 星3つ', () => {
     expect(starsFor(records(['good', 'good', 'good']), true)).toBe(3);
@@ -225,6 +225,28 @@ describe('パスの間の 相手の動き', () => {
       expect(tooClose).toEqual([]);
     });
   }
+});
+
+describe('ロンドの 得点', () => {
+  it('2人の 間を通す パスだけ 得点が 2倍に なる', () => {
+    for (const b of Object.values(stage('rondo').beats)) {
+      const holder = b.positions[b.holder];
+      for (const o of b.options) {
+        const target = b.positions[o.to!];
+        const across = (p: Vec) => Math.sign((target.x - holder.x) * (p.y - holder.y) - (target.y - holder.y) * (p.x - holder.x));
+        const split = across(b.positions.d1) * across(b.positions.d2) < 0 && o.grade !== 'risky';
+        expect(o.multiplier ?? 1, `${b.id} → ${o.to}`).toBe(split ? SPLIT_MULTIPLIER : 1);
+      }
+    }
+  });
+  it('間を通した よい判断は 6 点、ふつうの よい判断は 3 点', () => {
+    expect(decisionPoints('good', { kind: 'pass', grade: 'good', multiplier: 2, result: { type: 'clear' }, note: '' }).points).toBe(6);
+    expect(decisionPoints('good', { kind: 'pass', grade: 'good', result: { type: 'clear' }, note: '' }).points).toBe(3);
+  });
+  it('得点は 判断ごとの 点の 合計', () => {
+    const r = (points: number): DecisionRecord => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade: 'good', note: '', scanned: null, points, multiplier: 1 });
+    expect(scoreOf([r(6), r(3), r(1)])).toBe(10);
+  });
 });
 
 describe('ガイド', () => {

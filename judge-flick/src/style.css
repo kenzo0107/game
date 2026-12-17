@@ -80,11 +80,24 @@ button { font: inherit; cursor: pointer; }
 #resultTitle.win { color: #ffd23f; }
 #resultTitle.lose { color: #ff8a8a; }
 #resultStars { font-size: 30px; color: #ffd23f; letter-spacing: 0.1em; }
+#resultScore { font-size: 20px; font-weight: 900; }
 #review { width: min(320px, 90vw); height: 220px; border-radius: 12px; }
 #resultList { list-style: none; width: min(440px, 100%); display: grid; gap: 8px; text-align: left; }
 #resultList li { display: grid; grid-template-columns: 26px 1fr; gap: 2px 10px; background: rgba(0,0,0,0.35); padding: 10px 12px; border-radius: 12px; }
 #resultList .mark { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; color: #111; font-weight: 900; display: grid; place-items: center; }
 #resultList p { font-size: 14px; line-height: 1.5; color: #e3efe5; }
+#highlight { justify-content: center; cursor: pointer; }
+#hlSlide { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(420px, 100%); }
+#hlSlide.enter { animation: slide-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+@keyframes slide-in {
+  from { opacity: 0; transform: translateX(60%) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+#hlGrade { font-size: 34px; font-weight: 900; text-shadow: 0 3px 0 rgba(0,0,0,0.5); }
+#hlGrade.final { font-size: 44px; color: #ffd23f; animation: pop-in 0.6s ease-out; }
+@keyframes pop-in { 0% { transform: scale(0.5); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+#hlMap { width: min(320px, 86vw); height: 240px; border-radius: 14px; box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+#hlNote { font-size: 17px; font-weight: 700; line-height: 1.6; min-height: 3.2em; padding: 0 8px; }
 .guide-note {
   max-width: 420px; padding: 10px 14px; border-radius: 12px; font-weight: 700; line-height: 1.6;
   color: #0b2410; background: #3ee08f;

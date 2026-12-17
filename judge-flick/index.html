@@ -38,15 +38,26 @@
     <button id="start" type="button" class="primary">キックオフ</button>
   </section>
 
+  <section id="highlight" class="panel" hidden>
+    <p id="hlCount" class="no"></p>
+    <div id="hlSlide">
+      <p id="hlGrade"></p>
+      <canvas id="hlMap"></canvas>
+      <p id="hlNote"></p>
+    </div>
+    <p class="how">タップで つぎへ</p>
+  </section>
+
   <section id="result" class="panel" hidden>
     <h2 id="resultTitle"></h2>
     <p id="resultStars"></p>
+    <p id="resultScore"></p>
     <canvas id="review"></canvas>
     <p id="guideNotice" class="guide-note" hidden>むずかしかったかな？ 次からは ガイドを出すよ</p>
     <ol id="resultList"></ol>
     <div class="buttons">
-      <button id="retry" type="button">もう一度</button>
-      <button id="next" type="button" class="primary">次のステージ</button>
+      <button id="retry" type="button">リトライ</button>
+      <button id="next" type="button" class="primary">NEXT</button>
       <button id="menuBtn" type="button">ステージ選択</button>
     </div>
   </section>

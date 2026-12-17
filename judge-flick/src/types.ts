@@ -24,6 +24,7 @@ export interface ActionOption {
   to?: string;
   dir?: Vec;
   grade: Grade;
+  multiplier?: number;
   result: OptionResult;
   note: string;
 }
@@ -63,4 +64,6 @@ export interface DecisionRecord {
   grade: Grade;
   note: string;
   scanned: boolean | null;
+  points: number;
+  multiplier: number;
 }

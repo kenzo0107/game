@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, GUIDE_AFTER_FAILS, decisionPoints, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { STAGES } from './stages';
@@ -21,6 +21,8 @@ const MAX_PASS_SPEED = 30;
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
+const HIGHLIGHT_MS = 2200;
+const HIGHLIGHT_FINAL_MS = 2600;
 const HOLD_MS = 450;
 /** 指は止めたつもりでも少し震えるため、この幅までの動きは止まっているとみなす */
 const HOLD_SLOP_PX = 8;
@@ -135,9 +137,9 @@ class Game {
     $('mute').textContent = this.sfx.muted ? '🔇' : '🔊';
   }
 
-  private show(panel: 'menu' | 'intro' | 'result' | null): void {
-    for (const id of ['menu', 'intro', 'result']) $(id).hidden = id !== panel;
-    $('hud').hidden = panel === 'menu';
+  private show(panel: 'menu' | 'intro' | 'highlight' | 'result' | null): void {
+    for (const id of ['menu', 'intro', 'highlight', 'result']) $(id).hidden = id !== panel;
+    $('hud').hidden = panel === 'menu' || panel === 'highlight' || panel === 'result';
   }
 
   private showMenu(): void {
@@ -212,7 +214,7 @@ class Game {
   }
 
   private updateCount(): void {
-    $('count').textContent = `判断 ${this.records.length}`;
+    $('count').textContent = `判断 ${this.records.length} ・ 得点 ${scoreOf(this.records)}`;
   }
 
   private enterBeat(beat: Beat): void {
@@ -494,11 +496,12 @@ class Game {
     const base = option?.grade ?? 'risky';
     const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
     const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
-    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned };
+    const { points, multiplier } = decisionPoints(grade, option);
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned, points, multiplier };
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
-    this.popup(`${style.icon} ${style.label}`, style.color);
+    this.popup(multiplier > 1 ? `${style.icon} 間を通した！×${multiplier}` : `${style.icon} ${style.label}`, style.color);
     if (grade === 'good') this.sfx.good();
     else if (grade === 'ok') this.sfx.ok();
     return record;
@@ -667,35 +670,92 @@ class Game {
       saved[this.stage.id] = stars;
       localStorage.setItem(STARS_KEY, JSON.stringify(saved));
     }
+    const end = success && this.stage.kickFrom ? { x: 0, y: GOAL.y } : null;
     setTimeout(() => {
       if (this.phase !== 'end') return;
-      $('resultTitle').textContent = headline;
-      $('resultTitle').className = success ? 'win' : 'lose';
-      $('resultStars').textContent = success ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'もう一度 チャレンジ！';
-      const list = $('resultList');
-      list.replaceChildren(
-        ...this.records.map((r, i) => {
-          const li = document.createElement('li');
-          const style = GRADE_STYLE[r.grade];
-          const mark = document.createElement('span');
-          mark.className = 'mark';
-          mark.style.background = style.color;
-          mark.textContent = String(i + 1);
-          const label = document.createElement('b');
-          label.style.color = style.color;
-          label.textContent = `${style.icon} ${style.label}`;
-          const note = document.createElement('p');
-          note.textContent = r.note;
-          li.append(mark, label, note);
-          return li;
-        }),
-      );
-      const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
-      $('next').hidden = !hasNext;
-      $('guideNotice').hidden = !guideNow;
-      this.show('result');
-      drawReview($<HTMLCanvasElement>('review'), this.records, success && this.stage.kickFrom ? { x: 0, y: GOAL.y } : null);
+      const showResult = () => this.showResult(success, headline, stars, guideNow, end);
+      if (success && this.records.length > 0) this.playHighlights(headline, end, showResult);
+      else showResult();
     }, 1400);
+  }
+
+  /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 大きく見せる */
+  private playHighlights(headline: string, end: Vec | null, done: () => void): void {
+    const slides = this.records.length + 1;
+    let index = -1;
+    let timer = 0;
+    const box = $('highlight');
+    const next = () => {
+      clearTimeout(timer);
+      if (this.phase !== 'end') return;
+      index++;
+      if (index >= slides) {
+        box.onclick = null;
+        done();
+        return;
+      }
+      this.renderHighlight(index, headline, end);
+      timer = window.setTimeout(next, index === slides - 1 ? HIGHLIGHT_FINAL_MS : HIGHLIGHT_MS);
+    };
+    box.onclick = next;
+    this.show('highlight');
+    next();
+  }
+
+  private renderHighlight(index: number, headline: string, end: Vec | null): void {
+    const final = index === this.records.length;
+    const slide = $('hlSlide');
+    slide.classList.remove('enter');
+    void slide.offsetWidth;
+    slide.classList.add('enter');
+    const grade = $('hlGrade');
+    grade.className = final ? 'final' : '';
+    $('hlCount').textContent = final ? 'クリア' : `判断 ${index + 1} / ${this.records.length}`;
+    if (final) {
+      grade.textContent = `成功！ ${headline}`;
+      grade.style.color = '';
+      $('hlNote').textContent = `${this.records.filter((r) => r.grade === 'good').length} 回の よい判断で つないだ！ 得点 ${scoreOf(this.records)}`;
+      this.sfx.cheer();
+    } else {
+      const record = this.records[index];
+      const style = GRADE_STYLE[record.grade];
+      grade.textContent = `${style.icon} ${style.label}`;
+      grade.style.color = style.color;
+      $('hlNote').textContent = `${record.note}（+${record.points} 点${record.multiplier > 1 ? `・${record.multiplier}倍` : ''}）`;
+      if (record.grade === 'good') this.sfx.good();
+      else this.sfx.ok();
+    }
+    drawReview($<HTMLCanvasElement>('hlMap'), this.records, end, final ? null : index);
+  }
+
+  private showResult(success: boolean, headline: string, stars: number, guideNow: boolean, end: Vec | null): void {
+    $('resultTitle').textContent = headline;
+    $('resultTitle').className = success ? 'win' : 'lose';
+    $('resultStars').textContent = success ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'もう一度 チャレンジ！';
+    $('resultScore').textContent = `得点 ${scoreOf(this.records)}`;
+    const list = $('resultList');
+    list.replaceChildren(
+      ...this.records.map((r, i) => {
+        const li = document.createElement('li');
+        const style = GRADE_STYLE[r.grade];
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        mark.style.background = style.color;
+        mark.textContent = String(i + 1);
+        const label = document.createElement('b');
+        label.style.color = style.color;
+        label.textContent = `${style.icon} ${style.label}　+${r.points} 点${r.multiplier > 1 ? `（${r.multiplier}倍）` : ''}`;
+        const note = document.createElement('p');
+        note.textContent = r.note;
+        li.append(mark, label, note);
+        return li;
+      }),
+    );
+    const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
+    $('next').hidden = !hasNext;
+    $('guideNotice').hidden = !guideNow;
+    this.show('result');
+    drawReview($<HTMLCanvasElement>('review'), this.records, end);
   }
 }
 
