@@ -218,7 +218,7 @@ function scanStage(): Stage {
       id: 's2-3',
       caption: 'ウイングで受ける。中から 相手が来ていないか、見てから決めよう',
       holder: 'h7',
-      positions: at({ h4: [-4, -8], h2: [19, 2], h8: [9, 8], h9: [4, 26], h7: [24, 14], h11: [-16, 28], a10: [4, 2], a6: [3, 12], a4: [-3, 32], a5: [15, 19], a2: [21, 9], gk: [0, 51] }),
+      positions: at({ h4: [-4, -8], h2: [19, 2], h8: [9, 8], h9: [4, 26], h7: [24, 14], h11: [-16, 28], a10: [4, 2], a6: [3, 12], a4: [-3, 32], a5: [15, 19], a2: [27, 17], gk: [0, 51] }),
       hidden: { left: ['a5'] },
       options: [
         { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's2-4' }, note: '中の相手が 出てきた背中のスペースへ。見ていたから 通せた' },
@@ -241,7 +241,7 @@ function scanStage(): Stage {
       id: 's2-4',
       caption: 'ゴール前！キーパーの いないほうへ シュート！',
       holder: 'h9',
-      positions: at({ h4: [-4, 0], h2: [20, 6], h8: [10, 22], h9: [9, 34], h7: [22, 20], h11: [-10, 36], a10: [6, 10], a6: [5, 22], a4: [1, 38], a5: [15, 26], a2: [22, 14], gk: [1.8, 50.5] }),
+      positions: at({ h4: [-4, 0], h2: [20, 6], h8: [10, 22], h9: [9, 34], h7: [22, 20], h11: [-10, 36], a10: [6, 10], a6: [5, 22], a4: [1, 38], a5: [15, 26], a2: [26, 16], gk: [1.8, 50.5] }),
       options: [
         { kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'フリーで シュートまで いけた！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's2-4b' }, note: 'つながったけど、自分で打てる場面だった' },
@@ -333,7 +333,7 @@ function bodyStage(): Stage {
       id: 's3-3b',
       caption: '左サイドから。中の味方に 合わせよう',
       holder: 'h11',
-      positions: at({ h4: [-10, 4], h6: [-4, 24], h8: [-8, 38], h9: [2, 42], h11: [-24, 30], a8: [-12, 16], a6: [-7, 26], a4: [0, 43.5], a5: [7, 40], a3: [-20, 27], gk: [-2, 50.5] }),
+      positions: at({ h4: [-10, 4], h6: [-4, 24], h8: [-8, 38], h9: [2, 42], h11: [-27, 26], a8: [-12, 16], a6: [-7, 26], a4: [0, 43.5], a5: [7, 40], a3: [-20, 27], gk: [-2, 50.5] }),
       options: [
         { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's3-3c' }, note: 'マークの外れた 中の味方へ' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている味方へのパスは カットされやすい' },
@@ -392,7 +392,7 @@ function overloadStage(): Stage {
       id: 's4-2b',
       caption: '相手が 味方に 寄せてきた。パスして 走った 仲間は？',
       holder: 'h7',
-      positions: at({ h8: [-3, 22], h7: [12, 21], h6: [-5, 12], a4: [9, 25], a5: [-12, 32], gk: [0, 51] }),
+      positions: at({ h8: [-3, 22], h7: [12, 21], h6: [-5, 12], a4: [11, 24.5], a5: [-12, 32], gk: [0, 51] }),
       timeLimit: 4,
       options: [
         { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
@@ -403,7 +403,7 @@ function overloadStage(): Stage {
       id: 's4-3',
       caption: 'フリーで 受けた！ 決めよう',
       holder: 'h7',
-      positions: at({ h8: [-1, 30], h7: [9, 37], h6: [-4, 20], a4: [2, 31], a5: [-8, 40], gk: [2.5, 50.5] }),
+      positions: at({ h8: [-1, 30], h7: [9, 37], h6: [-4, 20], a4: [0, 32], a5: [-8, 40], gk: [2.5, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '2対1 を 崩して フリーで シュート' }],
     },
     {
@@ -457,7 +457,7 @@ function thirdManStage(): Stage {
       id: 's5-3',
       caption: '三人目が 前を向いた！ FW は 相手の背中へ 走り出した',
       holder: 'h8',
-      positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-6, 9], a4: [-4, 20], a5: [6, 20], gk: [0, 51] }),
+      positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-12, 12], a4: [-4, 20], a5: [6, 20], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's5-4b' }, note: 'サイドへ 展開。中の FW も ねらえた' },
@@ -468,7 +468,7 @@ function thirdManStage(): Stage {
       id: 's5-4',
       caption: '抜け出した！ キーパーと 1対1',
       holder: 'h9',
-      positions: at({ h4: [-4, 0], h6: [2, 8], h8: [-6, 18], h9: [1, 34], h11: [-22, 26], a9: [-4, 0], a10: [-8, 8], a6: [-6, 16], a4: [-3, 30], a5: [6, 30], gk: [0, 49] }),
+      positions: at({ h4: [-4, 0], h6: [2, 8], h8: [-6, 18], h9: [1, 34], h11: [-22, 26], a9: [-4, 0], a10: [-8, 8], a6: [-8, 17], a4: [-3, 30], a5: [6, 30], gk: [0, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '三人目の動きで 一気に ゴール前へ' }],
     },
     {

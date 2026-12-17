@@ -3,6 +3,9 @@ import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
 import { SHOT_MIN_POWER, flickPower, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
 
+const MIN_GAP_M = 1.6;
+/** 蹴った直後は、ボールを持つ選手へ寄せていた相手が すぐそばにいるのが自然なので比べない */
+const PRESS_PHASE = 0.15;
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
 
@@ -189,6 +192,37 @@ describe('オフサイド', () => {
           if (o.kind === 'pass') expect(offside(b, s, o.to!), `${b.id} → ${o.to}`).toBe(false);
         }
       }
+    });
+  }
+});
+
+describe('パスの間の 相手の動き', () => {
+  const smooth = (t: number) => t * t * (3 - 2 * t);
+  const ballAt = (t: number) => 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;
+  const lerpVec = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  for (const s of STAGES) {
+    it(`${s.title}：通ったパスに 相手が 追いついたように 見えない`, () => {
+      const away = s.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+      const tooClose: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind !== 'pass' || o.result.type !== 'next') continue;
+          const next = s.beats[o.result.beat];
+          const from = b.positions[b.holder];
+          const to = next.positions[o.to!];
+          for (const id of away) {
+            let closest = Infinity;
+            for (let i = 0; i <= 100; i++) {
+              const t = i / 100;
+              const ball = lerpVec(from, to, ballAt(t));
+              const d = lerpVec(b.positions[id], next.positions[id], smooth(t));
+              if (t > PRESS_PHASE && t < 0.97) closest = Math.min(closest, Math.hypot(ball.x - d.x, ball.y - d.y));
+            }
+            if (closest <= MIN_GAP_M) tooClose.push(`${b.id} → ${o.to}：${id} ${closest.toFixed(1)}m`);
+          }
+        }
+      }
+      expect(tooClose).toEqual([]);
     });
   }
 });
