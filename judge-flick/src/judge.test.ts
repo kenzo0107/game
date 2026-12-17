@@ -303,3 +303,20 @@ describe('スマホの 縦画面', () => {
     });
   }
 });
+
+describe('用意した 選択肢に ない プレー', () => {
+  it('シュートの 場面でも、フリーの 味方へ 出すと つながり、自分で 打てたことを 教える', () => {
+    const pass = beat('pausa', 'pa-3').options.find((o) => o.to === 'h11')!;
+    expect(pass.grade).toBe('ok');
+    expect(pass.note).toContain('シュート');
+    expect(pass.result).toEqual({ type: 'next', beat: 'pa-3~h11' });
+  });
+
+  it('つないだ 味方は、決められる 位置なら シュートできる', () => {
+    expect(beat('pausa', 'pa-3~h11').options.some((o) => o.kind === 'shoot' && o.grade === 'good')).toBe(true);
+  });
+
+  it('相手が ぴったり ついている 味方へ 出すと、その 相手に 奪われる', () => {
+    expect(beat('pausa', 'pa-3').options.find((o) => o.to === 'h9')?.result).toMatchObject({ type: 'lost' });
+  });
+});

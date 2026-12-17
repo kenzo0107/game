@@ -1,3 +1,4 @@
+import { cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, closestApproach } from './motion';
 import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -1047,9 +1048,15 @@ function behindStage(): Stage {
 }
 
 const MARKED_M = 2.5;
+const SHOT_TEST_POWER = 2.5;
+
+function canScore(from: Vec, keeper: Vec): boolean {
+  return shotOutcome(from, cornerShot(from, keeper), SHOT_TEST_POWER, keeper) === 'goal';
+}
 const LONG_PASS_M = 20;
 const LONG_PASS_PRESSURE_M = 9;
 const RESET_CAPTION = 'ボールを 持ち直した。もう一度 前へ 進む 道を 探そう';
+const RESET_SHOT_CAPTION = 'つないだ！ ゴールを ねらえる 位置だ';
 
 export function isOffside(stage: Stage, beat: Beat, id: string): boolean {
   const p = beat.positions[id];
@@ -1084,23 +1091,51 @@ function implicitPass(stage: Stage, beat: Beat, receiver: string, resetBeat: (re
     return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: 'オフサイド！ 相手の DF より 前で 待っていた 味方には 出せない', implicit: true };
   }
   const back = to.y < from.y - 2;
-  const note = back ? 'うしろへ つないで やり直し。安全だけど 前には 進めていない' : 'つながった。でも もっと ゴールに 近づける 選択が あった';
+  const couldShoot = beat.options.some((o) => o.kind === 'shoot' && o.grade !== 'risky');
+  const note = couldShoot
+    ? 'つながった。でも 自分で シュートを 打てる 場面だった'
+    : back
+      ? 'うしろへ つないで やり直し。安全だけど 前には 進めていない'
+      : 'つながった。でも もっと ゴールに 近づける 選択が あった';
   return { kind: 'pass', to: receiver, grade: 'ok', result: { type: 'next', beat: resetBeat(receiver) }, note, implicit: true };
+}
+
+const DEAD_END_NOTE = '受けた あとに 出す ところが なく、相手に 寄せられた';
+
+function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
+  const field = stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+  for (;;) {
+    const dead = Object.values(beats).filter((b) => b.id.includes('~') && b.options.every((o) => o.grade === 'risky'));
+    if (dead.length === 0) return;
+    const deadIds = new Set(dead.map((b) => b.id));
+    for (const id of deadIds) delete beats[id];
+    for (const b of Object.values(beats)) {
+      b.options = b.options.map((o) => {
+        if (o.result.type !== 'next' || !deadIds.has(o.result.beat)) return o;
+        const to = b.positions[o.to!];
+        const marker = nearest(field, b.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y));
+        return { ...o, grade: 'risky', result: { type: 'lost', by: marker.id }, note: DEAD_END_NOTE };
+      });
+    }
+  }
 }
 
 function withImplicitPasses(stage: Stage): Stage {
   const beats: Record<string, Beat> = { ...stage.beats };
   const home = stage.players.filter((p) => p.team === 'home').map((p) => p.id);
   const resetId = (origin: Beat, receiver: string) => (receiver === origin.holder ? origin.id : `${origin.id}~${receiver}`);
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   const fill = (beat: Beat, origin: Beat): Beat => {
     const listed = new Set(beat.options.map((o) => o.to));
     const extra = home
       .filter((id) => id !== beat.holder && !listed.has(id))
       .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
-    return { ...beat, options: [...beat.options, ...extra] };
+    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id]);
+    const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '味方に つないで、フリーで シュート', implicit: true }] : [];
+    return { ...beat, caption: canShoot ? RESET_SHOT_CAPTION : beat.caption, options: [...beat.options, ...extra, ...shot] };
   };
   for (const origin of Object.values(stage.beats)) {
-    if (!origin.options.some((o) => o.kind === 'pass')) continue;
+    if (!origin.options.some((o) => o.kind === 'pass' || o.kind === 'shoot')) continue;
     const queue = [(beats[origin.id] = fill(origin, origin))];
     while (queue.length > 0) {
       for (const option of queue.pop()!.options) {
@@ -1110,6 +1145,7 @@ function withImplicitPasses(stage: Stage): Stage {
       }
     }
   }
+  pruneDeadEnds(stage, beats);
   return { ...stage, beats };
 }
 

@@ -80,6 +80,11 @@ export function passQuality(distance: number, power: number): PassQuality {
   return 'ok';
 }
 
+export function cornerShot(from: Vec, keeper: Vec | null): Vec {
+  const cornerX = (keeper && keeper.x > 0 ? -1 : 1) * (GOAL.halfWidth - 0.9);
+  return { x: cornerX - from.x, y: GOAL.y - from.y };
+}
+
 export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'weak';
 
 export function shotOutcome(from: Vec, dir: Vec, power: number, keeper: Vec): ShotOutcome {
@@ -133,8 +138,7 @@ export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
     return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1.5), lookSides };
   }
   if (option.kind === 'shoot') {
-    const cornerX = (keeper && keeper.x > 0 ? -1 : 1) * (GOAL.halfWidth - 0.9);
-    const dir = { x: cornerX - holder.x, y: GOAL.y - holder.y };
+    const dir = cornerShot(holder, keeper);
     return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1), lookSides };
   }
   return { kind: option.kind, dir: option.dir ?? { x: 0, y: 1 }, length: 6, lookSides };
