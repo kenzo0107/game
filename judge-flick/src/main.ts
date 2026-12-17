@@ -505,9 +505,9 @@ class Game {
     for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
   }
 
-  private popup(text: string, color: string): void {
+  private popup(content: string | HTMLElement, color: string): void {
     const el = $('popup');
-    el.textContent = text;
+    el.replaceChildren(content);
     el.style.color = color;
     el.classList.remove('show');
     void el.offsetWidth;
@@ -523,7 +523,7 @@ class Game {
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
-    this.popup(`${style.icon} ${style.label}`, style.color);
+    this.popup(gradeTag(grade, true), style.color);
     if (grade !== 'risky') this.gradeSound(grade);
     return record;
   }
@@ -755,15 +755,8 @@ class Game {
     no.className = 'hl-no';
     no.textContent = String(index + 1);
     const map = document.createElement('canvas');
-    const grade = document.createElement('span');
-    grade.className = 'hl-grade';
-    const badge = document.createElement('b');
-    badge.className = `badge ${style.label.toLowerCase()}`;
-    badge.textContent = style.label;
-    const pts = document.createElement('span');
-    pts.className = 'pts';
-    pts.textContent = `+${GRADE_POINTS[record.grade]}`;
-    grade.append(badge, pts);
+    const grade = gradeTag(record.grade);
+    grade.classList.add('hl-grade');
     li.append(no, map, grade);
     requestAnimationFrame(() => drawReview(map, this.records, end, index));
     return li;
@@ -786,16 +779,14 @@ class Game {
       ...this.records.map((r, i) => {
         const li = document.createElement('li');
         const style = GRADE_STYLE[r.grade];
-        const mark = document.createElement('span');
-        mark.className = 'mark';
-        mark.style.background = style.color;
-        mark.textContent = String(i + 1);
-        const label = document.createElement('b');
-        label.style.color = style.color;
-        label.textContent = `${style.icon} ${style.label}　+${GRADE_POINTS[r.grade]} 点`;
+        li.className = style.label.toLowerCase();
+        li.style.setProperty('--c', style.color);
+        const no = document.createElement('span');
+        no.className = 'mark';
+        no.textContent = String(i + 1);
         const note = document.createElement('p');
         note.textContent = r.note;
-        li.append(mark, label, note);
+        li.append(no, gradeTag(r.grade, true), note);
         return li;
       }),
     );
@@ -838,6 +829,21 @@ class Game {
 }
 
 new Game(await loadPlayerAsset(`${import.meta.env.BASE_URL}models/player.glb`));
+
+function gradeTag(grade: Grade, still = false): HTMLElement {
+  const style = GRADE_STYLE[grade];
+  const tag = document.createElement('span');
+  tag.className = `grade-tag${still ? ' still' : ''}`;
+  tag.style.setProperty('--c', style.color);
+  const badge = document.createElement('b');
+  badge.className = `badge ${style.label.toLowerCase()}`;
+  badge.textContent = style.label;
+  const pts = document.createElement('span');
+  pts.className = 'pts';
+  pts.textContent = `+${GRADE_POINTS[grade]}`;
+  tag.append(badge, pts);
+  return tag;
+}
 
 /** パネルを出し直しても 同じ演出が もう一度 走るように、アニメーションを 最初から やり直す */
 function restartAnimations(root: HTMLElement): void {
