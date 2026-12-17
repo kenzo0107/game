@@ -16,6 +16,8 @@ const CARRY_SPEED = 7;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
+/** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
+const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
 const HOLD_MS = 450;
@@ -509,6 +511,7 @@ class Game {
     } else {
       this.startMotion(this.positions, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
         this.pitch.setHolder(option.to!);
+        this.pitch.celebrate(option.to!);
         this.finish(true, 'ロンド クリア！');
       });
     }
@@ -551,8 +554,12 @@ class Game {
       if (keeper) to[keeper.id] = { x: ballTo.x, y: ballTo.y - 0.3 };
     }
     const speed = Math.max(14, flick.power * 9);
-    this.startMotion(to, from, ballTo, Math.max(0.45, dist(from, ballTo) / speed), outcome === 'goal' ? 1 : 0.6, undefined, () => {
+    const duration = Math.max(0.45, dist(from, ballTo) / speed);
+    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', Math.max(0, duration - KEEPER_DIVE_LEAD_S));
+    const shooter = this.beat.holder;
+    this.startMotion(to, from, ballTo, duration, outcome === 'goal' ? 1 : 0.6, undefined, () => {
       if (outcome === 'goal') {
+        this.pitch.celebrate(shooter);
         this.sfx.cheer();
         this.popup('GOAL!!', '#ffd23f');
         this.finish(true, 'ゴール！');
@@ -571,6 +578,7 @@ class Game {
     this.pitch.alert(by);
     this.startMotion(target, from, to, Math.max(0.6, dist(from, to) / 14), 0, undefined, () => {
       this.pitch.setHolder(by);
+      if (carrier) this.pitch.react(carrier, 'Hit');
       this.sfx.bad();
       this.popup(headline, '#ff8a8a');
       this.finish(false, headline);
@@ -586,7 +594,7 @@ class Game {
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
     this.record(null, holder, '考えすぎて 相手に つめられた。受ける前に 次を決めておこう');
-    this.loseBall(holder, holder, by, '時間切れ！');
+    this.loseBall(holder, holder, by, '時間切れ！', this.beat.holder);
   }
 
   private finish(success: boolean, headline: string): void {

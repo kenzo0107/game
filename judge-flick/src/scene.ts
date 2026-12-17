@@ -125,6 +125,10 @@ export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> 
 }
 
 type Gait = 'Idle' | 'Walk' | 'Jog' | 'Sprint';
+export type Reaction = 'Hit' | 'Roll';
+type Clip = Gait | Reaction | 'Ready' | 'JumpStart' | 'JumpLand';
+const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'Ready', 'Hit', 'Roll', 'JumpStart', 'JumpLand'];
+const ONE_SHOT: Clip[] = ['Hit', 'Roll', 'JumpStart', 'JumpLand'];
 
 /** 各モーションで足が地面を蹴る速さ（m/s、表示サイズ換算）。移動の速さとの比で再生速度を決め、足が滑って見えないようにする */
 const GAIT_SPEED: Record<Exclude<Gait, 'Idle'>, number> = { Walk: 1.4, Jog: 3.6, Sprint: 4.8 };
@@ -137,6 +141,20 @@ const TELEPORT_M = 4;
 const KICK_S = 0.5;
 /** 持ち主の位置にボールを置いているので、体を少し後ろへずらしてボールと重ならないようにする */
 const HOLDER_BACK_M = 0.55;
+/** 素材の Hit_Chest は 0.33 秒しかなく、引きのカメラでは何が起きたか見えないため遅く再生する */
+const HIT_TIME_SCALE = 0.55;
+const JUMP_CROUCH_S = 0.25;
+const JUMP_AIR_S = 0.42;
+/** 着地の沈み込みが最も深くなる時刻。ここで次の踏み切りにつなぐと、沈んで跳ぶ一連の動きになる */
+const JUMP_REBOUND_S = 0.18;
+/** 素材のジャンプは腰の高さが変わらない（根の移動なし）ため、体ごと持ち上げる */
+const JUMP_HEIGHT_M = 0.45;
+
+interface JumpState {
+  phase: 'crouch' | 'air' | 'land';
+  time: number;
+  left: number;
+}
 
 function capsuleFigure(shirt: number): THREE.Mesh[] {
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
@@ -172,7 +190,8 @@ class PlayerView {
   private readonly ownsGeometry: boolean;
   private readonly figure = new THREE.Group();
   private readonly mixer: THREE.AnimationMixer | null = null;
-  private readonly actions = new Map<Gait, THREE.AnimationAction>();
+  private readonly actions = new Map<Clip, THREE.AnimationAction>();
+  private readonly restClip: Clip;
   private readonly thigh: THREE.Object3D | undefined;
   private readonly calf: THREE.Object3D | undefined;
   private active: THREE.AnimationAction | null = null;
@@ -181,6 +200,9 @@ class PlayerView {
   private last: Vec | null = null;
   private yaw = 0;
   private kickTime = -1;
+  private busy = 0;
+  private pending: { kind: Reaction; delay: number } | null = null;
+  private jump: JumpState | null = null;
   private holding = false;
   private alertTime = 0;
   private presence = 1;
@@ -189,6 +211,7 @@ class PlayerView {
   constructor(def: PlayerDef, asset: PlayerAsset | null) {
     const shirt = def.keeper ? COLORS.keeper : COLORS[def.team];
     this.ownsGeometry = !asset;
+    this.restClip = def.keeper ? 'Ready' : 'Idle';
     if (asset) {
       const model = SkeletonUtils.clone(asset.scene);
       model.rotation.y = Math.PI;
@@ -206,12 +229,18 @@ class PlayerView {
       this.thigh = model.getObjectByName('thigh_r');
       this.calf = model.getObjectByName('calf_r');
       const mixer = new THREE.AnimationMixer(model);
-      for (const gait of ['Idle', 'Walk', 'Jog', 'Sprint'] as const) {
-        const clip = THREE.AnimationClip.findByName(asset.animations, gait);
-        if (clip) this.actions.set(gait, mixer.clipAction(clip));
+      for (const name of CLIPS) {
+        const clip = THREE.AnimationClip.findByName(asset.animations, name);
+        if (!clip) continue;
+        const action = mixer.clipAction(clip);
+        if (ONE_SHOT.includes(name)) {
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+        }
+        this.actions.set(name, action);
       }
       this.mixer = mixer;
-      this.play('Idle', 0, 1);
+      this.play(this.restClip, 0, 1);
       mixer.update(Math.random() * 2);
       this.figure.add(model);
     } else {
@@ -279,6 +308,19 @@ class PlayerView {
     this.kickTime = 0;
   }
 
+  react(kind: Reaction, delay: number): void {
+    this.jump = null;
+    this.figure.position.y = 0;
+    this.pending = { kind, delay };
+  }
+
+  celebrate(jumps: number): void {
+    this.pending = null;
+    this.busy = 0;
+    this.jump = { phase: 'crouch', time: 0, left: jumps };
+    this.play('JumpStart', 0.15, 0);
+  }
+
   /** 読み込んだモデルのジオメトリは全選手で共有しているので残す */
   dispose(): void {
     this.mixer?.stopAllAction();
@@ -294,13 +336,13 @@ class PlayerView {
     }
   }
 
-  private play(gait: Gait, fade: number, timeScale: number): void {
-    const next = this.actions.get(gait);
+  private play(clip: Clip, fade: number, timeScale: number, restart = false): void {
+    const next = this.actions.get(clip);
     if (!next) return;
     next.timeScale = timeScale;
-    if (next === this.active) return;
+    if (next === this.active && !restart) return;
     next.reset().setEffectiveWeight(1).play();
-    if (this.active) this.active.crossFadeTo(next, fade, false);
+    if (this.active && this.active !== next) this.active.crossFadeTo(next, fade, false);
     this.active = next;
   }
 
@@ -312,11 +354,55 @@ class PlayerView {
     return order[i];
   }
 
+  private startReaction(kind: Reaction): void {
+    const action = this.actions.get(kind);
+    if (!action) return;
+    const timeScale = kind === 'Hit' ? HIT_TIME_SCALE : 1;
+    this.busy = action.getClip().duration / timeScale;
+    this.play(kind, 0.08, timeScale, true);
+  }
+
+  private updateJump(jump: JumpState, dt: number): void {
+    jump.time += dt;
+    const takeOff = () => {
+      jump.phase = 'air';
+      jump.time = 0;
+      jump.left--;
+    };
+    if (jump.phase === 'crouch' && jump.time >= JUMP_CROUCH_S) {
+      takeOff();
+      this.play('JumpStart', 0, 1);
+    } else if (jump.phase === 'air' && jump.time >= JUMP_AIR_S) {
+      jump.phase = 'land';
+      jump.time = 0;
+      this.play('JumpLand', 0.06, 1, true);
+    } else if (jump.phase === 'land' && jump.left > 0 && jump.time >= JUMP_REBOUND_S) {
+      takeOff();
+      this.play('JumpStart', 0.08, 1, true);
+    } else if (jump.phase === 'land' && jump.left === 0 && jump.time >= this.actions.get('JumpLand')!.getClip().duration) {
+      this.jump = null;
+      this.gait = 'Idle';
+      this.play(this.restClip, 0.3, 1);
+    }
+    this.figure.position.y = jump.phase === 'air' ? JUMP_HEIGHT_M * Math.sin((Math.PI * Math.min(jump.time, JUMP_AIR_S)) / JUMP_AIR_S) : 0;
+  }
+
   private animate(dt: number): void {
     if (!this.mixer) return;
-    this.gait = this.nextGait();
-    const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
-    this.play(this.gait, CROSS_FADE_S, timeScale);
+    if (this.pending && (this.pending.delay -= dt) <= 0) {
+      this.startReaction(this.pending.kind);
+      this.pending = null;
+    }
+    if (this.jump) {
+      this.updateJump(this.jump, dt);
+    } else if (this.busy > 0) {
+      this.busy -= dt;
+      if (this.busy <= 0) this.gait = 'Idle';
+    } else {
+      this.gait = this.nextGait();
+      const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
+      this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, timeScale);
+    }
     this.mixer.update(dt);
     if (this.kickTime >= 0 && this.thigh && this.calf) {
       this.kickTime += dt;
@@ -469,6 +555,14 @@ export class Pitch {
 
   kick(id: string): void {
     this.views.get(id)?.kick();
+  }
+
+  react(id: string, kind: Reaction, delay = 0): void {
+    this.views.get(id)?.react(kind, delay);
+  }
+
+  celebrate(id: string, jumps = 3): void {
+    this.views.get(id)?.celebrate(jumps);
   }
 
   setVisible(id: string, visible: boolean, instant = false): void {

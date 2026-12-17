@@ -64,9 +64,9 @@ function rondoBeat(n: number, holderIndex: number): Beat {
     }
     const grade: Grade = split || !hasSplit ? 'good' : 'ok';
     const note = split
-      ? '2人の相手の 間を通した！ロンドで いちばん 価値のあるパス'
+      ? '2人の 間を通した！ 相手は 2人とも 置いていかれて、向きを変えて 追いかけ直し。だから いちばん 価値のあるパス'
       : hasSplit
-        ? 'つながったけど、相手の間を通すパスも あった'
+        ? 'つながったけど、相手の 間を通すパスも あった。間を通せば 2人とも 置いていけるよ'
         : 'プレッシャーの来ない ほうへ逃がした。ナイス判断';
     const result: ActionOption['result'] = n + 1 >= RONDO_PASSES ? { type: 'clear' } : { type: 'next', beat: `r${n + 1}-${index}` };
     return { kind: 'pass', to, grade, result, note };
@@ -95,7 +95,7 @@ function rondoStage(): Stage {
     id: 'rondo',
     title: 'ロンド',
     theme: '鳥かごで パスをつなぐ',
-    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の間を通すパスが いちばん価値があるよ。',
+    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。',
     players: roster(['r0', 'r1', 'r2', 'r3'], ['d1', 'd2']),
     start: 'r0-0',
     cones: [
@@ -105,6 +105,65 @@ function rondoStage(): Stage {
       { x: -9, y: 9 },
     ],
     beats,
+  };
+}
+
+const SPLIT_HOME = ['h4', 'h6', 'h10', 'h2', 'h9', 'h7'];
+const SPLIT_AWAY = ['a8', 'a6', 'a4', 'a5', 'a3', 'gk'];
+
+function splitStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'sp-1',
+      caption: '相手の 中盤 2人の うしろに、フリーの 味方が いる。どこへ 出す？',
+      holder: 'h6',
+      positions: at({ h4: [-8, -16], h6: [0, -8], h10: [1, 9], h2: [22, -2], h9: [-11, 24], h7: [12, 20], a8: [-4.5, 1], a6: [4.5, 1], a4: [-9, 22], a5: [4, 19], a3: [11, 21.5], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h10', grade: 'good', result: { type: 'next', beat: 'sp-2' }, note: '中盤 2人の 間を通した！ パス 1本で、相手 2人を まとめて 追いこしたよ' },
+        { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 'sp-1b' }, note: 'つながった。でも 相手の 中盤 2人は まだ ボールの前。間を通せば 一気に 進めた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '遠くの FW を ねらったら、とちゅうの 相手に カットされた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '持って 進むと、中盤の 2人に はさまれた' },
+      ],
+    },
+    {
+      id: 'sp-1b',
+      caption: 'サイドへ 出したら、相手が 寄ってきて 間が せまくなった',
+      holder: 'h2',
+      positions: at({ h4: [-6, -14], h6: [3, -6], h10: [6, 8], h2: [22, 0], h9: [-8, 24], h7: [18, 18], a8: [5, 3], a6: [15, 2], a4: [-6, 21], a5: [5, 18], a3: [18.5, 15], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h6', grade: 'good', result: { type: 'next', beat: 'sp-1' }, note: 'あわてず 戻して やり直し。間が あいているうちに 通そう' },
+        { kind: 'pass', to: 'h10', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手が 寄ってきて、間が しまっていた' },
+        { kind: 'pass', to: 'h7', grade: 'risky', result: { type: 'lost', by: 'a3' }, note: 'たての コースには 相手が 待っていた' },
+      ],
+    },
+    {
+      id: 'sp-2',
+      caption: '相手の 中盤 2人を 追いこして、前を向けた！ DF が あわてて 出てくる',
+      holder: 'h10',
+      positions: at({ h4: [-6, -10], h6: [0, -2], h10: [1, 11], h2: [20, 6], h9: [-9, 27], h7: [8, 32], a8: [-3, 6], a6: [4, 7], a4: [-7, 25], a5: [2, 22], a3: [13, 24], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
+        { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'sp-1' }, note: '安全に 戻した。でも せっかく 前を向けていた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '出てきた DF に つかまった' },
+      ],
+    },
+    {
+      id: 'sp-3',
+      caption: 'キーパーと 1対1！ 決めよう',
+      holder: 'h7',
+      positions: at({ h4: [-5, -4], h6: [0, 4], h10: [2, 16], h2: [20, 14], h9: [-8, 32], h7: [6, 36], a8: [-2, 12], a6: [5, 12], a4: [-6, 31], a5: [2, 28], a3: [12, 30], gk: [1.5, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '間を通す パス 2本で、相手 4人を 追いこして ゴール前へ' }],
+    },
+  ];
+  return {
+    id: 'split',
+    title: '間を通すパス',
+    theme: '相手の あいだの 味方へ 縦パス',
+    tip: '相手 2人の 間を 通すと、その 2人は 向きを変えて 戻らないと いけない。横パスでは 相手は 前に 残ったまま。間が あいているうちに 通そう！',
+    players: roster(SPLIT_HOME, SPLIT_AWAY, 'gk'),
+    start: 'sp-1',
+    kickFrom: 'h4',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
   };
 }
 
@@ -434,4 +493,4 @@ function thirdManStage(): Stage {
   };
 }
 
-export const STAGES: Stage[] = [rondoStage(), scanStage(), bodyStage(), overloadStage(), thirdManStage()];
+export const STAGES: Stage[] = [rondoStage(), splitStage(), scanStage(), bodyStage(), overloadStage(), thirdManStage()];

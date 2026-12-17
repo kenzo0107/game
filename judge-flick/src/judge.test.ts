@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES, RONDO_PASSES } from './stages';
+import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
 import { SHOT_MIN_POWER, flickPower, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
-import type { Beat, DecisionRecord, Grade } from './types';
+import type { Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
@@ -156,6 +156,21 @@ describe('ステージのデータ', () => {
     const rondo = stage('rondo');
     const last = Object.values(rondo.beats).filter((b) => b.id.startsWith(`r${RONDO_PASSES - 1}-`));
     expect(last.every((b) => b.options.filter((o) => o.grade !== 'risky').every((o) => o.result.type === 'clear'))).toBe(true);
+  });
+});
+
+describe('間を通すパス', () => {
+  const across = (p: Vec, a: Vec, b: Vec) => Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+  it.each([
+    ['sp-1', 'a8', 'a6'],
+    ['sp-2', 'a5', 'a3'],
+  ])('%s の 良いパスは %s と %s の 間を通り、どちらにも ふさがれない', (id, left, right) => {
+    const b = beat('split', id);
+    const option = b.options.find((o) => o.grade === 'good')!;
+    const from = b.positions[b.holder];
+    const to = b.positions[option.to!];
+    expect(across(b.positions[left], from, to) * across(b.positions[right], from, to)).toBe(-1);
+    for (const d of [left, right]) expect(distanceToSegment(b.positions[d], from, to)).toBeGreaterThan(1.4);
   });
 });
 
