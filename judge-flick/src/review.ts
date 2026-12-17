@@ -1,9 +1,10 @@
 import type { DecisionRecord, Grade, Vec } from './types';
 
 export const GRADE_STYLE: Record<Grade, { color: string; label: string; icon: string }> = {
-  good: { color: '#3ee08f', label: 'よい判断', icon: '◎' },
-  ok: { color: '#ffd23f', label: 'まあまあ', icon: '○' },
-  risky: { color: '#ff5c5c', label: 'あぶない', icon: '×' },
+  cool: { color: '#4fd8ff', label: 'COOL', icon: '★' },
+  good: { color: '#3ee08f', label: 'NICE', icon: '◎' },
+  ok: { color: '#ffd23f', label: 'GOOD', icon: '○' },
+  risky: { color: '#ff5c5c', label: 'MISS', icon: '×' },
 };
 
 export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[], end: Vec | null, focus: number | null = null): void {

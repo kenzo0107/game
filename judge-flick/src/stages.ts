@@ -14,7 +14,6 @@ function roster(home: string[], away: string[], keeper?: string): PlayerDef[] {
 }
 
 export const RONDO_PASSES = 6;
-export const SPLIT_MULTIPLIER = 2;
 const LANE_BLOCK_RADIUS = 1.4;
 const RONDO_SPOTS: Vec[] = [
   { x: 0, y: -8 },
@@ -63,14 +62,14 @@ function rondoBeat(n: number, holderIndex: number): Beat {
     if (blocker) {
       return { kind: 'pass', to, grade: 'risky', result: { type: 'lost', by: blocker }, note: 'パスコースに 相手が立っていた。コースが あいている味方を探そう' };
     }
-    const grade: Grade = split || !hasSplit ? 'good' : 'ok';
+    const grade: Grade = split ? 'cool' : 'good';
     const note = split
       ? '2人の 間を通した！ 相手は 2人とも 置いていかれて、向きを変えて 追いかけ直し。だから いちばん 価値のあるパス'
       : hasSplit
         ? 'つながったけど、相手の 間を通すパスも あった。間を通せば 2人とも 置いていけるよ'
         : 'プレッシャーの来ない ほうへ逃がした。ナイス判断';
     const result: ActionOption['result'] = n + 1 >= RONDO_PASSES ? { type: 'clear' } : { type: 'next', beat: `r${n + 1}-${index}` };
-    return { kind: 'pass', to, grade, result, note, ...(split ? { multiplier: SPLIT_MULTIPLIER } : {}) };
+    return { kind: 'pass', to, grade, result, note };
   });
   const positions: Record<string, Vec> = { ...defenders };
   RONDO_SPOTS.forEach((spot, i) => (positions[`r${i}`] = spot));
@@ -96,7 +95,7 @@ function rondoStage(): Stage {
     id: 'rondo',
     title: 'ロンド',
     theme: '鳥かごで パスをつなぐ',
-    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。間を通すと 得点 2倍！',
+    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。間を通すと COOL！',
     players: roster(['r0', 'r1', 'r2', 'r3'], ['d1', 'd2']),
     start: 'r0-0',
     cones: [
@@ -120,7 +119,7 @@ function splitStage(): Stage {
       holder: 'h6',
       positions: at({ h4: [-8, -16], h6: [0, -8], h10: [1, 9], h2: [22, -2], h9: [-11, 21], h7: [12, 20], a8: [-4.5, 1], a6: [4.5, 1], a4: [-10, 22.5], a5: [4, 19], a3: [11, 21.5], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h10', grade: 'good', result: { type: 'next', beat: 'sp-2' }, note: '中盤 2人の 間を通した！ パス 1本で、相手 2人を まとめて 追いこしたよ' },
+        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'sp-2' }, note: '中盤 2人の 間を通した！ パス 1本で、相手 2人を まとめて 追いこしたよ' },
         { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 'sp-1b' }, note: 'つながった。でも 相手の 中盤 2人は まだ ボールの前。間を通せば 一気に 進めた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '遠くの FW を ねらったら、とちゅうの 相手に カットされた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '持って 進むと、中盤の 2人に はさまれた' },
@@ -143,8 +142,8 @@ function splitStage(): Stage {
       holder: 'h10',
       positions: at({ h4: [-6, -10], h6: [0, -2], h10: [1, 11], h2: [20, 6], h9: [-7, 24], h7: [5.5, 24], a8: [-3, 6], a6: [4, 7], a4: [-12, 25], a5: [2, 23], a3: [12, 24], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'sp-3b' }, note: '左の FW の 走りに 合わせて、DF の 間へ スルーパス！' },
+        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'sp-3b' }, note: '左の FW の 走りに 合わせて、DF の 間へ スルーパス！' },
         { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'sp-1' }, note: '安全に 戻した。でも せっかく 前を向けていた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '出てきた DF に つかまった' },
       ],
@@ -222,7 +221,7 @@ function scanStage(): Stage {
       positions: at({ h4: [-4, -8], h2: [19, 2], h8: [9, 8], h9: [4, 26], h7: [24, 14], h11: [-16, 28], a10: [4, 2], a6: [3, 12], a4: [-3, 32], a5: [15, 19], a2: [23.5, 19.5], gk: [0, 51] }),
       hidden: { left: ['a5'] },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's2-4' }, note: '中の相手が 出てきた背中のスペースへ。見ていたから 通せた' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's2-4' }, note: '中の相手が 出てきた背中のスペースへ。見ていたから 通せた' },
         { kind: 'dribble', dir: { x: -1, y: 0.5 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '中から寄せてきた相手に つかまった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 's2-3b' }, note: 'たて突破。でも 中を使えば もっと簡単だった' },
       ],
@@ -233,7 +232,7 @@ function scanStage(): Stage {
       holder: 'h7',
       positions: at({ h4: [-4, 0], h2: [20, 14], h8: [12, 38], h9: [4, 44], h7: [25, 36], h11: [-10, 40], a10: [6, 16], a6: [8, 30], a4: [3, 45.5], a5: [19, 32], a2: [23, 26], gk: [3, 51] }),
       options: [
-        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's2-4c' }, note: 'マイナスの折り返しは、守る側が いちばん苦しいパス' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 's2-4c' }, note: 'マイナスの折り返しは、守る側が いちばん苦しいパス' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている味方へのパスは カットされやすい' },
         { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: '角度がないシュートは 入りにくい。もっと良い味方がいた' },
       ],
@@ -298,7 +297,7 @@ function bodyStage(): Stage {
       holder: 'h8',
       positions: at({ h4: [-12, -12], h6: [-2, 0], h8: [-8, 9], h9: [-1, 26], h11: [-26, 20], a8: [-14, 8], a6: [-11, 15], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's3-3' }, note: 'センターバックの 間へ スルーパス！前を向いていたから 出せた' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: 'センターバックの 間へ スルーパス！前を向いていたから 出せた' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。もっと ゴールに近づけるパスも あった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に運ぶと、寄せてきた相手に つかまった' },
       ],
@@ -319,7 +318,7 @@ function bodyStage(): Stage {
       holder: 'h6',
       positions: at({ h4: [-12, -10], h6: [-3, 1], h8: [-9, 6], h9: [-1, 27], h11: [-26, 20], a8: [-11, 5], a6: [3, 10], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's3-3' }, note: '落として 前を向いた味方から 前進。三人目の動き！' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: '落として 前を向いた味方から 前進。三人目の動き！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。中のFWも 狙えた' },
       ],
     },
@@ -384,7 +383,7 @@ function overloadStage(): Stage {
       positions: at({ h8: [-2, 25], h7: [11, 30], h6: [-5, 14], a4: [-1, 28.5], a5: [-12, 34], gk: [0, 51] }),
       timeLimit: 4,
       options: [
-        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 's4-3' }, note: '相手を 引きつけてから パス。2対1 の お手本！' },
+        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 's4-3' }, note: '相手を 引きつけてから パス。2対1 の お手本！' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '相手が 来たのに 持ちすぎた。引きつけたら すぐ はなそう' },
         { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: 'ゴールまで 遠すぎる。フリーの 味方がいた' },
       ],
@@ -396,7 +395,7 @@ function overloadStage(): Stage {
       positions: at({ h8: [-3, 22], h7: [12, 21], h6: [-5, 12], a4: [11, 24.5], a5: [-12, 32], gk: [0, 51] }),
       timeLimit: 4,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '寄せてきた相手に つかまった。あいた仲間を 使おう' },
       ],
     },
@@ -460,7 +459,7 @@ function thirdManStage(): Stage {
       holder: 'h8',
       positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-12, 12], a4: [-4, 20], a5: [6, 20], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's5-4b' }, note: 'サイドへ 展開。中の FW も ねらえた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に 運ぶと 目の前の相手に つかまった' },
       ],

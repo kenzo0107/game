@@ -4,7 +4,7 @@ export interface Vec {
 }
 
 export type Team = 'home' | 'away';
-export type Grade = 'good' | 'ok' | 'risky';
+export type Grade = 'cool' | 'good' | 'ok' | 'risky';
 export type OptionKind = 'pass' | 'dribble' | 'touch' | 'shoot';
 
 export interface PlayerDef {
@@ -24,7 +24,6 @@ export interface ActionOption {
   to?: string;
   dir?: Vec;
   grade: Grade;
-  multiplier?: number;
   result: OptionResult;
   note: string;
 }
@@ -64,6 +63,4 @@ export interface DecisionRecord {
   grade: Grade;
   note: string;
   scanned: boolean | null;
-  points: number;
-  multiplier: number;
 }

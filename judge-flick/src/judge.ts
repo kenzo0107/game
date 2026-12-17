@@ -8,7 +8,7 @@ export const PASS_OVERSHOOT_ALLOWANCE_M = 22;
 export const AIM_MIN_M = 4;
 export const AIM_M_PER_SCREEN = 40;
 export const SHOT_MIN_POWER = 1.3;
-export const GRADE_POINTS: Record<Grade, number> = { good: 3, ok: 1, risky: 0 };
+export const GRADE_POINTS: Record<Grade, number> = { cool: 5, good: 3, ok: 1, risky: 0 };
 
 export function angleBetween(a: Vec, b: Vec): number {
   const la = Math.hypot(a.x, a.y);
@@ -94,26 +94,19 @@ export function hasHidden(beat: Beat): boolean {
   return (beat.hidden?.left?.length ?? 0) + (beat.hidden?.right?.length ?? 0) > 0;
 }
 
-export function gradeWithScan(grade: Grade, beat: Beat, scanned: boolean): Grade {
-  return grade === 'good' && hasHidden(beat) && !scanned ? 'ok' : grade;
-}
+const UNSCANNED: Partial<Record<Grade, Grade>> = { cool: 'good', good: 'ok' };
 
-export function decisionPoints(grade: Grade, option: ActionOption | null): { points: number; multiplier: number } {
-  const multiplier = grade === 'risky' ? 1 : (option?.multiplier ?? 1);
-  return { points: GRADE_POINTS[grade] * multiplier, multiplier };
+export function gradeWithScan(grade: Grade, beat: Beat, scanned: boolean): Grade {
+  return hasHidden(beat) && !scanned ? (UNSCANNED[grade] ?? grade) : grade;
 }
 
 export function scoreOf(records: DecisionRecord[]): number {
-  return records.reduce((sum, r) => sum + r.points, 0);
-}
-
-export function pointsOf(records: DecisionRecord[]): number {
   return records.reduce((sum, r) => sum + GRADE_POINTS[r.grade], 0);
 }
 
 export function starsFor(records: DecisionRecord[], success: boolean): number {
   if (!success || records.length === 0) return 0;
-  const ratio = pointsOf(records) / (records.length * GRADE_POINTS.good);
+  const ratio = scoreOf(records) / (records.length * GRADE_POINTS.good);
   if (ratio >= 0.9) return 3;
   if (ratio >= 0.6) return 2;
   return 1;
@@ -130,7 +123,7 @@ export interface Guide {
 }
 
 export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
-  const option = beat.options.find((o) => o.grade === 'good');
+  const option = beat.options.find((o) => o.grade === 'cool') ?? beat.options.find((o) => o.grade === 'good');
   if (!option) return null;
   const holder = beat.positions[beat.holder];
   const lookSides = (['left', 'right'] as const).filter((side) => (beat.hidden?.[side]?.length ?? 0) > 0);

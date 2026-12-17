@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { STAGES, RONDO_PASSES, SPLIT_MULTIPLIER, distanceToSegment } from './stages';
-import { SHOT_MIN_POWER, decisionPoints, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { STAGES, RONDO_PASSES, distanceToSegment } from './stages';
+import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade, Stage, Vec } from './types';
 
 const MIN_GAP_M = 1.6;
@@ -100,19 +100,19 @@ describe('シュート', () => {
 
 describe('評価', () => {
   const records = (grades: Grade[]): DecisionRecord[] =>
-    grades.map((grade) => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null, points: 0, multiplier: 1 }));
+    grades.map((grade) => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null }));
 
   it('全部 良い判断で ゴールすれば 星3つ', () => {
     expect(starsFor(records(['good', 'good', 'good']), true)).toBe(3);
   });
-  it('まあまあ が混ざると 星が減る', () => {
+  it('GOOD が混ざると 星が減る', () => {
     expect(starsFor(records(['good', 'ok', 'good']), true)).toBe(2);
     expect(starsFor(records(['ok', 'ok', 'good']), true)).toBe(1);
   });
   it('失敗したら 星は つかない', () => {
     expect(starsFor(records(['good']), false)).toBe(0);
   });
-  it('見えない相手がいる場面で 見ずに選んだ 良い判断は まあまあ になる', () => {
+  it('見えない相手がいる場面で 見ずに選んだ NICE は GOOD になる', () => {
     expect(gradeWithScan('good', beat('scan', 's2-1'), false)).toBe('ok');
     expect(gradeWithScan('good', beat('scan', 's2-1'), true)).toBe('good');
     expect(gradeWithScan('good', beat('scan', 's2-2'), false)).toBe('good');
@@ -147,7 +147,7 @@ describe('ステージのデータ', () => {
           if (seen.has(id)) return false;
           seen.add(id);
           return s.beats[id].options
-            .filter((o) => o.grade === 'good')
+            .filter((o) => o.grade === 'cool' || o.grade === 'good')
             .some((o) => o.result.type === 'shot' || o.result.type === 'clear' || (o.result.type === 'next' && visit(o.result.beat)));
         };
         expect(visit(s.start)).toBe(true);
@@ -170,7 +170,7 @@ describe('間を通すパス', () => {
     ['sp-2', 'h9', 'a4', 'a5'],
   ])('%s の %s への 良いパスは %s と %s の 間を通り、どちらにも ふさがれない', (id, receiver, left, right) => {
     const b = beat('split', id);
-    const option = b.options.find((o) => o.grade === 'good' && o.to === receiver)!;
+    const option = b.options.find((o) => o.grade === 'cool' && o.to === receiver)!;
     const from = b.positions[b.holder];
     const to = b.positions[option.to!];
     expect(across(b.positions[left], from, to) * across(b.positions[right], from, to)).toBe(-1);
@@ -228,24 +228,33 @@ describe('パスの間の 相手の動き', () => {
 });
 
 describe('ロンドの 得点', () => {
-  it('2人の 間を通す パスだけ 得点が 2倍に なる', () => {
+  it('2人の 間を通す パスだけ COOL に なる', () => {
     for (const b of Object.values(stage('rondo').beats)) {
       const holder = b.positions[b.holder];
       for (const o of b.options) {
         const target = b.positions[o.to!];
         const across = (p: Vec) => Math.sign((target.x - holder.x) * (p.y - holder.y) - (target.y - holder.y) * (p.x - holder.x));
         const split = across(b.positions.d1) * across(b.positions.d2) < 0 && o.grade !== 'risky';
-        expect(o.multiplier ?? 1, `${b.id} → ${o.to}`).toBe(split ? SPLIT_MULTIPLIER : 1);
+        expect(o.grade === 'cool', `${b.id} → ${o.to}`).toBe(split);
       }
     }
   });
-  it('間を通した よい判断は 6 点、ふつうの よい判断は 3 点', () => {
-    expect(decisionPoints('good', { kind: 'pass', grade: 'good', multiplier: 2, result: { type: 'clear' }, note: '' }).points).toBe(6);
-    expect(decisionPoints('good', { kind: 'pass', grade: 'good', result: { type: 'clear' }, note: '' }).points).toBe(3);
+});
+
+describe('得点', () => {
+  it('ロンド以外の ステージには それぞれ COOL の プレイがある', () => {
+    for (const s of STAGES.filter((s) => s.id !== 'rondo')) {
+      expect(Object.values(s.beats).some((b) => b.options.some((o) => o.grade === 'cool')), s.id).toBe(true);
+    }
   });
-  it('得点は 判断ごとの 点の 合計', () => {
-    const r = (points: number): DecisionRecord => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade: 'good', note: '', scanned: null, points, multiplier: 1 });
-    expect(scoreOf([r(6), r(3), r(1)])).toBe(10);
+
+  it('COOL 5 点、NICE 3 点、GOOD 1 点、MISS 0 点の 合計', () => {
+    const r = (grade: Grade): DecisionRecord => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null });
+    expect(scoreOf([r('cool'), r('good'), r('ok'), r('risky')])).toBe(9);
+  });
+
+  it('首を振らずに 選ぶと 1 段 下がる', () => {
+    expect(gradeWithScan('cool', beat('scan', 's2-1'), false)).toBe('good');
   });
 });
 
@@ -255,7 +264,7 @@ describe('ガイド', () => {
       for (const b of Object.values(s.beats)) {
         const g = guideFor(b, b.positions.gk ?? null)!;
         const option = matchOption(b, { dir: g.dir, power: 2.5, dribble: g.kind === 'dribble' });
-        expect(option?.grade, `${s.id}/${b.id}`).toBe('good');
+        expect(['cool', 'good'], `${s.id}/${b.id}`).toContain(option?.grade);
       }
     }
   });

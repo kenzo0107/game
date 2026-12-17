@@ -3,11 +3,11 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GUIDE_AFTER_FAILS, decisionPoints, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { STAGES } from './stages';
-import type { ActionOption, Beat, DecisionRecord, Flick, Stage, Vec } from './types';
+import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
@@ -496,13 +496,12 @@ class Game {
     const base = option?.grade ?? 'risky';
     const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
     const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
-    const { points, multiplier } = decisionPoints(grade, option);
-    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned, points, multiplier };
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned };
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
-    this.popup(multiplier > 1 ? `${style.icon} 間を通した！×${multiplier}` : `${style.icon} ${style.label}`, style.color);
-    if (grade === 'good') this.sfx.good();
+    this.popup(`${style.icon} ${style.label}`, style.color);
+    if (grade === 'cool' || grade === 'good') this.sfx.good();
     else if (grade === 'ok') this.sfx.ok();
     return record;
   }
@@ -714,15 +713,16 @@ class Game {
     if (final) {
       grade.textContent = `成功！ ${headline}`;
       grade.style.color = '';
-      $('hlNote').textContent = `${this.records.filter((r) => r.grade === 'good').length} 回の よい判断で つないだ！ 得点 ${scoreOf(this.records)}`;
+      const count = (g: Grade) => this.records.filter((r) => r.grade === g).length;
+      $('hlNote').textContent = `COOL ${count('cool')} ・ NICE ${count('good')} で つないだ！ 得点 ${scoreOf(this.records)}`;
       this.sfx.cheer();
     } else {
       const record = this.records[index];
       const style = GRADE_STYLE[record.grade];
       grade.textContent = `${style.icon} ${style.label}`;
       grade.style.color = style.color;
-      $('hlNote').textContent = `${record.note}（+${record.points} 点${record.multiplier > 1 ? `・${record.multiplier}倍` : ''}）`;
-      if (record.grade === 'good') this.sfx.good();
+      $('hlNote').textContent = `${record.note}（+${GRADE_POINTS[record.grade]} 点）`;
+      if (record.grade === 'cool' || record.grade === 'good') this.sfx.good();
       else this.sfx.ok();
     }
     drawReview($<HTMLCanvasElement>('hlMap'), this.records, end, final ? null : index);
@@ -744,7 +744,7 @@ class Game {
         mark.textContent = String(i + 1);
         const label = document.createElement('b');
         label.style.color = style.color;
-        label.textContent = `${style.icon} ${style.label}　+${r.points} 点${r.multiplier > 1 ? `（${r.multiplier}倍）` : ''}`;
+        label.textContent = `${style.icon} ${style.label}　+${GRADE_POINTS[r.grade]} 点`;
         const note = document.createElement('p');
         note.textContent = r.note;
         li.append(mark, label, note);
