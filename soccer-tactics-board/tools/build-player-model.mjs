@@ -9,7 +9,12 @@ const hairDoc = await io.read(hairPath);
 const animDoc = await io.read(animPath);
 const root = doc.getRoot();
 
-const CLIPS = { Idle_Loop: 'Idle', Walk_Loop: 'Walk', Jog_Fwd_Loop: 'Jog', Sprint_Loop: 'Sprint', Dance_Loop: 'Dance' };
+const CLIPS = {
+  Idle_Loop: 'Idle', Walk_Loop: 'Walk', Jog_Fwd_Loop: 'Jog', Sprint_Loop: 'Sprint', Dance_Loop: 'Dance',
+  Hit_Chest: 'Hit', Roll: 'Roll', Jump_Start: 'JumpStart', Jump_Land: 'JumpLand',
+};
+/** 素材のしゃがみ（Jump_Start の最初の姿勢）をそのまま構えに使わないのは、腰が低すぎてキーパーに見えないため */
+const READY_CROUCH = 0.6;
 const COLORS = {
   Shirt: [0.8, 0.1, 0.1], Shorts: [0.95, 0.95, 0.95], Socks: [0.95, 0.95, 0.95], Boots: [0.05, 0.05, 0.05],
   Skin: [0.78, 0.55, 0.4], Hair: [0.06, 0.04, 0.03], Eyes: [0.03, 0.03, 0.03],
@@ -118,6 +123,35 @@ for (const src of animDoc.getRoot().listAnimations()) {
     anim.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(target).setTargetPath(path).setSampler(sampler));
   }
 }
+const slerp = (a, b, t) => {
+  let dot = a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3];
+  const sign = dot < 0 ? -1 : 1;
+  dot *= sign;
+  const theta = Math.acos(Math.min(1, dot));
+  const [wa, wb] = theta < 1e-4 ? [1 - t, t] : [Math.sin((1 - t) * theta) / Math.sin(theta), Math.sin(t * theta) / Math.sin(theta)];
+  return a.map((v, i) => v * wa + b[i] * sign * wb);
+};
+const animByName = (name) => root.listAnimations().find((a) => a.getName() === name) ?? fail(`モーション ${name} が無い`);
+const idle = animByName('Idle');
+const crouch = animByName('JumpStart');
+const ready = doc.createAnimation('Ready');
+for (const ch of idle.listChannels()) {
+  const twin = crouch.listChannels().find((c) => c.getTargetNode() === ch.getTargetNode() && c.getTargetPath() === ch.getTargetPath());
+  const s = ch.getSampler();
+  if (!twin || s.getInterpolation() === 'CUBICSPLINE') fail(`Ready を作れない: ${ch.getTargetNode().getName()}`);
+  const pose = twin.getSampler().getOutput().getElement(0, []);
+  const src = s.getOutput();
+  const output = new Float32Array(src.getArray().length);
+  for (let i = 0; i < src.getCount(); i++) {
+    const key = src.getElement(i, []);
+    const mixed = ch.getTargetPath() === 'rotation' ? slerp(key, pose, READY_CROUCH) : key.map((v, k) => v + (pose[k] - v) * READY_CROUCH);
+    output.set(mixed, i * key.length);
+  }
+  const sampler = doc.createAnimationSampler().setInterpolation(s.getInterpolation()).setInput(s.getInput())
+    .setOutput(doc.createAccessor().setType(src.getType()).setArray(output).setBuffer(buffer));
+  ready.addSampler(sampler).addChannel(doc.createAnimationChannel().setTargetNode(ch.getTargetNode()).setTargetPath(ch.getTargetPath()).setSampler(sampler));
+}
+
 const missing = Object.values(CLIPS).filter((n) => !root.listAnimations().some((a) => a.getName() === n));
 if (missing.length) fail(`モーションが無い: ${missing}`);
 

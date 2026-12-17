@@ -13,7 +13,8 @@ const ANIMATION = {
   walk: 'Walk',
   run: 'Jog',
   clap: 'Dance',
-  jump: 'Dance',
+  jumpStart: 'JumpStart',
+  jumpLand: 'JumpLand',
 } as const;
 type Gait = 'idle' | 'walk' | 'run';
 export type Celebration = 'clap' | 'jump';
@@ -26,6 +27,12 @@ const MOVING_SPEED = 3;
 const STOP_DELAY_S = 0.25;
 const CROSS_FADE_S = 0.2;
 const TURN_RATE = 10;
+const JUMP_CROUCH_S = 0.25;
+const JUMP_AIR_S = 0.42;
+/** 着地の沈み込みが最も深くなる時刻。ここで次の踏み切りにつなぐと、沈んで跳ぶ一連の動きになる */
+const JUMP_REBOUND_S = 0.18;
+/** 素材のジャンプは腰の高さが変わらない（根の移動なし）ため、体ごと持ち上げる */
+const JUMP_HEIGHT = PLAYER_HEIGHT * 0.25;
 
 export interface PieceAssets {
   player: { scene: THREE.Object3D; animations: THREE.AnimationClip[]; scale: number } | null;
@@ -147,6 +154,7 @@ export class PlayerPiece extends Piece {
   private speed = 0;
   private yaw: number;
   private celebrating = 0;
+  private jump: { phase: 'crouch' | 'air' | 'land'; time: number } | null = null;
   private label: THREE.Sprite;
   private labelKey: string;
 
@@ -182,7 +190,13 @@ export class PlayerPiece extends Piece {
       const mixer = new THREE.AnimationMixer(model);
       for (const [key, name] of Object.entries(ANIMATION)) {
         const clip = THREE.AnimationClip.findByName(assets.player.animations, name);
-        if (clip) this.actions.set(key, mixer.clipAction(clip));
+        if (!clip) continue;
+        const action = mixer.clipAction(clip);
+        if (key === 'jumpStart' || key === 'jumpLand') {
+          action.setLoop(THREE.LoopOnce, 1);
+          action.clampWhenFinished = true;
+        }
+        this.actions.set(key, action);
       }
       this.mixer = mixer;
       this.play('idle', 0);
@@ -227,23 +241,43 @@ export class PlayerPiece extends Piece {
     return -THREE.MathUtils.degToRad(obj.direction ?? 0);
   }
 
-  private play(key: string, fade = CROSS_FADE_S, timeScale = 1): void {
+  private play(key: string, fade = CROSS_FADE_S, timeScale = 1, restart = false): void {
     const next = this.actions.get(key);
     if (!next) return;
     next.timeScale = timeScale;
-    if (next === this.active) return;
+    if (next === this.active && !restart) return;
     next.reset().setEffectiveWeight(1).play();
-    if (this.active) this.active.crossFadeTo(next, fade, false);
+    if (this.active && this.active !== next) this.active.crossFadeTo(next, fade, false);
     this.active = next;
   }
 
   celebrate(kind: Celebration, seconds: number): void {
     this.celebrating = seconds;
-    const action = this.actions.get(kind);
-    if (action) {
-      action.setLoop(THREE.LoopRepeat, Infinity);
-      this.play(kind, 0.15);
+    this.jump = null;
+    this.body.position.y = 0;
+    if (kind === 'jump' && this.actions.has('jumpStart') && this.actions.has('jumpLand')) {
+      this.jump = { phase: 'crouch', time: 0 };
+      this.play('jumpStart', 0.15, 0, true);
+      return;
     }
+    this.play('clap', 0.15);
+  }
+
+  private updateJump(jump: NonNullable<PlayerPiece['jump']>, dt: number): void {
+    jump.time += dt;
+    const landing = this.actions.get('jumpLand')!.getClip().duration;
+    const canJumpAgain = this.celebrating > JUMP_AIR_S + landing;
+    if (jump.phase === 'crouch' && jump.time >= JUMP_CROUCH_S) {
+      Object.assign(jump, { phase: 'air', time: 0 });
+      this.play('jumpStart', 0, 1);
+    } else if (jump.phase === 'air' && jump.time >= JUMP_AIR_S) {
+      Object.assign(jump, { phase: 'land', time: 0 });
+      this.play('jumpLand', 0.06, 1, true);
+    } else if (jump.phase === 'land' && canJumpAgain && jump.time >= JUMP_REBOUND_S) {
+      Object.assign(jump, { phase: 'air', time: 0 });
+      this.play('jumpStart', 0.08, 1, true);
+    }
+    this.body.position.y = jump.phase === 'air' ? JUMP_HEIGHT * Math.sin((Math.PI * Math.min(jump.time, JUMP_AIR_S)) / JUMP_AIR_S) : 0;
   }
 
   protected onMove(obj: GameObject, dx: number, dy: number, dt: number): void {
@@ -268,7 +302,12 @@ export class PlayerPiece extends Piece {
     }
     if (this.celebrating > 0) {
       this.celebrating -= dt;
-      if (this.celebrating <= 0) this.play('idle', 0.3);
+      if (this.jump) this.updateJump(this.jump, dt);
+      if (this.celebrating <= 0) {
+        this.jump = null;
+        this.body.position.y = 0;
+        this.play('idle', 0.3);
+      }
     } else {
       this.updateGait(dt);
     }
