@@ -6,6 +6,7 @@ import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
+import { ballProgress, smooth } from './motion';
 import { STAGES } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -55,7 +56,6 @@ const norm = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y) || 1;
   return { x: v.x / l, y: v.y / l };
 };
-const smooth = (t: number) => t * t * (3 - 2 * t);
 const voicePitch = (id: string) => 0.85 + ([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 31) / 100;
 
 function closestOnSegment(p: Vec, a: Vec, b: Vec): Vec {
@@ -326,8 +326,7 @@ class Game {
         this.pitch.ballPos = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
         this.pitch.ballHeight = 0;
       } else {
-        const bt = 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;
-        this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, bt)));
+        this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
         this.pitch.ballHeight = m.arc * 4 * t * (1 - t);
       }
       rolling = dist(prevBall, this.pitch.ballPos);
