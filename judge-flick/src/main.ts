@@ -21,8 +21,9 @@ const MAX_PASS_SPEED = 30;
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
-const HIGHLIGHT_MS = 2200;
-const HIGHLIGHT_FINAL_MS = 2600;
+const HIGHLIGHT_ROW_MS = 750;
+const HIGHLIGHT_STAMP_MS = 320;
+const HIGHLIGHT_FINAL_MS = 2800;
 const HOLD_MS = 450;
 /** 指は止めたつもりでも少し震えるため、この幅までの動きは止まっているとみなす */
 const HOLD_SLOP_PX = 8;
@@ -501,8 +502,7 @@ class Game {
     this.updateCount();
     const style = GRADE_STYLE[grade];
     this.popup(`${style.icon} ${style.label}`, style.color);
-    if (grade === 'cool' || grade === 'good') this.sfx.good();
-    else if (grade === 'ok') this.sfx.ok();
+    if (grade !== 'risky') this.gradeSound(grade);
     return record;
   }
 
@@ -678,54 +678,80 @@ class Game {
     }, 1400);
   }
 
-  /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 大きく見せる */
+  /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 積み上げて見せる */
   private playHighlights(headline: string, end: Vec | null, done: () => void): void {
-    const slides = this.records.length + 1;
-    let index = -1;
-    let timer = 0;
-    const box = $('highlight');
-    const next = () => {
-      clearTimeout(timer);
-      if (this.phase !== 'end') return;
-      index++;
-      if (index >= slides) {
-        box.onclick = null;
-        done();
-        return;
-      }
-      this.renderHighlight(index, headline, end);
-      timer = window.setTimeout(next, index === slides - 1 ? HIGHLIGHT_FINAL_MS : HIGHLIGHT_MS);
+    const list = $('hlList');
+    const final = $('hlFinal');
+    list.replaceChildren();
+    final.hidden = true;
+    $('hlHeadline').textContent = headline;
+    $('hlHow').textContent = 'タップで スキップ';
+    $('hlScore').textContent = `得点 ${scoreOf(this.records)}`;
+    const timers: number[] = [];
+    let shown = 0;
+    const finished = () => !final.hidden;
+    const showFinal = () => {
+      final.hidden = false;
+      $('hlHow').textContent = 'タップで つぎへ';
+      this.sfx.cheer();
+      timers.push(window.setTimeout(close, HIGHLIGHT_FINAL_MS));
     };
-    box.onclick = next;
+    const close = () => {
+      timers.forEach(clearTimeout);
+      $('highlight').onclick = null;
+      if (this.phase === 'end') done();
+    };
+    const addRow = (quiet: boolean) => {
+      const index = shown++;
+      list.append(this.highlightRow(index, end));
+      if (quiet) return;
+      this.sfx.swoosh();
+      const grade = this.records[index].grade;
+      timers.push(window.setTimeout(() => this.gradeSound(grade), HIGHLIGHT_STAMP_MS));
+    };
+    this.records.forEach((_, i) => {
+      timers.push(window.setTimeout(() => addRow(false), i * HIGHLIGHT_ROW_MS));
+    });
+    timers.push(window.setTimeout(showFinal, this.records.length * HIGHLIGHT_ROW_MS + HIGHLIGHT_STAMP_MS));
+    $('highlight').onclick = () => {
+      if (finished()) return close();
+      timers.forEach(clearTimeout);
+      timers.length = 0;
+      while (shown < this.records.length) addRow(true);
+      showFinal();
+    };
     this.show('highlight');
-    next();
   }
 
-  private renderHighlight(index: number, headline: string, end: Vec | null): void {
-    const final = index === this.records.length;
-    const slide = $('hlSlide');
-    slide.classList.remove('enter');
-    void slide.offsetWidth;
-    slide.classList.add('enter');
-    const grade = $('hlGrade');
-    grade.className = final ? 'final' : '';
-    $('hlCount').textContent = final ? 'クリア' : `判断 ${index + 1} / ${this.records.length}`;
-    if (final) {
-      grade.textContent = `成功！ ${headline}`;
-      grade.style.color = '';
-      const count = (g: Grade) => this.records.filter((r) => r.grade === g).length;
-      $('hlNote').textContent = `COOL ${count('cool')} ・ NICE ${count('good')} で つないだ！ 得点 ${scoreOf(this.records)}`;
-      this.sfx.cheer();
-    } else {
-      const record = this.records[index];
-      const style = GRADE_STYLE[record.grade];
-      grade.textContent = `${style.icon} ${style.label}`;
-      grade.style.color = style.color;
-      $('hlNote').textContent = `${record.note}（+${GRADE_POINTS[record.grade]} 点）`;
-      if (record.grade === 'cool' || record.grade === 'good') this.sfx.good();
-      else this.sfx.ok();
-    }
-    drawReview($<HTMLCanvasElement>('hlMap'), this.records, end, final ? null : index);
+  private highlightRow(index: number, end: Vec | null): HTMLLIElement {
+    const record = this.records[index];
+    const style = GRADE_STYLE[record.grade];
+    const li = document.createElement('li');
+    li.className = style.label.toLowerCase();
+    li.style.setProperty('--c', style.color);
+    const no = document.createElement('span');
+    no.className = 'hl-no';
+    no.textContent = String(index + 1);
+    const map = document.createElement('canvas');
+    const grade = document.createElement('span');
+    grade.className = 'hl-grade';
+    const badge = document.createElement('b');
+    badge.className = `badge ${style.label.toLowerCase()}`;
+    badge.textContent = style.label;
+    const pts = document.createElement('span');
+    pts.className = 'pts';
+    pts.textContent = `+${GRADE_POINTS[record.grade]}`;
+    grade.append(badge, pts);
+    li.append(no, map, grade);
+    requestAnimationFrame(() => drawReview(map, this.records, end, index));
+    return li;
+  }
+
+  private gradeSound(grade: Grade): void {
+    if (grade === 'cool') this.sfx.cool();
+    else if (grade === 'good') this.sfx.good();
+    else if (grade === 'ok') this.sfx.ok();
+    else this.sfx.bad();
   }
 
   private showResult(success: boolean, headline: string, stars: number, guideNow: boolean, end: Vec | null): void {

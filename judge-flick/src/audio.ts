@@ -3,6 +3,8 @@ const HEY_S = 0.17;
 const CHEER_VOLUME = 0.6;
 const CHEER_S = 3.6;
 const CHEER_VOICES = 28;
+const SWOOSH_VOLUME = 0.22;
+const SWOOSH_S = 0.28;
 
 export class Sfx {
   private context: AudioContext | null = null;
@@ -130,6 +132,30 @@ export class Sfx {
 
   look(): void {
     this.noise(0.18, 0.05, 900, 0.05);
+  }
+
+  swoosh(): void {
+    const ctx = this.ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, SWOOSH_S, () => Math.random() * 2 - 1);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 1.4;
+    band.frequency.setValueAtTime(500, t);
+    band.frequency.exponentialRampToValueAtTime(3200, t + SWOOSH_S);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(SWOOSH_VOLUME, t + SWOOSH_S * 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + SWOOSH_S);
+    src.connect(band).connect(gain).connect(ctx.destination);
+    src.start(t);
+  }
+
+  cool(): void {
+    [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, i * 0.06, 0.26, 'triangle', 0.12));
+    [2637, 3136, 3951].forEach((f, i) => this.tone(f, 0.26 + i * 0.05, 0.3, 'sine', 0.05));
   }
 
   tick(): void {
