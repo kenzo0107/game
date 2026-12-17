@@ -9,11 +9,11 @@ const BALL_RADIUS = 0.034;
 const RING_SIZE = 0.3;
 
 const ANIMATION = {
-  idle: 'HumanArmature|Man_Idle',
-  walk: 'HumanArmature|Man_Walk',
-  run: 'HumanArmature|Man_Run',
-  clap: 'HumanArmature|Man_Clapping',
-  jump: 'HumanArmature|Man_Jump',
+  idle: 'Idle',
+  walk: 'Walk',
+  run: 'Jog',
+  clap: 'Dance',
+  jump: 'Dance',
 } as const;
 type Gait = 'idle' | 'walk' | 'run';
 export type Celebration = 'clap' | 'jump';
