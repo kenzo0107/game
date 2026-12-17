@@ -18,8 +18,8 @@ import { isGameObject, type GameObject, type LessonQuestion, type ObjectColor, t
 type NotificationType = 'info' | 'success' | 'error';
 
 /** 答え合わせのあと、動きの再生を始めるまでの間 (「正解！」を読む時間) */
-// アーケード版はクイズだけを遊ばせる。編集用の要素は消さずに隠すのは、各処理が要素の存在を前提にしているため
-const QUIZ_ONLY = true;
+// 編集用の要素は消さずに隠すのは、各処理が要素の存在を前提にしているため
+const QUIZ_ONLY = import.meta.env.VITE_QUIZ_ONLY !== 'false';
 const QUIZ_MOTION_START_DELAY_MS = 700;
 
 /** 次の問題へ自動で送るまでの間 (「次のクイズへ」を読む時間) */
