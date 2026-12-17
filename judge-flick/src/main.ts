@@ -70,7 +70,10 @@ function loadStars(): Record<string, number> {
 class Game {
   private readonly pitch: Pitch;
   private readonly sfx = new Sfx();
-  private readonly bgm = new Bgm(() => this.sfx.ctx());
+  private readonly bgm = new Bgm(() => this.sfx.ctx(), {
+    intro: `${import.meta.env.BASE_URL}music/battle-intro.mp3`,
+    loop: `${import.meta.env.BASE_URL}music/battle-loop.mp3`,
+  });
   private stage: Stage = STAGES[0];
   private beat: Beat = Object.values(STAGES[0].beats)[0];
   private positions: Record<string, Vec> = {};
@@ -91,7 +94,7 @@ class Game {
     this.sfx.muted = localStorage.getItem(MUTED_KEY) === '1';
     // 音は利用者の操作から始めないとブラウザに止められるため、最初に触れたときに流し始める
     addEventListener('pointerdown', () => {
-      if (!this.sfx.muted) this.bgm.start();
+      if (!this.sfx.muted) void this.bgm.start();
     });
     this.renderMute();
     addEventListener('resize', () => this.pitch.resize());
@@ -104,7 +107,7 @@ class Game {
       this.sfx.muted = !this.sfx.muted;
       localStorage.setItem(MUTED_KEY, this.sfx.muted ? '1' : '0');
       if (this.sfx.muted) this.bgm.stop();
-      else this.bgm.start();
+      else void this.bgm.start();
       this.renderMute();
     });
     $('quit').addEventListener('click', () => this.showMenu());
