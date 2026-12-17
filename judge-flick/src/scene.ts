@@ -12,6 +12,12 @@ const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
 const GHOST_OPACITY = 0.14;
 const FADE_PER_SEC = 2.5;
+const HOLDER_COLOR = 0xffd400;
+const HOLDER_RING_OPACITY = 0.95;
+const HOLDER_FILL_OPACITY = 0.5;
+const BASE_OPACITY = 0.3;
+/** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
+const BASE_WHITEN = 0.5;
 
 function toWorld(p: Vec, height = 0): THREE.Vector3 {
   return new THREE.Vector3(p.x, height, -p.y);
@@ -184,6 +190,8 @@ function kickCurve(t: number): { thigh: number; calf: number } {
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
+  private readonly base: THREE.Mesh;
+  private readonly holderFill: THREE.Mesh;
   private readonly alert: THREE.Mesh;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly materials: THREE.MeshStandardMaterial[] = [];
@@ -256,23 +264,38 @@ class PlayerView {
     }
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.75, 1, 32),
-      new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.95, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_RING_OPACITY, depthWrite: false }),
     );
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.position.y = 0.03;
     this.ring.visible = false;
+    this.base = new THREE.Mesh(
+      new THREE.CircleGeometry(0.85, 32),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(shirt).lerp(new THREE.Color(0xffffff), BASE_WHITEN), transparent: true, opacity: BASE_OPACITY, depthWrite: false }),
+    );
+    this.base.rotation.x = -Math.PI / 2;
+    this.base.position.y = 0.02;
+    this.holderFill = new THREE.Mesh(
+      new THREE.CircleGeometry(0.75, 32),
+      new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_FILL_OPACITY, depthWrite: false }),
+    );
+    this.holderFill.rotation.x = -Math.PI / 2;
+    this.holderFill.position.y = 0.025;
+    this.holderFill.visible = false;
     this.alert = new THREE.Mesh(
       new THREE.RingGeometry(0.9, 1.3, 32),
       new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false }),
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
-    this.group.add(this.ring, this.alert);
+    this.group.add(this.base, this.holderFill, this.ring, this.alert);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
   setHolder(on: boolean): void {
     this.ring.visible = on;
+    this.holderFill.visible = on;
+    this.base.visible = !on;
     this.holding = on;
   }
 
@@ -298,6 +321,9 @@ class PlayerView {
       mat.depthWrite = solid;
     }
     for (const mesh of this.meshes) mesh.castShadow = this.presence > 0.6;
+    (this.ring.material as THREE.MeshBasicMaterial).opacity = HOLDER_RING_OPACITY * this.presence;
+    (this.holderFill.material as THREE.MeshBasicMaterial).opacity = HOLDER_FILL_OPACITY * this.presence;
+    (this.base.material as THREE.MeshBasicMaterial).opacity = BASE_OPACITY * this.presence;
   }
 
   flashAlert(): void {
@@ -330,7 +356,7 @@ class PlayerView {
     });
     for (const mat of this.materials) mat.dispose();
     if (this.ownsGeometry) for (const mesh of this.meshes) mesh.geometry.dispose();
-    for (const mark of [this.ring, this.alert]) {
+    for (const mark of [this.ring, this.base, this.holderFill, this.alert]) {
       mark.geometry.dispose();
       (mark.material as THREE.Material).dispose();
     }
