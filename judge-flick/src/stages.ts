@@ -1,0 +1,296 @@
+import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
+
+type Spots = Record<string, [number, number]>;
+
+function at(spots: Spots): Record<string, Vec> {
+  return Object.fromEntries(Object.entries(spots).map(([id, [x, y]]) => [id, { x, y }]));
+}
+
+function roster(home: string[], away: string[], keeper?: string): PlayerDef[] {
+  return [
+    ...home.map((id): PlayerDef => ({ id, team: 'home' })),
+    ...away.map((id): PlayerDef => ({ id, team: 'away', keeper: id === keeper })),
+  ];
+}
+
+export const RONDO_PASSES = 6;
+const LANE_BLOCK_RADIUS = 1.4;
+const RONDO_SPOTS: Vec[] = [
+  { x: 0, y: -8 },
+  { x: 8, y: 0 },
+  { x: 0, y: 8 },
+  { x: -8, y: 0 },
+];
+
+export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / (abx * abx + aby * aby)));
+  return Math.hypot(a.x + abx * t - p.x, a.y + aby * t - p.y);
+}
+
+function sideOfLine(p: Vec, a: Vec, b: Vec): number {
+  return Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
+}
+
+function rondoDefenders(n: number, holder: Vec): { d1: Vec; d2: Vec } {
+  const len = Math.hypot(holder.x, holder.y);
+  const toCenter = { x: -holder.x / len, y: -holder.y / len };
+  const perp = { x: -toCenter.y, y: toCenter.x };
+  const s = n % 2 === 0 ? 1 : -1;
+  const d1 = {
+    x: holder.x + toCenter.x * 2.6 + perp.x * s * 1.6,
+    y: holder.y + toCenter.y * 2.6 + perp.y * s * 1.6,
+  };
+  const d2 = n % 3 === 0 ? { x: 0, y: 0 } : { x: -perp.x * s * 3, y: -perp.y * s * 3 };
+  return { d1, d2 };
+}
+
+function rondoBeat(n: number, holderIndex: number): Beat {
+  const holder = RONDO_SPOTS[holderIndex];
+  const defenders = rondoDefenders(n, holder);
+  const lanes = [1, 2, 3].map((step) => {
+    const index = (holderIndex + step) % 4;
+    const target = RONDO_SPOTS[index];
+    const blocker = (['d1', 'd2'] as const).find((d) => distanceToSegment(defenders[d], holder, target) < LANE_BLOCK_RADIUS);
+    const split = sideOfLine(defenders.d1, holder, target) * sideOfLine(defenders.d2, holder, target) < 0;
+    return { index, blocker, split };
+  });
+  const hasSplit = lanes.some((lane) => !lane.blocker && lane.split);
+  const options = lanes.map(({ index, blocker, split }): ActionOption => {
+    const to = `r${index}`;
+    if (blocker) {
+      return { kind: 'pass', to, grade: 'risky', result: { type: 'lost', by: blocker }, note: 'パスコースに 相手が立っていた。コースが あいている味方を探そう' };
+    }
+    const grade: Grade = split || !hasSplit ? 'good' : 'ok';
+    const note = split
+      ? '2人の相手の 間を通した！ロンドで いちばん 価値のあるパス'
+      : hasSplit
+        ? 'つながったけど、相手の間を通すパスも あった'
+        : 'プレッシャーの来ない ほうへ逃がした。ナイス判断';
+    const result: ActionOption['result'] = n + 1 >= RONDO_PASSES ? { type: 'clear' } : { type: 'next', beat: `r${n + 1}-${index}` };
+    return { kind: 'pass', to, grade, result, note };
+  });
+  const positions: Record<string, Vec> = { ...defenders };
+  RONDO_SPOTS.forEach((spot, i) => (positions[`r${i}`] = spot));
+  return {
+    id: `r${n}-${holderIndex}`,
+    caption: n === 0 ? 'ロンド（鳥かご）。早めに、あいている味方へ フリックでパス！' : `パス ${n} / ${RONDO_PASSES}`,
+    holder: `r${holderIndex}`,
+    positions,
+    timeLimit: 3.5,
+    options,
+  };
+}
+
+function rondoStage(): Stage {
+  const beats: Record<string, Beat> = {};
+  for (let n = 0; n < RONDO_PASSES; n++) {
+    for (let h = 0; h < 4; h++) {
+      const beat = rondoBeat(n, h);
+      beats[beat.id] = beat;
+    }
+  }
+  return {
+    id: 'rondo',
+    title: 'ロンド',
+    theme: '鳥かごで パスをつなぐ',
+    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の間を通すパスが いちばん価値があるよ。',
+    players: roster(['r0', 'r1', 'r2', 'r3'], ['d1', 'd2']),
+    start: 'r0-0',
+    cones: [
+      { x: -9, y: -9 },
+      { x: 9, y: -9 },
+      { x: 9, y: 9 },
+      { x: -9, y: 9 },
+    ],
+    beats,
+  };
+}
+
+const SCAN_HOME = ['h4', 'h2', 'h8', 'h9', 'h7', 'h11'];
+const SCAN_AWAY = ['a10', 'a6', 'a4', 'a5', 'a2', 'gk'];
+
+function scanStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 's2-1',
+      caption: 'センターバックから パスが来る。ボールが届く前に、左右にスワイプして まわりを見よう',
+      holder: 'h8',
+      positions: at({ h4: [-6, -22], h2: [18, -12], h8: [1, -6], h9: [1, 22], h7: [24, 6], h11: [-22, 10], a10: [-3, -2], a6: [-2, 10], a4: [-4, 28], a5: [8, 27], a2: [20, 12], gk: [0, 51] }),
+      hidden: { left: ['a10'] },
+      options: [
+        { kind: 'dribble', dir: { x: 0.7, y: 1 }, grade: 'good', result: { type: 'next', beat: 's2-2' }, note: '左から来る相手を 見ていたから、あいている右へ 前を向けた！' },
+        { kind: 'dribble', dir: { x: -0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a10' }, note: '左の背中側に 相手がいた。受ける前に見ていれば 気づけた' },
+        { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 's2-2b' }, note: '安全なパス。でも 前を向ける スペースがあった' },
+      ],
+    },
+    {
+      id: 's2-2',
+      caption: '前を向けた！サイドの味方は フリー？',
+      holder: 'h8',
+      positions: at({ h4: [-5, -14], h2: [18, -4], h8: [6, 1], h9: [2, 24], h7: [24, 12], h11: [-20, 16], a10: [-1, -1], a6: [5, 8], a4: [-3, 28], a5: [9, 27], a2: [17, 14], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 's2-3' }, note: '相手が 中に しぼったので、外の味方が フリーだった' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '真ん中は 相手が多くて、パスコースが ふさがっていた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前の相手に つかまった。あいている味方を使おう' },
+      ],
+    },
+    {
+      id: 's2-2b',
+      caption: 'サイドバックへ つないだ。ここから 前へ進もう',
+      holder: 'h2',
+      positions: at({ h4: [-6, -18], h2: [18, -10], h8: [6, -4], h9: [2, 22], h7: [24, 10], h11: [-20, 14], a10: [12, -8], a6: [4, 6], a4: [-3, 28], a5: [9, 27], a2: [16, 14], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 's2-3' }, note: 'たてのパスで 前進できた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '遠くて 真ん中を通るパスは 引っかかりやすい' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a10' }, note: '寄せてきた相手に つかまった。持ちすぎに 注意' },
+      ],
+    },
+    {
+      id: 's2-3',
+      caption: 'ウイングで受ける。中から 相手が来ていないか、見てから決めよう',
+      holder: 'h7',
+      positions: at({ h4: [-4, -8], h2: [19, 2], h8: [9, 8], h9: [4, 26], h7: [24, 14], h11: [-16, 28], a10: [4, 2], a6: [3, 12], a4: [-3, 32], a5: [15, 19], a2: [21, 9], gk: [0, 51] }),
+      hidden: { left: ['a5'] },
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's2-4' }, note: '中の相手が 出てきた背中のスペースへ。見ていたから 通せた' },
+        { kind: 'dribble', dir: { x: -1, y: 0.5 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '中から寄せてきた相手に つかまった' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 's2-3b' }, note: 'たて突破。でも 中を使えば もっと簡単だった' },
+      ],
+    },
+    {
+      id: 's2-3b',
+      caption: '深くまで運んだ。ゴール前の味方は？',
+      holder: 'h7',
+      positions: at({ h4: [-4, 0], h2: [20, 14], h8: [12, 38], h9: [4, 44], h7: [25, 36], h11: [-10, 40], a10: [6, 16], a6: [8, 30], a4: [3, 45.5], a5: [19, 32], a2: [23, 26], gk: [3, 51] }),
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's2-4c' }, note: 'マイナスの折り返しは、守る側が いちばん苦しいパス' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている味方へのパスは カットされやすい' },
+        { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: '角度がないシュートは 入りにくい。もっと良い味方がいた' },
+      ],
+    },
+    {
+      id: 's2-4',
+      caption: 'ゴール前！キーパーの いないほうへ シュート！',
+      holder: 'h9',
+      positions: at({ h4: [-4, 0], h2: [20, 6], h8: [10, 22], h9: [9, 34], h7: [22, 20], h11: [-10, 36], a10: [6, 10], a6: [5, 22], a4: [1, 38], a5: [15, 26], a2: [22, 14], gk: [1.8, 50.5] }),
+      options: [
+        { kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'フリーで シュートまで いけた！' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's2-4b' }, note: 'つながったけど、自分で打てる場面だった' },
+      ],
+    },
+    {
+      id: 's2-4b',
+      caption: 'ファーサイドで フリー！決めよう',
+      holder: 'h11',
+      positions: at({ h4: [-4, 2], h2: [20, 8], h8: [10, 26], h9: [8, 36], h7: [22, 22], h11: [-8, 40], a10: [6, 12], a6: [5, 24], a4: [2, 40], a5: [14, 30], a2: [22, 16], gk: [-1.5, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '逆サイドの味方を使って 決めにいけた' }],
+    },
+    {
+      id: 's2-4c',
+      caption: '折り返しを受けた！ゴールの すみを ねらおう',
+      holder: 'h8',
+      positions: at({ h4: [-4, 2], h2: [20, 16], h8: [12, 38], h9: [5, 45], h7: [25, 38], h11: [-10, 41], a10: [7, 20], a6: [9, 33], a4: [4, 46], a5: [19, 34], a2: [23, 30], gk: [2.5, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '折り返しから フリーで シュート' }],
+    },
+  ];
+  return {
+    id: 'scan',
+    title: '受ける前に見る',
+    theme: '首を振って まわりを知る',
+    tip: 'ボールが来る前に 左右にスワイプすると まわりが見えるよ。見えていない相手は、見ないと わからない！',
+    players: roster(SCAN_HOME, SCAN_AWAY, 'gk'),
+    start: 's2-1',
+    kickFrom: 'h4',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const BODY_HOME = ['h4', 'h6', 'h8', 'h9', 'h11'];
+const BODY_AWAY = ['a8', 'a6', 'a4', 'a5', 'a3', 'gk'];
+
+function bodyStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 's3-1',
+      caption: '左のハーフスペースで受ける。ファーストタッチの むきへ フリックしよう',
+      holder: 'h8',
+      positions: at({ h4: [-14, -18], h6: [-2, -4], h8: [-10, 4], h9: [-1, 24], h11: [-27, 16], a8: [-17, 8], a6: [2, 12], a4: [-4, 30], a5: [6, 29], a3: [-22, 22], gk: [0, 51] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'touch', dir: { x: 0.4, y: 1 }, grade: 'good', result: { type: 'next', beat: 's3-2' }, note: '体を開いて 前向きにトラップ。前の選択肢が いっぱい見える' },
+        { kind: 'touch', dir: { x: 0, y: -1 }, grade: 'ok', result: { type: 'next', beat: 's3-2b' }, note: 'ゴールに 背を向けたトラップ。安全だけど 前が見えない' },
+        { kind: 'touch', dir: { x: -1, y: 0.3 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '相手のいる方へ トラップしてしまった' },
+      ],
+    },
+    {
+      id: 's3-2',
+      caption: '前を向けた！FW が 相手の間へ 走り出した',
+      holder: 'h8',
+      positions: at({ h4: [-12, -12], h6: [-2, 0], h8: [-8, 9], h9: [-1, 26], h11: [-26, 20], a8: [-14, 8], a6: [-11, 15], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's3-3' }, note: 'センターバックの 間へ スルーパス！前を向いていたから 出せた' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。もっと ゴールに近づけるパスも あった' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に運ぶと、寄せてきた相手に つかまった' },
+      ],
+    },
+    {
+      id: 's3-2b',
+      caption: '後ろ向きで受けた。前を向けないなら、前を向いている味方へ',
+      holder: 'h8',
+      positions: at({ h4: [-13, -14], h6: [-3, -1], h8: [-10, 2], h9: [-1, 24], h11: [-26, 16], a8: [-11, 5], a6: [-2, 10], a4: [-4, 30], a5: [6, 29], a3: [-22, 22], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h6', grade: 'good', result: { type: 'next', beat: 's3-2c' }, note: '前を向いている味方に 落とした。これも正解' },
+        { kind: 'dribble', dir: { x: 0.3, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '背中に相手がいるのに 振り向くと 取られる' },
+      ],
+    },
+    {
+      id: 's3-2c',
+      caption: '前を向いた味方から、スルーパスの チャンス',
+      holder: 'h6',
+      positions: at({ h4: [-12, -10], h6: [-3, 1], h8: [-9, 6], h9: [-1, 27], h11: [-26, 20], a8: [-11, 5], a6: [3, 10], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's3-3' }, note: '落として 前を向いた味方から 前進。三人目の動き！' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。中のFWも 狙えた' },
+      ],
+    },
+    {
+      id: 's3-3',
+      caption: '抜け出した！キーパーと 1対1',
+      holder: 'h9',
+      positions: at({ h4: [-10, 0], h6: [-2, 12], h8: [-6, 22], h9: [0, 36], h11: [-22, 30], a8: [-12, 14], a6: [-6, 18], a4: [-4, 33], a5: [5, 32], a3: [-20, 26], gk: [0, 49] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '前を向いたところから 一気に ゴール前へ' }],
+    },
+    {
+      id: 's3-3b',
+      caption: '左サイドから。中の味方に 合わせよう',
+      holder: 'h11',
+      positions: at({ h4: [-10, 4], h6: [-4, 24], h8: [-8, 38], h9: [2, 42], h11: [-24, 30], a8: [-12, 16], a6: [-7, 26], a4: [0, 43.5], a5: [7, 40], a3: [-20, 27], gk: [-2, 50.5] }),
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's3-3c' }, note: 'マークの外れた 中の味方へ' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている味方へのパスは カットされやすい' },
+        { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: '遠くて 角度もない。中に良い味方がいた' },
+      ],
+    },
+    {
+      id: 's3-3c',
+      caption: 'フリーで受けた！決めよう',
+      holder: 'h8',
+      positions: at({ h4: [-10, 6], h6: [-4, 26], h8: [-7, 39], h9: [3, 44], h11: [-23, 32], a8: [-12, 18], a6: [-7, 30], a4: [1, 45], a5: [7, 42], a3: [-19, 30], gk: [-2, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'サイドから中へ つないで フィニッシュ' }],
+    },
+  ];
+  return {
+    id: 'body',
+    title: '体の向き',
+    theme: '前を向ける 受け方',
+    tip: 'ボールを受けた最初のタッチで、体の向きが決まるよ。前を向けば パスの選択肢が ぐっと増える！',
+    players: roster(BODY_HOME, BODY_AWAY, 'gk'),
+    start: 's3-1',
+    kickFrom: 'h4',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+export const STAGES: Stage[] = [rondoStage(), scanStage(), bodyStage()];

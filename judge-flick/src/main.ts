@@ -1,0 +1,578 @@
+import '../../shared/audio-session.js';
+import '../../shared/no-zoom.js';
+import './style.css';
+import { Sfx } from './audio';
+import { DRAG_MIN_MS, METERS_PER_POWER, GOAL, gradeWithScan, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GRADE_STYLE, drawReview } from './review';
+import { Pitch } from './scene';
+import { STAGES } from './stages';
+import type { ActionOption, Beat, DecisionRecord, Flick, Stage, Vec } from './types';
+
+const STARS_KEY = 'judge-flick-stars';
+const MUTED_KEY = 'judge-flick-muted';
+const SLOWMO = 2.4;
+const DEFAULT_TIME_LIMIT = 8;
+const CARRY_SPEED = 7;
+const KICKOFF_SPEED = 16;
+const MIN_PASS_SPEED = 11;
+const MAX_PASS_SPEED = 30;
+const LOOK_SWIPE_PX = 30;
+const TAP_PX = 15;
+
+type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'end';
+
+interface Motion {
+  duration: number;
+  elapsed: number;
+  from: Record<string, Vec>;
+  to: Record<string, Vec>;
+  ballFrom: Vec;
+  ballTo: Vec;
+  arc: number;
+  carrier?: string;
+  onDone: () => void;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+const norm = (v: Vec): Vec => {
+  const l = Math.hypot(v.x, v.y) || 1;
+  return { x: v.x / l, y: v.y / l };
+};
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+function closestOnSegment(p: Vec, a: Vec, b: Vec): Vec {
+  const ab = { x: b.x - a.x, y: b.y - a.y };
+  const t = Math.max(0.15, Math.min(0.9, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+  return lerp(a, b, t);
+}
+
+function loadStars(): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(STARS_KEY) ?? '{}');
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+class Game {
+  private readonly pitch: Pitch;
+  private readonly sfx = new Sfx();
+  private stage: Stage = STAGES[0];
+  private beat: Beat = Object.values(STAGES[0].beats)[0];
+  private positions: Record<string, Vec> = {};
+  private facing: Record<string, Vec> = {};
+  private phase: Phase = 'menu';
+  private motion: Motion | null = null;
+  private records: DecisionRecord[] = [];
+  private looked = new Set<'left' | 'right'>();
+  private timeLeft = 0;
+  private lastTickSecond = -1;
+  private pointer: { x: number; y: number; t: number; id: number } | null = null;
+  private lastFrame = performance.now();
+
+  constructor() {
+    const canvas = $<HTMLCanvasElement>('pitch');
+    this.pitch = new Pitch(canvas);
+    this.sfx.muted = localStorage.getItem(MUTED_KEY) === '1';
+    this.renderMute();
+    addEventListener('resize', () => this.pitch.resize());
+    this.pitch.resize();
+    canvas.addEventListener('pointerdown', (e) => this.onDown(e));
+    canvas.addEventListener('pointermove', (e) => this.onMove(e));
+    canvas.addEventListener('pointerup', (e) => this.onUp(e));
+    canvas.addEventListener('pointercancel', () => this.cancelPointer());
+    $('mute').addEventListener('click', () => {
+      this.sfx.muted = !this.sfx.muted;
+      localStorage.setItem(MUTED_KEY, this.sfx.muted ? '1' : '0');
+      this.renderMute();
+    });
+    $('quit').addEventListener('click', () => this.showMenu());
+    $('start').addEventListener('click', () => this.kickoff());
+    $('retry').addEventListener('click', () => this.startStage(this.stage));
+    $('next').addEventListener('click', () => {
+      const next = STAGES[STAGES.indexOf(this.stage) + 1];
+      if (next) this.startStage(next);
+    });
+    $('menuBtn').addEventListener('click', () => this.showMenu());
+    this.startStage(STAGES[0], false);
+    this.showMenu();
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private renderMute(): void {
+    $('mute').textContent = this.sfx.muted ? '🔇' : '🔊';
+  }
+
+  private show(panel: 'menu' | 'intro' | 'result' | null): void {
+    for (const id of ['menu', 'intro', 'result']) $(id).hidden = id !== panel;
+    $('hud').hidden = panel === 'menu';
+  }
+
+  private showMenu(): void {
+    this.phase = 'menu';
+    this.motion = null;
+    document.body.classList.remove('slowmo');
+    const stars = loadStars();
+    const list = $('stageList');
+    list.replaceChildren(
+      ...STAGES.map((stage, i) => {
+        const button = document.createElement('button');
+        button.className = 'stage-card';
+        const best = stars[stage.id] ?? 0;
+        button.innerHTML = `<span class="no">STAGE ${i + 1}</span><strong></strong><small></small><span class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</span>`;
+        button.querySelector('strong')!.textContent = stage.title;
+        button.querySelector('small')!.textContent = stage.theme;
+        button.addEventListener('click', () => this.startStage(stage));
+        return button;
+      }),
+    );
+    this.show('menu');
+  }
+
+  private startStage(stage: Stage, showIntro = true): void {
+    this.stage = stage;
+    this.beat = stage.beats[stage.start];
+    this.records = [];
+    this.motion = null;
+    this.looked.clear();
+    this.pitch.setStage(stage);
+    this.pitch.framing = stage.cones ? 0.72 : 1;
+    this.positions = { ...this.beat.positions };
+    this.facing = {};
+    for (const p of stage.players) this.pitch.setVisible(p.id, true);
+    const ballStart = this.positions[stage.kickFrom ?? this.beat.holder];
+    this.pitch.ballPos = { ...ballStart };
+    this.pitch.ballHeight = 0;
+    this.pitch.setHolder(stage.kickFrom ?? this.beat.holder);
+    this.placeAll(0, new Set());
+    this.pitch.snapCamera();
+    this.pitch.showAim(null, null);
+    document.body.classList.remove('slowmo');
+    $('stageTitle').textContent = stage.title;
+    $('caption').textContent = '';
+    $('hint').textContent = '';
+    this.setTimer(null);
+    this.updateCount();
+    if (!showIntro) return;
+    this.phase = 'intro';
+    $('introNo').textContent = `STAGE ${STAGES.indexOf(stage) + 1}`;
+    $('introTitle').textContent = stage.title;
+    $('introTheme').textContent = stage.theme;
+    $('introTip').textContent = stage.tip;
+    this.show('intro');
+  }
+
+  private kickoff(): void {
+    this.show(null);
+    this.sfx.whistle();
+    const from = this.stage.kickFrom;
+    if (from) {
+      this.sfx.kick(2);
+      this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
+    } else {
+      this.enterBeat(this.beat);
+      this.beginDecision();
+    }
+  }
+
+  private updateCount(): void {
+    $('count').textContent = `判断 ${this.records.length}`;
+  }
+
+  private enterBeat(beat: Beat): void {
+    this.beat = beat;
+    this.looked.clear();
+    for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
+    for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
+    this.pitch.setHolder(beat.holder);
+    $('caption').textContent = beat.caption;
+  }
+
+  private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
+    this.enterBeat(beat);
+    const ballTo = beat.positions[beat.holder];
+    const scan = hasHidden(beat);
+    let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
+    if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
+    document.body.classList.toggle('slowmo', scan);
+    $('hint').textContent = scan ? '👀 ボールが届く前に、左右に スワイプして 見よう！' : '';
+    this.phase = 'moving';
+    this.startMotion(beat.positions, ballFrom, ballTo, duration, opts.arc ?? 0, opts.carrier, () => {
+      document.body.classList.remove('slowmo');
+      this.beginDecision();
+    });
+  }
+
+  private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void): void {
+    this.motion = { duration, elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, onDone };
+  }
+
+  private beginDecision(): void {
+    this.phase = 'decide';
+    this.timeLeft = this.beat.timeLimit ?? DEFAULT_TIME_LIMIT;
+    this.lastTickSecond = -1;
+    const touch = this.beat.options.some((o) => o.kind === 'touch');
+    $('hint').textContent = touch ? 'トラップの むきへ フリック！' : 'はじいて パス・シュート ／ ゆっくり なぞって ドリブル';
+  }
+
+  private setTimer(ratio: number | null): void {
+    const bar = $('timer');
+    bar.hidden = ratio === null;
+    if (ratio !== null) {
+      bar.style.setProperty('--ratio', String(ratio));
+      bar.classList.toggle('hurry', ratio < 0.35);
+    }
+  }
+
+  private frame(now: number): void {
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    let rolling = 0;
+    const moving = new Set<string>();
+    if (this.motion) {
+      const m = this.motion;
+      m.elapsed += dt;
+      const t = Math.min(1, m.elapsed / m.duration);
+      const prevBall = { ...this.pitch.ballPos };
+      for (const id of Object.keys(m.to)) {
+        const next = lerp(m.from[id], m.to[id], smooth(t));
+        const prev = this.positions[id];
+        if (dist(prev, next) > 1e-3) {
+          moving.add(id);
+          this.facing[id] = { x: next.x - prev.x, y: next.y - prev.y };
+        }
+        this.positions[id] = next;
+      }
+      if (m.carrier) {
+        const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
+        const c = this.positions[m.carrier];
+        this.pitch.ballPos = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
+        this.pitch.ballHeight = 0;
+      } else {
+        const bt = 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;
+        this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, bt)));
+        this.pitch.ballHeight = m.arc * 4 * t * (1 - t);
+      }
+      rolling = dist(prevBall, this.pitch.ballPos);
+      if (t >= 1) {
+        this.motion = null;
+        m.onDone();
+      }
+    }
+    this.placeAll(dt, moving);
+    if (this.phase === 'decide') this.tickDecision(dt);
+    this.pitch.render(dt, rolling);
+    requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private placeAll(dt: number, moving: Set<string>): void {
+    for (const p of this.stage.players) {
+      const pos = this.positions[p.id];
+      const face = moving.has(p.id) ? this.facing[p.id] : { x: this.pitch.ballPos.x - pos.x, y: this.pitch.ballPos.y - pos.y };
+      this.pitch.placePlayer(p.id, pos, face, moving.has(p.id), dt);
+    }
+  }
+
+  private tickDecision(dt: number): void {
+    const limit = this.beat.timeLimit ?? DEFAULT_TIME_LIMIT;
+    this.timeLeft -= dt;
+    this.setTimer(Math.max(0, this.timeLeft / limit));
+    const sec = Math.ceil(this.timeLeft);
+    if (sec <= 2 && sec !== this.lastTickSecond && sec > 0) {
+      this.lastTickSecond = sec;
+      this.sfx.tick();
+    }
+    if (this.timeLeft <= 0) this.timeout();
+  }
+
+  private nearestDefender(p: Vec): string {
+    const defenders = this.stage.players.filter((d) => d.team === 'away' && !d.keeper && this.pitch.isVisible(d.id));
+    const pool = defenders.length > 0 ? defenders : this.stage.players.filter((d) => d.team === 'away');
+    return pool.reduce((best, d) => (dist(this.positions[d.id], p) < dist(this.positions[best.id], p) ? d : best)).id;
+  }
+
+  private keeperPos(): Vec | null {
+    const keeper = this.stage.players.find((p) => p.keeper);
+    return keeper ? this.positions[keeper.id] : null;
+  }
+
+  private onDown(e: PointerEvent): void {
+    if (this.phase !== 'decide' && this.phase !== 'moving') return;
+    this.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    try {
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      // 捕捉できなくても 指を離した位置は pointerup で受け取れるため、操作を止めない
+    }
+  }
+
+  private flickDir(x0: number, y0: number, x1: number, y1: number): Vec {
+    const a = this.pitch.screenToField(x0, y0);
+    const b = this.pitch.screenToField(x1, y1);
+    if (a && b && dist(a, b) > 1e-3) return { x: b.x - a.x, y: b.y - a.y };
+    return { x: x1 - x0, y: y0 - y1 };
+  }
+
+  private onMove(e: PointerEvent): void {
+    const p = this.pointer;
+    if (!p || p.id !== e.pointerId || this.phase !== 'decide') return;
+    const len = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    if (len < TAP_PX) {
+      this.pitch.showAim(null, null);
+      return;
+    }
+    const slow = performance.now() - p.t >= DRAG_MIN_MS;
+    const size = Math.min(innerWidth, innerHeight);
+    this.pitch.showAim(this.positions[this.beat.holder], this.flickDir(p.x, p.y, e.clientX, e.clientY), 4 + (len / size) * 20, slow ? 0xffd23f : 0xffffff);
+  }
+
+  private cancelPointer(): void {
+    this.pointer = null;
+    this.pitch.showAim(null, null);
+  }
+
+  private onUp(e: PointerEvent): void {
+    const p = this.pointer;
+    this.cancelPointer();
+    if (!p || p.id !== e.pointerId) return;
+    const dx = e.clientX - p.x;
+    const dy = e.clientY - p.y;
+    const len = Math.hypot(dx, dy);
+    if (this.phase === 'moving') {
+      if (Math.abs(dx) > LOOK_SWIPE_PX && Math.abs(dx) > Math.abs(dy)) this.look(dx < 0 ? 'left' : 'right');
+      return;
+    }
+    if (this.phase !== 'decide' || len < TAP_PX) return;
+    const durationMs = Math.max(1, performance.now() - p.t);
+    const power = len / Math.min(innerWidth, innerHeight) / Math.max(durationMs / 1000, 0.08);
+    this.act({ dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, durationMs });
+  }
+
+  private look(side: 'left' | 'right'): void {
+    this.pitch.look(side);
+    this.sfx.look();
+    this.looked.add(side);
+    for (const id of this.beat.hidden?.[side] ?? []) {
+      this.pitch.setVisible(id, true);
+      this.pitch.alert(id);
+      this.popup('相手が いた！', '#ff8a8a');
+    }
+  }
+
+  private scannedEnough(): boolean {
+    const sides = (['left', 'right'] as const).filter((s) => (this.beat.hidden?.[s]?.length ?? 0) > 0);
+    return sides.every((s) => this.looked.has(s));
+  }
+
+  private revealAll(): void {
+    for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
+  }
+
+  private popup(text: string, color: string): void {
+    const el = $('popup');
+    el.textContent = text;
+    el.style.color = color;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+  }
+
+  private record(option: ActionOption | null, to: Vec, note: string): DecisionRecord {
+    const scanned = hasHidden(this.beat) ? this.scannedEnough() : null;
+    const base = option?.grade ?? 'risky';
+    const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
+    const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned };
+    this.records.push(record);
+    this.updateCount();
+    const style = GRADE_STYLE[grade];
+    this.popup(`${style.icon} ${style.label}`, style.color);
+    if (grade === 'good') this.sfx.good();
+    else if (grade === 'ok') this.sfx.ok();
+    return record;
+  }
+
+  private act(flick: Flick): void {
+    this.phase = 'moving';
+    this.setTimer(null);
+    $('hint').textContent = '';
+    const holder = this.beat.holder;
+    const from = this.positions[holder];
+    const dir = norm(flick.dir);
+    const option = matchOption(this.beat, flick);
+    this.revealAll();
+    if (!option) {
+      const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
+      this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
+      this.sfx.kick(flick.power);
+      this.loseBall(from, to, this.nearestDefender(to), 'ねらいが ずれた！');
+      return;
+    }
+    switch (option.kind) {
+      case 'pass':
+        this.doPass(option, flick, from);
+        break;
+      case 'shoot':
+        this.doShoot(option, flick, from);
+        break;
+      default:
+        this.doCarry(option, from);
+    }
+  }
+
+  private doPass(option: ActionOption, flick: Flick, from: Vec): void {
+    const result = option.result;
+    const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
+    this.sfx.kick(flick.power);
+    if (result.type === 'lost') {
+      const cut = closestOnSegment(this.positions[result.by], from, target);
+      this.record(option, cut, option.note);
+      this.loseBall(from, cut, result.by, 'カットされた！');
+      return;
+    }
+    const record = this.record(option, target, option.note);
+    const quality = passQuality(dist(from, target), flick.power);
+    if (quality === 'weak') {
+      const short = lerp(from, target, 0.5);
+      record.to = short;
+      this.loseBall(from, short, this.nearestDefender(short), 'パスが 弱すぎた！');
+      return;
+    }
+    if (quality === 'strong') {
+      const d = norm({ x: target.x - from.x, y: target.y - from.y });
+      const over = { x: target.x + d.x * 9, y: target.y + d.y * 9 };
+      record.to = over;
+      this.loseBall(from, over, this.nearestDefender(over), 'パスが 強すぎて 受けられない！');
+      return;
+    }
+    const speed = Math.min(MAX_PASS_SPEED, Math.max(MIN_PASS_SPEED, flick.power * 7));
+    const arc = dist(from, target) > 25 ? 2.5 : 0;
+    if (result.type === 'next') {
+      this.goTo(this.stage.beats[result.beat], from, { speed, arc });
+    } else {
+      this.startMotion(this.positions, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
+        this.pitch.setHolder(option.to!);
+        this.finish(true, 'ロンド クリア！');
+      });
+    }
+  }
+
+  private doCarry(option: ActionOption, from: Vec): void {
+    const result = option.result;
+    const holder = this.beat.holder;
+    if (result.type === 'next') {
+      const next = this.stage.beats[result.beat];
+      this.record(option, next.positions[holder], option.note);
+      this.enterBeat(next);
+      this.phase = 'moving';
+      const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED);
+      this.startMotion(next.positions, from, next.positions[holder], duration, 0, holder, () => this.beginDecision());
+      return;
+    }
+    const d = norm(option.dir ?? { x: 0, y: 1 });
+    const to = { x: from.x + d.x * 3, y: from.y + d.y * 3 };
+    this.record(option, to, option.note);
+    if (result.type === 'lost') this.loseBall(from, to, result.by, '取られた！', holder);
+  }
+
+  private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
+    this.record(option, { x: 0, y: GOAL.y }, option.note);
+    this.sfx.kick(flick.power + 1);
+    const keeper = this.stage.players.find((p) => p.keeper);
+    const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
+    const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos);
+    const dir = norm(flick.dir);
+    const t = dir.y > 0 ? (GOAL.y - from.y) / dir.y : 20;
+    const lineX = from.x + dir.x * t;
+    const to = { ...this.positions };
+    let ballTo: Vec;
+    if (outcome === 'goal') ballTo = { x: lineX, y: GOAL.y + 1.6 };
+    else if (outcome === 'wide') ballTo = { x: from.x + dir.x * (t + 4), y: from.y + dir.y * (t + 4) };
+    else {
+      ballTo = { x: (lineX + keeperPos.x) / 2, y: GOAL.y - 1 };
+      if (keeper) to[keeper.id] = { x: ballTo.x, y: ballTo.y - 0.3 };
+    }
+    const speed = Math.max(14, flick.power * 9);
+    this.startMotion(to, from, ballTo, Math.max(0.45, dist(from, ballTo) / speed), outcome === 'goal' ? 1 : 0.6, undefined, () => {
+      if (outcome === 'goal') {
+        this.sfx.cheer();
+        this.popup('GOAL!!', '#ffd23f');
+        this.finish(true, 'ゴール！');
+        return;
+      }
+      this.sfx.bad();
+      const message = { saved: 'キーパーに 止められた！', wide: 'シュートが 外れた！', weak: 'シュートが 弱かった！' }[outcome];
+      this.popup(message, '#ff8a8a');
+      this.finish(false, message);
+    });
+  }
+
+  private loseBall(from: Vec, to: Vec, by: string, headline: string, carrier?: string): void {
+    const target = { ...this.positions, [by]: to };
+    if (carrier) target[carrier] = to;
+    this.pitch.alert(by);
+    this.startMotion(target, from, to, Math.max(0.6, dist(from, to) / 14), 0, undefined, () => {
+      this.pitch.setHolder(by);
+      this.sfx.bad();
+      this.popup(headline, '#ff8a8a');
+      this.finish(false, headline);
+    });
+  }
+
+  private timeout(): void {
+    this.phase = 'moving';
+    this.setTimer(null);
+    $('hint').textContent = '';
+    this.revealAll();
+    const holder = this.positions[this.beat.holder];
+    const by = this.nearestDefender(holder);
+    this.record(null, holder, '考えすぎて 相手に つめられた。受ける前に 次を決めておこう');
+    this.loseBall(holder, holder, by, '時間切れ！');
+  }
+
+  private finish(success: boolean, headline: string): void {
+    this.phase = 'end';
+    this.setTimer(null);
+    $('hint').textContent = '';
+    const stars = starsFor(this.records, success);
+    const saved = loadStars();
+    if (stars > (saved[this.stage.id] ?? 0)) {
+      saved[this.stage.id] = stars;
+      localStorage.setItem(STARS_KEY, JSON.stringify(saved));
+    }
+    setTimeout(() => {
+      if (this.phase !== 'end') return;
+      $('resultTitle').textContent = headline;
+      $('resultTitle').className = success ? 'win' : 'lose';
+      $('resultStars').textContent = success ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'もう一度 チャレンジ！';
+      const list = $('resultList');
+      list.replaceChildren(
+        ...this.records.map((r, i) => {
+          const li = document.createElement('li');
+          const style = GRADE_STYLE[r.grade];
+          const mark = document.createElement('span');
+          mark.className = 'mark';
+          mark.style.background = style.color;
+          mark.textContent = String(i + 1);
+          const label = document.createElement('b');
+          label.style.color = style.color;
+          label.textContent = `${style.icon} ${style.label}`;
+          const note = document.createElement('p');
+          note.textContent = r.note;
+          li.append(mark, label, note);
+          return li;
+        }),
+      );
+      const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
+      $('next').hidden = !hasNext;
+      this.show('result');
+      drawReview($<HTMLCanvasElement>('review'), this.records, success && this.stage.kickFrom ? { x: 0, y: GOAL.y } : null);
+    }, 1400);
+  }
+}
+
+new Game();

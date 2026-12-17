@@ -1,0 +1,324 @@
+import * as THREE from 'three';
+import type { PlayerDef, Stage, Vec } from './types';
+
+const FIELD = { width: 68, length: 105 };
+const GOAL_SIZE = { width: 7.32, height: 2.44 };
+const PX_PER_M = 12;
+const COLORS = { home: 0x1e63d6, away: 0xf5b400, keeper: 0x2fa84f, skin: 0xf1c7a0, shorts: 0x1b1b2a };
+const BALL_RADIUS = 0.3;
+const PLAYER_SCALE = 1.35;
+const LOOK_YAW = 0.5;
+const LOOK_SHIFT = 9;
+
+function toWorld(p: Vec, height = 0): THREE.Vector3 {
+  return new THREE.Vector3(p.x, height, -p.y);
+}
+
+function fieldTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  const margin = 6;
+  canvas.width = (FIELD.width + margin * 2) * PX_PER_M;
+  canvas.height = (FIELD.length + margin * 2) * PX_PER_M;
+  const ctx = canvas.getContext('2d')!;
+  const stripe = 5.25 * PX_PER_M;
+  for (let y = 0; y < canvas.height; y += stripe) {
+    ctx.fillStyle = Math.round(y / stripe) % 2 === 0 ? '#2f8f3a' : '#37a043';
+    ctx.fillRect(0, y, canvas.width, stripe);
+  }
+  const m = (v: number) => v * PX_PER_M;
+  const fx = (x: number) => m(x + FIELD.width / 2 + margin);
+  const fy = (y: number) => m(FIELD.length / 2 - y + margin);
+  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+  ctx.lineWidth = m(0.14);
+  ctx.strokeRect(fx(-FIELD.width / 2), fy(FIELD.length / 2), m(FIELD.width), m(FIELD.length));
+  ctx.beginPath();
+  ctx.moveTo(fx(-FIELD.width / 2), fy(0));
+  ctx.lineTo(fx(FIELD.width / 2), fy(0));
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(fx(0), fy(0), m(9.15), 0, Math.PI * 2);
+  ctx.stroke();
+  for (const side of [1, -1]) {
+    const line = (side * FIELD.length) / 2;
+    ctx.strokeRect(fx(-20.16), side > 0 ? fy(line) : fy(line + 16.5), m(40.32), m(16.5));
+    ctx.strokeRect(fx(-9.16), side > 0 ? fy(line) : fy(line + 5.5), m(18.32), m(5.5));
+    ctx.beginPath();
+    ctx.arc(fx(0), fy(line - side * 11), m(0.25), 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
+}
+
+function netTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext('2d')!;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(14, 5);
+  return texture;
+}
+
+class PlayerView {
+  readonly group = new THREE.Group();
+  private readonly ring: THREE.Mesh;
+  private readonly alert: THREE.Mesh;
+  private alertTime = 0;
+  private bob = 0;
+
+  constructor(def: PlayerDef) {
+    const shirt = def.keeper ? COLORS.keeper : COLORS[def.team];
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
+    body.position.y = 1.05;
+    body.castShadow = true;
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.62, 10), new THREE.MeshStandardMaterial({ color: COLORS.shorts }));
+    legs.position.y = 0.31;
+    legs.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), new THREE.MeshStandardMaterial({ color: COLORS.skin }));
+    head.position.y = 1.78;
+    head.castShadow = true;
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), new THREE.MeshStandardMaterial({ color: COLORS.skin }));
+    nose.position.set(0, 1.78, -0.24);
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 1, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe14d, transparent: true, opacity: 0.95, depthWrite: false }),
+    );
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.position.y = 0.03;
+    this.ring.visible = false;
+    this.alert = new THREE.Mesh(
+      new THREE.RingGeometry(0.9, 1.3, 32),
+      new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false }),
+    );
+    this.alert.rotation.x = -Math.PI / 2;
+    this.alert.position.y = 0.04;
+    this.group.add(body, legs, head, nose, this.ring, this.alert);
+    this.group.scale.setScalar(PLAYER_SCALE);
+  }
+
+  setHolder(on: boolean): void {
+    this.ring.visible = on;
+  }
+
+  flashAlert(): void {
+    this.alertTime = 1.2;
+  }
+
+  place(p: Vec, facing: Vec | null, moving: boolean, dt: number): void {
+    this.group.position.copy(toWorld(p));
+    if (facing && Math.hypot(facing.x, facing.y) > 1e-3) {
+      this.group.rotation.y = Math.atan2(-facing.x, facing.y);
+    }
+    this.bob = moving ? this.bob + dt * 14 : 0;
+    this.group.position.y = moving ? Math.abs(Math.sin(this.bob)) * 0.12 : 0;
+    if (this.alertTime > 0) {
+      this.alertTime = Math.max(0, this.alertTime - dt);
+      const mat = this.alert.material as THREE.MeshBasicMaterial;
+      mat.opacity = Math.min(1, this.alertTime) * (0.6 + 0.4 * Math.sin(this.alertTime * 20));
+    }
+  }
+}
+
+export class Pitch {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
+  private readonly ball: THREE.Mesh;
+  private readonly aim = new THREE.Group();
+  private readonly aimShaft: THREE.Mesh;
+  private readonly aimHead: THREE.Mesh;
+  private readonly stageObjects = new THREE.Group();
+  private readonly views = new Map<string, PlayerView>();
+  private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly camTarget = new THREE.Vector3();
+  private yaw = 0;
+  private yawTarget = 0;
+  private lookTimer = 0;
+  private ballSpin = 0;
+  ballPos: Vec = { x: 0, y: 0 };
+  ballHeight = 0;
+  framing = 1;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.scene.background = new THREE.Color(0x8fc6ef);
+    this.scene.fog = new THREE.Fog(0x8fc6ef, 90, 220);
+
+    this.scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x3a6b2a, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    sun.position.set(-30, 60, 20);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 70, bottom: -70, near: 1, far: 200 });
+    this.scene.add(sun);
+
+    const field = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.width + 12, FIELD.length + 12), new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 0.95 }));
+    field.rotation.x = -Math.PI / 2;
+    field.receiveShadow = true;
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshStandardMaterial({ color: 0x2a7a33 }));
+    outer.rotation.x = -Math.PI / 2;
+    outer.position.y = -0.02;
+    this.scene.add(outer, field, this.buildGoal(), this.stageObjects);
+
+    this.ball = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_RADIUS, 2), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, flatShading: true }));
+    this.ball.castShadow = true;
+    const patch = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_RADIUS * 1.01, 0), new THREE.MeshStandardMaterial({ color: 0x222222, wireframe: true }));
+    this.ball.add(patch);
+    this.scene.add(this.ball);
+
+    const aimMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
+    this.aimShaft = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1), aimMat);
+    this.aimShaft.rotation.x = -Math.PI / 2;
+    const head = new THREE.Shape([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1.6)]);
+    this.aimHead = new THREE.Mesh(new THREE.ShapeGeometry(head), aimMat);
+    this.aimHead.rotation.x = -Math.PI / 2;
+    this.aim.add(this.aimShaft, this.aimHead);
+    this.aim.visible = false;
+    this.scene.add(this.aim);
+  }
+
+  private buildGoal(): THREE.Group {
+    const goal = new THREE.Group();
+    const post = new THREE.MeshStandardMaterial({ color: 0xffffff });
+    const r = 0.06;
+    for (const x of [-GOAL_SIZE.width / 2, GOAL_SIZE.width / 2]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GOAL_SIZE.height, 10), post);
+      p.position.set(x, GOAL_SIZE.height / 2, 0);
+      p.castShadow = true;
+      goal.add(p);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GOAL_SIZE.width, 10), post);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.y = GOAL_SIZE.height;
+    goal.add(bar);
+    const netMat = new THREE.MeshBasicMaterial({ map: netTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_SIZE.width, GOAL_SIZE.height), netMat);
+    back.position.set(0, GOAL_SIZE.height / 2, -2);
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_SIZE.width, 2), netMat);
+    top.rotation.x = Math.PI / 2;
+    top.position.set(0, GOAL_SIZE.height, -1);
+    goal.add(back, top);
+    for (const x of [-GOAL_SIZE.width / 2, GOAL_SIZE.width / 2]) {
+      const side = new THREE.Mesh(new THREE.PlaneGeometry(2, GOAL_SIZE.height), netMat);
+      side.rotation.y = Math.PI / 2;
+      side.position.set(x, GOAL_SIZE.height / 2, -1);
+      goal.add(side);
+    }
+    goal.position.z = -FIELD.length / 2;
+    return goal;
+  }
+
+  setStage(stage: Stage): void {
+    this.stageObjects.clear();
+    this.views.clear();
+    for (const def of stage.players) {
+      const view = new PlayerView(def);
+      this.views.set(def.id, view);
+      this.stageObjects.add(view.group);
+    }
+    for (const cone of stage.cones ?? []) {
+      const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 12), new THREE.MeshStandardMaterial({ color: 0xff7a1a }));
+      mesh.position.copy(toWorld(cone, 0.3));
+      mesh.castShadow = true;
+      this.stageObjects.add(mesh);
+    }
+  }
+
+  placePlayer(id: string, p: Vec, facing: Vec | null, moving: boolean, dt: number): void {
+    this.views.get(id)?.place(p, facing, moving, dt);
+  }
+
+  setVisible(id: string, visible: boolean): void {
+    const view = this.views.get(id);
+    if (view) view.group.visible = visible;
+  }
+
+  isVisible(id: string): boolean {
+    return this.views.get(id)?.group.visible ?? false;
+  }
+
+  alert(id: string): void {
+    this.views.get(id)?.flashAlert();
+  }
+
+  setHolder(id: string | null): void {
+    for (const [pid, view] of this.views) view.setHolder(pid === id);
+  }
+
+  look(side: 'left' | 'right'): void {
+    this.yawTarget = side === 'left' ? -1 : 1;
+    this.lookTimer = 0.8;
+  }
+
+  showAim(from: Vec | null, dir: Vec | null, length = 8, color = 0xffffff): void {
+    if (!from || !dir || Math.hypot(dir.x, dir.y) < 1e-3) {
+      this.aim.visible = false;
+      return;
+    }
+    const len = Math.max(2, length);
+    this.aim.visible = true;
+    this.aim.position.copy(toWorld(from, 0.06));
+    this.aim.rotation.y = Math.atan2(-dir.x, dir.y);
+    this.aimShaft.scale.y = len;
+    this.aimShaft.position.set(0, 0, -len / 2 - 1);
+    this.aimHead.position.set(0, 0, -len - 1);
+    (this.aimShaft.material as THREE.MeshBasicMaterial).color.setHex(color);
+  }
+
+  screenToField(clientX: number, clientY: number): Vec | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    const hit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(this.ground, hit)) return null;
+    return { x: hit.x, y: -hit.z };
+  }
+
+  resize(): void {
+    const canvas = this.renderer.domElement;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.fov = w < h ? 58 : 45;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(dt: number, ballRolling: number): void {
+    this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
+    this.ballSpin += ballRolling;
+    this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
+
+    if (this.lookTimer > 0) {
+      this.lookTimer -= dt;
+      if (this.lookTimer <= 0) this.yawTarget = 0;
+    }
+    this.yaw += (this.yawTarget - this.yaw) * Math.min(1, dt * 7);
+    const focus = toWorld({ x: this.ballPos.x * 0.85, y: this.ballPos.y + 7 * this.framing });
+    this.camTarget.lerp(focus, Math.min(1, dt * 4));
+    const look = this.camTarget.clone().add(new THREE.Vector3(this.yaw * LOOK_SHIFT, 0, 0));
+    const angle = this.yaw * LOOK_YAW;
+    const dist = 19 * this.framing;
+    const height = 19 * this.framing;
+    this.camera.position.set(look.x - Math.sin(angle) * dist, height, look.z + Math.cos(angle) * dist);
+    this.camera.lookAt(look);
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  snapCamera(): void {
+    this.camTarget.copy(toWorld({ x: this.ballPos.x * 0.85, y: this.ballPos.y + 7 * this.framing }));
+    this.yaw = this.yawTarget = 0;
+  }
+}

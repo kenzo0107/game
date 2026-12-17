@@ -1,0 +1,137 @@
+import { describe, expect, it } from 'vitest';
+import { STAGES, RONDO_PASSES } from './stages';
+import { gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import type { Beat, DecisionRecord, Grade } from './types';
+
+const stage = (id: string) => STAGES.find((s) => s.id === id)!;
+const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
+
+describe('フリックから選択肢を決める', () => {
+  it('ゆっくり なぞると ドリブルになる', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 0.7, y: 1 }, power: 0.8, durationMs: 500 });
+    expect(option?.kind).toBe('dribble');
+    expect(option?.grade).toBe('good');
+  });
+
+  it('素早く はじくと 向けた方向の味方へのパスになる', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 2, durationMs: 120 });
+    expect(option?.to).toBe('h2');
+  });
+
+  it('どの選択肢とも 向きが合わなければ 選ばれない', () => {
+    expect(matchOption(beat('scan', 's2-1'), { dir: { x: 0, y: -1 }, power: 2, durationMs: 120 })).toBeNull();
+  });
+
+  it('ドリブルの選択肢が無い向きに なぞったら パスとして扱う', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 1, durationMs: 600 });
+    expect(option?.to).toBe('h2');
+  });
+
+  it('トラップの場面では 速さに関係なく トラップの向きで選ぶ', () => {
+    const option = matchOption(beat('body', 's3-1'), { dir: { x: 0, y: -1 }, power: 3, durationMs: 100 });
+    expect(option?.kind).toBe('touch');
+    expect(option?.grade).toBe('ok');
+  });
+
+  it('ゴールから少し外れた向きでも シュートとして蹴る', () => {
+    const option = matchOption(beat('body', 's3-3'), { dir: { x: -0.8, y: 1 }, power: 3, durationMs: 100 });
+    expect(option?.kind).toBe('shoot');
+  });
+
+  it('ゴールの方向へ はじくと シュートになる', () => {
+    const option = matchOption(beat('scan', 's2-4'), { dir: { x: -11, y: 18 }, power: 3, durationMs: 120 });
+    expect(option?.kind).toBe('shoot');
+  });
+});
+
+describe('パスの強さ', () => {
+  it.each([
+    [10, 1.2, 'ok'],
+    [10, 0.4, 'weak'],
+    [10, 4, 'strong'],
+    [25, 2.5, 'ok'],
+  ] as const)('%dm に 強さ %d は %s', (distance, power, expected) => {
+    expect(passQuality(distance, power)).toBe(expected);
+  });
+});
+
+describe('シュート', () => {
+  const from = { x: 9, y: 34 };
+  const keeper = { x: 1.8, y: 50.5 };
+  it('キーパーの逆を 強く ねらえば 入る', () => {
+    expect(shotOutcome(from, { x: -11.5, y: 18.5 }, 2.5, keeper)).toBe('goal');
+  });
+  it('キーパーの正面は 止められる', () => {
+    expect(shotOutcome(from, { x: 1.8 - 9, y: 18.5 }, 2.5, keeper)).toBe('saved');
+  });
+  it('ゴールの外へ 向けると 外れる', () => {
+    expect(shotOutcome(from, { x: -20, y: 18.5 }, 2.5, keeper)).toBe('wide');
+  });
+  it('弱いシュートは 入らない', () => {
+    expect(shotOutcome(from, { x: -11.5, y: 18.5 }, 0.8, keeper)).toBe('weak');
+  });
+});
+
+describe('評価', () => {
+  const records = (grades: Grade[]): DecisionRecord[] =>
+    grades.map((grade) => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note: '', scanned: null }));
+
+  it('全部 良い判断で ゴールすれば 星3つ', () => {
+    expect(starsFor(records(['good', 'good', 'good']), true)).toBe(3);
+  });
+  it('まあまあ が混ざると 星が減る', () => {
+    expect(starsFor(records(['good', 'ok', 'good']), true)).toBe(2);
+    expect(starsFor(records(['ok', 'ok', 'good']), true)).toBe(1);
+  });
+  it('失敗したら 星は つかない', () => {
+    expect(starsFor(records(['good']), false)).toBe(0);
+  });
+  it('見えない相手がいる場面で 見ずに選んだ 良い判断は まあまあ になる', () => {
+    expect(gradeWithScan('good', beat('scan', 's2-1'), false)).toBe('ok');
+    expect(gradeWithScan('good', beat('scan', 's2-1'), true)).toBe('good');
+    expect(gradeWithScan('good', beat('scan', 's2-2'), false)).toBe('good');
+  });
+});
+
+describe('ステージのデータ', () => {
+  for (const s of STAGES) {
+    describe(s.title, () => {
+      const ids = s.players.map((p) => p.id);
+      it('すべての場面に 全員の位置があり、参照する選手と場面が存在する', () => {
+        for (const b of Object.values(s.beats)) {
+          expect(Object.keys(b.positions).sort()).toEqual([...ids].sort());
+          expect(ids).toContain(b.holder);
+          for (const o of b.options) {
+            if (o.to) expect(ids).toContain(o.to);
+            if (o.result.type === 'lost') expect(ids).toContain(o.result.by);
+            if (o.result.type === 'next') expect(s.beats[o.result.beat]).toBeDefined();
+          }
+        }
+      });
+
+      it('どの場面にも 失敗しない選択肢がある', () => {
+        for (const b of Object.values(s.beats)) {
+          expect(b.options.some((o) => o.grade !== 'risky')).toBe(true);
+        }
+      });
+
+      it('スタートから 良い判断だけで ゴールか クリアに たどり着ける', () => {
+        const seen = new Set<string>();
+        const visit = (id: string): boolean => {
+          if (seen.has(id)) return false;
+          seen.add(id);
+          return s.beats[id].options
+            .filter((o) => o.grade === 'good')
+            .some((o) => o.result.type === 'shot' || o.result.type === 'clear' || (o.result.type === 'next' && visit(o.result.beat)));
+        };
+        expect(visit(s.start)).toBe(true);
+      });
+    });
+  }
+
+  it(`ロンドは ${RONDO_PASSES} 本つなぐと クリアになる`, () => {
+    const rondo = stage('rondo');
+    const last = Object.values(rondo.beats).filter((b) => b.id.startsWith(`r${RONDO_PASSES - 1}-`));
+    expect(last.every((b) => b.options.filter((o) => o.grade !== 'risky').every((o) => o.result.type === 'clear'))).toBe(true);
+  });
+});

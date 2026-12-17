@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>ジャッジ・フリック</title>
+</head>
+<body>
+  <canvas id="pitch"></canvas>
+
+  <div id="hud" hidden>
+    <div class="bar">
+      <button id="quit" type="button" aria-label="ステージ選択へ">≡</button>
+      <span id="stageTitle"></span>
+      <span id="count"></span>
+      <button id="mute" type="button" aria-label="音のオンオフ"></button>
+    </div>
+    <div id="timer" hidden><i></i></div>
+    <p id="caption"></p>
+    <p id="hint"></p>
+  </div>
+  <div id="popup" aria-live="polite"></div>
+
+  <section id="menu" class="panel" hidden>
+    <h1>ジャッジ・フリック</h1>
+    <p class="lead">この場面、きみなら どうする？<br>判断して フリックで プレーしよう</p>
+    <div id="stageList"></div>
+    <p class="how">はじく ＝ パス・シュート ／ ゆっくり なぞる ＝ ドリブル</p>
+  </section>
+
+  <section id="intro" class="panel" hidden>
+    <span id="introNo" class="no"></span>
+    <h2 id="introTitle"></h2>
+    <p id="introTheme" class="theme"></p>
+    <p id="introTip"></p>
+    <button id="start" type="button" class="primary">キックオフ</button>
+  </section>
+
+  <section id="result" class="panel" hidden>
+    <h2 id="resultTitle"></h2>
+    <p id="resultStars"></p>
+    <canvas id="review"></canvas>
+    <ol id="resultList"></ol>
+    <div class="buttons">
+      <button id="retry" type="button">もう一度</button>
+      <button id="next" type="button" class="primary">次のステージ</button>
+      <button id="menuBtn" type="button">ステージ選択</button>
+    </div>
+  </section>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
