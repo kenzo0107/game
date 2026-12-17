@@ -50,6 +50,7 @@ const norm = (v: Vec): Vec => {
   return { x: v.x / l, y: v.y / l };
 };
 const smooth = (t: number) => t * t * (3 - 2 * t);
+const voicePitch = (id: string) => 0.85 + ([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 31) / 100;
 
 function closestOnSegment(p: Vec, a: Vec, b: Vec): Vec {
   const ab = { x: b.x - a.x, y: b.y - a.y };
@@ -198,6 +199,7 @@ class Game {
     const from = this.stage.kickFrom;
     if (from) {
       this.sfx.kick(2);
+      this.sfx.hey(voicePitch(this.beat.holder));
       this.pitch.kick(from);
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
     } else {
@@ -380,19 +382,57 @@ class Game {
   // 指を止めているあいだは pointermove が来ないため、ドリブルへの切り替わり（矢印の色）は毎フレーム描き直して見せる
   private updateAim(): void {
     const p = this.pointer;
-    if (!p || this.phase !== 'decide') return;
+    if (!p || this.phase !== 'decide') {
+      this.showAction(null);
+      return;
+    }
     const len = Math.hypot(p.lastX - p.x, p.lastY - p.y);
     if (len < TAP_PX) {
       this.pitch.showAim(null, null);
+      this.showAction(null);
       return;
     }
-    const reach = aimReach(len, Math.min(innerWidth, innerHeight));
-    this.pitch.showAim(this.positions[this.beat.holder], this.flickDir(p.x, p.y, p.lastX, p.lastY), reach - ARROW_TIP_EXTRA_M, this.holding(p) ? 0xffd23f : 0xffffff);
+    const size = Math.min(innerWidth, innerHeight);
+    const dir = this.flickDir(p.x, p.y, p.lastX, p.lastY);
+    const flick: Flick = { dir, power: flickPower(len, size), dribble: this.holding(p) };
+    const option = matchOption(this.beat, flick);
+    this.pitch.showAim(this.positions[this.beat.holder], dir, aimReach(len, size) - ARROW_TIP_EXTRA_M, option?.kind === 'dribble' ? 0xffd23f : 0xffffff);
+    this.showAction(flick, option);
+  }
+
+  private showAction(flick: Flick | null, option: ActionOption | null = null): void {
+    const box = $('action');
+    box.hidden = flick === null;
+    if (!flick) return;
+    let label = 'ねらいが ずれてる';
+    let note = '';
+    let tone = '#b9c4bb';
+    if (option?.kind === 'pass') {
+      label = 'パス';
+      tone = '#ffffff';
+      const target = this.positions[option.to!];
+      note = { ok: '強さ ちょうどいい', weak: '強さ 弱い', strong: '強さ 強すぎ' }[passQuality(dist(this.positions[this.beat.holder], target), flick.power)];
+    } else if (option?.kind === 'shoot') {
+      label = 'シュート';
+      tone = '#ff8a5c';
+    } else if (option?.kind === 'dribble') {
+      label = 'ドリブル';
+      tone = '#ffd23f';
+    } else if (option?.kind === 'touch') {
+      label = 'トラップ';
+      tone = '#3ee08f';
+    }
+    if (option?.kind === 'dribble') note = 'はなすと ドリブル';
+    else if (!flick.dribble && matchOption(this.beat, { ...flick, dribble: true })?.kind === 'dribble') note = [note, '止めて待つと ドリブル'].filter(Boolean).join(' ／ ');
+    box.style.setProperty('--tone', tone);
+    box.querySelector('strong')!.textContent = label;
+    box.querySelector('small')!.textContent = note;
   }
 
   private cancelPointer(): void {
     this.pointer = null;
     this.pitch.showAim(null, null);
+    this.showAction(null);
   }
 
   private onUp(e: PointerEvent): void {
@@ -490,6 +530,7 @@ class Game {
     const result = option.result;
     const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
     this.sfx.kick(flick.power);
+    this.sfx.hey(voicePitch(option.to!));
     this.pitch.kick(this.beat.holder);
     if (result.type === 'lost') {
       const cut = closestOnSegment(this.positions[result.by], from, target);

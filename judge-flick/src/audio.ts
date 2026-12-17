@@ -1,3 +1,5 @@
+const HEY_VOLUME = 0.55;
+
 export class Sfx {
   private context: AudioContext | null = null;
   muted = false;
@@ -43,6 +45,61 @@ export class Sfx {
     gain.gain.exponentialRampToValueAtTime(0.001, t + length);
     src.connect(filter).connect(gain).connect(ctx.destination);
     src.start(t);
+  }
+
+  hey(pitch = 1): void {
+    const ctx = this.ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const end = t + 0.3;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(HEY_VOLUME, t + 0.05);
+    out.gain.setValueAtTime(HEY_VOLUME, end - 0.03);
+    out.gain.exponentialRampToValueAtTime(0.0001, end);
+    out.connect(ctx.destination);
+
+    const voice = ctx.createOscillator();
+    voice.type = 'sawtooth';
+    voice.frequency.setValueAtTime(240 * pitch, t);
+    voice.frequency.linearRampToValueAtTime(300 * pitch, t + 0.08);
+    voice.frequency.linearRampToValueAtTime(230 * pitch, end);
+    const voiceGain = ctx.createGain();
+    voiceGain.gain.setValueAtTime(0.0001, t);
+    voiceGain.gain.exponentialRampToValueAtTime(1, t + 0.06);
+
+    const breath = ctx.createBufferSource();
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.3), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    breath.buffer = buffer;
+    const breathGain = ctx.createGain();
+    breathGain.gain.setValueAtTime(0.5, t);
+    breathGain.gain.exponentialRampToValueAtTime(0.04, t + 0.08);
+
+    const formants: [number, number, number, number][] = [
+      [650, 400, 8, 1],
+      [1900, 2300, 12, 0.6],
+      [2600, 2900, 14, 0.3],
+    ];
+    for (const [from, to, q, level] of formants) {
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.Q.value = q;
+      band.frequency.setValueAtTime(from, t + 0.1);
+      band.frequency.exponentialRampToValueAtTime(to, end);
+      const gain = ctx.createGain();
+      gain.gain.value = level * 1.6;
+      voiceGain.connect(band);
+      breathGain.connect(band);
+      band.connect(gain).connect(out);
+    }
+    voice.connect(voiceGain);
+    breath.connect(breathGain);
+    voice.start(t);
+    voice.stop(end + 0.02);
+    breath.start(t);
+    breath.stop(end);
   }
 
   kick(power: number): void {
