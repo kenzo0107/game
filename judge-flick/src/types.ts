@@ -50,6 +50,7 @@ export interface Stage {
   theme: string;
   tip: string;
   mission: { goal: string; key: string };
+  clearHeadline?: string;
   book: BookRef[];
   players: PlayerDef[];
   start: string;

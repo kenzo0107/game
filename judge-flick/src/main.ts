@@ -7,7 +7,7 @@ import { GOAL, GRADE_POINTS, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METER
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { STAGES } from './stages';
-import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Stage, Vec } from './types';
+import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
@@ -372,8 +372,12 @@ class Game {
     return pool.reduce((best, d) => (dist(this.positions[d.id], p) < dist(this.positions[best.id], p) ? d : best)).id;
   }
 
+  private opposingKeeper(): PlayerDef | undefined {
+    return this.stage.players.find((p) => p.keeper && p.team === 'away');
+  }
+
   private keeperPos(): Vec | null {
-    const keeper = this.stage.players.find((p) => p.keeper);
+    const keeper = this.opposingKeeper();
     return keeper ? this.positions[keeper.id] : null;
   }
 
@@ -593,7 +597,7 @@ class Game {
       this.startMotion(this.positions, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
         this.pitch.setHolder(option.to!);
         this.pitch.celebrate(option.to!);
-        this.finish(true, 'ロンド クリア！');
+        this.finish(true, this.stage.clearHeadline ?? 'クリア！');
       });
     }
   }
@@ -620,7 +624,7 @@ class Game {
     this.record(option, { x: 0, y: GOAL.y }, option.note);
     this.sfx.kick(flick.power + 1);
     this.pitch.kick(this.beat.holder);
-    const keeper = this.stage.players.find((p) => p.keeper);
+    const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos);
     const dir = norm(flick.dir);
