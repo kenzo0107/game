@@ -318,7 +318,7 @@ class PlayerView {
     this.pending = null;
     this.busy = 0;
     this.jump = { phase: 'crouch', time: 0, left: jumps };
-    this.play('JumpStart', 0.15, 0);
+    this.play('JumpStart', 0.15, 0, true);
   }
 
   /** 読み込んだモデルのジオメトリは全選手で共有しているので残す */

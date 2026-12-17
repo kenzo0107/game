@@ -2,7 +2,7 @@ export class Sfx {
   private context: AudioContext | null = null;
   muted = false;
 
-  private ctx(): AudioContext | null {
+  ctx(): AudioContext | null {
     if (this.muted) return null;
     this.context ??= new AudioContext();
     if (this.context.state === 'suspended') void this.context.resume();

@@ -2,6 +2,7 @@ import '../../shared/audio-session.js';
 import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
+import { Bgm } from './bgm';
 import { GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
@@ -68,6 +69,7 @@ function loadStars(): Record<string, number> {
 class Game {
   private readonly pitch: Pitch;
   private readonly sfx = new Sfx();
+  private readonly bgm = new Bgm(() => this.sfx.ctx());
   private stage: Stage = STAGES[0];
   private beat: Beat = Object.values(STAGES[0].beats)[0];
   private positions: Record<string, Vec> = {};
@@ -86,6 +88,10 @@ class Game {
     const canvas = $<HTMLCanvasElement>('pitch');
     this.pitch = new Pitch(canvas, playerAsset);
     this.sfx.muted = localStorage.getItem(MUTED_KEY) === '1';
+    // 音は利用者の操作から始めないとブラウザに止められるため、最初に触れたときに流し始める
+    addEventListener('pointerdown', () => {
+      if (!this.sfx.muted) this.bgm.start();
+    });
     this.renderMute();
     addEventListener('resize', () => this.pitch.resize());
     this.pitch.resize();
@@ -96,6 +102,8 @@ class Game {
     $('mute').addEventListener('click', () => {
       this.sfx.muted = !this.sfx.muted;
       localStorage.setItem(MUTED_KEY, this.sfx.muted ? '1' : '0');
+      if (this.sfx.muted) this.bgm.stop();
+      else this.bgm.start();
       this.renderMute();
     });
     $('quit').addEventListener('click', () => this.showMenu());
