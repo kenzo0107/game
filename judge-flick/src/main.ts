@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, smooth } from './motion';
@@ -19,6 +19,8 @@ const CARRY_SPEED = 7;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
+const SUPPORT_RUN_SPEED = 6;
+const SUPPORT_PASS_SPEED = 14;
 /** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
@@ -256,6 +258,7 @@ class Game {
     for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
     this.pitch.setHolder(beat.holder);
+    this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     $('caption').textContent = beat.caption;
   }
 
@@ -285,6 +288,8 @@ class Game {
   }
 
   private choicePoints(): Vec[] {
+    const spots = this.beat.options.filter((o) => o.kind === 'support' && o.spot).map((o) => o.spot!);
+    if (spots.length > 0) return [...spots, ...Object.values(this.positions)];
     const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
     const authored = passes.filter((o) => !o.implicit);
     const shown = authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky');
@@ -296,11 +301,12 @@ class Game {
     this.timeLeft = this.timeLimit();
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
-    $('hint').textContent = touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
+    const support = this.beat.mover !== undefined;
+    $('hint').textContent = support ? '光る 味方から、手前か 奥の マーカーへ なぞろう' : touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
     const guide = this.guided ? guideFor(this.beat, this.keeperPos()) : null;
     if (guide) {
-      this.pitch.showGuide(this.positions[this.beat.holder], guide.dir, guide.length);
-      const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう' }[guide.kind];
+      this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
+      const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう', support: 'なぞろう' }[guide.kind];
       $('hint').textContent = `ガイド：緑の矢印の むきへ ${how}`;
     }
   }
@@ -445,7 +451,7 @@ class Game {
     const dir = this.flickDir(p.x, p.y, p.lastX, p.lastY);
     const flick: Flick = { dir, power: flickPower(len, size), dribble: this.holding(p) };
     const option = matchOption(this.beat, flick);
-    this.pitch.showAim(this.positions[this.beat.holder], dir, aimReach(len, size) - ARROW_TIP_EXTRA_M, option?.kind === 'dribble' ? 0xffd23f : 0xffffff);
+    this.pitch.showAim(this.positions[actorOf(this.beat)], dir, aimReach(len, size) - ARROW_TIP_EXTRA_M, option?.kind === 'dribble' ? 0xffd23f : 0xffffff);
     this.showAction(flick, option);
   }
 
@@ -469,6 +475,11 @@ class Game {
       tone = '#ffd23f';
     } else if (option?.kind === 'touch') {
       label = 'トラップ';
+      tone = '#3ee08f';
+    } else if (option?.kind === 'support' && option.spot) {
+      const holder = this.positions[this.beat.holder];
+      const closer = dist(option.spot, holder) < dist(this.positions[actorOf(this.beat)], holder);
+      label = closer ? '手前で 受ける' : '奥で 受ける';
       tone = '#3ee08f';
     }
     if (option?.kind === 'dribble') note = 'はなすと ドリブル';
@@ -535,7 +546,7 @@ class Game {
     const base = option?.grade ?? 'risky';
     const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
     const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
-    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[this.beat.holder] }, to, grade, note: fullNote, scanned };
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[actorOf(this.beat)] }, to, grade, note: fullNote, scanned };
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
@@ -554,6 +565,11 @@ class Game {
     const dir = norm(flick.dir);
     const option = matchOption(this.beat, flick);
     this.revealAll();
+    this.pitch.setSupport(null);
+    if (option?.kind === 'support') {
+      this.doSupport(option);
+      return;
+    }
     if (!option) {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
       this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
@@ -612,6 +628,32 @@ class Game {
         this.finish(true, this.stage.clearHeadline ?? 'クリア！');
       });
     }
+  }
+
+  private doSupport(option: ActionOption): void {
+    const mover = option.to!;
+    const spot = option.spot!;
+    const holder = this.beat.holder;
+    const ballAt = { ...this.positions[holder] };
+    this.record(option, spot, option.note);
+    this.sfx.hey(voicePitch(mover));
+    const run = Math.max(0.6, dist(this.positions[mover], spot) / SUPPORT_RUN_SPEED);
+    this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
+      const result = option.result;
+      this.sfx.kick(1.5);
+      this.pitch.kick(holder);
+      if (result.type === 'lost') {
+        this.loseBall(ballAt, closestOnSegment(this.positions[result.by], ballAt, spot), result.by, 'カットされた！');
+      } else if (result.type === 'next') {
+        this.goTo(this.stage.beats[result.beat], ballAt, { speed: SUPPORT_PASS_SPEED });
+      } else {
+        this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => {
+          this.pitch.setHolder(mover);
+          this.pitch.celebrate(mover);
+          this.finish(true, this.stage.clearHeadline ?? 'クリア！');
+        });
+      }
+    });
   }
 
   private doCarry(option: ActionOption, from: Vec): void {
@@ -690,7 +732,9 @@ class Game {
     this.revealAll();
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
-    this.record(null, holder, '考えすぎて 相手に つめられた。受ける前に 次を決めておこう');
+    this.pitch.setSupport(null);
+    const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 高さを 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
+    this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.loseBall(holder, holder, by, '時間切れ！', this.beat.holder);
   }
 

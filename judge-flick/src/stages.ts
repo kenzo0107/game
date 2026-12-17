@@ -17,12 +17,15 @@ function roster(home: string[], away: string[], ...keepers: string[]): PlayerDef
 
 export const RONDO_PASSES = 6;
 const LANE_BLOCK_RADIUS = 1.4;
+const PRESS_SIDE_OFFSETS = [1.6, 2.0, 2.4];
 const RONDO_SPOTS: Vec[] = [
   { x: 0, y: -8 },
   { x: 8, y: 0 },
   { x: 0, y: 8 },
   { x: -8, y: 0 },
 ];
+export const SUPPORT_HEIGHT_M = 4;
+const SUPPORT_TIME_LIMIT = 4.5;
 
 export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
   const abx = b.x - a.x;
@@ -35,29 +38,109 @@ function sideOfLine(p: Vec, a: Vec, b: Vec): number {
   return Math.sign((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x));
 }
 
-function rondoDefenders(n: number, holder: Vec): { d1: Vec; d2: Vec } {
-  const len = Math.hypot(holder.x, holder.y);
-  const toCenter = { x: -holder.x / len, y: -holder.y / len };
-  const perp = { x: -toCenter.y, y: toCenter.x };
-  const s = n % 2 === 0 ? 1 : -1;
-  const d1 = {
-    x: holder.x + toCenter.x * 2.6 + perp.x * s * 1.6,
-    y: holder.y + toCenter.y * 2.6 + perp.y * s * 1.6,
-  };
-  const d2 = n % 3 === 0 ? { x: 0, y: 0 } : { x: -perp.x * s * 3, y: -perp.y * s * 3 };
-  return { d1, d2 };
+type Height = 'low' | 'high';
+type Situation = 'free' | 'press' | 'cover';
+
+const SITUATIONS_HOLDER_BOTTOM_MOVER_RIGHT: Record<Situation, { d1: Vec; d2: Vec }> = {
+  free: { d1: { x: -3.5, y: -2.5 }, d2: { x: 1, y: -2.5 } },
+  press: { d1: { x: -1.2, y: -6 }, d2: { x: 3.2, y: -1.2 } },
+  cover: { d1: { x: -0.5, y: -5 }, d2: { x: 5, y: 1.5 } },
+};
+const SITUATION_ORDER: Situation[] = ['free', 'press', 'cover'];
+
+const SUPPORT_RULES: Record<Situation, Record<Height, { grade: Grade; lostBy?: 'd2'; note: string }>> = {
+  free: {
+    high: { grade: 'cool', note: 'ボールを持つ 味方は フリーで、相手 2人は 横に ならんでいた。だから 高さを 上げて 相手の 奥で 受けた！ パス 1本で 2人とも こえる' },
+    low: { grade: 'good', note: 'つながったけど、ボールを持つ 味方は フリーだった。相手が 横に ならんでいる ときは、奥まで 上がって 2人を こえよう' },
+  },
+  press: {
+    low: { grade: 'cool', note: 'ボールを持つ 味方が つめられていた。だから 高さを 下げて、すぐ 出せる 逃げ道に なった！ 受けたら 相手の 列を こえるように 運ぼう' },
+    high: { grade: 'risky', lostBy: 'd2', note: '味方は つめられていて、遠くへ 出す ひまが なかった。つめられている ときは 下がって 近くで 助けよう' },
+  },
+  cover: {
+    low: { grade: 'cool', note: '相手 2人が たてに ならび、うしろの 人が 奥で 待っていた。だから 2人の 間の 高さで 受けた！ 前の 相手は もう こえている' },
+    high: { grade: 'risky', lostBy: 'd2', note: 'うしろで 待っていた 相手に 読まれた。相手が たてに ならぶ ときは、2人の 間の 高さで 受けよう' },
+  },
+};
+
+function orient(p: Vec, holderIndex: number, mirror: boolean): Vec {
+  let v = mirror ? { x: -p.x, y: p.y } : p;
+  for (let i = 0; i < holderIndex; i++) v = { x: -v.y, y: v.x };
+  return v;
 }
 
-function rondoBeat(n: number, holderIndex: number): Beat {
-  const holder = RONDO_SPOTS[holderIndex];
-  const defenders = rondoDefenders(n, holder);
-  const lanes = [1, 2, 3].map((step) => {
+function supportSetup(n: number, holderIndex: number) {
+  const round = (n - 1) / 2;
+  const situation = SITUATION_ORDER[(round + holderIndex) % SITUATION_ORDER.length];
+  const mirror = (round + holderIndex) % 2 === 1;
+  const moverIndex = (holderIndex + (mirror ? 3 : 1)) % 4;
+  const o = (p: Vec) => orient(p, holderIndex, mirror);
+  const spot = (height: Height) => o({ x: 8, y: height === 'low' ? -SUPPORT_HEIGHT_M : SUPPORT_HEIGHT_M });
+  return { situation, moverIndex, spot, defenders: { d1: o(SITUATIONS_HOLDER_BOTTOM_MOVER_RIGHT[situation].d1), d2: o(SITUATIONS_HOLDER_BOTTOM_MOVER_RIGHT[situation].d2) } };
+}
+
+function attackers(moved?: { index: number; at: Vec }): Record<string, Vec> {
+  return Object.fromEntries(RONDO_SPOTS.map((spot, i) => [`r${i}`, moved?.index === i ? moved.at : spot]));
+}
+
+const passBeatId = (n: number, holderIndex: number, from?: { holderIndex: number; height: Height }) =>
+  from ? `r${n}-${holderIndex}-${from.holderIndex}${from.height}` : `r${n}-${holderIndex}`;
+
+function rondoLanes(holder: Vec, holderIndex: number, defenders: { d1: Vec; d2: Vec }) {
+  return [1, 2, 3].map((step) => {
     const index = (holderIndex + step) % 4;
     const target = RONDO_SPOTS[index];
     const blocker = (['d1', 'd2'] as const).find((d) => distanceToSegment(defenders[d], holder, target) < LANE_BLOCK_RADIUS);
     const split = sideOfLine(defenders.d1, holder, target) * sideOfLine(defenders.d2, holder, target) < 0;
-    return { index, blocker, split };
+    return { index, target, blocker, split };
   });
+}
+
+const COVER_SPOTS: Vec[] = [-4, -2, 0, 2, 4].flatMap((x) => [-4, -2, 0, 2, 4].map((y) => ({ x, y }))).filter((p) => Math.hypot(p.x, p.y) <= 4.5);
+
+function rondoDefenderCandidates(holder: Vec): { d1: Vec; d2: Vec }[] {
+  const len = Math.hypot(holder.x, holder.y);
+  const inward = { x: -holder.x / len, y: -holder.y / len };
+  const perp = { x: -inward.y, y: inward.x };
+  return [1, -1].flatMap((s) =>
+    PRESS_SIDE_OFFSETS.flatMap((offset) => {
+      const d1 = { x: holder.x + inward.x * 2.6 + perp.x * s * offset, y: holder.y + inward.y * 2.6 + perp.y * s * offset };
+      return COVER_SPOTS.filter((d2) => Math.hypot(d2.x - d1.x, d2.y - d1.y) > 3).map((d2) => ({ d1, d2 }));
+    }),
+  );
+}
+
+// 間を通す パス（COOL）と、ふつうに つながる パスの 両方が ある 形を 選ぶ。通り道が 1本しか ないと 選ぶ 楽しさが なくなり、3本とも あくと 相手が いる 意味が なくなる
+function rondoLayoutScore(holder: Vec, holderIndex: number, defenders: { d1: Vec; d2: Vec }): number {
+  const open = rondoLanes(holder, holderIndex, defenders).filter((lane) => !lane.blocker);
+  return (open.some((lane) => lane.split) ? 10 : 0) + (open.length === 2 ? 5 : open.length === 3 ? 2 : 0);
+}
+
+// 高さを変えて 受けた 位置は 辺の まん中から ずれるため、決まった 型の 守備位置だと 前後の パスの 通り道を 相手が 横切ることがある。横切らない 形だけから 選ぶ
+function rondoPassDefenders(n: number, holder: Vec, holderIndex: number, before?: { from: Vec; defenders: { d1: Vec; d2: Vec } }): { d1: Vec; d2: Vec } {
+  const clear = (ballFrom: Vec, ballTo: Vec, a: { d1: Vec; d2: Vec }, b: { d1: Vec; d2: Vec }) =>
+    (['d1', 'd2'] as const).every((d) => closestApproach(ballFrom, ballTo, a[d], b[d]) > PASS_CLEARANCE_M);
+  let best: { d1: Vec; d2: Vec } | null = null;
+  let bestScore = -1;
+  for (const defenders of rondoDefenderCandidates(holder)) {
+    if (before && !clear(before.from, holder, before.defenders, defenders)) continue;
+    const open = rondoLanes(holder, holderIndex, defenders).filter((lane) => !lane.blocker);
+    if (open.length === 0 || !open.every((lane) => clear(holder, lane.target, defenders, supportSetup(n + 1, lane.index).defenders))) continue;
+    const score = rondoLayoutScore(holder, holderIndex, defenders);
+    if (score > bestScore) {
+      best = defenders;
+      bestScore = score;
+    }
+  }
+  if (!best) throw new Error(`ロンド：${n}本目 r${holderIndex} に 置ける 相手の 位置が ない`);
+  return best;
+}
+
+function rondoBeat(n: number, holderIndex: number, from?: { holderIndex: number; height: Height }): Beat {
+  const before = from && supportSetup(n - 1, from.holderIndex);
+  const holder = before ? before.spot(from.height) : RONDO_SPOTS[holderIndex];
+  const defenders = rondoPassDefenders(n, holder, holderIndex, before && { from: RONDO_SPOTS[from.holderIndex], defenders: before.defenders });
+  const lanes = rondoLanes(holder, holderIndex, defenders);
   const hasSplit = lanes.some((lane) => !lane.blocker && lane.split);
   const options = lanes.map(({ index, blocker, split }): ActionOption => {
     const to = `r${index}`;
@@ -70,38 +153,66 @@ function rondoBeat(n: number, holderIndex: number): Beat {
       : hasSplit
         ? 'つながったけど、相手の 間を通すパスも あった。間を通せば 2人とも 置いていけるよ'
         : 'プレッシャーの来ない ほうへ逃がした。ナイス判断';
-    const result: ActionOption['result'] = n + 1 >= RONDO_PASSES ? { type: 'clear' } : { type: 'next', beat: `r${n + 1}-${index}` };
-    return { kind: 'pass', to, grade, result, note };
+    return { kind: 'pass', to, grade, result: { type: 'next', beat: `s${n + 1}-${index}` }, note };
   });
-  const positions: Record<string, Vec> = { ...defenders };
-  RONDO_SPOTS.forEach((spot, i) => (positions[`r${i}`] = spot));
   return {
-    id: `r${n}-${holderIndex}`,
+    id: passBeatId(n, holderIndex, from),
     caption: n === 0 ? 'ロンド（鳥かご）。早めに、あいている味方へ フリックでパス！' : `パス ${n} / ${RONDO_PASSES}`,
     holder: `r${holderIndex}`,
-    positions,
+    positions: { ...attackers(from && { index: holderIndex, at: holder }), ...defenders },
     timeLimit: 3.5,
     options,
   };
 }
 
+function supportBeat(n: number, holderIndex: number): Beat {
+  const { situation, moverIndex, spot, defenders } = supportSetup(n, holderIndex);
+  const mover = `r${moverIndex}`;
+  const options = (['low', 'high'] as const).map((height): ActionOption => {
+    const rule = SUPPORT_RULES[situation][height];
+    const result: ActionOption['result'] = rule.lostBy
+      ? { type: 'lost', by: rule.lostBy }
+      : n + 1 >= RONDO_PASSES
+        ? { type: 'clear' }
+        : { type: 'next', beat: passBeatId(n + 1, moverIndex, { holderIndex, height }) };
+    return { kind: 'support', to: mover, spot: spot(height), grade: rule.grade, result, note: rule.note };
+  });
+  return {
+    id: `s${n}-${holderIndex}`,
+    caption: `パス ${n} / ${RONDO_PASSES}　光る 味方を 手前か 奥の マーカーへ 動かそう`,
+    holder: `r${holderIndex}`,
+    mover,
+    positions: { ...attackers(), ...defenders },
+    timeLimit: SUPPORT_TIME_LIMIT,
+    options,
+  };
+}
+
+const RONDO_MARKERS: Vec[] = [0, 1, 2, 3].flatMap((h) => [orient({ x: 8, y: -SUPPORT_HEIGHT_M }, h, false), orient({ x: 8, y: SUPPORT_HEIGHT_M }, h, false)]);
+
 function rondoStage(): Stage {
   const beats: Record<string, Beat> = {};
-  for (let n = 0; n < RONDO_PASSES; n++) {
+  const add = (beat: Beat) => (beats[beat.id] = beat);
+  add(rondoBeat(0, 0));
+  for (let n = 1; n < RONDO_PASSES; n += 2) {
     for (let h = 0; h < 4; h++) {
-      const beat = rondoBeat(n, h);
-      beats[beat.id] = beat;
+      add(supportBeat(n, h));
+      if (n + 1 >= RONDO_PASSES) continue;
+      const { situation, moverIndex } = supportSetup(n, h);
+      for (const height of ['low', 'high'] as const) {
+        if (!SUPPORT_RULES[situation][height].lostBy) add(rondoBeat(n + 1, moverIndex, { holderIndex: h, height }));
+      }
     }
   }
   return {
     id: 'rondo',
     title: 'ロンド',
     clearHeadline: 'ロンド クリア！',
-    theme: '鳥かごで パスをつなぐ',
-    tip: '相手 2 人に かこまれても、6 本 つなげば クリア。2 人の 間を通すと、パス 1 本で 2 人とも 追いこせる。試合なら 一気に ゴールへ 近づける、いちばん 価値のあるパスだよ。間を通すと COOL！',
-    mission: { goal: 'パスを 6本 つなげ！', key: '相手 2人の 間を通すと COOL' },
+    theme: 'パスと 受ける 高さを 決める',
+    tip: 'パスを 出したら、次は 受ける ばん。ボールを持つ 味方が フリーで 相手 2人が 横に ならんでいたら、奥の マーカーまで 上がって 2人を こえて 受けよう。味方が つめられていたら 手前へ 下がって 逃げ道に。相手が たてに ならんだら、2人の 間の 高さで 受けよう。パスは 2人の 間を 通すと COOL！',
+    mission: { goal: 'パスを 6本 つなげ！', key: '味方を 見て、受ける 高さを 変えよう' },
     book: [
-      { pages: '164-165', title: '「サポートの高さ調整」ロンド', text: '本の 練習でも、パスが 6本 つながったら 1点、相手の うしろで 受けたら 2点。このゲームの クリアと COOL と 同じ 考え方だよ。' },
+      { pages: '164-165', title: '「サポートの高さ調整」ロンド', text: '各辺に 手前と 奥の マーカー。ボールを持つ 味方に よゆうが あって 相手が 横に ならんでいたら 奥へ（本の 練習では 2点）、つめられていたら 手前へ。相手が たてに ならんだら 2人の 間の 高さへ。' },
       { pages: '158-159', title: 'ロンドで 意識する 4つの サポート', text: '味方は 4つの 場所で パスを 待つ。いちばん 大事なのは、相手を こえた 先の 味方（こえる サポート）。だから 間を通す パスが COOL。' },
       { pages: '162-163', title: 'ロンドで よく起こる 3つの ミス', text: 'パスを とられる 理由は 3つ。① 受ける 場所が 悪い ② 自分が フリーだと 気づかない ③ 体の 向きが 悪い。' },
     ],
@@ -113,6 +224,7 @@ function rondoStage(): Stage {
       { x: 9, y: 9 },
       { x: -9, y: 9 },
     ],
+    markers: RONDO_MARKERS,
     beats,
   };
 }
@@ -127,7 +239,6 @@ const RONDO6_SPOTS: Vec[] = [
 ];
 const RONDO6_START = 1;
 const TEAMMATE_IN_LANE_M = 1.4;
-const PRESS_SIDE_OFFSETS = [1.6, 2.0, 2.4];
 const COVER_GRID_STEP = 0.5;
 const COVER_CLEARANCE_M = 2.5;
 

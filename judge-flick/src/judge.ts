@@ -23,8 +23,16 @@ export function goalLineX(from: Vec, dir: Vec): number | null {
   return from.x + (dir.x * (GOAL.y - from.y)) / dir.y;
 }
 
+export function actorOf(beat: Beat): string {
+  return beat.mover ?? beat.holder;
+}
+
 function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
   const holder = beat.positions[beat.holder];
+  if (option.kind === 'support' && option.spot) {
+    const mover = beat.positions[actorOf(beat)];
+    return angleBetween(dir, { x: option.spot.x - mover.x, y: option.spot.y - mover.y });
+  }
   if (option.kind === 'shoot') {
     const x = goalLineX(holder, dir);
     if (x !== null && Math.abs(x) < GOAL.halfWidth) return 0;
@@ -54,6 +62,8 @@ function closest(options: ActionOption[], beat: Beat, dir: Vec): ActionOption | 
 
 // 止めずに離したドリブルや 止めてから離したパスも受け付けるため、操作で決めた候補で外れたら もう一方も試す
 export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
+  const supports = beat.options.filter((o) => o.kind === 'support');
+  if (supports.length > 0) return closest(supports, beat, flick.dir);
   const touches = beat.options.filter((o) => o.kind === 'touch');
   if (touches.length > 0) return closest(touches, beat, flick.dir);
   const carries = beat.options.filter((o) => o.kind === 'dribble');
@@ -132,6 +142,11 @@ export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
   if (!option) return null;
   const holder = beat.positions[beat.holder];
   const lookSides = (['left', 'right'] as const).filter((side) => (beat.hidden?.[side]?.length ?? 0) > 0);
+  if (option.kind === 'support' && option.spot) {
+    const mover = beat.positions[actorOf(beat)];
+    const dir = { x: option.spot.x - mover.x, y: option.spot.y - mover.y };
+    return { kind: option.kind, dir, length: Math.max(1.5, Math.hypot(dir.x, dir.y) - 1), lookSides };
+  }
   if (option.kind === 'pass' && option.to) {
     const target = beat.positions[option.to];
     const dir = { x: target.x - holder.x, y: target.y - holder.y };

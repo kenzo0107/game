@@ -21,6 +21,8 @@ const HOLDER_FILL_OPACITY = 0.5;
 const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
+const ACTOR_COLOR = 0x3ee08f;
+const MARKER_COLOR = 0xffb020;
 
 function fieldTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -544,6 +546,10 @@ export class Pitch {
   private framingKey = '';
   private framingCache: Framing | null = null;
   private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
+  private readonly actorMaterial = new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false });
+  private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 32), this.actorMaterial);
+  private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.actorMaterial));
+  private actor: string | null = null;
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -575,6 +581,11 @@ export class Pitch {
     this.scene.add(this.ball);
 
     this.scene.add(this.aim.group, this.guide.group);
+    for (const ring of [this.actorRing, ...this.spotRings]) {
+      ring.rotation.x = -Math.PI / 2;
+      ring.visible = false;
+      this.scene.add(ring);
+    }
   }
 
   private buildGoal(): THREE.Group {
@@ -623,6 +634,22 @@ export class Pitch {
       mesh.castShadow = true;
       this.stageObjects.add(mesh);
     }
+    // 受け手が 上に立つ 目印なので、角の コーンと 同じ 形にすると 足元に 刺さって見える
+    for (const marker of stage.markers ?? []) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), new THREE.MeshStandardMaterial({ color: MARKER_COLOR }));
+      mesh.position.copy(toWorld(marker, 0.03));
+      this.stageObjects.add(mesh);
+    }
+    this.setSupport(null);
+  }
+
+  setSupport(actor: string | null, spots: Vec[] = []): void {
+    this.actor = actor;
+    this.actorRing.visible = actor !== null;
+    this.spotRings.forEach((ring, i) => {
+      ring.visible = actor !== null && i < spots.length;
+      if (ring.visible) ring.position.copy(toWorld(spots[i], 0.06));
+    });
   }
 
   placePlayer(id: string, p: Vec, facing: Vec | null, dt: number): void {
@@ -694,6 +721,11 @@ export class Pitch {
     this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
     this.guidePulse += dt;
     this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
+    const actorView = this.actor ? this.views.get(this.actor) : undefined;
+    if (actorView) {
+      this.actorRing.position.set(actorView.group.position.x, 0.05, actorView.group.position.z);
+      this.actorMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
+    }
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 

@@ -5,7 +5,7 @@ export interface Vec {
 
 export type Team = 'home' | 'away';
 export type Grade = 'cool' | 'good' | 'ok' | 'risky';
-export type OptionKind = 'pass' | 'dribble' | 'touch' | 'shoot';
+export type OptionKind = 'pass' | 'dribble' | 'touch' | 'shoot' | 'support';
 
 export interface PlayerDef {
   id: string;
@@ -23,6 +23,7 @@ export interface ActionOption {
   kind: OptionKind;
   to?: string;
   dir?: Vec;
+  spot?: Vec;
   grade: Grade;
   result: OptionResult;
   note: string;
@@ -33,6 +34,7 @@ export interface Beat {
   id: string;
   caption: string;
   holder: string;
+  mover?: string;
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;
@@ -57,6 +59,7 @@ export interface Stage {
   start: string;
   kickFrom?: string;
   cones?: Vec[];
+  markers?: Vec[];
   beats: Record<string, Beat>;
 }
 

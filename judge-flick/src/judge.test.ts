@@ -2,14 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { framingFor } from './framing';
 import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, closestApproach } from './motion';
-import { STAGES, RONDO_PASSES, distanceToSegment, isOffside } from './stages';
+import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, isOffside } from './stages';
 import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
+const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe('フリックから選択肢を決める', () => {
+  it('高さを 決める 場面では、受ける 味方から マーカーへの むきで 選ぶ', () => {
+    for (const b of Object.values(stage('rondo').beats).filter((x) => x.mover)) {
+      const mover = b.positions[b.mover!];
+      for (const o of b.options) {
+        const dir = { x: o.spot!.x - mover.x, y: o.spot!.y - mover.y };
+        expect(matchOption(b, { dir, power: 1, dribble: false }), b.id).toBe(o);
+        expect(matchOption(b, { dir, power: 1, dribble: true }), b.id).toBe(o);
+      }
+      const cool = b.options.find((o) => o.grade === 'cool')!;
+      const guide = guideFor(b, null)!;
+      expect(matchOption(b, { dir: guide.dir, power: 1, dribble: false }), b.id).toBe(cool);
+    }
+  });
+
   it('止めて待ってから離すと ドリブルになる', () => {
     const option = matchOption(beat('scan', 's2-1'), { dir: { x: 0.7, y: 1 }, power: 0.8, dribble: true });
     expect(option?.kind).toBe('dribble');
@@ -207,7 +222,7 @@ describe('パスの間の 相手の動き', () => {
       const tooClose: string[] = [];
       for (const b of Object.values(s.beats)) {
         for (const o of b.options) {
-          if (o.kind !== 'pass' || o.result.type !== 'next') continue;
+          if ((o.kind !== 'pass' && o.kind !== 'support') || o.result.type !== 'next') continue;
           const next = s.beats[o.result.beat];
           for (const id of away) {
             const closest = closestApproach(b.positions[b.holder], next.positions[o.to!], b.positions[id], next.positions[id]);
@@ -224,11 +239,94 @@ describe('ロンドの 得点', () => {
   it('2人の 間を通す パスだけ COOL に なる', () => {
     for (const b of Object.values(stage('rondo').beats)) {
       const holder = b.positions[b.holder];
-      for (const o of b.options) {
+      for (const o of b.options.filter((opt) => opt.kind === 'pass')) {
         const target = b.positions[o.to!];
         const across = (p: Vec) => Math.sign((target.x - holder.x) * (p.y - holder.y) - (target.y - holder.y) * (p.x - holder.x));
         const split = across(b.positions.d1) * across(b.positions.d2) < 0 && o.grade !== 'risky';
         expect(o.grade === 'cool', `${b.id} → ${o.to}`).toBe(split);
+      }
+    }
+  });
+});
+
+describe('ロンドの サポートの 高さ', () => {
+  const supports = () => Object.values(stage('rondo').beats).filter((b) => b.mover);
+  const situation = (b: Beat) => {
+    const holder = b.positions[b.holder];
+    const inward = { x: -holder.x / Math.hypot(holder.x, holder.y), y: -holder.y / Math.hypot(holder.x, holder.y) };
+    const depth = (p: Vec) => (p.x - holder.x) * inward.x + (p.y - holder.y) * inward.y;
+    const pressed = Math.min(dist(b.positions.d1, holder), dist(b.positions.d2, holder)) < 3;
+    const flat = Math.abs(depth(b.positions.d1) - depth(b.positions.d2)) < 1;
+    return { pressed, flat, depth };
+  };
+  const pick = (b: Beat, side: 'low' | 'high') => {
+    const holder = b.positions[b.holder];
+    const [near, far] = [...b.options].sort((x, y) => dist(x.spot!, holder) - dist(y.spot!, holder));
+    return side === 'low' ? near : far;
+  };
+
+  it('パスを 出す 場面と、受ける 高さを 決める 場面が 交互に くる', () => {
+    const rondo = stage('rondo');
+    for (const b of Object.values(rondo.beats)) {
+      for (const o of b.options) {
+        if (o.result.type !== 'next') continue;
+        expect(!!rondo.beats[o.result.beat].mover, `${b.id} → ${o.result.beat}`).toBe(!b.mover);
+      }
+    }
+  });
+
+  it('受ける 味方は 自分の 辺の 上で、手前と 奥の マーカーの どちらかを 選ぶ', () => {
+    const markers = stage('rondo').markers!;
+    for (const b of supports()) {
+      expect(b.options.map((o) => o.kind), b.id).toEqual(['support', 'support']);
+      const side = b.positions[b.mover!];
+      const inward = { x: -side.x, y: -side.y };
+      for (const o of b.options) {
+        expect(markers.some((m) => dist(m, o.spot!) < 1e-6), b.id).toBe(true);
+        expect(dist(o.spot!, side), b.id).toBeCloseTo(SUPPORT_HEIGHT_M);
+        expect((o.spot!.x - side.x) * inward.x + (o.spot!.y - side.y) * inward.y, b.id).toBeCloseTo(0);
+      }
+    }
+  });
+
+  it('ボールを持つ 味方に よゆうが あり 相手が 横に ならぶ ときは、奥で 受けると COOL', () => {
+    const cases = supports().filter((b) => !situation(b).pressed && situation(b).flat);
+    expect(cases.length).toBeGreaterThan(0);
+    for (const b of cases) {
+      expect(pick(b, 'high').grade, b.id).toBe('cool');
+      expect(pick(b, 'low').grade, b.id).toBe('good');
+    }
+  });
+
+  it('ボールを持つ 味方が つめられている ときは、手前で 受けると COOL、奥は とられる', () => {
+    const cases = supports().filter((b) => situation(b).pressed);
+    expect(cases.length).toBeGreaterThan(0);
+    for (const b of cases) {
+      expect(pick(b, 'low').grade, b.id).toBe('cool');
+      expect(pick(b, 'high').result.type, b.id).toBe('lost');
+    }
+  });
+
+  it('相手が たてに ならぶ ときは、2人の 間の 高さの 手前が COOL', () => {
+    const cases = supports().filter((b) => !situation(b).pressed && !situation(b).flat);
+    expect(cases.length).toBeGreaterThan(0);
+    for (const b of cases) {
+      const { depth } = situation(b);
+      const low = pick(b, 'low');
+      const [front, back] = [depth(b.positions.d1), depth(b.positions.d2)].sort((x, y) => x - y);
+      expect(depth(low.spot!), b.id).toBeGreaterThan(front);
+      expect(depth(low.spot!), b.id).toBeLessThan(back);
+      expect(low.grade, b.id).toBe('cool');
+    }
+  });
+
+  it('とられる ときは 相手が パスの 通り道に いて、通る ときは 通り道から はなれている', () => {
+    for (const b of supports()) {
+      const holder = b.positions[b.holder];
+      for (const o of b.options) {
+        const gaps = (['d1', 'd2'] as const).map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
+        if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
+        else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
       }
     }
   });
@@ -327,6 +425,7 @@ describe('ことばの 説明', () => {
     const words = (id: string) => termsFor(stage(id)).map((t) => t.word);
     expect(words('switch')).toEqual(expect.arrayContaining(['SB', 'オーバーラップ', 'マイナスの パス', 'サイドチェンジ']));
     expect(words('shadow')).toContain('影');
+    expect(words('rondo')).toContain('サポートの 高さ');
     expect(words('rondo')).not.toContain('オフサイド');
   });
 });
