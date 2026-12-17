@@ -135,6 +135,10 @@ body.slowmo::after {
 #introMore { color: #a9c9b0; font-size: 13px; animation: fade-down 0.4s 0.9s both; }
 #introMore summary { cursor: pointer; }
 #introMore p { margin-top: 8px; color: #e3efe5; font-size: 14px; }
+#introWords { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; text-align: left; max-width: 420px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,0.35); }
+#introWords:empty { display: none; }
+#introWords dt { color: #4fd8ff; font-weight: 800; font-size: 13px; white-space: nowrap; }
+#introWords dd { color: #e3efe5; font-size: 13px; line-height: 1.6; }
 #introBook { list-style: none; margin-top: 10px; display: grid; gap: 8px; text-align: left; max-width: 420px; }
 #introBook li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px; background: rgba(0,0,0,0.35); }
 #introBook b { color: #ffd23f; font-size: 14px; }

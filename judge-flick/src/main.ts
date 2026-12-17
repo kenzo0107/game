@@ -7,6 +7,7 @@ import { GOAL, GRADE_POINTS, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METER
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, smooth } from './motion';
+import { termsFor } from './glossary';
 import { STAGES } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -203,6 +204,15 @@ class Game {
     $('missionGoal').textContent = stage.mission.goal;
     $('missionKey').textContent = stage.mission.key;
     $('introTip').textContent = stage.tip;
+    $('introWords').replaceChildren(
+      ...termsFor(stage).flatMap((term) => {
+        const dt = document.createElement('dt');
+        dt.textContent = term.word;
+        const dd = document.createElement('dd');
+        dd.textContent = term.text;
+        return [dt, dd];
+      }),
+    );
     $('introBook').replaceChildren(
       ...stage.book.map((ref) => {
         const li = document.createElement('li');

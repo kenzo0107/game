@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { framingFor } from './framing';
+import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, closestApproach } from './motion';
 import { STAGES, RONDO_PASSES, distanceToSegment, isOffside } from './stages';
 import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
@@ -318,5 +319,14 @@ describe('用意した 選択肢に ない プレー', () => {
 
   it('相手が ぴったり ついている 味方へ 出すと、その 相手に 奪われる', () => {
     expect(beat('pausa', 'pa-3').options.find((o) => o.to === 'h9')?.result).toMatchObject({ type: 'lost' });
+  });
+});
+
+describe('ことばの 説明', () => {
+  it('ステージに 出てくる むずかしい ことばを、そのステージの 説明に のせる', () => {
+    const words = (id: string) => termsFor(stage(id)).map((t) => t.word);
+    expect(words('switch')).toEqual(expect.arrayContaining(['SB', 'オーバーラップ', 'マイナスの パス', 'サイドチェンジ']));
+    expect(words('shadow')).toContain('影');
+    expect(words('rondo')).not.toContain('オフサイド');
   });
 });
