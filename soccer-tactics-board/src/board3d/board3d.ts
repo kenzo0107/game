@@ -241,7 +241,7 @@ export class Board3D {
       state.currentStepIndex,
       state.isTweening ? null : state.objects.map((o) => [o.x, o.y]),
       state.objects.filter(isAnnotation),
-      quiz && [quiz.index, quiz.judge, quiz.tapped, quiz.stroke.length, quiz.showAnswerArea],
+      quiz && [quiz.index, quiz.judge, quiz.tapped, quiz.stroke.length, quiz.showAnswerArea, quiz.showLineGuide],
     ]);
     if (key === this.overlayKey) return;
     this.overlayKey = key;

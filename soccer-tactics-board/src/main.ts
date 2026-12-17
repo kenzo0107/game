@@ -34,6 +34,7 @@ const QUIZ_TEXT = {
   correct: '正解！',
   wrongTap: 'おしい。もう一度場所を選んでみよう',
   wrongLine: 'おしい。もう一度線を引いてみよう',
+  lineGuide: 'うすい矢印がお手本だよ。なぞってみよう',
   skipped: '3回チャレンジしたね。次のクイズへ！',
   hint: (hint: string) => `ヒント：${hint}`,
   submit: 'これで答える',
@@ -1317,6 +1318,7 @@ class App {
         this.buildQuizBanner('wrong', 'fa-face-frown', isLine ? QUIZ_TEXT.wrongLine : QUIZ_TEXT.wrongTap),
       );
       if (hint) root.appendChild(el('div', 'quiz-message', QUIZ_TEXT.hint(hint)));
+      if (quiz.showLineGuide) root.appendChild(el('div', 'quiz-message', QUIZ_TEXT.lineGuide));
     } else {
       const prompt = isLine
         ? quiz.stroke.length < 2
@@ -1328,6 +1330,7 @@ class App {
       root.appendChild(el('div', 'quiz-message', prompt));
       // 一度はずしたあとは、選び直している間もヒントを出しておく
       if (quiz.missCount > 0 && hint) root.appendChild(el('div', 'quiz-message', QUIZ_TEXT.hint(hint)));
+      if (quiz.showLineGuide) root.appendChild(el('div', 'quiz-message', QUIZ_TEXT.lineGuide));
     }
 
     const actions = el('div', 'quiz-actions');

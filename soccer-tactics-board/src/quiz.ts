@@ -3,6 +3,9 @@ import type { LessonQuestion, Position, QuizArea } from './types';
 /** 1問にチャレンジできる回数。これだけはずしたら次の問題へ送る */
 export const MAX_QUIZ_MISSES = 3;
 
+/** 答えは教えない方針だが、なぞる問題は形まで合わせる必要があり難しいので、この回数はずしたら手本のコースを見せる */
+export const LINE_GUIDE_AFTER_MISSES = 2;
+
 /** クイズで線を引いたと認める最短の長さ (盤面の座標)。これ未満はタップ扱いにする */
 export const MIN_QUIZ_LINE_LENGTH = 20;
 
@@ -221,6 +224,10 @@ export class QuizProgress {
   /** 正解エリアを盤面に見せるか。答えは自力で当てたときだけ見せる */
   get showAnswerArea(): boolean {
     return this.judge === 'correct';
+  }
+
+  get showLineGuide(): boolean {
+    return this.isLineQuestion && this.awaitingAnswer && this.missCount >= LINE_GUIDE_AFTER_MISSES;
   }
 
   /** 全問を自力で正解したか (金のバッジを付ける条件) */

@@ -123,6 +123,43 @@ describe('QuizProgress のスコアとコンボ', () => {
   });
 });
 
+describe('QuizProgress のなぞる問題のガイド', () => {
+  const missLine = (quiz: QuizProgress): void => {
+    quiz.startLine(0, 200);
+    quiz.extendLine(100, 200);
+    quiz.submit();
+  };
+
+  it('なぞる問題は 2 回はずすまでガイドを出さず、2 回目からは書き直している間も出す', () => {
+    const quiz = new QuizProgress([lineQuestion]);
+    expect(quiz.showLineGuide).toBe(false);
+    missLine(quiz);
+    expect(quiz.showLineGuide).toBe(false);
+    missLine(quiz);
+    expect(quiz.showLineGuide).toBe(true);
+    quiz.startLine(0, 0);
+    expect(quiz.showLineGuide).toBe(true);
+  });
+
+  it('正解したらガイドの代わりに答えを見せる', () => {
+    const quiz = new QuizProgress([lineQuestion]);
+    missLine(quiz);
+    missLine(quiz);
+    quiz.startLine(0, 0);
+    quiz.extendLine(100, 0);
+    expect(quiz.submit()).toBe(true);
+    expect(quiz.showLineGuide).toBe(false);
+    expect(quiz.showAnswerArea).toBe(true);
+  });
+
+  it('タップの問題には何回はずしてもガイドを出さない', () => {
+    const quiz = new QuizProgress([tapQuestion('a')]);
+    answer(quiz, false);
+    answer(quiz, false);
+    expect(quiz.showLineGuide).toBe(false);
+  });
+});
+
 describe('LessonProgressStore のハイスコア', () => {
   beforeEach(() => {
     const data = new Map<string, string>();

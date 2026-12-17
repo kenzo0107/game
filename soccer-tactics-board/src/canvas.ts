@@ -1,7 +1,7 @@
 import type { DragDrop } from './dragdrop';
 import type { QuizJudge } from './quiz';
 import type { State } from './state';
-import { isAnnotation, type CommentItem, type GameObject, type Position, type QuizArea } from './types';
+import { isAnnotation, type CommentItem, type GameObject, type Position, type QuizArea, type QuizLine } from './types';
 
 interface GoalArea {
   x: number;
@@ -19,6 +19,8 @@ interface CommentBounds {
 }
 
 /** 芝の上でも見えるよう、クイズの線・印は白いふちどりの上に色を重ねる */
+const QUIZ_GUIDE_ALPHA = 0.55;
+
 const QUIZ_COLORS: Record<QuizJudge | 'pending', string> = {
   pending: '#3498db',
   correct: '#2ecc71',
@@ -639,17 +641,16 @@ export class Canvas {
 
     if (question && quiz.showAnswerArea) {
       if (question.answerLine) {
-        const line = question.answerLine;
-        // 通ってはいけない場所は赤、通る場所は緑。手本のコースは中心をつないで見せる
-        (line.avoid ?? []).forEach((area) => this.drawQuizArea(area, QUIZ_COLORS.wrong, true));
-        this.drawQuizArea(line.from, QUIZ_COLORS.correct, true);
-        // 通る場所は線でかこむだけにして、答えの絵をごちゃごちゃさせない
-        (line.via ?? []).forEach((area) => this.drawQuizArea(area, QUIZ_COLORS.correct, false));
-        this.drawQuizArea(line.to, QUIZ_COLORS.correct, true);
-        this.drawQuizPolyline([line.from, ...(line.via ?? []), line.to], QUIZ_COLORS.correct, true);
+        this.drawAnswerLine(question.answerLine);
       } else if (question.answer) {
         this.drawQuizArea(question.answer, QUIZ_COLORS.correct, true);
       }
+    } else if (question?.answerLine && quiz.showLineGuide) {
+      // 自分の線と見分けられるよう、手本は薄くして下に敷く
+      this.ctx.save();
+      this.ctx.globalAlpha = QUIZ_GUIDE_ALPHA;
+      this.drawAnswerLine(question.answerLine);
+      this.ctx.restore();
     }
 
     const color = QUIZ_COLORS[quiz.judge ?? 'pending'];
@@ -695,6 +696,16 @@ export class Canvas {
       }
       ctx.lineCap = 'butt';
     }
+  }
+
+  private drawAnswerLine(line: QuizLine): void {
+    // 通ってはいけない場所は赤、通る場所は緑。手本のコースは中心をつないで見せる
+    (line.avoid ?? []).forEach((area) => this.drawQuizArea(area, QUIZ_COLORS.wrong, true));
+    this.drawQuizArea(line.from, QUIZ_COLORS.correct, true);
+    // 通る場所は線でかこむだけにして、答えの絵をごちゃごちゃさせない
+    (line.via ?? []).forEach((area) => this.drawQuizArea(area, QUIZ_COLORS.correct, false));
+    this.drawQuizArea(line.to, QUIZ_COLORS.correct, true);
+    this.drawQuizPolyline([line.from, ...(line.via ?? []), line.to], QUIZ_COLORS.correct, true);
   }
 
   private strokeRing(x: number, y: number, radius: number, color: string, width: number): void {
