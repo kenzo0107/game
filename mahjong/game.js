@@ -1,4 +1,5 @@
 import { handAims } from './aims.js';
+import { createBgm } from './bgm.js';
 import { kyokuLessons } from './kyoku-review.js';
 import { explainDiscard, gradePrediction, inspectTile, predictWaits } from './insight.js';
 import { handTraits, readRiver, reviewDiscard, shanten, waitsOf } from './logic.js';
@@ -28,7 +29,7 @@ const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
 const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
-const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true, cpu: 'normal', rounds: 4 };
+const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, hint: true, cpu: 'normal', rounds: 4, bgm: true };
 let K = null;
 const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, selectedSlot: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
 
@@ -251,7 +252,26 @@ function tableAtEnd({ winner = null, from = null, winFace = null } = {}) {
     }));
 }
 
+let audio = null;
+let bgm = null;
+let playing = false;
+
+function syncBgm() {
+    if (!audio) return;
+    bgm ??= createBgm(audio);
+    bgm.setTension(Boolean(K?.riichi.some(Boolean)));
+    if (game.bgm && playing && !document.hidden) bgm.start();
+    else bgm.stop();
+}
+
+function renderBgmToggle() {
+    const button = document.getElementById('bgm');
+    button.setAttribute('aria-pressed', String(game.bgm));
+    button.textContent = game.bgm ? 'BGM ON' : 'BGM OFF';
+}
+
 function render() {
+    syncBgm();
     const view = viewState();
     const myTurn = ui.resolve !== null;
     const recommend = myTurn && !K.riichi[0];
@@ -924,6 +944,21 @@ document.addEventListener('keydown', (e) => {
     ui.callChoice.choose(null);
 });
 
+document.getElementById('bgm').addEventListener('click', () => {
+    game.bgm = !game.bgm;
+    persistSettings();
+    renderBgmToggle();
+    syncBgm();
+});
+
+// 操作前の再生を許さないブラウザでは AudioContext が停止状態で作られるため、最初の操作の種類を問わず再開する
+for (const type of ['pointerdown', 'touchend', 'keydown']) {
+    document.addEventListener(type, () => {
+        if (audio?.state === 'suspended') audio.resume();
+    });
+}
+document.addEventListener('visibilitychange', syncBgm);
+
 document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
 document.getElementById('standing').addEventListener('click', () => setStanding(!ui.standing));
 
@@ -932,6 +967,7 @@ function loadSettings() {
         const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         if (Object.hasOwn(CPU_LEVELS, saved.cpu)) game.cpu = saved.cpu;
         if (saved.rounds === 4 || saved.rounds === 8) game.rounds = saved.rounds;
+        if (typeof saved.bgm === 'boolean') game.bgm = saved.bgm;
     } catch {
         /* 壊れた設定は既定値で始め直す */
     }
@@ -942,14 +978,23 @@ function loadSettings() {
 function saveSettings() {
     game.cpu = document.querySelector('input[name="cpu"]:checked').value;
     game.rounds = Number(document.querySelector('input[name="rounds"]:checked').value);
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ cpu: game.cpu, rounds: game.rounds }));
+    persistSettings();
+}
+
+function persistSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ cpu: game.cpu, rounds: game.rounds, bgm: game.bgm }));
 }
 
 loadSettings();
+renderBgmToggle();
 
 document.getElementById('start').onclick = async () => {
     saveSettings();
     document.getElementById('overlay').hidden = true;
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    playing = true;
+    syncBgm();
     for (;;) await playGame();
 };
 document.getElementById('start').disabled = false;
