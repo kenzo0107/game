@@ -7,39 +7,39 @@ const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
 
 describe('フリックから選択肢を決める', () => {
-  it('ゆっくり なぞると ドリブルになる', () => {
-    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 0.7, y: 1 }, power: 0.8, durationMs: 500 });
+  it('止めて待ってから離すと ドリブルになる', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 0.7, y: 1 }, power: 0.8, dribble: true });
     expect(option?.kind).toBe('dribble');
     expect(option?.grade).toBe('good');
   });
 
-  it('素早く はじくと 向けた方向の味方へのパスになる', () => {
-    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 2, durationMs: 120 });
+  it('止めずに離すと 向けた方向の味方へのパスになる', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 2, dribble: false });
     expect(option?.to).toBe('h2');
   });
 
   it('どの選択肢とも 向きが合わなければ 選ばれない', () => {
-    expect(matchOption(beat('scan', 's2-1'), { dir: { x: 0, y: -1 }, power: 2, durationMs: 120 })).toBeNull();
+    expect(matchOption(beat('scan', 's2-1'), { dir: { x: 0, y: -1 }, power: 2, dribble: false })).toBeNull();
   });
 
-  it('ドリブルの選択肢が無い向きに なぞったら パスとして扱う', () => {
-    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 1, durationMs: 600 });
+  it('ドリブルの選択肢が無い向きで 止めて待っても パスとして扱う', () => {
+    const option = matchOption(beat('scan', 's2-1'), { dir: { x: 17, y: -6 }, power: 1, dribble: true });
     expect(option?.to).toBe('h2');
   });
 
   it('トラップの場面では 速さに関係なく トラップの向きで選ぶ', () => {
-    const option = matchOption(beat('body', 's3-1'), { dir: { x: 0, y: -1 }, power: 3, durationMs: 100 });
+    const option = matchOption(beat('body', 's3-1'), { dir: { x: 0, y: -1 }, power: 3, dribble: false });
     expect(option?.kind).toBe('touch');
     expect(option?.grade).toBe('ok');
   });
 
   it('ゴールから少し外れた向きでも シュートとして蹴る', () => {
-    const option = matchOption(beat('body', 's3-3'), { dir: { x: -0.8, y: 1 }, power: 3, durationMs: 100 });
+    const option = matchOption(beat('body', 's3-3'), { dir: { x: -0.8, y: 1 }, power: 3, dribble: false });
     expect(option?.kind).toBe('shoot');
   });
 
-  it('ゴールの方向へ はじくと シュートになる', () => {
-    const option = matchOption(beat('scan', 's2-4'), { dir: { x: -11, y: 18 }, power: 3, durationMs: 120 });
+  it('ゴールの方向へ なぞると シュートになる', () => {
+    const option = matchOption(beat('scan', 's2-4'), { dir: { x: -11, y: 18 }, power: 3, dribble: false });
     expect(option?.kind).toBe('shoot');
   });
 });
@@ -57,24 +57,24 @@ describe('パスの強さ', () => {
   });
 });
 
-describe('スマホ（幅 390px）での フリックの強さ', () => {
-  const phone = (px: number, ms: number) => flickPower(px, 390, ms);
-  it('軽い フリックなら 短いパスも 長いパスも 強すぎに ならない', () => {
-    expect(passQuality(7, phone(100, 60))).toBe('ok');
-    expect(passQuality(10, phone(100, 60))).toBe('ok');
-    expect(passQuality(25, phone(100, 60))).toBe('ok');
+describe('スマホ（幅 390px）での 矢印の長さと 強さ', () => {
+  const phone = (px: number) => flickPower(px, 390);
+  it('長く なぞるほど 強くなる', () => {
+    expect(phone(200)).toBeGreaterThan(phone(100));
   });
-  it('ふつうの フリックで 10m の パスは 届く', () => {
-    expect(passQuality(10, phone(180, 80))).toBe('ok');
+  it('ふつうの長さなら 短いパスも 長いパスも 届いて 強すぎない', () => {
+    expect(passQuality(7, phone(100))).toBe('ok');
+    expect(passQuality(10, phone(100))).toBe('ok');
+    expect(passQuality(25, phone(100))).toBe('ok');
   });
-  it('思いきり はじくと 短いパスは 強すぎに なる', () => {
-    expect(passQuality(10, phone(300, 100))).toBe('strong');
+  it('画面いっぱいまで 引くと 短いパスは 強すぎに なる', () => {
+    expect(passQuality(10, phone(330))).toBe('strong');
   });
-  it('ちょんと さわるだけでは 長いパスは 届かない', () => {
-    expect(passQuality(25, phone(40, 60))).toBe('weak');
+  it('ちょっとだけ 引いても 長いパスは 届かない', () => {
+    expect(passQuality(25, phone(40))).toBe('weak');
   });
-  it('軽い フリックでも シュートは 弱すぎに ならない', () => {
-    expect(phone(100, 60)).toBeGreaterThanOrEqual(SHOT_MIN_POWER);
+  it('ふつうの長さなら シュートは 弱すぎに ならない', () => {
+    expect(phone(100)).toBeGreaterThanOrEqual(SHOT_MIN_POWER);
   });
 });
 
@@ -160,12 +160,11 @@ describe('ステージのデータ', () => {
 });
 
 describe('ガイド', () => {
-  it('ガイドの向きに はじけば 良い判断の選択肢が選ばれる', () => {
+  it('ガイドの向きに なぞれば 良い判断の選択肢が選ばれる', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
         const g = guideFor(b, b.positions.gk ?? null)!;
-        const durationMs = g.kind === 'dribble' ? 600 : 120;
-        const option = matchOption(b, { dir: g.dir, power: 2.5, durationMs });
+        const option = matchOption(b, { dir: g.dir, power: 2.5, dribble: g.kind === 'dribble' });
         expect(option?.grade, `${s.id}/${b.id}`).toBe('good');
       }
     }

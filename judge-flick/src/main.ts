@@ -2,7 +2,7 @@ import '../../shared/audio-session.js';
 import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
-import { DRAG_MIN_MS, GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { STAGES } from './stages';
@@ -18,6 +18,11 @@ const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
+const HOLD_MS = 450;
+/** 指は止めたつもりでも少し震えるため、この幅までの動きは止まっているとみなす */
+const HOLD_SLOP_PX = 8;
+/** 矢印の根元から先端までの長さ。ここを引いて、先端がボールの届く所に来るようにする */
+const ARROW_TIP_EXTRA_M = 2.6;
 
 type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'end';
 
@@ -71,7 +76,7 @@ class Game {
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
   private lastTickSecond = -1;
-  private pointer: { x: number; y: number; t: number; id: number } | null = null;
+  private pointer: { x: number; y: number; id: number; lastX: number; lastY: number; stillSince: number } | null = null;
   private lastFrame = performance.now();
   private readonly fails = new Map<string, number>();
 
@@ -234,11 +239,11 @@ class Game {
     this.timeLeft = this.timeLimit();
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
-    $('hint').textContent = touch ? 'トラップの むきへ フリック！' : 'はじいて パス・シュート ／ ゆっくり なぞって ドリブル';
+    $('hint').textContent = touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
     const guide = this.guided ? guideFor(this.beat, this.keeperPos()) : null;
     if (guide) {
       this.pitch.showGuide(this.positions[this.beat.holder], guide.dir, guide.length);
-      const how = { pass: 'はじこう', shoot: 'はじこう', dribble: 'ゆっくり なぞろう', touch: 'フリックしよう' }[guide.kind];
+      const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう' }[guide.kind];
       $('hint').textContent = `ガイド：緑の矢印の むきへ ${how}`;
     }
   }
@@ -288,7 +293,10 @@ class Game {
       }
     }
     this.placeAll(dt, moving);
-    if (this.phase === 'decide') this.tickDecision(dt);
+    if (this.phase === 'decide') {
+      this.tickDecision(dt);
+      this.updateAim();
+    }
     this.pitch.render(dt, rolling);
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -326,7 +334,7 @@ class Game {
 
   private onDown(e: PointerEvent): void {
     if (this.phase !== 'decide' && this.phase !== 'moving') return;
-    this.pointer = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+    this.pointer = { x: e.clientX, y: e.clientY, id: e.pointerId, lastX: e.clientX, lastY: e.clientY, stillSince: performance.now() };
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -344,14 +352,32 @@ class Game {
   private onMove(e: PointerEvent): void {
     const p = this.pointer;
     if (!p || p.id !== e.pointerId || this.phase !== 'decide') return;
-    const len = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+    this.trackStill(p, e.clientX, e.clientY);
+    this.updateAim();
+  }
+
+  private trackStill(p: NonNullable<Game['pointer']>, x: number, y: number): void {
+    if (Math.hypot(x - p.lastX, y - p.lastY) <= HOLD_SLOP_PX) return;
+    p.lastX = x;
+    p.lastY = y;
+    p.stillSince = performance.now();
+  }
+
+  private holding(p: NonNullable<Game['pointer']>): boolean {
+    return performance.now() - p.stillSince >= HOLD_MS;
+  }
+
+  // 指を止めているあいだは pointermove が来ないため、ドリブルへの切り替わり（矢印の色）は毎フレーム描き直して見せる
+  private updateAim(): void {
+    const p = this.pointer;
+    if (!p || this.phase !== 'decide') return;
+    const len = Math.hypot(p.lastX - p.x, p.lastY - p.y);
     if (len < TAP_PX) {
       this.pitch.showAim(null, null);
       return;
     }
-    const slow = performance.now() - p.t >= DRAG_MIN_MS;
-    const size = Math.min(innerWidth, innerHeight);
-    this.pitch.showAim(this.positions[this.beat.holder], this.flickDir(p.x, p.y, e.clientX, e.clientY), 4 + (len / size) * 20, slow ? 0xffd23f : 0xffffff);
+    const reach = aimReach(len, Math.min(innerWidth, innerHeight));
+    this.pitch.showAim(this.positions[this.beat.holder], this.flickDir(p.x, p.y, p.lastX, p.lastY), reach - ARROW_TIP_EXTRA_M, this.holding(p) ? 0xffd23f : 0xffffff);
   }
 
   private cancelPointer(): void {
@@ -371,9 +397,9 @@ class Game {
       return;
     }
     if (this.phase !== 'decide' || len < TAP_PX) return;
-    const durationMs = Math.max(1, performance.now() - p.t);
-    const power = flickPower(len, Math.min(innerWidth, innerHeight), durationMs);
-    this.act({ dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, durationMs });
+    this.trackStill(p, e.clientX, e.clientY);
+    const power = flickPower(len, Math.min(innerWidth, innerHeight));
+    this.act({ dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, dribble: this.holding(p) });
   }
 
   private look(side: 'left' | 'right'): void {

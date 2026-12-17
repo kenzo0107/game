@@ -1,12 +1,12 @@
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Vec } from './types';
 
 export const GOAL = { y: 52.5, halfWidth: 3.66 };
-export const DRAG_MIN_MS = 320;
 export const MAX_AIM_ERROR_DEG = 30;
 export const METERS_PER_POWER = 9;
 export const PASS_RANGE_RATIO = { min: 0.5, max: 3 };
 export const PASS_OVERSHOOT_ALLOWANCE_M = 22;
-export const MIN_FLICK_SEC = 0.15;
+export const AIM_MIN_M = 4;
+export const AIM_M_PER_SCREEN = 40;
 export const SHOT_MIN_POWER = 1.3;
 export const GRADE_POINTS: Record<Grade, number> = { good: 3, ok: 1, risky: 0 };
 
@@ -52,19 +52,22 @@ function closest(options: ActionOption[], beat: Beat, dir: Vec): ActionOption | 
   return best;
 }
 
-// ゆっくり なぞったパスや 素早いドリブルも受け付けるため、操作の速さで決めた候補で外れたら もう一方も試す
+// 止めずに離したドリブルや 止めてから離したパスも受け付けるため、操作で決めた候補で外れたら もう一方も試す
 export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
   const touches = beat.options.filter((o) => o.kind === 'touch');
   if (touches.length > 0) return closest(touches, beat, flick.dir);
   const carries = beat.options.filter((o) => o.kind === 'dribble');
   const kicks = beat.options.filter((o) => o.kind === 'pass' || o.kind === 'shoot');
-  const [first, second] = flick.durationMs >= DRAG_MIN_MS ? [carries, kicks] : [kicks, carries];
+  const [first, second] = flick.dribble ? [carries, kicks] : [kicks, carries];
   return closest(first, beat, flick.dir) ?? closest(second, beat, flick.dir);
 }
 
-// スマホの フリックは 軽くても 0.1 秒以内に 終わることが多く、かかった時間で そのまま割ると 強さが 大きく出すぎるため、時間に 下限を設ける
-export function flickPower(lengthPx: number, screenPx: number, durationMs: number): number {
-  return lengthPx / screenPx / Math.max(durationMs / 1000, MIN_FLICK_SEC);
+export function aimReach(lengthPx: number, screenPx: number): number {
+  return AIM_MIN_M + (lengthPx / screenPx) * AIM_M_PER_SCREEN;
+}
+
+export function flickPower(lengthPx: number, screenPx: number): number {
+  return aimReach(lengthPx, screenPx) / METERS_PER_POWER;
 }
 
 export type PassQuality = 'ok' | 'weak' | 'strong';

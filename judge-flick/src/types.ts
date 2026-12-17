@@ -53,7 +53,7 @@ export interface Stage {
 export interface Flick {
   dir: Vec;
   power: number;
-  durationMs: number;
+  dribble: boolean;
 }
 
 export interface DecisionRecord {
