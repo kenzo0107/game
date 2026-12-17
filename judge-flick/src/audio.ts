@@ -1,4 +1,8 @@
-const HEY_VOLUME = 0.55;
+const HEY_VOLUME = 0.4;
+const HEY_S = 0.17;
+const CHEER_VOLUME = 0.6;
+const CHEER_S = 3.6;
+const CHEER_VOICES = 28;
 
 export class Sfx {
   private context: AudioContext | null = null;
@@ -51,31 +55,31 @@ export class Sfx {
     const ctx = this.ctx();
     if (!ctx) return;
     const t = ctx.currentTime;
-    const end = t + 0.3;
+    const end = t + HEY_S;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, t);
-    out.gain.exponentialRampToValueAtTime(HEY_VOLUME, t + 0.05);
-    out.gain.setValueAtTime(HEY_VOLUME, end - 0.03);
+    out.gain.exponentialRampToValueAtTime(HEY_VOLUME, t + 0.015);
+    out.gain.setValueAtTime(HEY_VOLUME, end - 0.02);
     out.gain.exponentialRampToValueAtTime(0.0001, end);
     out.connect(ctx.destination);
 
     const voice = ctx.createOscillator();
     voice.type = 'sawtooth';
-    voice.frequency.setValueAtTime(240 * pitch, t);
-    voice.frequency.linearRampToValueAtTime(300 * pitch, t + 0.08);
-    voice.frequency.linearRampToValueAtTime(230 * pitch, end);
+    voice.frequency.setValueAtTime(290 * pitch, t);
+    voice.frequency.linearRampToValueAtTime(350 * pitch, t + 0.04);
+    voice.frequency.linearRampToValueAtTime(300 * pitch, end);
     const voiceGain = ctx.createGain();
     voiceGain.gain.setValueAtTime(0.0001, t);
-    voiceGain.gain.exponentialRampToValueAtTime(1, t + 0.06);
+    voiceGain.gain.exponentialRampToValueAtTime(1, t + 0.02);
 
     const breath = ctx.createBufferSource();
-    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.3), ctx.sampleRate);
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * HEY_S), ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
     breath.buffer = buffer;
     const breathGain = ctx.createGain();
     breathGain.gain.setValueAtTime(0.5, t);
-    breathGain.gain.exponentialRampToValueAtTime(0.04, t + 0.08);
+    breathGain.gain.exponentialRampToValueAtTime(0.04, t + 0.035);
 
     const formants: [number, number, number, number][] = [
       [650, 400, 8, 1],
@@ -86,7 +90,7 @@ export class Sfx {
       const band = ctx.createBiquadFilter();
       band.type = 'bandpass';
       band.Q.value = q;
-      band.frequency.setValueAtTime(from, t + 0.1);
+      band.frequency.setValueAtTime(from, t + 0.06);
       band.frequency.exponentialRampToValueAtTime(to, end);
       const gain = ctx.createGain();
       gain.gain.value = level * 1.6;
@@ -133,7 +137,93 @@ export class Sfx {
   }
 
   cheer(): void {
-    this.noise(2.2, 0.25, 1100, 0.4);
-    [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.1 + i * 0.12, 0.4, 'square', 0.06));
+    const ctx = this.ctx();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.exponentialRampToValueAtTime(CHEER_VOLUME, t + 0.35);
+    out.gain.setValueAtTime(CHEER_VOLUME, t + CHEER_S - 1.2);
+    out.gain.exponentialRampToValueAtTime(0.0001, t + CHEER_S);
+    out.connect(ctx.destination);
+    this.crowdVoices(ctx, t, out);
+    this.crowdRoar(ctx, t, out);
+    this.applause(ctx, t + 0.15, out);
+  }
+
+  private crowdVoices(ctx: AudioContext, t: number, out: AudioNode): void {
+    const voices = ctx.createGain();
+    voices.gain.value = 0.05;
+    for (const [freq, q, level] of [[800, 5, 1], [1200, 6, 0.7], [2500, 8, 0.25]]) {
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = freq;
+      band.Q.value = q;
+      const gain = ctx.createGain();
+      gain.gain.value = level * 3;
+      voices.connect(band).connect(gain).connect(out);
+    }
+    for (let i = 0; i < CHEER_VOICES; i++) {
+      const start = t + Math.random() * 0.3;
+      const end = t + CHEER_S - Math.random() * 0.8;
+      const base = i % 3 === 0 ? 240 + Math.random() * 140 : 110 + Math.random() * 90;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(base * 0.85, start);
+      osc.frequency.exponentialRampToValueAtTime(base * 1.15, start + 0.4);
+      osc.frequency.exponentialRampToValueAtTime(base, end);
+      const vibrato = ctx.createOscillator();
+      vibrato.frequency.value = 4 + Math.random() * 3;
+      const depth = ctx.createGain();
+      depth.gain.value = base * 0.03;
+      vibrato.connect(depth).connect(osc.frequency);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.exponentialRampToValueAtTime(0.5 + Math.random() * 0.5, start + 0.25);
+      env.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(env).connect(voices);
+      osc.start(start);
+      osc.stop(end + 0.05);
+      vibrato.start(start);
+      vibrato.stop(end + 0.05);
+    }
+  }
+
+  private crowdRoar(ctx: AudioContext, t: number, out: AudioNode): void {
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, CHEER_S, () => Math.random() * 2 - 1);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.frequency.value = 900;
+    band.Q.value = 0.6;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.35;
+    src.connect(band).connect(gain).connect(out);
+    src.start(t);
+  }
+
+  private applause(ctx: AudioContext, t: number, out: AudioNode): void {
+    const length = CHEER_S - 0.15;
+    const rate = ctx.sampleRate;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, length, (i) => {
+      const clapsPerSec = 260 * Math.max(0.15, 1 - i / rate / length);
+      return Math.random() < clapsPerSec / rate ? (Math.random() * 2 - 1) * 8 : 0;
+    });
+    const smear = ctx.createBiquadFilter();
+    smear.type = 'bandpass';
+    smear.frequency.value = 2200;
+    smear.Q.value = 1.2;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.5;
+    src.connect(smear).connect(gain).connect(out);
+    src.start(t);
+  }
+
+  private noiseBuffer(ctx: AudioContext, seconds: number, sample: (i: number) => number): AudioBuffer {
+    const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = sample(i);
+    return buffer;
   }
 }
