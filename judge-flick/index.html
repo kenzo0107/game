@@ -23,7 +23,16 @@
   <div id="popup" aria-live="polite"></div>
 
   <section id="menu" class="panel" hidden>
-    <h1>ジャッジ・フリック</h1>
+    <h1 id="logo" aria-label="ジャッジ・フリック">
+      <span class="logo-tag" aria-hidden="true">SOCCER DECISION GAME</span>
+      <span class="logo-word judge" aria-hidden="true">ジャッジ</span>
+      <span class="logo-word flick" aria-hidden="true">フリック</span>
+      <svg class="logo-swoosh" viewBox="0 0 300 40" aria-hidden="true">
+        <path d="M6 32 Q120 30 262 10" />
+        <path class="head" d="M246 4 L270 9 L254 24" />
+        <circle cx="16" cy="31" r="7" />
+      </svg>
+    </h1>
     <p class="lead">この場面、きみなら どうする？<br>判断して フリックで プレーしよう</p>
     <div id="stageList"></div>
     <p class="how">なぞる ＝ パス・シュート（矢印が長いほど 強い）／ 止めて待つ ＝ ドリブル</p>

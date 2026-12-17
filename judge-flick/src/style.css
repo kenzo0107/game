@@ -59,6 +59,33 @@ body.slowmo::after {
   background: radial-gradient(circle at 50% 0%, rgba(30,99,214,0.55), rgba(5,20,10,0.92) 70%);
 }
 .panel h1 { font-size: 34px; letter-spacing: 0.04em; text-shadow: 0 4px 0 #1e63d6; }
+#logo {
+  position: relative; display: grid; justify-items: center; line-height: 0.95; margin: 6px 0 4px;
+  font-style: italic; font-weight: 900; text-shadow: none; transform: skewX(-8deg);
+  animation: slash-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+#logo .logo-tag { font-size: 11px; letter-spacing: 0.45em; color: #9fd0ff; margin-bottom: 6px; animation: fade-down 0.5s 0.45s both; }
+#logo .logo-word {
+  font-size: clamp(44px, 15vw, 64px); letter-spacing: 0.02em;
+  -webkit-text-stroke: 7px #0a1a3a; paint-order: stroke fill;
+  filter: drop-shadow(0 5px 0 #1e63d6) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+}
+#logo .judge { color: #fff; justify-self: start; }
+#logo .flick {
+  justify-self: end; margin-top: -4px; padding-right: 0.08em;
+  background: linear-gradient(180deg, #fff6c8 0%, #ffd23f 46%, #e09a00 54%, #ffe066 100%) text;
+  color: transparent; position: relative;
+}
+#logo .flick::after {
+  content: 'フリック'; position: absolute; inset: 0; padding-right: inherit; -webkit-text-stroke: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.95) 50%, transparent 65%) text;
+  background-size: 250% 100%; color: transparent; animation: shine 2.6s 0.9s ease-in-out infinite;
+}
+#logo .logo-swoosh { width: 86%; height: auto; margin-top: -2px; overflow: visible; filter: drop-shadow(0 0 8px rgba(79, 216, 255, 0.8)); }
+#logo .logo-swoosh path { fill: none; stroke: #4fd8ff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 320; stroke-dashoffset: 320; animation: draw 0.5s 0.35s ease-out forwards; }
+#logo .logo-swoosh .head { stroke-dasharray: 60; stroke-dashoffset: 60; animation-delay: 0.8s; animation-duration: 0.2s; }
+#logo .logo-swoosh circle { fill: #fff; stroke: #0a1a3a; stroke-width: 3; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 .panel h2 { font-size: 28px; }
 .lead { line-height: 1.6; color: #d8f5de; }
 .how { font-size: 13px; color: #a9c9b0; }
