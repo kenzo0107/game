@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, RONDO_PASSES } from './stages';
-import { guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { SHOT_MIN_POWER, flickPower, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -51,9 +51,30 @@ describe('パスの強さ', () => {
     [10, 4, 'strong'],
     [25, 2.5, 'ok'],
     [5, 2, 'ok'],
-    [5, 2.5, 'strong'],
+    [5, 3.5, 'strong'],
   ] as const)('%dm に 強さ %d は %s', (distance, power, expected) => {
     expect(passQuality(distance, power)).toBe(expected);
+  });
+});
+
+describe('スマホ（幅 390px）での フリックの強さ', () => {
+  const phone = (px: number, ms: number) => flickPower(px, 390, ms);
+  it('軽い フリックなら 短いパスも 長いパスも 強すぎに ならない', () => {
+    expect(passQuality(7, phone(100, 60))).toBe('ok');
+    expect(passQuality(10, phone(100, 60))).toBe('ok');
+    expect(passQuality(25, phone(100, 60))).toBe('ok');
+  });
+  it('ふつうの フリックで 10m の パスは 届く', () => {
+    expect(passQuality(10, phone(180, 80))).toBe('ok');
+  });
+  it('思いきり はじくと 短いパスは 強すぎに なる', () => {
+    expect(passQuality(10, phone(300, 100))).toBe('strong');
+  });
+  it('ちょんと さわるだけでは 長いパスは 届かない', () => {
+    expect(passQuality(25, phone(40, 60))).toBe('weak');
+  });
+  it('軽い フリックでも シュートは 弱すぎに ならない', () => {
+    expect(phone(100, 60)).toBeGreaterThanOrEqual(SHOT_MIN_POWER);
   });
 });
 

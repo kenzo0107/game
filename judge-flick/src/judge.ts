@@ -4,8 +4,9 @@ export const GOAL = { y: 52.5, halfWidth: 3.66 };
 export const DRAG_MIN_MS = 320;
 export const MAX_AIM_ERROR_DEG = 30;
 export const METERS_PER_POWER = 9;
-export const PASS_RANGE_RATIO = { min: 0.6, max: 2.4 };
-export const PASS_OVERSHOOT_ALLOWANCE_M = 14;
+export const PASS_RANGE_RATIO = { min: 0.5, max: 3 };
+export const PASS_OVERSHOOT_ALLOWANCE_M = 22;
+export const MIN_FLICK_SEC = 0.15;
 export const SHOT_MIN_POWER = 1.3;
 export const GRADE_POINTS: Record<Grade, number> = { good: 3, ok: 1, risky: 0 };
 
@@ -59,6 +60,11 @@ export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
   const kicks = beat.options.filter((o) => o.kind === 'pass' || o.kind === 'shoot');
   const [first, second] = flick.durationMs >= DRAG_MIN_MS ? [carries, kicks] : [kicks, carries];
   return closest(first, beat, flick.dir) ?? closest(second, beat, flick.dir);
+}
+
+// スマホの フリックは 軽くても 0.1 秒以内に 終わることが多く、かかった時間で そのまま割ると 強さが 大きく出すぎるため、時間に 下限を設ける
+export function flickPower(lengthPx: number, screenPx: number, durationMs: number): number {
+  return lengthPx / screenPx / Math.max(durationMs / 1000, MIN_FLICK_SEC);
 }
 
 export type PassQuality = 'ok' | 'weak' | 'strong';

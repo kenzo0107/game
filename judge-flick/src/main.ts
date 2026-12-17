@@ -2,7 +2,7 @@ import '../../shared/audio-session.js';
 import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
-import { DRAG_MIN_MS, GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { DRAG_MIN_MS, GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch } from './scene';
 import { STAGES } from './stages';
@@ -371,7 +371,7 @@ class Game {
     }
     if (this.phase !== 'decide' || len < TAP_PX) return;
     const durationMs = Math.max(1, performance.now() - p.t);
-    const power = len / Math.min(innerWidth, innerHeight) / Math.max(durationMs / 1000, 0.08);
+    const power = flickPower(len, Math.min(innerWidth, innerHeight), durationMs);
     this.act({ dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, durationMs });
   }
 
