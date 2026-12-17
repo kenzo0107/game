@@ -8,6 +8,7 @@ const SWOOSH_S = 0.28;
 const SHAKIN_VOLUME = 0.25;
 const SHAKIN_BASE_HZ = 1320;
 const SHAKIN_RING_S = 1.1;
+const SLAM_RING_HZ = [784, 988, 1319];
 
 export class Sfx {
   private context: AudioContext | null = null;
@@ -157,6 +158,13 @@ export class Sfx {
     for (const [ratio, level] of [[1, 1], [2.76, 0.6], [5.4, 0.35], [8.93, 0.2]]) {
       this.tone(SHAKIN_BASE_HZ * ratio, 0.1, SHAKIN_RING_S / ratio ** 0.3, 'sine', SHAKIN_VOLUME * 0.5 * level);
     }
+  }
+
+  slam(step: number): void {
+    this.tone(170, 0, 0.3, 'sine', 0.55, 45);
+    this.noise(0.1, 0.3, 2600);
+    this.tone(SLAM_RING_HZ[step] ?? SLAM_RING_HZ[0], 0.02, 0.4, 'triangle', 0.13);
+    this.tone((SLAM_RING_HZ[step] ?? SLAM_RING_HZ[0]) * 2.01, 0.02, 0.25, 'sine', 0.05);
   }
 
   swoosh(): void {

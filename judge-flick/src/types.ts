@@ -38,12 +38,19 @@ export interface Beat {
   options: ActionOption[];
 }
 
+export interface BookRef {
+  pages: string;
+  title: string;
+  text: string;
+}
+
 export interface Stage {
   id: string;
   title: string;
   theme: string;
   tip: string;
   mission: { goal: string; key: string };
+  book: BookRef[];
   players: PlayerDef[];
   start: string;
   kickFrom?: string;

@@ -22,6 +22,9 @@ const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
 const HIGHLIGHT_ROW_MS = 750;
+const STAR_FIRST_MS = 650;
+const STAR_STEP_MS = 420;
+const STAR_POINTS = '50,5 62,37 96,38 69,59 79,93 50,73 21,93 31,59 4,38 38,37';
 const HIGHLIGHT_STAMP_MS = 320;
 const HIGHLIGHT_FINAL_MS = 2800;
 const HOLD_MS = 450;
@@ -84,6 +87,7 @@ class Game {
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
   private records: DecisionRecord[] = [];
+  private starTimers: number[] = [];
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
   private lastTickSecond = -1;
@@ -199,6 +203,17 @@ class Game {
     $('missionGoal').textContent = stage.mission.goal;
     $('missionKey').textContent = stage.mission.key;
     $('introTip').textContent = stage.tip;
+    $('introBook').replaceChildren(
+      ...stage.book.map((ref) => {
+        const li = document.createElement('li');
+        const head = document.createElement('b');
+        head.textContent = `📖 p.${ref.pages}　${ref.title}`;
+        const text = document.createElement('span');
+        text.textContent = ref.text;
+        li.append(head, text);
+        return li;
+      }),
+    );
     $<HTMLDetailsElement>('introMore').open = false;
     $('introGuide').hidden = !this.guided;
     this.show('intro');
@@ -763,8 +778,8 @@ class Game {
 
   private showResult(success: boolean, headline: string, stars: number, guideNow: boolean, end: Vec | null): void {
     $('resultTitle').textContent = headline;
-    $('resultTitle').className = success ? 'win' : 'lose';
-    $('resultStars').textContent = success ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : 'もう一度 チャレンジ！';
+    $('resultTitle').className = `slash-title ${success ? 'gold' : 'red'}`;
+    this.renderStars(success, stars);
     $('resultScore').textContent = `得点 ${scoreOf(this.records)}`;
     const list = $('resultList');
     list.replaceChildren(
@@ -789,6 +804,36 @@ class Game {
     $('guideNotice').hidden = !guideNow;
     this.show('result');
     drawReview($<HTMLCanvasElement>('review'), this.records, end);
+  }
+
+  private renderStars(success: boolean, stars: number): void {
+    const box = $('resultStars');
+    this.starTimers.forEach(clearTimeout);
+    this.starTimers = [];
+    box.className = success ? '' : 'retry';
+    if (!success) {
+      box.textContent = 'もう一度 チャレンジ！';
+      return;
+    }
+    const slots = Array.from({ length: 3 }, () => {
+      const star = document.createElement('span');
+      star.className = 'star';
+      star.innerHTML = `<svg viewBox="0 0 100 100"><polygon class="shell" points="${STAR_POINTS}"/><polygon class="core" points="${STAR_POINTS}"/></svg>`;
+      return star;
+    });
+    box.replaceChildren(...slots);
+    slots.slice(0, stars).forEach((star, i) => {
+      this.starTimers.push(
+        window.setTimeout(() => {
+          if ($('result').hidden) return;
+          star.classList.add('on');
+          box.classList.remove('hit');
+          void box.offsetWidth;
+          box.classList.add('hit');
+          this.sfx.slam(i);
+        }, STAR_FIRST_MS + i * STAR_STEP_MS),
+      );
+    });
   }
 }
 

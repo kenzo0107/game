@@ -29,18 +29,30 @@
     <p class="how">なぞる ＝ パス・シュート（矢印が長いほど 強い）／ 止めて待つ ＝ ドリブル</p>
   </section>
 
+  <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="starGold" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fff6c8" />
+        <stop offset="0.45" stop-color="#ffd23f" />
+        <stop offset="0.55" stop-color="#e09a00" />
+        <stop offset="1" stop-color="#ffe066" />
+      </linearGradient>
+    </defs>
+  </svg>
+
   <section id="intro" class="panel" hidden>
     <div id="introCard">
       <span id="introNo"></span>
-      <h2 id="introTitle"></h2>
+      <h2 id="introTitle" class="slash-title"></h2>
       <div id="introMission">
         <span class="mission-label">MISSION</span>
         <p id="missionGoal"></p>
         <p id="missionKey"></p>
       </div>
       <details id="introMore">
-        <summary>くわしく</summary>
+        <summary>くわしく ・ 本の どこ？</summary>
         <p id="introTip"></p>
+        <ul id="introBook"></ul>
       </details>
     </div>
     <p id="introGuide" class="guide-note" hidden>ガイド ON：緑の矢印が お手本だよ。見るべき方向も 教えるね</p>
@@ -51,14 +63,14 @@
     <p class="no">ふりかえり</p>
     <ol id="hlList"></ol>
     <div id="hlFinal" hidden>
-      <p id="hlHeadline"></p>
+      <p id="hlHeadline" class="slash-title gold"></p>
       <p id="hlScore"></p>
     </div>
     <p id="hlHow" class="how">タップで スキップ</p>
   </section>
 
   <section id="result" class="panel" hidden>
-    <h2 id="resultTitle"></h2>
+    <h2 id="resultTitle" class="slash-title"></h2>
     <p id="resultStars"></p>
     <p id="resultScore"></p>
     <canvas id="review"></canvas>

@@ -241,6 +241,18 @@ describe('ロンドの 得点', () => {
   });
 });
 
+describe('本との 対応', () => {
+  it('どの ステージにも 本の ページと 説明がある', () => {
+    for (const s of STAGES) {
+      expect(s.book.length, s.id).toBeGreaterThan(0);
+      for (const ref of s.book) {
+        expect(ref.pages, s.id).toMatch(/^\d+-\d+$/);
+        expect(ref.text.length, s.id).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
 describe('得点', () => {
   it('ロンド以外の ステージには それぞれ COOL の プレイがある', () => {
     for (const s of STAGES.filter((s) => s.id !== 'rondo')) {
