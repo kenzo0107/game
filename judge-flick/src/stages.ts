@@ -263,6 +263,85 @@ function rondo6Stage(): Stage {
   };
 }
 
+const SHADOW_HOME = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'];
+const SHADOW_AWAY = ['d1', 'd2', 'd3'];
+const SMALL_GRID = 2.5;
+
+function shadowStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'sg-1',
+      caption: 'まん中の 小さな 四角に 相手が いる。まずは 横の 味方へ',
+      holder: 'r0',
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 10], r4: [-10, 6], r5: [-10, -4], d1: [0, 1], d2: [2, -4], d3: [-5, 3] }),
+      options: [
+        { kind: 'pass', to: 'r1', grade: 'good', result: { type: 'next', beat: 'sg-2' }, note: '右の 味方へ。まん中の 相手を 引き出す 準備' },
+        { kind: 'pass', to: 'r3', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まん中の 四角に いる 相手に カットされた' },
+      ],
+    },
+    {
+      id: 'sg-2',
+      caption: 'まん中の 相手が 飛び出してきた！ 縦の 味方は あいている',
+      holder: 'r1',
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [7, -2.5], d2: [2, -6], d3: [-4, 3] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'r2', grade: 'good', result: { type: 'next', beat: 'sg-3' }, note: '縦へ つないで、飛び出した 相手を 置き去りに した' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '寄せてきた 相手に つかまった。すぐ はなそう' },
+      ],
+    },
+    {
+      id: 'sg-3',
+      caption: '相手が 出ていった うしろ（影）に、味方が 走りこんだ！',
+      holder: 'r2',
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [8, 1.5], d2: [3, -5], d3: [-4, 4] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'r3', grade: 'cool', result: { type: 'next', beat: 'sg-4' }, note: '飛び出した 相手の 影で 受けた！ 相手が いなくなった 場所を ねらう サポート' },
+        { kind: 'pass', to: 'r1', grade: 'ok', result: { type: 'next', beat: 'sg-2' }, note: '戻して やり直し。でも まん中が あいていた' },
+      ],
+    },
+    {
+      id: 'sg-4',
+      caption: 'まん中で 受けた！ 長く いると かこまれる。反対側で あいているのは？',
+      holder: 'r3',
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [6, 2], d2: [2.5, -3], d3: [-2, 2.5] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'r5', grade: 'good', result: { type: 'clear' }, note: 'まん中から 反対側へ。相手は 3人とも 逆を つかれた' },
+        { kind: 'pass', to: 'r4', grade: 'risky', result: { type: 'lost', by: 'd3' }, note: '寄せてきた 相手の 足に 当たった' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まん中で 持ちすぎると 3人に かこまれる' },
+      ],
+    },
+  ];
+  return {
+    id: 'shadow',
+    title: '影を 突く',
+    theme: '相手が 出た うしろで 受ける',
+    tip: 'まん中の 相手が ボールへ 飛び出すと、その うしろ（影）が あく。そこへ タイミングよく 入って 受けよう。まん中に 長く いると かこまれるから、受けたら すぐ 反対へ！',
+    mission: { goal: '影で 受けて 反対へ！', key: '相手が 出ていった うしろを ねらう' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '172-173', title: '「小グリッド設置」ロンド', text: 'プレスに 出た DF の うしろ（影）の 小さな 四角で 受けると 2点。外から まん中へ 入る タイミングが 大事。' },
+      { pages: '52-53', title: 'シャドーアタック', text: '相手の 背中側から 走りこむと、相手は ボールと 自分を 同時に 見られない。' },
+      { pages: '76-77', title: '四角形の スペースに「着く」', text: '早く 入りすぎると つかまる。パスが 出る しゅん間に 着こう。' },
+    ],
+    players: roster(SHADOW_HOME, SHADOW_AWAY),
+    start: 'sg-1',
+    cones: [
+      { x: -12, y: -12 },
+      { x: 12, y: -12 },
+      { x: 12, y: 12 },
+      { x: -12, y: 12 },
+      { x: -SMALL_GRID, y: -SMALL_GRID },
+      { x: SMALL_GRID, y: -SMALL_GRID },
+      { x: SMALL_GRID, y: SMALL_GRID },
+      { x: -SMALL_GRID, y: SMALL_GRID },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 const SPLIT_HOME = ['h4', 'h6', 'h10', 'h2', 'h9', 'h7'];
 const SPLIT_AWAY = ['a8', 'a6', 'a4', 'a5', 'a3', 'gk'];
 
@@ -1037,6 +1116,7 @@ function withImplicitPasses(stage: Stage): Stage {
 export const STAGES: Stage[] = [
   rondoStage(),
   rondo6Stage(),
+  withImplicitPasses(shadowStage()),
   withImplicitPasses(splitStage()),
   withImplicitPasses(scanStage()),
   withImplicitPasses(bodyStage()),
