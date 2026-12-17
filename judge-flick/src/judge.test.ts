@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STAGES, RONDO_PASSES } from './stages';
-import { gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { Beat, DecisionRecord, Grade } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -133,5 +133,29 @@ describe('ステージのデータ', () => {
     const rondo = stage('rondo');
     const last = Object.values(rondo.beats).filter((b) => b.id.startsWith(`r${RONDO_PASSES - 1}-`));
     expect(last.every((b) => b.options.filter((o) => o.grade !== 'risky').every((o) => o.result.type === 'clear'))).toBe(true);
+  });
+});
+
+describe('ガイド', () => {
+  it('ガイドの向きに はじけば 良い判断の選択肢が選ばれる', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        const g = guideFor(b, b.positions.gk ?? null)!;
+        const durationMs = g.kind === 'dribble' ? 600 : 120;
+        const option = matchOption(b, { dir: g.dir, power: 2.5, durationMs });
+        expect(option?.grade, `${s.id}/${b.id}`).toBe('good');
+      }
+    }
+  });
+
+  it('シュートの ガイドは キーパーの いない側を ねらうと ゴールになる', () => {
+    const b = beat('scan', 's2-4');
+    const g = guideFor(b, b.positions.gk)!;
+    expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk)).toBe('goal');
+  });
+
+  it('見えない相手がいる場面では 見るべき側を 教える', () => {
+    expect(guideFor(beat('scan', 's2-1'), null)?.lookSides).toEqual(['left']);
+    expect(guideFor(beat('scan', 's2-2'), null)?.lookSides).toEqual([]);
   });
 });

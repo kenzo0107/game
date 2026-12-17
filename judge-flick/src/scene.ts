@@ -9,6 +9,8 @@ const BALL_RADIUS = 0.3;
 const PLAYER_SCALE = 1.35;
 const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
+const GHOST_OPACITY = 0.14;
+const FADE_PER_SEC = 2.5;
 
 function toWorld(p: Vec, height = 0): THREE.Vector3 {
   return new THREE.Vector3(p.x, height, -p.y);
@@ -66,12 +68,55 @@ function netTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+class GroundArrow {
+  readonly group = new THREE.Group();
+  private readonly shaft: THREE.Mesh;
+  private readonly head: THREE.Mesh;
+  private readonly material: THREE.MeshBasicMaterial;
+
+  constructor(color: number, opacity: number) {
+    this.material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
+    this.shaft = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1), this.material);
+    this.shaft.rotation.x = -Math.PI / 2;
+    const tip = new THREE.Shape([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1.6)]);
+    this.head = new THREE.Mesh(new THREE.ShapeGeometry(tip), this.material);
+    this.head.rotation.x = -Math.PI / 2;
+    this.group.add(this.shaft, this.head);
+    this.group.visible = false;
+  }
+
+  show(from: Vec | null, dir: Vec | null, length: number, height: number): void {
+    if (!from || !dir || Math.hypot(dir.x, dir.y) < 1e-3) {
+      this.group.visible = false;
+      return;
+    }
+    const len = Math.max(2, length);
+    this.group.visible = true;
+    this.group.position.copy(toWorld(from, height));
+    this.group.rotation.y = Math.atan2(-dir.x, dir.y);
+    this.shaft.scale.y = len;
+    this.shaft.position.set(0, 0, -len / 2 - 1);
+    this.head.position.set(0, 0, -len - 1);
+  }
+
+  setColor(color: number): void {
+    this.material.color.setHex(color);
+  }
+
+  setOpacity(opacity: number): void {
+    this.material.opacity = opacity;
+  }
+}
+
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly alert: THREE.Mesh;
+  private readonly parts: THREE.Mesh[];
   private alertTime = 0;
   private bob = 0;
+  private presence = 1;
+  private presenceTarget = 1;
 
   constructor(def: PlayerDef) {
     const shirt = def.keeper ? COLORS.keeper : COLORS[def.team];
@@ -99,12 +144,38 @@ class PlayerView {
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
+    this.parts = [body, legs, head, nose];
     this.group.add(body, legs, head, nose, this.ring, this.alert);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
   setHolder(on: boolean): void {
     this.ring.visible = on;
+  }
+
+  get present(): boolean {
+    return this.presenceTarget === 1;
+  }
+
+  // 見えていない相手を消してしまうと、場面の切り替えや首振りのたびに 急に消えたり現れたりして見えるため、うっすら残して濃淡で表す
+  setPresent(on: boolean, instant = false): void {
+    this.presenceTarget = on ? 1 : GHOST_OPACITY;
+    if (instant) this.presence = this.presenceTarget;
+    this.applyPresence();
+  }
+
+  private applyPresence(): void {
+    const solid = this.presence >= 0.999;
+    for (const part of this.parts) {
+      const mat = part.material as THREE.MeshStandardMaterial;
+      if (mat.transparent === solid) {
+        mat.transparent = !solid;
+        mat.needsUpdate = true;
+      }
+      mat.opacity = this.presence;
+      mat.depthWrite = solid;
+      part.castShadow = this.presence > 0.6;
+    }
   }
 
   flashAlert(): void {
@@ -115,6 +186,11 @@ class PlayerView {
     this.group.position.copy(toWorld(p));
     if (facing && Math.hypot(facing.x, facing.y) > 1e-3) {
       this.group.rotation.y = Math.atan2(-facing.x, facing.y);
+    }
+    if (this.presence !== this.presenceTarget) {
+      const step = FADE_PER_SEC * dt;
+      this.presence = this.presence < this.presenceTarget ? Math.min(this.presenceTarget, this.presence + step) : Math.max(this.presenceTarget, this.presence - step);
+      this.applyPresence();
     }
     this.bob = moving ? this.bob + dt * 14 : 0;
     this.group.position.y = moving ? Math.abs(Math.sin(this.bob)) * 0.12 : 0;
@@ -131,9 +207,9 @@ export class Pitch {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly ball: THREE.Mesh;
-  private readonly aim = new THREE.Group();
-  private readonly aimShaft: THREE.Mesh;
-  private readonly aimHead: THREE.Mesh;
+  private readonly aim = new GroundArrow(0xffffff, 0.85);
+  private readonly guide = new GroundArrow(0x3ee08f, 0.9);
+  private guidePulse = 0;
   private readonly stageObjects = new THREE.Group();
   private readonly views = new Map<string, PlayerView>();
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -178,15 +254,7 @@ export class Pitch {
     this.ball.add(patch);
     this.scene.add(this.ball);
 
-    const aimMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false });
-    this.aimShaft = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1), aimMat);
-    this.aimShaft.rotation.x = -Math.PI / 2;
-    const head = new THREE.Shape([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1.6)]);
-    this.aimHead = new THREE.Mesh(new THREE.ShapeGeometry(head), aimMat);
-    this.aimHead.rotation.x = -Math.PI / 2;
-    this.aim.add(this.aimShaft, this.aimHead);
-    this.aim.visible = false;
-    this.scene.add(this.aim);
+    this.scene.add(this.aim.group, this.guide.group);
   }
 
   private buildGoal(): THREE.Group {
@@ -240,13 +308,12 @@ export class Pitch {
     this.views.get(id)?.place(p, facing, moving, dt);
   }
 
-  setVisible(id: string, visible: boolean): void {
-    const view = this.views.get(id);
-    if (view) view.group.visible = visible;
+  setVisible(id: string, visible: boolean, instant = false): void {
+    this.views.get(id)?.setPresent(visible, instant);
   }
 
   isVisible(id: string): boolean {
-    return this.views.get(id)?.group.visible ?? false;
+    return this.views.get(id)?.present ?? false;
   }
 
   alert(id: string): void {
@@ -263,18 +330,12 @@ export class Pitch {
   }
 
   showAim(from: Vec | null, dir: Vec | null, length = 8, color = 0xffffff): void {
-    if (!from || !dir || Math.hypot(dir.x, dir.y) < 1e-3) {
-      this.aim.visible = false;
-      return;
-    }
-    const len = Math.max(2, length);
-    this.aim.visible = true;
-    this.aim.position.copy(toWorld(from, 0.06));
-    this.aim.rotation.y = Math.atan2(-dir.x, dir.y);
-    this.aimShaft.scale.y = len;
-    this.aimShaft.position.set(0, 0, -len / 2 - 1);
-    this.aimHead.position.set(0, 0, -len - 1);
-    (this.aimShaft.material as THREE.MeshBasicMaterial).color.setHex(color);
+    this.aim.show(from, dir, length, 0.06);
+    this.aim.setColor(color);
+  }
+
+  showGuide(from: Vec | null, dir: Vec | null, length = 8): void {
+    this.guide.show(from, dir, length, 0.05);
   }
 
   screenToField(clientX: number, clientY: number): Vec | null {
@@ -298,6 +359,8 @@ export class Pitch {
 
   render(dt: number, ballRolling: number): void {
     this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
+    this.guidePulse += dt;
+    this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 

@@ -2,7 +2,7 @@ import '../../shared/audio-session.js';
 import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
-import { DRAG_MIN_MS, METERS_PER_POWER, GOAL, gradeWithScan, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { DRAG_MIN_MS, GOAL, GUIDE_AFTER_FAILS, GUIDE_EXTRA_TIME, METERS_PER_POWER, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch } from './scene';
 import { STAGES } from './stages';
@@ -73,6 +73,7 @@ class Game {
   private lastTickSecond = -1;
   private pointer: { x: number; y: number; t: number; id: number } | null = null;
   private lastFrame = performance.now();
+  private readonly fails = new Map<string, number>();
 
   constructor() {
     const canvas = $<HTMLCanvasElement>('pitch');
@@ -101,6 +102,14 @@ class Game {
     this.startStage(STAGES[0], false);
     this.showMenu();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private get guided(): boolean {
+    return (this.fails.get(this.stage.id) ?? 0) >= GUIDE_AFTER_FAILS;
+  }
+
+  private timeLimit(): number {
+    return (this.beat.timeLimit ?? DEFAULT_TIME_LIMIT) + (this.guided ? GUIDE_EXTRA_TIME : 0);
   }
 
   private renderMute(): void {
@@ -143,7 +152,7 @@ class Game {
     this.pitch.framing = stage.cones ? 0.72 : 1;
     this.positions = { ...this.beat.positions };
     this.facing = {};
-    for (const p of stage.players) this.pitch.setVisible(p.id, true);
+    for (const p of stage.players) this.pitch.setVisible(p.id, true, true);
     const ballStart = this.positions[stage.kickFrom ?? this.beat.holder];
     this.pitch.ballPos = { ...ballStart };
     this.pitch.ballHeight = 0;
@@ -151,6 +160,7 @@ class Game {
     this.placeAll(0, new Set());
     this.pitch.snapCamera();
     this.pitch.showAim(null, null);
+    this.pitch.showGuide(null, null);
     document.body.classList.remove('slowmo');
     $('stageTitle').textContent = stage.title;
     $('caption').textContent = '';
@@ -163,6 +173,7 @@ class Game {
     $('introTitle').textContent = stage.title;
     $('introTheme').textContent = stage.theme;
     $('introTip').textContent = stage.tip;
+    $('introGuide').hidden = !this.guided;
     this.show('intro');
   }
 
@@ -199,12 +210,18 @@ class Game {
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
     document.body.classList.toggle('slowmo', scan);
-    $('hint').textContent = scan ? '👀 ボールが届く前に、左右に スワイプして 見よう！' : '';
+    $('hint').textContent = scan ? this.scanHint(beat) : '';
     this.phase = 'moving';
     this.startMotion(beat.positions, ballFrom, ballTo, duration, opts.arc ?? 0, opts.carrier, () => {
       document.body.classList.remove('slowmo');
       this.beginDecision();
     });
+  }
+
+  private scanHint(beat: Beat): string {
+    const sides = guideFor(beat, null)?.lookSides ?? [];
+    if (!this.guided || sides.length === 0) return '👀 ボールが届く前に、左右に スワイプして 見よう！';
+    return `ガイド：${sides.map((side) => (side === 'left' ? '◀ 左' : '右 ▶')).join('と')}を 見よう！`;
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void): void {
@@ -213,10 +230,16 @@ class Game {
 
   private beginDecision(): void {
     this.phase = 'decide';
-    this.timeLeft = this.beat.timeLimit ?? DEFAULT_TIME_LIMIT;
+    this.timeLeft = this.timeLimit();
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
     $('hint').textContent = touch ? 'トラップの むきへ フリック！' : 'はじいて パス・シュート ／ ゆっくり なぞって ドリブル';
+    const guide = this.guided ? guideFor(this.beat, this.keeperPos()) : null;
+    if (guide) {
+      this.pitch.showGuide(this.positions[this.beat.holder], guide.dir, guide.length);
+      const how = { pass: 'はじこう', shoot: 'はじこう', dribble: 'ゆっくり なぞろう', touch: 'フリックしよう' }[guide.kind];
+      $('hint').textContent = `ガイド：緑の矢印の むきへ ${how}`;
+    }
   }
 
   private setTimer(ratio: number | null): void {
@@ -278,7 +301,7 @@ class Game {
   }
 
   private tickDecision(dt: number): void {
-    const limit = this.beat.timeLimit ?? DEFAULT_TIME_LIMIT;
+    const limit = this.timeLimit();
     this.timeLeft -= dt;
     this.setTimer(Math.max(0, this.timeLeft / limit));
     const sec = Math.ceil(this.timeLeft);
@@ -398,6 +421,7 @@ class Game {
 
   private act(flick: Flick): void {
     this.phase = 'moving';
+    this.pitch.showGuide(null, null);
     this.setTimer(null);
     $('hint').textContent = '';
     const holder = this.beat.holder;
@@ -525,6 +549,7 @@ class Game {
 
   private timeout(): void {
     this.phase = 'moving';
+    this.pitch.showGuide(null, null);
     this.setTimer(null);
     $('hint').textContent = '';
     this.revealAll();
@@ -536,6 +561,9 @@ class Game {
 
   private finish(success: boolean, headline: string): void {
     this.phase = 'end';
+    const failsBefore = this.fails.get(this.stage.id) ?? 0;
+    this.fails.set(this.stage.id, success ? 0 : failsBefore + 1);
+    const guideNow = !success && failsBefore + 1 === GUIDE_AFTER_FAILS;
     this.setTimer(null);
     $('hint').textContent = '';
     const stars = starsFor(this.records, success);
@@ -569,6 +597,7 @@ class Game {
       );
       const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
       $('next').hidden = !hasNext;
+      $('guideNotice').hidden = !guideNow;
       this.show('result');
       drawReview($<HTMLCanvasElement>('review'), this.records, success && this.stage.kickFrom ? { x: 0, y: GOAL.y } : null);
     }, 1400);

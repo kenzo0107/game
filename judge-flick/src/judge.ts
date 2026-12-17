@@ -98,3 +98,31 @@ export function starsFor(records: DecisionRecord[], success: boolean): number {
   if (ratio >= 0.6) return 2;
   return 1;
 }
+
+export const GUIDE_AFTER_FAILS = 2;
+export const GUIDE_EXTRA_TIME = 3;
+
+export interface Guide {
+  kind: ActionOption['kind'];
+  dir: Vec;
+  length: number;
+  lookSides: ('left' | 'right')[];
+}
+
+export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
+  const option = beat.options.find((o) => o.grade === 'good');
+  if (!option) return null;
+  const holder = beat.positions[beat.holder];
+  const lookSides = (['left', 'right'] as const).filter((side) => (beat.hidden?.[side]?.length ?? 0) > 0);
+  if (option.kind === 'pass' && option.to) {
+    const target = beat.positions[option.to];
+    const dir = { x: target.x - holder.x, y: target.y - holder.y };
+    return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1.5), lookSides };
+  }
+  if (option.kind === 'shoot') {
+    const cornerX = (keeper && keeper.x > 0 ? -1 : 1) * (GOAL.halfWidth - 0.9);
+    const dir = { x: cornerX - holder.x, y: GOAL.y - holder.y };
+    return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1), lookSides };
+  }
+  return { kind: option.kind, dir: option.dir ?? { x: 0, y: 1 }, length: 6, lookSides };
+}
