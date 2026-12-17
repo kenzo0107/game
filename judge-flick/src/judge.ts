@@ -5,6 +5,7 @@ export const DRAG_MIN_MS = 320;
 export const MAX_AIM_ERROR_DEG = 30;
 export const METERS_PER_POWER = 9;
 export const PASS_RANGE_RATIO = { min: 0.6, max: 2.4 };
+export const PASS_OVERSHOOT_ALLOWANCE_M = 14;
 export const SHOT_MIN_POWER = 1.3;
 export const GRADE_POINTS: Record<Grade, number> = { good: 3, ok: 1, risky: 0 };
 
@@ -63,9 +64,10 @@ export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
 export type PassQuality = 'ok' | 'weak' | 'strong';
 
 export function passQuality(distance: number, power: number): PassQuality {
-  const ratio = (power * METERS_PER_POWER) / distance;
-  if (ratio < PASS_RANGE_RATIO.min) return 'weak';
-  if (ratio > PASS_RANGE_RATIO.max) return 'strong';
+  const range = power * METERS_PER_POWER;
+  if (range < distance * PASS_RANGE_RATIO.min) return 'weak';
+  // 短いパスを 倍率だけで判定すると、ふつうの強さで はじいても 強すぎに なるため、距離に 余裕の幅を 足した方とも比べる
+  if (range > Math.max(distance * PASS_RANGE_RATIO.max, distance + PASS_OVERSHOOT_ALLOWANCE_M)) return 'strong';
   return 'ok';
 }
 

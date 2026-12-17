@@ -50,6 +50,8 @@ describe('パスの強さ', () => {
     [10, 0.4, 'weak'],
     [10, 4, 'strong'],
     [25, 2.5, 'ok'],
+    [5, 2, 'ok'],
+    [5, 2.5, 'strong'],
   ] as const)('%dm に 強さ %d は %s', (distance, power, expected) => {
     expect(passQuality(distance, power)).toBe(expected);
   });
@@ -148,10 +150,14 @@ describe('ガイド', () => {
     }
   });
 
-  it('シュートの ガイドは キーパーの いない側を ねらうと ゴールになる', () => {
-    const b = beat('scan', 's2-4');
-    const g = guideFor(b, b.positions.gk)!;
-    expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk)).toBe('goal');
+  it('どのシュート場面でも ガイドどおりに 蹴れば ゴールになる', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        const g = guideFor(b, b.positions.gk ?? null)!;
+        if (g.kind !== 'shoot') continue;
+        expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk), `${s.id}/${b.id}`).toBe('goal');
+      }
+    }
   });
 
   it('見えない相手がいる場面では 見るべき側を 教える', () => {

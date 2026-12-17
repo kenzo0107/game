@@ -293,4 +293,145 @@ function bodyStage(): Stage {
   };
 }
 
-export const STAGES: Stage[] = [rondoStage(), scanStage(), bodyStage()];
+const OVERLOAD_HOME = ['h8', 'h7', 'h6'];
+const OVERLOAD_AWAY = ['a4', 'a5', 'gk'];
+
+function overloadStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 's4-1',
+      caption: '2対1！ 前の相手は 1人。どうやって 崩す？',
+      holder: 'h8',
+      positions: at({ h8: [-4, 18], h7: [12, 20], h6: [-6, 6], a4: [1, 28], a5: [-14, 30], gk: [0, 51] }),
+      options: [
+        { kind: 'dribble', dir: { x: 0.2, y: 1 }, grade: 'good', result: { type: 'next', beat: 's4-2' }, note: 'ドリブルで 相手に向かって 引きつけた。これで 味方が フリーになる' },
+        { kind: 'pass', to: 'h7', grade: 'ok', result: { type: 'next', beat: 's4-2b' }, note: 'パスが 早すぎた。相手が 味方の方へ 移れてしまう' },
+        { kind: 'dribble', dir: { x: -1, y: 0.3 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '横に逃げると 2対1 が なくなって、カバーの相手に つかまった' },
+      ],
+    },
+    {
+      id: 's4-2',
+      caption: '相手が 自分に 寄せてきた！ 今だ！',
+      holder: 'h8',
+      positions: at({ h8: [-2, 25], h7: [11, 30], h6: [-5, 14], a4: [-1, 28.5], a5: [-12, 34], gk: [0, 51] }),
+      timeLimit: 4,
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 's4-3' }, note: '相手を 引きつけてから パス。2対1 の お手本！' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '相手が 来たのに 持ちすぎた。引きつけたら すぐ はなそう' },
+        { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: 'ゴールまで 遠すぎる。フリーの 味方がいた' },
+      ],
+    },
+    {
+      id: 's4-2b',
+      caption: '相手が 味方に 寄せてきた。パスして 走った 仲間は？',
+      holder: 'h7',
+      positions: at({ h8: [-3, 22], h7: [12, 21], h6: [-5, 12], a4: [9, 25], a5: [-12, 32], gk: [0, 51] }),
+      timeLimit: 4,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '寄せてきた相手に つかまった。あいた仲間を 使おう' },
+      ],
+    },
+    {
+      id: 's4-3',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h7',
+      positions: at({ h8: [-1, 30], h7: [9, 37], h6: [-4, 20], a4: [2, 31], a5: [-8, 40], gk: [2.5, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '2対1 を 崩して フリーで シュート' }],
+    },
+    {
+      id: 's4-3b',
+      caption: 'ワンツーで 抜け出した！ 決めよう',
+      holder: 'h8',
+      positions: at({ h8: [-3, 34], h7: [10, 28], h6: [-4, 20], a4: [7, 27], a5: [-10, 38], gk: [-1, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'ワンツーで 相手の背中を とった' }],
+    },
+  ];
+  return {
+    id: 'overload',
+    title: '数的優位',
+    theme: '2対1 で 相手を 引きつける',
+    tip: '味方が 1人多いときは、ボールを持って 相手に向かっていこう。相手が 寄ってきたら、そのとき パス！ 早すぎても おそすぎても ダメだよ。',
+    players: roster(OVERLOAD_HOME, OVERLOAD_AWAY, 'gk'),
+    start: 's4-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const THIRD_HOME = ['h4', 'h6', 'h8', 'h9', 'h11'];
+const THIRD_AWAY = ['a9', 'a10', 'a6', 'a4', 'a5', 'gk'];
+
+function thirdManStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 's5-1',
+      caption: 'センターバックから。中盤の味方には 相手が ぴったり ついている',
+      holder: 'h4',
+      positions: at({ h4: [-6, -20], h6: [4, -14], h8: [-10, -6], h9: [-3, 2], h11: [-24, 6], a9: [-3, -15], a10: [-9, -3], a6: [2, 6], a4: [-4, 18], a5: [6, 18], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's5-2' }, note: '下りてきた FW に 当てる。三人目が 前を向く 準備' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a10' }, note: 'マークされた 味方に 直接 出すと ねらわれる' },
+        { kind: 'dribble', dir: { x: 0.2, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '前から 来た相手に つかまった' },
+      ],
+    },
+    {
+      id: 's5-2',
+      caption: 'FW が 受けた。背中に 相手！ 前を向いて 走ってくる 三人目は？',
+      holder: 'h9',
+      positions: at({ h4: [-5, -16], h6: [3, -10], h8: [-10, -2], h9: [-3, 1], h11: [-24, 10], a9: [-4, -12], a10: [-8, -6], a6: [-2, 4], a4: [-4, 18], a5: [6, 18], gk: [0, 51] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's5-3' }, note: 'ワンタッチで 落とした。走ってきた 三人目が 前を向ける' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '背中に 相手がいるのに 振り向くと 取られる' },
+        { kind: 'pass', to: 'h4', grade: 'ok', result: { type: 'next', beat: 's5-1' }, note: '安全に 戻した。でも 前を向いた 仲間が いた' },
+      ],
+    },
+    {
+      id: 's5-3',
+      caption: '三人目が 前を向いた！ FW は 相手の背中へ 走り出した',
+      holder: 'h8',
+      positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-6, 9], a4: [-4, 20], a5: [6, 20], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's5-4b' }, note: 'サイドへ 展開。中の FW も ねらえた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に 運ぶと 目の前の相手に つかまった' },
+      ],
+    },
+    {
+      id: 's5-4',
+      caption: '抜け出した！ キーパーと 1対1',
+      holder: 'h9',
+      positions: at({ h4: [-4, 0], h6: [2, 8], h8: [-6, 18], h9: [1, 34], h11: [-22, 26], a9: [-4, 0], a10: [-8, 8], a6: [-6, 16], a4: [-3, 30], a5: [6, 30], gk: [0, 49] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '三人目の動きで 一気に ゴール前へ' }],
+    },
+    {
+      id: 's5-4b',
+      caption: 'サイドから。中で フリーの 味方は？',
+      holder: 'h11',
+      positions: at({ h4: [-4, 0], h6: [0, 14], h8: [-8, 36], h9: [2, 42], h11: [-24, 22], a9: [-4, 0], a10: [-8, 10], a6: [-7, 24], a4: [1, 43.5], a5: [7, 40], gk: [-2, 50.5] }),
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's5-5' }, note: 'マークの 外れた 味方へ' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている 味方への パスは カットされやすい' },
+        { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: '遠くて 角度もない。中に 良い味方が いた' },
+      ],
+    },
+    {
+      id: 's5-5',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h8',
+      positions: at({ h4: [-4, 2], h6: [0, 18], h8: [-7, 38], h9: [3, 44], h11: [-23, 26], a9: [-4, 2], a10: [-8, 14], a6: [-7, 28], a4: [1, 45], a5: [7, 42], gk: [-2, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'サイドから 中へ つないで フィニッシュ' }],
+    },
+  ];
+  return {
+    id: 'third-man',
+    title: '三人目の動き',
+    theme: 'A→B→C で 前を向く',
+    tip: '前を向けない 味方に 直接 出さず、いったん 別の味方に 当ててから 三人目へ。ワンタッチで すばやく つなごう！',
+    players: roster(THIRD_HOME, THIRD_AWAY, 'gk'),
+    start: 's5-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+export const STAGES: Stage[] = [rondoStage(), scanStage(), bodyStage(), overloadStage(), thirdManStage()];
