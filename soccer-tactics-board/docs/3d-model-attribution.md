@@ -6,7 +6,7 @@ Quaternius の次の 2 つ（どちらも [CC0 (Public Domain)](https://creative
 
 - 体と髪: [Universal Base Characters](https://quaternius.com/packs/universalbasecharacters.html)（Standard 版）の `Superhero_Male_FullBody` と `Hair_SimpleParted`
 - モーション: [Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html)（Standard 版）の `UAL1_Standard.glb`
-- 用途: 3D 表示の選手モデル。`Shirt` マテリアルをチームカラーに着色し、Idle / Walk / Jog / Dance アニメーションを使う
+- 用途: 3D 表示の選手モデル。`Shirt` マテリアルをチームカラーに着色し、Idle / Walk / Jog / Dance アニメーションを使う。Sprint はジャッジ・フリック（`judge-flick/public/models/` にコピー）が使う
 
 Android 版 (`soccer-tactics-board-android`) は旧モデル（Quaternius の Animated Men Pack）のままで、ボーン名もアニメ名も違う。
 

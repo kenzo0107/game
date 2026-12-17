@@ -9,7 +9,7 @@ const hairDoc = await io.read(hairPath);
 const animDoc = await io.read(animPath);
 const root = doc.getRoot();
 
-const CLIPS = { Idle_Loop: 'Idle', Walk_Loop: 'Walk', Jog_Fwd_Loop: 'Jog', Dance_Loop: 'Dance' };
+const CLIPS = { Idle_Loop: 'Idle', Walk_Loop: 'Walk', Jog_Fwd_Loop: 'Jog', Sprint_Loop: 'Sprint', Dance_Loop: 'Dance' };
 const COLORS = {
   Shirt: [0.8, 0.1, 0.1], Shorts: [0.95, 0.95, 0.95], Socks: [0.95, 0.95, 0.95], Boots: [0.05, 0.05, 0.05],
   Skin: [0.78, 0.55, 0.4], Hair: [0.06, 0.04, 0.03], Eyes: [0.03, 0.03, 0.03],
