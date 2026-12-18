@@ -224,6 +224,7 @@ describe('パスの間の 相手の動き', () => {
         for (const o of b.options) {
           if ((o.kind !== 'pass' && o.kind !== 'support') || o.result.type !== 'next') continue;
           const next = s.beats[o.result.beat];
+          if (next.holder === b.holder) continue;
           for (const id of away) {
             const closest = closestApproach(b.positions[b.holder], next.positions[o.to!], b.positions[id], next.positions[id]);
             if (closest <= PASS_CLEARANCE_M) tooClose.push(`${b.id} → ${o.to}：${id} ${closest.toFixed(1)}m`);
@@ -321,14 +322,37 @@ describe('ロンドの サポートの 高さ', () => {
   });
 
   it('とられる ときは 相手が パスの 通り道に いて、通る ときは 通り道から はなれている', () => {
-    for (const b of supports()) {
+    for (const b of STAGES.flatMap((st) => Object.values(st.beats).filter((x) => x.mover).map((x) => ({ ...x, stage: st })))) {
       const holder = b.positions[b.holder];
       for (const o of b.options) {
+        if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
         const gaps = (['d1', 'd2'] as const).map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
         if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
         else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
       }
     }
+  });
+});
+
+describe('裏へ 抜ける', () => {
+  it('向こうの フリーマンへ 届く パスは 裏の ゾーンから だけで、届けば かならず クリア', () => {
+    const s = stage('run');
+    for (const b of Object.values(s.beats)) {
+      for (const o of b.options.filter((x) => x.to === 'f2' && x.result.type !== 'lost')) {
+        expect(o.result.type, b.id).toBe('clear');
+        expect(b.positions[b.holder].y, b.id).toBeGreaterThanOrEqual(4);
+      }
+    }
+  });
+
+  it('囮の 走りでは ボールは 動かず、相手が 走った 味方に ついていく', () => {
+    const s = stage('run');
+    const run = beat('run', 'rn-3').options.find((o) => o.grade === 'cool')!;
+    expect(run.result.type).toBe('next');
+    const next = s.beats[(run.result as { beat: string }).beat];
+    expect(next.holder).toBe('f1');
+    const d = (b: Beat) => dist(b.positions.d2, b.positions.a2);
+    expect(d(next)).toBeLessThan(d(beat('run', 'rn-3')));
   });
 });
 
@@ -425,6 +449,7 @@ describe('ことばの 説明', () => {
     const words = (id: string) => termsFor(stage(id)).map((t) => t.word);
     expect(words('switch')).toEqual(expect.arrayContaining(['SB', 'オーバーラップ', 'マイナスの パス', 'サイドチェンジ']));
     expect(words('shadow')).toContain('影');
+    expect(words('run')).toEqual(expect.arrayContaining(['フリーマン', 'ワンツー']));
     expect(words('rondo')).toContain('サポートの 高さ');
     expect(words('rondo')).not.toContain('オフサイド');
   });

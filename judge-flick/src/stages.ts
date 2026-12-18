@@ -379,6 +379,155 @@ const SHADOW_HOME = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'];
 const SHADOW_AWAY = ['d1', 'd2', 'd3'];
 const SMALL_GRID = 2.5;
 
+const RUN_HOME = ['f1', 'f2', 'fc', 'a1', 'a2'];
+const RUN_AWAY = ['d1', 'd2'];
+const RUN_GRID = { halfWidth: 8.5, halfLength: 13, line: 4 };
+const RUN_TARGET = 'f2';
+
+// 本の ロンドの きまりと 同じく、裏の ゾーンを 走りこんで 受けずに 向こうの フリーマンへ 届くと、走る 判断を しなくても クリアできてしまう。
+// 逆に ゾーンの 中から 届いた パスは、自動で 足した パスでも クリアに しないと、ゴール役が ボールを 持ち直すだけに なる
+function withRunZoneRule(stage: Stage): Stage {
+  const field = stage.players.filter((p) => p.team === 'away').map((p) => p.id);
+  const ruled = Object.values(stage.beats).map((b): Beat => {
+    const from = b.positions[b.holder];
+    const inZone = from.y >= RUN_GRID.line;
+    const options = b.options.map((o): ActionOption => {
+      if (o.to !== RUN_TARGET || o.kind !== 'pass' || o.result.type === 'lost' || o.result.type === 'clear') return o;
+      if (inZone) return { ...o, grade: 'good', result: { type: 'clear' }, note: '裏の ゾーンから 向こうの フリーマンへ とどけた！' };
+      const by = nearest(field, b.positions, (q) => distanceToSegment(q, from, b.positions[RUN_TARGET])).id;
+      return { ...o, grade: 'risky', result: { type: 'lost', by }, note: '裏の ゾーンの 外から 向こうへの 長い パスは、とちゅうで 相手に カットされる。走りこんだ 味方を 使おう' };
+    });
+    return { ...b, options };
+  });
+  const byId = Object.fromEntries(ruled.map((b) => [b.id, b]));
+  const reachable = new Set<string>();
+  const visit = (id: string): void => {
+    if (reachable.has(id)) return;
+    reachable.add(id);
+    for (const o of byId[id].options) if (o.result.type === 'next') visit(o.result.beat);
+  };
+  visit(stage.start);
+  return { ...stage, beats: Object.fromEntries(ruled.filter((b) => reachable.has(b.id)).map((b) => [b.id, b])) };
+}
+
+function runStage(): Stage {
+  const base: Spots = { f1: [0, -13.5], f2: [0, 13.5] };
+  const beats: Beat[] = [
+    {
+      id: 'rn-1',
+      caption: '相手が ボールの 味方に つめてきた！ 光る 味方は どこで 助ける？',
+      holder: 'f1',
+      mover: 'a1',
+      positions: at({ ...base, fc: [0, 1], a1: [-8, -2], a2: [8, -2], d1: [-3, -3], d2: [1.4, -11.2] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'a1', spot: { x: -6, y: -10 }, grade: 'cool', result: { type: 'next', beat: 'rn-2' }, note: 'つめられた 味方の 近くへ 寄って、逃げ道に なった！ プレスと 反対がわで もらおう' },
+        { kind: 'support', to: 'a1', spot: { x: -6, y: 7 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'つめられて いて、遠い 裏へ 出す ひまが なかった。まん中の 相手にも 読まれた' },
+      ],
+    },
+    {
+      id: 'rn-2',
+      caption: '相手が ついてきた。さっきの 味方は どうなった？',
+      holder: 'a1',
+      positions: at({ ...base, fc: [0, 1], a1: [-6, -10], a2: [8, -2], d1: [-3, -3], d2: [-4.2, -8.6] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'next', beat: 'rn-3' }, note: '相手が つられて 来たので、戻した 味方が フリー！ 壁パスで プレスを はずした' },
+      ],
+    },
+    {
+      id: 'rn-3',
+      caption: 'まん中の 味方の 前に 相手が いる。光る 味方の 動きで 道を あけよう',
+      holder: 'f1',
+      mover: 'a2',
+      positions: at({ ...base, fc: [0, 1], a1: [-7.5, -5], a2: [8, -2], d1: [-4, -2], d2: [0.8, -5] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'a2', spot: { x: 6, y: 7 }, grade: 'cool', result: { type: 'next', beat: 'rn-4' }, note: '裏へ 走って 相手を 下がらせた！ 自分が 受けなくても、まん中の 味方の 前が あいた' },
+        { kind: 'support', to: 'a2', spot: { x: 6, y: -10 }, grade: 'good', result: { type: 'next', beat: 'rn-3b' }, note: 'パスは もらえたけど、まん中の 前の 相手は 動かなかった。裏へ 走れば 相手を どかせたよ' },
+      ],
+    },
+    {
+      id: 'rn-3b',
+      caption: 'サイドで 受けた。まん中は まだ ふさがっている',
+      holder: 'a2',
+      positions: at({ ...base, fc: [0, 1], a1: [-7.5, -5], a2: [6, -10], d1: [-4, -2], d2: [3.5, -7.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'f1', grade: 'ok', result: { type: 'next', beat: 'rn-3' }, note: '戻して やり直し。次は 走りで 相手を 動かそう' },
+      ],
+    },
+    {
+      id: 'rn-4',
+      caption: '相手が 走った 味方に ついていった！ どこが あいた？',
+      holder: 'f1',
+      positions: at({ ...base, fc: [-1, -3], a1: [-7.5, -5], a2: [6, 7], d1: [-4, -2], d2: [4, 2] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'fc', grade: 'cool', result: { type: 'next', beat: 'rn-5' }, note: '相手が 下がって あいた ところへ、下りてきた 味方に 通した！' },
+        { kind: 'pass', to: 'a2', grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '走った 味方には 相手が ついていた。あいたのは まん中だよ' },
+      ],
+    },
+    {
+      id: 'rn-5',
+      caption: 'まん中で 前を 向いた！ 光る 味方は どこで 受ける？',
+      holder: 'fc',
+      mover: 'a1',
+      positions: at({ ...base, fc: [-1, -3], a1: [-8, -1], a2: [6, 7], d1: [-4.2, 0], d2: [3, 0] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'a1', spot: { x: -6, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'rn-6' }, note: '相手 2人は ボールばかり 見て 横に ならんでいた。その うしろへ 走りこんで 受けた！' },
+        { kind: 'support', to: 'a1', spot: { x: -6.5, y: -5 }, grade: 'good', result: { type: 'next', beat: 'rn-5b' }, note: 'つながったけど、相手の 前で 受けた。ボールを 見ている 相手の うしろへ 走れば こえられた' },
+      ],
+    },
+    {
+      id: 'rn-5b',
+      caption: '相手の 前で 受けた。寄せてくる！',
+      holder: 'a1',
+      positions: at({ ...base, fc: [-1, -3], a1: [-6.5, -5], a2: [6, 7], d1: [-5.2, -2.5], d2: [2, -1] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'fc', grade: 'ok', result: { type: 'next', beat: 'rn-5' }, note: '戻して やり直し。次は 相手の うしろを ねらおう' },
+      ],
+    },
+    {
+      id: 'rn-6',
+      caption: '裏で 受けた！ 向こうの フリーマンへ！',
+      holder: 'a1',
+      positions: at({ ...base, fc: [-1, -3], a1: [-6, 8], a2: [6, 7], d1: [-5.5, 3], d2: [2, 3] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'f2', grade: 'cool', result: { type: 'clear' }, note: '相手 2人を こえて、向こうの フリーマンへ とどけた！' },
+      ],
+    },
+  ];
+  const { halfWidth: w, halfLength: l, line } = RUN_GRID;
+  return {
+    id: 'run',
+    title: '裏へ 抜ける',
+    theme: '受ける 前の 動きで 相手を 動かす',
+    tip: 'ボールを 持たない ときの 動きが カギ。味方が つめられたら 近くへ 寄って 助ける。相手が ボールばかり 見ていたら、その うしろへ 走りこむ。受けられなくても、裏へ 走れば 相手が 下がって 味方の 前が あくよ。',
+    mission: { goal: '向こうの フリーマンへ とどけろ！', key: '寄る？ 裏へ 走る？ 味方と 相手を 見て 決める' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '184-185', title: '「3人目の動き＆デスマルケ誘発」ロンド', text: '近くで 助けるか、裏へ 抜けるかは ボールの 味方の ようすで 決める。裏へ 抜ける 走り（ルプトゥーラ）や、相手を 下げさせて 味方の 場所を 作る 走りも 使おう。' },
+      { pages: '162-163', title: 'ミス ①「高さの 調整」', text: 'つめられた 味方の 近くへ 寄らないと、パスコースが なくなる。' },
+    ],
+    players: roster(RUN_HOME, RUN_AWAY),
+    start: 'rn-1',
+    cones: [
+      { x: -w, y: -l },
+      { x: w, y: -l },
+      { x: w, y: l },
+      { x: -w, y: l },
+      { x: -w, y: line },
+      { x: w, y: line },
+    ],
+    markers: Array.from({ length: 7 }, (_, i) => ({ x: -w + (2 * w * (i + 1)) / 8, y: line })),
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 function shadowStage(): Stage {
   const beats: Beat[] = [
     {
@@ -1263,6 +1412,7 @@ function withImplicitPasses(stage: Stage): Stage {
 export const STAGES: Stage[] = [
   rondoStage(),
   rondo6Stage(),
+  withRunZoneRule(withImplicitPasses(runStage())),
   withImplicitPasses(shadowStage()),
   withImplicitPasses(splitStage()),
   withImplicitPasses(scanStage()),

@@ -21,7 +21,7 @@ const HOLDER_FILL_OPACITY = 0.5;
 const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
-const ACTOR_COLOR = 0x3ee08f;
+const ACTOR_COLOR = 0x4fe3ff;
 const MARKER_COLOR = 0xffb020;
 
 function fieldTexture(): THREE.CanvasTexture {

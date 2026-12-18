@@ -289,7 +289,7 @@ class Game {
 
   private choicePoints(): Vec[] {
     const spots = this.beat.options.filter((o) => o.kind === 'support' && o.spot).map((o) => o.spot!);
-    if (spots.length > 0) return [...spots, ...Object.values(this.positions)];
+    if (spots.length > 0 || this.stage.cones) return [...spots, ...Object.values(this.positions)];
     const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
     const authored = passes.filter((o) => !o.implicit);
     const shown = authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky');
@@ -302,7 +302,7 @@ class Game {
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
     const support = this.beat.mover !== undefined;
-    $('hint').textContent = support ? '光る 味方から、手前か 奥の マーカーへ なぞろう' : touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
+    $('hint').textContent = support ? '光る 味方から、光る 輪へ なぞって 動かそう' : touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
     const guide = this.guided ? guideFor(this.beat, this.keeperPos()) : null;
     if (guide) {
       this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
@@ -638,8 +638,14 @@ class Game {
     this.record(option, spot, option.note);
     this.sfx.hey(voicePitch(mover));
     const run = Math.max(0.6, dist(this.positions[mover], spot) / SUPPORT_RUN_SPEED);
+    const result = option.result;
+    if (result.type === 'next' && this.stage.beats[result.beat].holder === holder) {
+      const next = this.stage.beats[result.beat];
+      this.enterBeat(next);
+      this.startMotion(next.positions, ballAt, ballAt, run, 0, undefined, () => this.beginDecision());
+      return;
+    }
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
-      const result = option.result;
       this.sfx.kick(1.5);
       this.pitch.kick(holder);
       if (result.type === 'lost') {
