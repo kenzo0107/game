@@ -99,4 +99,4 @@ export const cpuStrong = { ...teacher, riichi: (s) => riichiAdvice(s) && riichiJ
 export const CPU_LEVELS = { normal: cpuBasic, strong: cpuStrong };
 
 export const analyzeWith = (policy, c14, ctx) =>
-    analyzeHand(c14, { ...ctx, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf && ((t, threats, seen) => policy.dangerOf(t, threats, seen, ctx)), discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });
+    analyzeHand(c14, { ...ctx, hand: c14, shouldFold: policy.shouldFold, dangerOf: policy.dangerOf && ((t, threats, seen) => policy.dangerOf(t, threats, seen, ctx)), discardCost: policy.discardCost && ((t, c) => policy.discardCost(t, { ...ctx, c14: c })) });

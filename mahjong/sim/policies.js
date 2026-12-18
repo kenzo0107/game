@@ -129,6 +129,30 @@ const flushSuitOf = (o) => {
 };
 const flushCost = (w) => (t, { opponents }) =>
     opponents.some((o) => !o.riichi && !o.safe.has(t) && flushSuitOf(o) !== null && (isHonor(t) || Math.floor(t / 9) === flushSuitOf(o))) ? w : 0;
+/* 受け入れのうち、ドラを引く分を重く数える（ドラ受けを残す） */
+const doraUkeireCost = (w) => (t, { c14, visible, doraSet }) => {
+    c14[t]--;
+    const u = ukeire(c14, visible);
+    c14[t]++;
+    return -w * u.tiles.reduce((s, x) => s + (doraSet.has(x.tile) ? x.left : 0), 0);
+};
+/* 序盤の孤立した役牌は、まだ2枚以上残っていればポンの種として残す */
+const yakuhaiKeepCost = (w) => (t, { c14, visible, yakuhai, wallCount }) => (wallCount >= 50 && yakuhai.has(t) && c14[t] === 1 && visible[t] <= 1 ? w : 0);
+/* 中盤以降、誰もリーチしていないうちから、2枚以上見えた字牌を安全牌として1枚残す */
+const safeKeepCost = (w) => (t, { c14, visible, threats, wallCount }) => (!threats.length && wallCount <= 54 && isHonor(t) && c14[t] === 1 && visible[t] >= 2 ? w : 0);
+/* 他家が切った牌は他家の手に残りにくく、山にいやすいとみて、その受け入れを重く数える */
+const yamaReadCost = (w) => (t, { c14, visible, opponents }) => {
+    c14[t]--;
+    const u = ukeire(c14, visible);
+    c14[t]++;
+    return -w * u.tiles.reduce((s, x) => s + (x.left * opponents.filter((o) => o.safe.has(x.tile)).length) / 3, 0);
+};
+const handValue = ({ hand, doraSet, akaKinds }) => hand.reduce((s, n, t) => s + (doraSet.has(t) ? n : 0), 0) + akaKinds.size;
+/* オリるときも、ほぼ安全な牌（危険度1〜max）の中では手が進む牌を選ぶ（回し打ち） */
+const mawashiDangerOf = (max) => (t, threats, seen) => {
+    const d = dangerOf(t, threats, seen);
+    return d && d.level >= 1 && d.level <= max ? { ...d, level: 1 } : d;
+};
 const plus = (...fs) => (t, ctx) => fs.reduce((s, f) => s + f(t, ctx), 0);
 
 export const POLICIES = {
@@ -183,4 +207,14 @@ export const POLICIES = {
     'soft-open-late-1': { ...teacher, discardCost: plus(teacher.discardCost, openOpponents((o) => o.river >= 8)(1)) },
     'flush-read-3': { ...teacher, discardCost: plus(teacher.discardCost, flushCost(3)) },
     'soft-melds-1': { ...teacher, discardCost: plus(teacher.discardCost, meldedCost(1)) },
+    'dora-ukeire-half': { ...teacher, discardCost: plus(teacher.discardCost, doraUkeireCost(0.5)) },
+    'yakuhai-keep-2': { ...teacher, discardCost: plus(teacher.discardCost, yakuhaiKeepCost(2)) },
+    'safe-keep-2': { ...teacher, discardCost: plus(teacher.discardCost, safeKeepCost(2)) },
+    'yama-read-1': { ...teacher, discardCost: plus(teacher.discardCost, yamaReadCost(1)) },
+    'value-push-2': { ...teacher, shouldFold: (s, total, ctx) => (s === 1 && handValue(ctx) >= 2 ? false : shouldFold(s, total)) },
+    'cheap-fold-12': { ...teacher, shouldFold: (s, total, ctx) => shouldFold(s, total) || (s === 1 && handValue(ctx) === 0 && total < 12) },
+    'mawashi-2': { ...teacher, dangerOf: mawashiDangerOf(2) },
+    'mawashi-3': { ...teacher, dangerOf: mawashiDangerOf(3) },
+    'cheap-tenpai-fold': { ...teacher, shouldFold: (s, total, ctx) => shouldFold(s, total) || (s === 0 && total <= 4 && handValue(ctx) === 0) },
+    'value-push-2shanten': { ...teacher, shouldFold: (s, total, ctx) => (s === 2 && handValue(ctx) >= 3 && ctx.wallCount >= 36 ? false : shouldFold(s, total)) },
 };
