@@ -60,31 +60,50 @@ body.slowmo::after {
 }
 .panel h1 { font-size: 34px; letter-spacing: 0.04em; text-shadow: 0 4px 0 #1e63d6; }
 #logo {
-  position: relative; display: grid; justify-items: center; line-height: 0.95; margin: 6px 0 4px;
-  font-style: italic; font-weight: 900; text-shadow: none; transform: skewX(-8deg);
+  position: relative; display: grid; justify-items: center; margin: 4px 0 6px; text-shadow: none;
   animation: slash-in 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
 }
-#logo .logo-tag { font-size: 11px; letter-spacing: 0.45em; color: #9fd0ff; margin-bottom: 6px; animation: fade-down 0.5s 0.45s both; }
+#logo .logo-tag {
+  font-size: 10px; font-weight: 800; letter-spacing: 0.42em; padding: 4px 6px 4px 12px; margin-bottom: 4px;
+  color: #c9efff; background: rgba(7, 20, 46, 0.7); border: 1.5px solid #4fd8ff; border-radius: 999px;
+  box-shadow: 0 0 12px rgba(79, 216, 255, 0.55), inset 0 0 8px rgba(79, 216, 255, 0.25);
+  animation: fade-down 0.5s 0.5s both;
+}
+#logo .logo-stack { position: relative; display: grid; margin-top: 12px; padding: 4px 18px 10px; transform: rotate(-4deg) skewX(-10deg); }
 #logo .logo-word {
-  font-size: clamp(44px, 15vw, 64px); letter-spacing: 0.02em;
-  -webkit-text-stroke: 7px #0a1a3a; paint-order: stroke fill;
-  filter: drop-shadow(0 5px 0 #1e63d6) drop-shadow(0 10px 14px rgba(0, 0, 0, 0.55));
+  position: relative; font-size: clamp(46px, 15vw, 66px); font-weight: 900; font-style: normal; line-height: 0.95; letter-spacing: -0.02em;
+  animation: word-in 0.45s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
 }
-#logo .judge { color: #fff; justify-self: start; }
-#logo .flick {
-  justify-self: end; margin-top: -4px; padding-right: 0.08em;
-  background: linear-gradient(180deg, #fff6c8 0%, #ffd23f 46%, #e09a00 54%, #ffe066 100%) text;
-  color: transparent; position: relative;
+#logo .logo-word::before {
+  content: attr(data-text); position: absolute; inset: 0; z-index: -1; color: #07142e; -webkit-text-stroke: 9px #07142e;
+  filter: drop-shadow(3px 3px 0 var(--depth1)) drop-shadow(3px 3px 0 var(--depth2)) drop-shadow(3px 4px 0 var(--depth3)) drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5));
 }
-#logo .flick::after {
-  content: 'フリック'; position: absolute; inset: 0; padding-right: inherit; -webkit-text-stroke: 0;
-  background: linear-gradient(105deg, transparent 35%, rgba(255,255,255,0.95) 50%, transparent 65%) text;
-  background-size: 250% 100%; color: transparent; animation: shine 2.6s 0.9s ease-in-out infinite;
+#logo .flick { justify-self: start; color: #fff; isolation: isolate; --depth1: #4fd8ff; --depth2: #1478d4; --depth3: #0b3f8f; }
+#logo .judge {
+  justify-self: end; margin: 0.02em -0.1em 0 0; isolation: isolate; animation-delay: 0.28s;
+  --depth1: #ff5a36; --depth2: #b3261e; --depth3: #5c1010;
 }
-#logo .logo-swoosh { width: 86%; height: auto; margin-top: -2px; overflow: visible; filter: drop-shadow(0 0 8px rgba(79, 216, 255, 0.8)); }
-#logo .logo-swoosh path { fill: none; stroke: #4fd8ff; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 320; stroke-dashoffset: 320; animation: draw 0.5s 0.35s ease-out forwards; }
-#logo .logo-swoosh .head { stroke-dasharray: 60; stroke-dashoffset: 60; animation-delay: 0.8s; animation-duration: 0.2s; }
-#logo .logo-swoosh circle { fill: #fff; stroke: #0a1a3a; stroke-width: 3; }
+#logo .judge .fill {
+  background: linear-gradient(180deg, #fff8d6 0%, #ffd23f 44%, #f08a00 56%, #ffe27a 100%) text; color: transparent;
+}
+#logo .judge::after {
+  content: attr(data-text); position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, 0.95) 50%, transparent 62%) text;
+  background-size: 260% 100%; color: transparent; animation: shine 2.8s 1.1s ease-in-out infinite;
+}
+#logo .logo-streak { position: absolute; inset: -6% -10% -14% -10%; width: 120%; height: 120%; overflow: visible; pointer-events: none; }
+#logo .logo-streak path { fill: none; stroke-linecap: round; }
+#logo .logo-streak .line { stroke: #4fd8ff; stroke-width: 4; opacity: 0.85; stroke-dasharray: 80; stroke-dashoffset: 80; animation: draw 0.35s 0.2s ease-out forwards; }
+#logo .logo-streak .l2 { stroke: #fff; animation-delay: 0.28s; }
+#logo .logo-streak .l3 { animation-delay: 0.34s; }
+#logo .logo-streak .trail {
+  stroke: #4fd8ff; stroke-width: 7; filter: drop-shadow(0 0 6px rgba(79, 216, 255, 0.9));
+  stroke-dasharray: 320; stroke-dashoffset: 320; animation: draw 0.55s 0.45s ease-out forwards;
+}
+#logo .logo-streak .ball { fill: #fff; stroke: #07142e; stroke-width: 3.5; }
+#logo .logo-streak .spark { fill: #fff8d6; filter: drop-shadow(0 0 6px #ffd23f); transform-origin: 300px 70px; animation: spark 1.6s 1s ease-in-out infinite both; }
+@keyframes word-in { from { opacity: 0; transform: translateX(-40px) scale(1.3); } to { opacity: 1; transform: none; } }
+@keyframes spark { 0%, 100% { transform: scale(0.6) rotate(0deg); opacity: 0.6; } 50% { transform: scale(1.15) rotate(45deg); opacity: 1; } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 .panel h2 { font-size: 28px; }
 .lead { line-height: 1.6; color: #d8f5de; }

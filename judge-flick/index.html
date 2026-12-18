@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>ジャッジ・フリック</title>
+  <title>フリック ジャッジ</title>
 </head>
 <body>
   <canvas id="pitch"></canvas>
@@ -23,15 +23,20 @@
   <div id="popup" aria-live="polite"></div>
 
   <section id="menu" class="panel" hidden>
-    <h1 id="logo" aria-label="ジャッジ・フリック">
+    <h1 id="logo" aria-label="フリック ジャッジ">
       <span class="logo-tag" aria-hidden="true">SOCCER DECISION GAME</span>
-      <span class="logo-word judge" aria-hidden="true">ジャッジ</span>
-      <span class="logo-word flick" aria-hidden="true">フリック</span>
-      <svg class="logo-swoosh" viewBox="0 0 300 40" aria-hidden="true">
-        <path d="M6 32 Q120 30 262 10" />
-        <path class="head" d="M246 4 L270 9 L254 24" />
-        <circle cx="16" cy="31" r="7" />
-      </svg>
+      <span class="logo-stack" aria-hidden="true">
+        <svg class="logo-streak" viewBox="0 0 320 150">
+          <path class="line l1" d="M4 34 H70" />
+          <path class="line l2" d="M18 50 H64" />
+          <path class="line l3" d="M0 66 H52" />
+          <path class="trail" d="M30 132 C110 138 210 120 300 70" />
+          <circle class="ball" cx="30" cy="132" r="9" />
+          <path class="spark" d="M300 54 L304 66 L316 70 L304 74 L300 86 L296 74 L284 70 L296 66 Z" />
+        </svg>
+        <span class="logo-word flick" data-text="フリック">フリック</span>
+        <span class="logo-word judge" data-text="ジャッジ"><span class="fill">ジャッジ</span></span>
+      </span>
     </h1>
     <p class="lead">この場面、きみなら どうする？<br>判断して フリックで プレーしよう</p>
     <div id="stageList"></div>
