@@ -23,6 +23,17 @@ const BASE_OPACITY = 0.3;
 const BASE_WHITEN = 0.5;
 const ACTOR_COLOR = 0x4fe3ff;
 const MARKER_COLOR = 0xffb020;
+const POINTER_HEIGHT = 3.9;
+const POINTER_BOB = 0.35;
+const POINTER_SPIN = 3;
+
+function pointerMesh(): THREE.Mesh {
+  const geometry = new THREE.ConeGeometry(0.9, 1.5, 3);
+  geometry.rotateX(Math.PI);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color: ACTOR_COLOR, emissive: ACTOR_COLOR, emissiveIntensity: 0.3, flatShading: true }));
+  mesh.visible = false;
+  return mesh;
+}
 
 function fieldTexture(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -549,6 +560,7 @@ export class Pitch {
   private readonly actorMaterial = new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 32), this.actorMaterial);
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.actorMaterial));
+  private readonly actorPointer = pointerMesh();
   private actor: string | null = null;
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
@@ -586,6 +598,7 @@ export class Pitch {
       ring.visible = false;
       this.scene.add(ring);
     }
+    this.scene.add(this.actorPointer);
   }
 
   private buildGoal(): THREE.Group {
@@ -646,6 +659,7 @@ export class Pitch {
   setSupport(actor: string | null, spots: Vec[] = []): void {
     this.actor = actor;
     this.actorRing.visible = actor !== null;
+    this.actorPointer.visible = actor !== null;
     this.spotRings.forEach((ring, i) => {
       ring.visible = actor !== null && i < spots.length;
       if (ring.visible) ring.position.copy(toWorld(spots[i], 0.06));
@@ -725,6 +739,8 @@ export class Pitch {
     if (actorView) {
       this.actorRing.position.set(actorView.group.position.x, 0.05, actorView.group.position.z);
       this.actorMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
+      this.actorPointer.position.set(actorView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), actorView.group.position.z);
+      this.actorPointer.rotation.y = this.guidePulse * POINTER_SPIN;
     }
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
