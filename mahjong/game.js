@@ -1,5 +1,6 @@
 import { handAims } from './aims.js';
 import { createBgm } from './bgm.js';
+import { createVoice } from './voice.js';
 import { kyokuPlan, planCheck } from './game-plan.js';
 import { hanchanReview } from './hanchan-review.js';
 import { kyokuLessons } from './kyoku-review.js';
@@ -31,7 +32,7 @@ const rng = createRng(Date.now());
 const sortTiles = (a) => a.sort((x, y) => x - y);
 const tilesOf = (c) => c.flatMap((n, t) => Array(n).fill(t));
 
-const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, records: [], hint: true, cpu: 'normal', rounds: 4, bgm: true };
+const game = { scores: [], dealer: 0, round: 0, honba: 0, sticks: 0, stats: { moves: 0, best: 0 }, records: [], hint: true, cpu: 'normal', rounds: 4, bgm: true, voice: true };
 let K = null;
 const ui = { resolve: null, analysis: null, baseShanten: null, selected: null, selectedSlot: null, riichiMode: false, ronChoice: null, callChoice: null, canTsumo: false, kans: [], open: null, reveal: null, waitSeat: null, waitSnap: {}, guesses: {}, answered: {}, aims: false, standing: false, riichiTip: null };
 
@@ -271,6 +272,19 @@ function renderBgmToggle() {
     const button = document.getElementById('bgm');
     button.setAttribute('aria-pressed', String(game.bgm));
     button.textContent = game.bgm ? 'BGM ON' : 'BGM OFF';
+}
+
+const voice = createVoice();
+
+function renderVoiceToggle() {
+    const button = document.getElementById('voice');
+    button.setAttribute('aria-pressed', String(game.voice));
+    button.textContent = game.voice ? '声 ON' : '声 OFF';
+}
+
+function callout(kind, p, ms, tile = null) {
+    if (game.voice && !document.hidden) voice.say(kind, p, audio);
+    return announceCall(kind, NAMES[p], ms, tile);
 }
 
 function render() {
@@ -626,7 +640,7 @@ async function applyCall(q, from, { useRed, ...meld }, tile) {
     K.turn = q;
     K.forbidden[q] = meld.kind === 'minkan' ? null : kuikaeOf(meld, tile);
     render();
-    await announceCall(meld.kind === 'minkan' ? 'kan' : meld.kind, NAMES[q], MELD_CALL_MS, calledFace);
+    await callout(meld.kind === 'minkan' ? 'kan' : meld.kind, q, MELD_CALL_MS, calledFace);
     if (meld.kind === 'minkan') openKanDora(q);
 }
 
@@ -664,7 +678,7 @@ async function declareSelfKan(p, { kind, tile }) {
         pon.faces.push(added);
     }
     render();
-    await announceCall('kan', NAMES[p], MELD_CALL_MS, added);
+    await callout('kan', p, MELD_CALL_MS, added);
     const robbed = await findRon(p, tile, kind, kind === 'kakan' && isAka(added));
     if (robbed) {
         const kan = K.melds[p].find((m) => m.kind === kind && m.tiles[0] === tile);
@@ -776,7 +790,7 @@ async function playKyoku() {
         discard(p, action.tile, action.face, action.riichi, action.why, action.review);
         K.forbidden[p] = null;
         render();
-        if (action.riichi) await announceCall('riichi', NAMES[p], RIICHI_CALL_MS);
+        if (action.riichi) await callout('riichi', p, RIICHI_CALL_MS);
         const ron = await findRon(p, action.tile, null, K.rivers[p].at(-1).red);
         if (ron) {
             K.rivers[p].at(-1).called = true;
@@ -849,7 +863,7 @@ async function settleWin(winner, from, winTile, ronResult, ronFace) {
     const lines = [tsumo ? `${NAMES[winner]}のツモ！` : `${NAMES[winner]}のロン！（${NAMES[from]}から）`];
     if (bonus) lines.push(`本場・供託リーチ棒で +${bonus.toLocaleString()}点`);
     render();
-    await announceCall(tsumo ? 'tsumo' : 'ron', NAMES[winner], WIN_CALL_MS, winFace);
+    await callout(tsumo ? 'tsumo' : 'ron', winner, WIN_CALL_MS, winFace);
     ui.open = { p: winner, tiles: handTiles, winTile: winFace };
     render();
     if (winner !== 0) await sleep(HAND_FALL_MS);
@@ -983,6 +997,14 @@ for (const type of ['pointerdown', 'touchend', 'keydown']) {
         if (audio?.state === 'suspended') audio.resume();
     });
 }
+document.getElementById('voice').addEventListener('click', () => {
+    game.voice = !game.voice;
+    persistSettings();
+    renderVoiceToggle();
+    if (game.voice) voice.unlock();
+    else voice.stop();
+});
+
 document.addEventListener('visibilitychange', syncBgm);
 
 document.getElementById('aims').addEventListener('click', () => setAims(!ui.aims));
@@ -994,6 +1016,7 @@ function loadSettings() {
         if (Object.hasOwn(CPU_LEVELS, saved.cpu)) game.cpu = saved.cpu;
         if (saved.rounds === 4 || saved.rounds === 8) game.rounds = saved.rounds;
         if (typeof saved.bgm === 'boolean') game.bgm = saved.bgm;
+        if (typeof saved.voice === 'boolean') game.voice = saved.voice;
     } catch {
         /* 壊れた設定は既定値で始め直す */
     }
@@ -1008,17 +1031,19 @@ function saveSettings() {
 }
 
 function persistSettings() {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ cpu: game.cpu, rounds: game.rounds, bgm: game.bgm }));
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ cpu: game.cpu, rounds: game.rounds, bgm: game.bgm, voice: game.voice }));
 }
 
 loadSettings();
 renderBgmToggle();
+renderVoiceToggle();
 
 document.getElementById('start').onclick = async () => {
     saveSettings();
     document.getElementById('overlay').hidden = true;
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
     if (audio.state === 'suspended') audio.resume();
+    if (game.voice) voice.unlock();
     playing = true;
     syncBgm();
     for (;;) await playGame();
