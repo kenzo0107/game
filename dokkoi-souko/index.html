@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <title>どっこい そうこ</title>
+    <script src="../shared/audio-session.js"></script>
+    <script src="../shared/no-zoom.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app">
+        <header class="hud">
+            <button type="button" class="hud-stage" id="menu" aria-label="ステージを えらぶ">
+                <span class="label">STAGE</span><b id="stage-no">01</b>
+            </button>
+            <div><span class="label">ほすう</span><b id="moves">0</b></div>
+            <div><span class="label">おした</span><b id="pushes">0</b></div>
+            <div class="goal-count"><span class="label">★</span><b id="goals">0/0</b></div>
+            <button type="button" id="sound" aria-pressed="true" aria-label="おと">♪</button>
+        </header>
+
+        <main class="board" id="board">
+            <canvas id="stage"></canvas>
+            <div class="toast" id="toast" hidden></div>
+        </main>
+
+        <footer class="pad">
+            <button type="button" class="side" id="undo">↶<small>もどす</small></button>
+            <div class="dpad" aria-label="いどう">
+                <button type="button" class="up" data-dir="up" aria-label="うえ">▲</button>
+                <button type="button" class="left" data-dir="left" aria-label="ひだり">◀</button>
+                <button type="button" class="right" data-dir="right" aria-label="みぎ">▶</button>
+                <button type="button" class="down" data-dir="down" aria-label="した">▼</button>
+            </div>
+            <button type="button" class="side" id="retry">↻<small>やりなおし</small></button>
+        </footer>
+    </div>
+
+    <section class="overlay" id="title-screen">
+        <div class="panel">
+            <h1 class="logo"><span>どっこい</span><span>そうこ</span></h1>
+            <p class="sub">にもつを ぜんぶ ★の うえに おしこもう！</p>
+            <ul class="rules">
+                <li>にもつは <b>おす</b>ことしか できないよ。ひっぱれない！</li>
+                <li>かどに おしこむと もう うごかせない。こまったら <b>もどす</b>。</li>
+                <li>ゆかを タップすると そこまで あるくよ。</li>
+            </ul>
+            <p class="keys only-key">← ↑ → ↓ いどう ・ Z もどす ・ R やりなおし</p>
+            <div class="buttons">
+                <button type="button" class="primary" id="start">PUSH START</button>
+                <button type="button" id="open-select">ステージを えらぶ</button>
+            </div>
+        </div>
+    </section>
+
+    <section class="overlay" id="select-screen" hidden>
+        <div class="panel">
+            <h2>ステージ セレクト</h2>
+            <div class="stage-grid" id="stage-grid"></div>
+            <button type="button" id="close-select">とじる</button>
+        </div>
+    </section>
+
+    <section class="overlay" id="clear-screen" hidden>
+        <div class="panel">
+            <h2 class="clear-title">STAGE CLEAR!</h2>
+            <p class="stars" id="clear-stars"></p>
+            <p id="clear-text"></p>
+            <div class="buttons">
+                <button type="button" class="primary" id="next">つぎへ ▶</button>
+                <button type="button" id="again">もういちど</button>
+            </div>
+        </div>
+    </section>
+
+    <script type="module" src="game.js"></script>
+</body>
+</html>
