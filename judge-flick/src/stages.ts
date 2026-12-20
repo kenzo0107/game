@@ -1830,6 +1830,159 @@ function pressedStage(): Stage {
 }
 
 const MARKED_M = 2.5;
+const DECOY_HOME = ['h4', 'h6', 'h7', 'h8', 'h9', 'h10'];
+const DECOY_AWAY = ['a3', 'a4', 'a5', 'a6', 'a8', 'gk'];
+
+function decoyStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'dw-1',
+      caption: 'ウイングが 下りてきて、相手の SB を 連れてきた。SB の うしろが あいた！',
+      holder: 'h6',
+      positions: at({ h4: [-6, 0], h6: [4, 12], h7: [24, 20], h8: [12, 24], h9: [2, 36], h10: [-4, 26], a3: [22, 22.5], a4: [1, 38.5], a5: [10, 37], a6: [0, 17], a8: [-6, 22], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'dw-2' }, note: 'ウイングが SB を 連れてきて できた すきまへ。走りこむ 味方に 通した' },
+        { kind: 'pass', to: 'h7', grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: 'ウイングには SB が ついてきている。受けても すぐ 寄せられた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: 'まん中は 相手が 多い。持って 進むと つかまった' },
+      ],
+    },
+    {
+      id: 'dw-2',
+      caption: 'SB の うしろで 受けた！ まん中に 味方が 走ってくる',
+      holder: 'h8',
+      positions: at({ h4: [-6, 4], h6: [6, 16], h7: [25, 22], h8: [19, 35], h9: [1, 40], h10: [5, 33], a3: [23, 25], a4: [0, 42], a5: [14, 40], a6: [3, 22], a8: [-4, 25], gk: [2, 50] }),
+      options: [
+        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'dw-3' }, note: 'うしろへ 戻す マイナスの パス。ゴールへ 戻る DF は 守りにくい' },
+        { kind: 'shoot', grade: 'ok', result: { type: 'shot' }, note: 'ゴールへの 角度が せまい。まん中の 味方の ほうが 決めやすかった' },
+        { kind: 'dribble', dir: { x: -0.5, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '出てきた CB に つかまった' },
+      ],
+    },
+    {
+      id: 'dw-3',
+      caption: 'ゴール前で フリー！ 決めよう',
+      holder: 'h10',
+      positions: at({ h4: [-6, 6], h6: [6, 18], h7: [25, 24], h8: [20, 37], h9: [-3, 42], h10: [6, 34], a3: [23, 27], a4: [-2, 41.5], a5: [14, 41], a6: [4, 24], a8: [-3, 27], gk: [3, 50.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'ウイングが 相手を 動かして、みんなで つくった ゴール' }],
+    },
+  ];
+  return {
+    id: 'decoy',
+    title: '相手を 連れていく ウイング',
+    theme: 'わざと 下りて すきまを 作る',
+    tip: 'ウイングが 下りてくると、相手の SB は ついていくか 迷う。ついてきたら、その うしろが あく。そこへ 走る 味方に 出そう！',
+    mission: { goal: 'SB の うしろを 使って ゴール！', key: 'あいた すきまへ 走る 味方' },
+    book: [
+      { pages: '90-91', title: 'フィニッシュへと 向かう ために 重要な「動員役 WG」の 存在', text: 'ウイングが 下りて 相手の SB を 連れていくと、SB の うしろに すきまが できる。相手は 中を 守るか 外を 守るか 迷う。' },
+    ],
+    players: roster(DECOY_HOME, DECOY_AWAY, 'gk'),
+    start: 'dw-1',
+    kickFrom: 'h4',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const INNER_HOME = ['h6', 'h7', 'h8', 'h9', 'h10'];
+const INNER_AWAY = ['a3', 'a4', 'a5', 'a6', 'a8', 'gk'];
+
+function innerLapStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'il-1',
+      caption: 'ウイングへ サイドチェンジ。相手の SB が 寄せに 出てきた！',
+      holder: 'h7',
+      positions: at({ h6: [4, 18], h7: [28, 30], h8: [19, 29], h9: [5, 40], h10: [1, 32], a3: [24.5, 31], a4: [2, 42], a5: [12, 41], a6: [14, 30], a8: [-4, 26], gk: [2, 51] }),
+      timeLimit: 4,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'il-2' }, note: '出てきた SB の うしろへ、内側から 走りこんだ 味方に 通した（インナーラップ）' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '前は SB が ふさいでいる。持つと つかまった' },
+      ],
+    },
+    {
+      id: 'il-2',
+      caption: 'ゴールラインの 近くで 受けた！ うしろから 味方が 来る',
+      holder: 'h8',
+      positions: at({ h6: [5, 22], h7: [27, 33], h8: [21, 43], h9: [4, 43], h10: [8, 37], a3: [25, 32], a4: [1, 44.5], a5: [12, 44], a6: [12, 33], a8: [-2, 32], gk: [3, 50] }),
+      options: [
+        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'il-3' }, note: 'うしろへ 戻す マイナスの パス。DF は ゴールを 向いたままで 守れない' },
+        { kind: 'shoot', grade: 'ok', result: { type: 'shot' }, note: 'ゴールへの 角度が せまい。うしろの 味方の ほうが 決めやすかった' },
+        { kind: 'dribble', dir: { x: -1, y: 0.5 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: 'ゴール前は 相手が かたい。CB に つかまった' },
+      ],
+    },
+    {
+      id: 'il-3',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h10',
+      positions: at({ h6: [5, 24], h7: [27, 34], h8: [22, 44], h9: [3, 44], h10: [9, 37.5], a3: [25, 34], a4: [1, 44.5], a5: [11, 43], a6: [11, 35], a8: [-2, 34], gk: [3, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'インナーラップから マイナス。相手を 動かして ゴール' }],
+    },
+  ];
+  return {
+    id: 'innerlap',
+    title: '内側から 追い越す',
+    theme: 'インナーラップ',
+    tip: 'サイドの 味方に 相手の SB が 寄せてきたら、その うしろが あく。内側から 追い越して 走る 味方へ 出そう！',
+    mission: { goal: 'SB の うしろへ 走る 味方を 使え！', key: '寄せてきた 相手の うしろ' },
+    book: [
+      { pages: '118-119', title: 'インナーラップの 活用と ふたつの タイミング', text: 'サイドチェンジで 相手の SB が 寄せに 出てくると、その うしろに すきまが できる。2列目の 選手が 内側から 追い越して（インナーラップ）そこを 使う。' },
+    ],
+    players: roster(INNER_HOME, INNER_AWAY, 'gk'),
+    start: 'il-1',
+    kickFrom: 'h6',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const CURVE_HOME = ['h6', 'h7', 'h8', 'h9'];
+const CURVE_AWAY = ['a4', 'a5', 'a6', 'a8', 'gk'];
+
+function curveStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'cv-1',
+      caption: 'FW が DF より 前に いる。このままだと オフサイド！ どう 動く？',
+      holder: 'h6',
+      mover: 'h9',
+      positions: at({ h6: [2, 20], h7: [24, 34], h8: [14, 28], h9: [6, 43], a4: [0, 41], a5: [10, 41], a6: [-5, 27], a8: [10, 24], gk: [2, 51] }),
+      timeLimit: 5,
+      options: [
+        { kind: 'support', to: 'h9', spot: { x: 11, y: 38.5 }, grade: 'cool', result: { type: 'next', beat: 'cv-2' }, note: 'いったん 戻って、まるく 弧を 描いた。DF より うしろに 戻れて、勢いも つく' },
+        { kind: 'support', to: 'h9', spot: { x: 6, y: 46 }, grade: 'risky', result: { type: 'lost', by: 'a4', how: 'offside' }, note: 'DF より 前で 待つと オフサイド。いったん 戻ろう' },
+      ],
+    },
+    {
+      id: 'cv-2',
+      caption: '弧を 描いて 戻った！ 今なら 裏へ 走れる',
+      holder: 'h6',
+      positions: at({ h6: [2, 20], h7: [24, 34], h8: [14, 28], h9: [11, 38.5], a4: [0, 41], a5: [10, 41], a6: [-5, 27], a8: [10, 24], gk: [2, 51] }),
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'cv-3' }, note: '弧を 描いて 勢いが ついた FW へ。DF を 置き去りに した' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '前には 相手が 待っている。持つと つかまった' },
+      ],
+    },
+    {
+      id: 'cv-3',
+      caption: 'DF を 置き去りに した！ 決めよう',
+      holder: 'h9',
+      positions: at({ h6: [3, 24], h7: [23, 38], h8: [14, 32], h9: [9, 47], a4: [2, 44], a5: [13, 44], a6: [-4, 30], a8: [9, 28], gk: [3, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '弧を 描く 走りで オフサイドに ならず、勢いで 抜け出した' }],
+    },
+  ];
+  return {
+    id: 'curve',
+    title: '弧を 描いて 抜け出す',
+    theme: 'まるく 走って オフサイドを さける',
+    tip: 'DF より 前に いると オフサイド。まっすぐ 待たずに、いったん 戻って まるく 弧を 描こう。DF より うしろに 戻れて、走り出す 勢いも つく！',
+    mission: { goal: 'オフサイドに ならずに 抜け出せ！', key: 'いったん 戻って 弧を 描く' },
+    book: [
+      { pages: '96-97', title: '円形ムーヴメントの 動き', text: 'まるく 弧を 描くように 動くと、オフサイドを さけられ、DF と ぶつからずに 大きく 加速して 抜け出せる。' },
+    ],
+    players: roster(CURVE_HOME, CURVE_AWAY, 'gk'),
+    start: 'cv-1',
+    kickFrom: 'h8',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 const SHOT_TEST_POWER = 2.5;
 
 function canScore(from: Vec, keeper: Vec, defenders: Vec[]): boolean {
@@ -1952,4 +2105,7 @@ export const STAGES: Stage[] = [
   withImplicitPasses(zoneStage()),
   withImplicitPasses(earlyStage()),
   withImplicitPasses(pressedStage()),
+  withImplicitPasses(decoyStage()),
+  withImplicitPasses(innerLapStage()),
+  withImplicitPasses(curveStage()),
 ];

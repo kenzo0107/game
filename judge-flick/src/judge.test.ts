@@ -397,6 +397,7 @@ describe('ロンドの サポートの 高さ', () => {
       const away = b.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
       for (const o of b.options) {
         if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
+        if (o.result.type === 'lost' && o.result.how) continue;
         const gaps = away.map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
         if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
         else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
