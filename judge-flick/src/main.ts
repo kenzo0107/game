@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
-import { STAGES, fieldDefenders } from './stages';
+import { STAGES, fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
@@ -356,7 +356,12 @@ class Game {
       this.tickDecision(dt);
       this.updateAim();
     }
-    this.pitch.setFocus(this.phase === 'decide' ? this.choicePoints() : null);
+    if (this.phase === 'decide') {
+      const overview = { actor: this.positions[actorOf(this.beat)], points: lessonPoints(this.stage, this.beat, (id) => this.pitch.isVisible(id)) };
+      this.pitch.setFocus(this.choicePoints(), overview);
+    } else {
+      this.pitch.setFocus(null);
+    }
     this.pitch.render(dt, rolling);
     requestAnimationFrame((t) => this.frame(t));
   }

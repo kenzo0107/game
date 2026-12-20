@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { framingFor } from './framing';
+import * as THREE from 'three';
+import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, motionDuration } from './motion';
-import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside } from './stages';
-import { GOAL, SHOT_MIN_POWER, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
+import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -557,6 +558,27 @@ describe('スマホの 縦画面', () => {
         if (!framingFor(b.positions[b.holder], targets, s.cones ? 0.72 : 1, phone).fits) outside.push(b.id);
       }
       expect(outside).toEqual([]);
+    });
+
+    it(`${s.title}：俯瞰の 構図では、次に 動く 選手が 画面の 中央に いて、学びに 関係する 選手が 全員 入る`, () => {
+      const probe = new THREE.PerspectiveCamera(phone.fov, phone.aspect);
+      const ndc = new THREE.Vector3();
+      const project = (p: Vec) => ndc.copy(toWorld(p)).project(probe).clone();
+      const centerY = (FOCUS_EDGE.top + FOCUS_EDGE.bottom) / 2;
+      const framing = s.cones ? 0.72 : 1;
+      const wrong: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        const ball = b.positions[b.holder];
+        const actor = b.positions[actorOf(b)];
+        const points = lessonPoints(s, b, () => true);
+        const f = overviewFor(ball, actor, points, framing, phone);
+        if (!f.fits) continue;
+        placeCamera(probe, f.x, ball.y + f.lead, framing * f.zoom);
+        const a = project(actor);
+        if (Math.abs(a.x) > ACTOR_CENTER_BOX || Math.abs(a.y - centerY) > ACTOR_CENTER_BOX) wrong.push(`${b.id}：中央から ずれた`);
+        if (points.some((p) => Math.abs(project(p).x) >= FOCUS_EDGE.x)) wrong.push(`${b.id}：はみ出した`);
+      }
+      expect(wrong).toEqual([]);
     });
   }
 });

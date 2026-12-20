@@ -72,3 +72,51 @@ export function framingFor(
   return best ?? { x, lead: CAMERA_LEAD * framing * MAX_ZOOM_OUT, zoom: MAX_ZOOM_OUT, fits: false };
 }
 
+/** 次に 動く 選手を 置く 画面中央の 範囲（NDC） */
+export const ACTOR_CENTER_BOX = 0.2;
+export const MAX_OVERVIEW_ZOOM = 3.6;
+const OVERVIEW_ZOOM_STEP = 0.1;
+const OVERVIEW_SHIFT_STEP = 1.5;
+const OVERVIEW_SHIFT_MAX = 12;
+
+// 全員を 入れることだけを 考えると、次に 動く 選手が 画面の すみに 寄って 目で 追えないため、
+// その 選手を 画面中央の 範囲に 置ける 構図の 中から、いちばん 寄った ものを 選ぶ
+export function overviewFor(
+  ball: Vec,
+  actor: Vec,
+  points: Vec[],
+  framing: number,
+  view: View,
+  probe = new THREE.PerspectiveCamera(),
+): Framing {
+  probe.fov = view.fov;
+  probe.aspect = view.aspect;
+  probe.updateProjectionMatrix();
+  const all = [actor, ...points];
+  const centerY = (FOCUS_EDGE.top + FOCUS_EDGE.bottom) / 2;
+  const ndc = new THREE.Vector3();
+  const shifts: number[] = [0];
+  for (let s = OVERVIEW_SHIFT_STEP; s <= OVERVIEW_SHIFT_MAX; s += OVERVIEW_SHIFT_STEP) shifts.push(s, -s);
+  for (let zoom = 1; zoom <= MAX_OVERVIEW_ZOOM; zoom += OVERVIEW_ZOOM_STEP) {
+    let best: Framing | null = null;
+    let bestOffset = Infinity;
+    for (const dx of shifts) {
+      for (const dy of shifts) {
+        placeCamera(probe, actor.x + dx, actor.y + dy, framing * zoom);
+        ndc.copy(toWorld(actor)).project(probe);
+        const offset = Math.hypot(ndc.x, ndc.y - centerY);
+        if (Math.abs(ndc.x) > ACTOR_CENTER_BOX || Math.abs(ndc.y - centerY) > ACTOR_CENTER_BOX || offset >= bestOffset) continue;
+        const fits = all.every((p) => {
+          ndc.copy(toWorld(p)).project(probe);
+          return Math.abs(ndc.x) < FOCUS_EDGE.x && ndc.y > FOCUS_EDGE.bottom && ndc.y < FOCUS_EDGE.top;
+        });
+        if (fits) {
+          best = { x: actor.x + dx, lead: actor.y + dy - ball.y, zoom, fits };
+          bestOffset = offset;
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return { x: actor.x, lead: actor.y - ball.y, zoom: MAX_OVERVIEW_ZOOM, fits: false };
+}

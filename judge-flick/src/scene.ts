@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
-import { CAMERA_LEAD, framingFor, toWorld, type Framing } from './framing';
+import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
 
 const FIELD = { width: 68, length: 105 };
@@ -552,6 +552,7 @@ export class Pitch {
   ballHeight = 0;
   framing = 1;
   private focusPoints: Vec[] | null = null;
+  private overview: { actor: Vec; points: Vec[] } | null = null;
   private zoom = 1;
   private focusX = 0;
   private lead = CAMERA_LEAD;
@@ -770,16 +771,18 @@ export class Pitch {
   }
 
   private cachedFraming(): Framing {
-    const key = JSON.stringify([this.ballPos.x, this.ballPos.y, this.focusPoints, this.framing, this.camera.aspect]);
+    const key = JSON.stringify([this.ballPos.x, this.ballPos.y, this.focusPoints, this.overview, this.framing, this.camera.aspect]);
     if (key !== this.framingKey) {
       this.framingKey = key;
-      this.framingCache = framingFor(this.ballPos, this.focusPoints, this.framing, this.camera, this.probeCamera);
+      const overview = this.overview && overviewFor(this.ballPos, this.overview.actor, this.overview.points, this.framing, this.camera, this.probeCamera);
+      this.framingCache = overview?.fits ? overview : framingFor(this.ballPos, this.focusPoints, this.framing, this.camera, this.probeCamera);
     }
     return this.framingCache!;
   }
 
   snapCamera(): void {
     this.focusPoints = null;
+    this.overview = null;
     this.zoom = 1;
     this.focusX = this.ballPos.x * 0.85;
     this.lead = CAMERA_LEAD * this.framing;
@@ -788,8 +791,9 @@ export class Pitch {
   }
 
   /** パスを選ぶ場面で、選べる味方が画面の外にいると いるかどうかも分からないため、ボールと一緒に収まるよう引いて写す */
-  setFocus(points: Vec[] | null): void {
+  setFocus(points: Vec[] | null, overview: { actor: Vec; points: Vec[] } | null = null): void {
     this.focusPoints = points;
+    this.overview = overview;
   }
 
 

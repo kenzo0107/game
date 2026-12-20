@@ -1,4 +1,4 @@
-import { cornerShot, shotOutcome } from './judge';
+import { GOAL, cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -28,6 +28,32 @@ export const SUPPORT_HEIGHT_M = 4;
 const SUPPORT_TIME_LIMIT = 4.5;
 
 export { distanceToSegment };
+
+/** パスの コースや 受け手に この きょりまで 近い 相手は、その パスが 通るかを 決めるので 画面に 入れる */
+const LESSON_NEAR_M = 8;
+
+export function choiceTargets(beat: Beat): Vec[] {
+  const spots = beat.options.flatMap((o) => (o.kind === 'support' && o.spot ? [o.spot] : []));
+  if (spots.length > 0) return spots;
+  const passes = beat.options.filter((o) => o.kind === 'pass' && o.to);
+  const authored = passes.filter((o) => !o.implicit);
+  return (authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky')).map((o) => beat.positions[o.to!]);
+}
+
+export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => boolean): Vec[] {
+  const holder = beat.positions[beat.holder];
+  const actor = beat.positions[beat.mover ?? beat.holder];
+  const targets = choiceTargets(beat);
+  const lanes = targets.map((t) => [beat.mover ? actor : holder, t] as const);
+  const near = (p: Vec) =>
+    Math.hypot(p.x - actor.x, p.y - actor.y) <= LESSON_NEAR_M ||
+    Math.hypot(p.x - holder.x, p.y - holder.y) <= LESSON_NEAR_M ||
+    lanes.some(([a, b]) => distanceToSegment(p, a, b) <= LESSON_NEAR_M);
+  if (stage.cones) return [...stage.players.filter((p) => visible(p.id)).map((p) => beat.positions[p.id]), ...targets];
+  const opponents = stage.players.filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
+  const goal = beat.options.some((o) => o.kind === 'shoot' && !o.implicit) ? [{ x: 0, y: GOAL.y }] : [];
+  return [holder, ...targets, ...opponents, ...goal];
+}
 
 export function fieldDefenders(stage: Stage, beat: Beat): Vec[] {
   return stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => beat.positions[p.id]);
