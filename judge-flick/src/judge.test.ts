@@ -3,8 +3,8 @@ import { framingFor } from './framing';
 import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, closestApproach } from './motion';
 import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, isOffside } from './stages';
-import { SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
-import type { Beat, DecisionRecord, Grade, Vec } from './types';
+import { GOAL, SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
@@ -324,9 +324,10 @@ describe('ロンドの サポートの 高さ', () => {
   it('とられる ときは 相手が パスの 通り道に いて、通る ときは 通り道から はなれている', () => {
     for (const b of STAGES.flatMap((st) => Object.values(st.beats).filter((x) => x.mover).map((x) => ({ ...x, stage: st })))) {
       const holder = b.positions[b.holder];
+      const away = b.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
       for (const o of b.options) {
         if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
-        const gaps = (['d1', 'd2'] as const).map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
+        const gaps = away.map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
         if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
         else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
       }
@@ -353,6 +354,70 @@ describe('裏へ 抜ける', () => {
     expect(next.holder).toBe('f1');
     const d = (b: Beat) => dist(b.positions.d2, b.positions.a2);
     expect(d(next)).toBeLessThan(d(beat('run', 'rn-3')));
+  });
+});
+
+describe('本から 足した ステージ', () => {
+  const spotOf = (b: Beat, grade: Grade) => b.options.find((o) => o.grade === grade)!.spot!;
+
+  it('SB の 高さ：前の 相手より 奥で 受けると COOL、手前で 受けると その 相手に とられる', () => {
+    const b = beat('height', 'ht-1');
+    const front = b.positions.a11.y;
+    expect(spotOf(b, 'cool').y).toBeGreaterThan(front);
+    expect(spotOf(b, 'risky').y).toBeLessThan(front);
+    expect(b.options.find((o) => o.grade === 'risky')!.result).toEqual({ type: 'lost', by: 'a11' });
+  });
+
+  it('エリアで 待つ：FW は ボールから はなれて エリアに 入ると COOL、ボールへ 寄ると MISS', () => {
+    const b = beat('box', 'bx-1');
+    const ball = b.positions[b.holder];
+    expect(dist(spotOf(b, 'cool'), ball)).toBeGreaterThan(dist(b.positions.h9, ball));
+    expect(dist(spotOf(b, 'risky'), ball)).toBeLessThan(dist(b.positions.h9, ball));
+    expect(spotOf(b, 'cool').y).toBeGreaterThan(GOAL.y - 16.5);
+  });
+
+  it('エリアで 待つ：角度の ない ファーで 打つと MISS、中へ 折り返すと COOL', () => {
+    const b = beat('box', 'bx-4');
+    expect(b.options.find((o) => o.kind === 'shoot' && !o.implicit)!.grade).toBe('risky');
+    expect(b.options.find((o) => o.to === 'h8')!.grade).toBe('cool');
+  });
+
+  it('中を 通して 外へ：守りが 整っている ときは、外へ 直接より 中を 通すほうが 良い', () => {
+    const b = beat('wide', 'cw-1');
+    expect(b.options.find((o) => o.to === 'h8')!.grade).toBe('cool');
+    expect(b.options.find((o) => o.to === 'h11')!.grade).toBe('ok');
+  });
+
+  it('ライン間の 四角形：COOL の 受け場所は 4人の だれからも、MISS の 受け場所より 遠い', () => {
+    const b = beat('square', 'sq-1');
+    const nearestOf = (p: Vec) => Math.min(...['a9', 'a10', 'a8', 'a6'].map((id) => dist(p, b.positions[id])));
+    expect(nearestOf(spotOf(b, 'cool'))).toBeGreaterThan(nearestOf(spotOf(b, 'risky')) + 3);
+  });
+
+  it('止まって 助ける：受けた 味方が つめられたら、遠くへ 走るより 近くで 止まるほうが 良い', () => {
+    for (const id of ['z-2', 'z-4']) {
+      const b = beat('zone', id);
+      const mover = b.positions[b.mover!];
+      expect(dist(spotOf(b, 'cool'), mover), id).toBeLessThan(dist(spotOf(b, 'risky'), mover));
+      expect(dist(spotOf(b, 'cool'), b.positions[b.holder]), id).toBeLessThan(dist(spotOf(b, 'risky'), b.positions[b.holder]));
+    }
+  });
+
+  it('早めの クロス：近くの 相手から はなれる 外向きの トラップが COOL、相手の ほうは MISS', () => {
+    const b = beat('early', 'ec-1');
+    const away = { x: b.positions.h2.x - b.positions.a3.x, y: b.positions.h2.y - b.positions.a3.y };
+    const toward = (o: ActionOption) => o.dir!.x * away.x + o.dir!.y * away.y;
+    const touches = b.options.filter((o) => o.kind === 'touch');
+    const best = touches.find((o) => o.grade === 'cool')!;
+    const worst = touches.find((o) => o.grade === 'risky')!;
+    expect(touches.every((o) => toward(o) <= toward(best))).toBe(true);
+    expect(toward(worst)).toBeLessThan(0);
+  });
+
+  it('出た SB の 背中：止めずに 背中へ 出すと COOL、持つと 寄せてきた SB に とられる', () => {
+    const b = beat('pressed', 'ps-1');
+    expect(b.options.find((o) => o.to === 'h7')!.grade).toBe('cool');
+    expect(b.options.find((o) => o.kind === 'dribble')!.result).toEqual({ type: 'lost', by: 'a3' });
   });
 });
 

@@ -1307,6 +1307,495 @@ function behindStage(): Stage {
   };
 }
 
+const HEIGHT_HOME = ['h4', 'h3', 'h6', 'h8', 'h9', 'h11'];
+const HEIGHT_AWAY = ['a11', 'a9', 'a8', 'a6', 'a2', 'a4', 'a5', 'gk'];
+
+function heightStage(): Stage {
+  const rest: Spots = { h6: [2, -12], h8: [-8, 0], h9: [2, 14], a9: [3, -8], a8: [-4, 4], a6: [8, 6], a4: [-3, 18], a5: [6, 18], gk: [0, 51] };
+  const beats: Beat[] = [
+    {
+      id: 'ht-1',
+      caption: '前の 相手は 1人。光る SB は どの 高さで 受ける？',
+      holder: 'h4',
+      mover: 'h3',
+      positions: at({ ...rest, h4: [-8, -22], h3: [-27, -17], h11: [-22, 10], a11: [-15, -21.5], a2: [-20, 14] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h3', spot: { x: -26, y: -9 }, grade: 'cool', result: { type: 'next', beat: 'ht-2' }, note: '相手の 背中の 高さへ！ 相手は ボールに 出るか、SB に ついていくか 迷う' },
+        { kind: 'support', to: 'h3', spot: { x: -24, y: -23 }, grade: 'risky', result: { type: 'lost', by: 'a11' }, note: '相手より 手前で 受けると、前の 相手 1人で 2人とも 見られてしまう。パスを ねらわれた' },
+      ],
+    },
+    {
+      id: 'ht-2',
+      caption: '相手は 迷って その場に 残った。SB は 相手の 背中に いる',
+      holder: 'h4',
+      positions: at({ ...rest, h4: [-8, -22], h3: [-26, -9], h11: [-22, 12], a11: [-15, -20], a2: [-20, 15] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'next', beat: 'ht-3' }, note: '相手が 残ったので、背中の SB へ。パス 1本で 相手を こえた' },
+      ],
+    },
+    {
+      id: 'ht-3',
+      caption: '相手を こえて 前を 向いた。前は あいている',
+      holder: 'h3',
+      positions: at({ ...rest, h4: [-10, -20], h3: [-26, -7], h11: [-20, 16], a11: [-18, -10], a2: [-21, 15] }),
+      options: [
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'good', result: { type: 'next', beat: 'ht-4' }, note: 'あいている 前へ 運んだ。相手の SB を 引き出そう' },
+      ],
+    },
+    {
+      id: 'ht-4',
+      caption: '相手の SB が 出てきた！ その 背中へ 味方が 走りこむ',
+      holder: 'h3',
+      positions: at({ ...rest, h4: [-10, -12], h6: [2, -2], h8: [-8, 8], h9: [2, 20], h3: [-25, 8], h11: [-13, 24], a11: [-20, 0], a9: [0, 2], a8: [-6, 12], a6: [6, 12], a2: [-23, 12], a4: [-5, 27], a5: [5, 27] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'ht-5' }, note: '出てきた SB の 背中、CB との 間へ！' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '出てきた SB に つかまった。その 背中が あいていた' },
+      ],
+    },
+    {
+      id: 'ht-5',
+      caption: '抜け出した！ 決めよう',
+      holder: 'h11',
+      positions: at({ ...rest, h4: [-10, -4], h6: [2, 8], h8: [-8, 18], h9: [3, 32], h3: [-23, 16], h11: [-6, 40], a11: [-20, 6], a9: [0, 8], a8: [-6, 20], a6: [6, 20], a2: [-20, 22], a4: [-4, 35], a5: [6, 36], gk: [-1.5, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '背中の 高さで 受けた ところから、相手を こえ続けて ゴール' }],
+    },
+  ];
+  return {
+    id: 'height',
+    title: 'SB の 高さ',
+    theme: '相手の 背中で 受ける',
+    tip: '前の 相手が 1人なら、SB は 相手の 背中の 高さへ。相手は ボールに 出るか、SB に ついていくか 迷う。残れば 背中へ パス、ついてくれば 前が あく！',
+    mission: { goal: '背中の 高さから 前へ 進め！', key: '相手より 手前で 受けない' },
+    book: [
+      { pages: '66-67', title: 'ビルドアップの キーマン SB の 3つの 高さ', text: '手前で 受けると、相手 1人で 2人を 守れてしまう。背中の 高さなら、相手は 残るか ついていくか 決めないと いけない。前へ 進みたい ときは 背中を えらぼう。' },
+    ],
+    players: roster(HEIGHT_HOME, HEIGHT_AWAY, 'gk'),
+    start: 'ht-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const BOX_HOME = ['h11', 'h3', 'h9', 'h8'];
+const BOX_AWAY = ['a2', 'a6', 'a4', 'a5', 'gk'];
+
+function boxStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'bx-1',
+      caption: '左で 2対1！ 光る FW は どこへ 動く？',
+      holder: 'h11',
+      mover: 'h9',
+      positions: at({ h11: [-24, 30], h3: [-20, 22], h9: [-8, 36], h8: [-2, 22], a2: [-21, 32.5], a6: [-6, 28], a4: [-6, 40], a5: [5, 43], gk: [0, 50] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h9', spot: { x: 5, y: 44 }, grade: 'cool', result: { type: 'next', beat: 'bx-2' }, note: 'ボールから はなれて エリアの 中へ。サイドの 2対1 は そのまま、クロスを 待てる' },
+        { kind: 'support', to: 'h9', spot: { x: -16, y: 34 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'FW が 寄ると ウイングの 通り道を ふさぎ、相手も 集まって 2対1 が なくなった' },
+      ],
+    },
+    {
+      id: 'bx-2',
+      caption: 'FW は エリアで 待っている。SB が 外を 追い越していく',
+      holder: 'h11',
+      positions: at({ h11: [-24, 30], h3: [-28, 34], h9: [5, 44], h8: [-3, 28], a2: [-21, 33], a6: [-7, 30], a4: [-3, 45], a5: [6, 46], gk: [0, 50] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'next', beat: 'bx-3' }, note: '追い越した 味方へ。相手の SB 1人に 2人で 勝った' },
+        { kind: 'dribble', dir: { x: 0.8, y: 0.6 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '中へ 切りこむと、目の前の SB に つかまった' },
+      ],
+    },
+    {
+      id: 'bx-3',
+      caption: 'ゴールラインの 近くまで 来た。エリアの 中は？',
+      holder: 'h3',
+      positions: at({ h11: [-20, 38], h3: [-26, 47], h9: [6, 46], h8: [-4, 34], a2: [-22, 42], a6: [-8, 30], a4: [-2, 42], a5: [3, 43], gk: [-2, 50] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bx-4' }, note: 'エリアで 待っていた FW へ。相手は ボールを 見ていて 気づかない' },
+      ],
+    },
+    {
+      id: 'bx-4',
+      caption: 'ファーで 受けたけど、角度が ない。キーパーが 前に いる',
+      holder: 'h9',
+      positions: at({ h11: [-18, 40], h3: [-25, 48], h9: [9, 48], h8: [-1, 39], a2: [-20, 43], a6: [-9, 32], a4: [-3, 43], a5: [3, 45], gk: [4, 50.5] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'bx-5' }, note: '角度が ないので、むりに 打たずに 中へ 折り返した！' },
+        { kind: 'shoot', grade: 'risky', result: { type: 'shot' }, note: '角度の ない 体勢で 打つと、キーパーに とられて 逆に 攻められる' },
+      ],
+    },
+    {
+      id: 'bx-5',
+      caption: 'ゴール 正面で フリー！ 決めよう',
+      holder: 'h8',
+      positions: at({ h11: [-17, 41], h3: [-24, 48], h9: [9, 48], h8: [-1, 39], a2: [-19, 43], a6: [-9, 33], a4: [-4, 44], a5: [4, 46], gk: [4, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が エリアで 待ったから、サイドの 2対1 も 折り返しも 生きた' }],
+    },
+  ];
+  return {
+    id: 'box',
+    title: 'エリアで 待つ',
+    theme: 'ボールに 寄らない FW',
+    tip: 'サイドで 2対1 が できている ときに FW が 寄ると、相手も ついてきて 2対1 が なくなる。FW は エリアに 入って クロスを 待とう。角度が ないときは、むりに 打たずに 中へ！',
+    mission: { goal: 'エリアで 待って ゴール！', key: 'ボールに 寄らない' },
+    book: [
+      { pages: '138-139', title: 'サイドの 状況を 固定し エリア内に 専念する', text: 'FW が ボールの ほうへ 寄ると、ウイングの 通り道を ふさぎ、相手も 連れてきて 2対1 が 消える。エリアへ はなれて、クロスに そなえよう。' },
+      { pages: '128-129', title: '逆足活用', text: 'ファーへの クロスが 流れて 角度が ないときは、むりに 打たない。キーパーに とられると カウンターに なる。中へ 折り返そう。' },
+    ],
+    players: roster(BOX_HOME, BOX_AWAY, 'gk'),
+    start: 'bx-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const WIDE_HOME = ['h6', 'h8', 'h11', 'h9'];
+const WIDE_AWAY = ['a8', 'a6', 'a2', 'a4', 'a5', 'gk'];
+
+function wideStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'cw-1',
+      caption: '相手の 守りは 整っている。外の 味方へ どう 届ける？',
+      holder: 'h6',
+      positions: at({ h6: [0, 8], h8: [-10, 16], h11: [-27, 22], h9: [0, 31], a8: [-3, 18], a6: [6, 16], a2: [-20, 27], a4: [-4, 31], a5: [4, 31], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'cw-2' }, note: 'まず 中の 味方へ。相手の SB が 中を 気にして、外が あく' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 'cw-1b' }, note: '外へ 直接 とどいたけど、守りが 整っていて すぐ SB に 寄せられた' },
+      ],
+    },
+    {
+      id: 'cw-1b',
+      caption: 'SB に 寄せられた。中の 味方は あいている',
+      holder: 'h11',
+      positions: at({ h6: [0, 10], h8: [-10, 17], h11: [-27, 23], h9: [0, 31], a8: [-4, 19], a6: [5, 17], a2: [-24, 26], a4: [-4, 31], a5: [4, 31], gk: [0, 51] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 'cw-2' }, note: '中へ 戻して やり直し。こんどは 中を 通して 外を あけよう' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '寄せてきた SB に つかまった' },
+      ],
+    },
+    {
+      id: 'cw-2',
+      caption: '中で 受けた。CB と SB の 間が 少し あいている',
+      holder: 'h8',
+      positions: at({ h6: [0, 10], h8: [-10, 17], h11: [-27, 23], h9: [0, 31], a8: [-5, 21], a6: [5, 17], a2: [-20, 27], a4: [-4, 31], a5: [4, 31], gk: [0, 51] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'dribble', dir: { x: -0.35, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'cw-3' }, note: 'CB と SB の 間へ 運んだ。SB が 中へ 引きつけられた' },
+        { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 'cw-1b' }, note: '出すのが 早かった。SB は まだ 外を 見ている' },
+        { kind: 'dribble', dir: { x: 1, y: 0.2 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: 'まん中へ 運ぶと、相手の 多い ところで つかまった' },
+      ],
+    },
+    {
+      id: 'cw-3',
+      caption: 'SB が 中へ 出てきた！ 外の 味方が 走り出す',
+      holder: 'h8',
+      positions: at({ h6: [0, 14], h8: [-13, 25], h11: [-25, 33], h9: [0, 32], a8: [-8, 22], a6: [4, 20], a2: [-12, 30], a4: [-7, 34], a5: [5, 34], gk: [0, 51] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'cw-4' }, note: 'SB が 中に 来た しゅん間に 外へ！ 外の 味方は フリー' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '出てきた SB に つかまった。その 外が あいていた' },
+      ],
+    },
+    {
+      id: 'cw-4',
+      caption: 'ゴールライン 近くまで 来た。うしろから 味方が 走ってくる',
+      holder: 'h11',
+      positions: at({ h6: [0, 20], h8: [-9, 36], h11: [-24, 44], h9: [0, 42], a8: [-10, 28], a6: [3, 26], a2: [-16, 35], a4: [1, 43.5], a5: [7, 44], gk: [-2, 50.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'cw-5' }, note: 'うしろへ 戻す マイナスの パス！ ゴールへ 戻る DF は 守りにくい' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'ゴール前の FW には CB が ついていた' },
+      ],
+    },
+    {
+      id: 'cw-5',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h8',
+      positions: at({ h6: [0, 22], h8: [-8, 38], h11: [-23, 46], h9: [1, 43], a8: [-10, 31], a6: [3, 28], a2: [-15, 36], a4: [1, 44.5], a5: [7, 45], gk: [-2, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '中を 通して、運んで、外へ。相手を 中と 外に ゆさぶって ゴール' }],
+    },
+  ];
+  return {
+    id: 'wide',
+    title: '中を 通して 外へ',
+    theme: 'SB を 中に 引きつける',
+    tip: '相手の 守りが 整っている ときは、外へ 直接 出しても すぐ 寄せられる。まず 中を 通して、CB と SB の 間へ 運ぼう。SB が 中に 来たら、外の 味方が フリーに なる！',
+    mission: { goal: '外を フリーにして ゴール！', key: '外を 使うために、まず 中' },
+    book: [
+      { pages: '86-87', title: '「幅」を 活用するための「中」の 活用', text: '外へ 直接 出すより、となりの 中の 味方を 通すと、相手の DF が 中に 引きつけられ、外に 時間と スペースが 生まれる。' },
+      { pages: '108-109', title: '運ぶ ドリブル（固定）＋ 外の 味方に 利益を 与える', text: 'CB と SB の 間へ 運ぶと、SB は 中に 引きつけられる。その しゅん間に 外の 味方へ 出す。' },
+    ],
+    players: roster(WIDE_HOME, WIDE_AWAY, 'gk'),
+    start: 'cw-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const SQUARE_HOME = ['h4', 'h8', 'h11', 'h9'];
+const SQUARE_AWAY = ['a9', 'a10', 'a8', 'a6', 'a2', 'a4', 'a5', 'gk'];
+
+function squareStage(): Stage {
+  const back: Spots = { a2: [-18, 26], a4: [-8, 33], a5: [4, 33], gk: [0, 51] };
+  const beats: Beat[] = [
+    {
+      id: 'sq-1',
+      caption: '相手 4人の 四角形の 中。光る 味方は どこで 受ける？',
+      holder: 'h4',
+      mover: 'h8',
+      positions: at({ ...back, h4: [-14, -16], h8: [-2, 14], h11: [-24, 14], h9: [-3, 30], a9: [-10, -6], a10: [6, -6], a8: [-10, 8], a6: [6, 8] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h8', spot: { x: -2, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'sq-2' }, note: '4人の まん中へ！ どの 相手からも はなれていて、受けてから 時間が ある' },
+        { kind: 'support', to: 'h8', spot: { x: 5, y: 7.3 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '奥の 相手の そばで、ボールからも 遠い。とどく 前に 寄せられた' },
+      ],
+    },
+    {
+      id: 'sq-2',
+      caption: 'まん中で 受けた！ 相手が 寄ってくる。外の 前は？',
+      holder: 'h8',
+      positions: at({ ...back, h4: [-14, -14], h8: [-2, 1], h11: [-24, 8], h9: [-3, 28], a9: [-9, -4], a10: [4, -4], a8: [-7, 6], a6: [2, 6] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'sq-3' }, note: '4人を 引きつけて、外の 前へ。相手の 列を 2つ こえた' },
+        { kind: 'pass', to: 'h4', grade: 'ok', result: { type: 'next', beat: 'sq-1' }, note: 'うしろへ 戻した。前を 向ける 味方が いた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '寄ってきた 相手の 間に 入って つかまった' },
+      ],
+    },
+    {
+      id: 'sq-3',
+      caption: '相手の SB が 前から 出てきた。中の FW は 走り出している',
+      holder: 'h11',
+      positions: at({ ...back, h4: [-12, -6], h8: [-4, 8], h11: [-24, 12], h9: [-3, 28], a9: [-9, 2], a10: [4, 2], a8: [-9, 10], a6: [2, 12], a2: [-24, 17] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'sq-4' }, note: '出てきた SB の 内側を 通して FW へ！' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '出てきた SB に つかまった' },
+      ],
+    },
+    {
+      id: 'sq-4',
+      caption: 'FW が 前を 向いた！ 決めよう',
+      holder: 'h9',
+      positions: at({ ...back, h4: [-12, 0], h8: [-4, 16], h11: [-22, 18], h9: [-1, 37], a9: [-9, 6], a10: [4, 6], a8: [-9, 16], a6: [2, 18], a2: [-23, 20], a4: [-7, 35], a5: [6, 34], gk: [-1, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '四角形の まん中で 受けた ところから、ゴールまで つながった' }],
+    },
+  ];
+  return {
+    id: 'square',
+    title: 'ライン間の 四角形',
+    theme: '4人の まん中で 受ける',
+    tip: '相手の FW 2人と MF 2人で できた 四角形。奥の 相手の そばで 受けると、ボールが とどく 前に 寄せられる。4人から 同じくらい はなれた まん中で 受けよう！',
+    mission: { goal: '四角形の まん中から 前へ！', key: 'どの 相手からも はなれる' },
+    book: [
+      { pages: '72-73', title: '各小四角形における サポートの ポイント①', text: 'まん中（⑤）は 4人から はなれていて、受けやすい。奥（②）は 相手に 近く ボールからも 遠いので、とどくまでに 寄せられる。' },
+      { pages: '74-75', title: '各小四角形における サポートの ポイント②', text: 'ボールに 近い 奥（④）は 落としを カットされやすい。受ける 場所で、次の パスの 通りやすさが 変わる。' },
+    ],
+    players: roster(SQUARE_HOME, SQUARE_AWAY, 'gk'),
+    start: 'sq-1',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const ZONE_HOME = ['r0', 'r1', 'r2'];
+const ZONE_AWAY = ['d1'];
+
+function zoneStage(): Stage {
+  const corners: Spots = { r1: [6, -6], r2: [-6, 6] };
+  const beats: Beat[] = [
+    {
+      id: 'z-1',
+      caption: '3対1 の ロンド。あいている 味方へ パス！',
+      holder: 'r0',
+      positions: at({ ...corners, r0: [-6, -6], d1: [-5, 0] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'r1', grade: 'good', result: { type: 'next', beat: 'z-2' }, note: '相手が いない ほうへ 出した' },
+        { kind: 'pass', to: 'r2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'パスコースに 相手が 立っていた' },
+      ],
+    },
+    {
+      id: 'z-2',
+      caption: '受けた 味方に 相手が つめた！ パスした 光る 味方は どうする？',
+      holder: 'r1',
+      mover: 'r0',
+      positions: at({ ...corners, r0: [-6, -6], d1: [4.8, -3.5] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'r0', spot: { x: -1, y: -6 }, grade: 'cool', result: { type: 'next', beat: 'z-3' }, note: '走らずに 止まって、近くで 助けた！ つめられた 味方の 逃げ道に なった' },
+        { kind: 'support', to: 'r0', spot: { x: 6, y: 6 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'パスして 走ったけど、つめた 相手が その コースを 切っていた。いつも 走れば いいわけじゃない' },
+      ],
+    },
+    {
+      id: 'z-3',
+      caption: '戻して もらった。相手が 追いかけてくる',
+      holder: 'r0',
+      positions: at({ ...corners, r0: [-1, -6], d1: [3, -4.5] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'r2', grade: 'cool', result: { type: 'next', beat: 'z-4' }, note: '相手を 引きつけて、反対の 味方へ。3人で つめた 相手を はずした' },
+        { kind: 'pass', to: 'r1', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '相手の いる ほうへ 戻してしまった' },
+      ],
+    },
+    {
+      id: 'z-4',
+      caption: 'また 受けた 味方に 相手が つめた！ 光る 味方は どうする？',
+      holder: 'r2',
+      mover: 'r0',
+      positions: at({ ...corners, r0: [-1, -6], d1: [-3.5, 4.8] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'r0', spot: { x: -6, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'z-5' }, note: '近くで 止まって 助けた！ 相手が 切っていない 角度を 作れた' },
+        { kind: 'support', to: 'r0', spot: { x: 6, y: 6 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '遠くの 角へ 走ったけど、つめた 相手が その コースに いた' },
+      ],
+    },
+    {
+      id: 'z-5',
+      caption: 'もらった！ あと 1本で クリア',
+      holder: 'r0',
+      positions: at({ ...corners, r0: [-6, 0], d1: [-4, 4.2] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'r1', grade: 'cool', result: { type: 'clear' }, note: '相手から 遠い 味方へ。止まって 助けたから、パスが 続いた' },
+        { kind: 'pass', to: 'r2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '相手の すぐ そばの 味方へ 戻してしまった' },
+      ],
+    },
+  ];
+  return {
+    id: 'zone',
+    title: '止まって 助ける',
+    theme: 'パスして 走らない ときも ある',
+    tip: 'パスしたら いつも 走る、では ない。受けた 味方に 相手が つめていたら、走らずに 止まって、近くで 助けよう。相手が 切っている コースを 見て 決めるんだ！',
+    mission: { goal: '3対1 で 5本 つなげ！', key: 'つめられたら、止まって 近くで' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '176-177', title: '「2ゾーン」ロンド', text: 'となりに パスした あと、味方が プレスを 受けていたら、動かずに 止まって 助ける。「パス＆ゴーを いつも しないと いけない」という 考えは 捨てよう。' },
+    ],
+    players: roster(ZONE_HOME, ZONE_AWAY),
+    start: 'z-1',
+    cones: [
+      { x: -7, y: -7 },
+      { x: 7, y: -7 },
+      { x: -7, y: 7 },
+      { x: 7, y: 7 },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const EARLY_HOME = ['h6', 'h2', 'h9', 'h8'];
+const EARLY_AWAY = ['a3', 'a2', 'a4', 'a5', 'gk'];
+
+function earlyStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'ec-1',
+      caption: 'ボールを 奪って 攻める！ 相手の 最終ラインは 高いまま。近くに 相手が いる',
+      holder: 'h2',
+      positions: at({ h6: [6, 4], h2: [24, 12], h9: [3, 22], h8: [-6, 21], a3: [19, 14], a2: [-12, 25], a4: [-3, 26], a5: [7, 26], gk: [0, 49] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'touch', dir: { x: 0.6, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ec-2' }, note: '外へ 開いて トラップ。相手から はなれて、クロスの コースが できた' },
+        { kind: 'touch', dir: { x: 0, y: 1 }, grade: 'good', result: { type: 'next', beat: 'ec-2' }, note: '前へ トラップ。もう 少し 外へ 開くと、クロスを ブロックされにくい' },
+        { kind: 'touch', dir: { x: -1, y: 0.3 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '相手の いる 中へ トラップしてしまった' },
+      ],
+    },
+    {
+      id: 'ec-2',
+      caption: '相手の 最終ラインは エリアの 外。その 背中へ 走る 味方が いる',
+      holder: 'h2',
+      positions: at({ h6: [6, 8], h2: [26, 17], h9: [3, 24], h8: [-6, 23], a3: [21, 15], a2: [-12, 26], a4: [-3, 27], a5: [7, 27], gk: [0, 49] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'ec-3' }, note: 'ラインが 高い うちに、背中へ 早めの クロス！ 戻りながらの DF は 守れない' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 'ec-2b' }, note: '深くまで 運んだ。でも その 間に 相手の ラインが 戻ってしまった' },
+      ],
+    },
+    {
+      id: 'ec-2b',
+      caption: '相手は ゴール前に 戻って 整った。エリアの 外は？',
+      holder: 'h2',
+      positions: at({ h6: [6, 20], h2: [25, 32], h9: [1, 42], h8: [-6, 36], a3: [21, 26], a2: [-10, 42], a4: [-2, 44], a5: [5, 45], gk: [0, 50] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 'ec-4' }, note: '整った ゴール前を さけて、エリアの 外の 味方へ' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '相手が 戻って 整った ゴール前は かたい' },
+      ],
+    },
+    {
+      id: 'ec-3',
+      caption: 'DF の 背中で 受けた！ 決めよう',
+      holder: 'h9',
+      positions: at({ h6: [6, 16], h2: [26, 20], h9: [2, 40], h8: [-6, 34], a3: [20, 20], a2: [-11, 33], a4: [-2, 37], a5: [9, 41], gk: [0, 49] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '相手の ラインが 高い うちの 早めの クロスで、背中を とった' }],
+    },
+    {
+      id: 'ec-4',
+      caption: 'エリアの 外で フリー！ 決めよう',
+      holder: 'h8',
+      positions: at({ h6: [6, 22], h2: [25, 33], h9: [1, 43], h8: [-5, 37], a3: [21, 28], a2: [-10, 42], a4: [-2, 45], a5: [5, 46], gk: [0, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'かたい ゴール前を さけて、あいた ところから' }],
+    },
+  ];
+  return {
+    id: 'early',
+    title: '早めの クロス',
+    theme: 'ラインが 高い うちに 背中へ',
+    tip: '相手の 最終ラインが 上がって いる ときは、深くまで 運ばずに 早めに クロス。戻りながら 守るのは むずかしい。近くに 相手が いたら、トラップで 外へ 開いて コースを 作ろう！',
+    mission: { goal: '早めの クロスで ゴール！', key: 'ラインが 戻る 前に' },
+    book: [
+      { pages: '126-127', title: '後方ゾーンからの クロスタイプ', text: '相手の 最終ラインが エリアの 外まで 出ている ときや、くずれている ときは、早めに クロス。相手が 近ければ、最初の トラップを 少し 外へ 開いて ブロックされないように。' },
+    ],
+    players: roster(EARLY_HOME, EARLY_AWAY, 'gk'),
+    start: 'ec-1',
+    kickFrom: 'h6',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const PRESSED_HOME = ['h6', 'h2', 'h7', 'h9'];
+const PRESSED_AWAY = ['a3', 'a6', 'a4', 'a5', 'gk'];
+
+function pressedStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'ps-1',
+      caption: 'SB で 受ける。相手の SB が 前から 寄せてくる！',
+      holder: 'h2',
+      positions: at({ h6: [8, 4], h2: [24, 16], h7: [15, 25], h9: [0, 26], a3: [25, 20], a6: [10, 14], a4: [-4, 28], a5: [6, 28], gk: [0, 51] }),
+      timeLimit: 2.5,
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'ps-2' }, note: 'ダイレクトで、出てきた SB の 背中へ！ 相手が 戻る 前に 通した' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '持っていると、寄せてきた SB に つかまった' },
+      ],
+    },
+    {
+      id: 'ps-2',
+      caption: 'SB の 背中を とった！ 決めよう',
+      holder: 'h7',
+      positions: at({ h6: [8, 10], h2: [24, 20], h7: [11, 38], h9: [-1, 36], a3: [24, 24], a6: [8, 22], a4: [-3, 37], a5: [5, 34], gk: [2, 50] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'プレスに 出た 相手の うしろを ついて ゴール' }],
+    },
+  ];
+  return {
+    id: 'pressed',
+    title: '出た SB の 背中',
+    theme: 'プレスに 出た 相手の うしろ',
+    tip: '相手の SB が 高い 位置から 寄せてきたら、その 背中、CB との 間が あく。止めずに ダイレクトで 出せば、相手は 戻る 時間が ない！',
+    mission: { goal: '出てきた SB の 背中を とれ！', key: '止めずに ダイレクト' },
+    book: [
+      { pages: '84-85', title: '逆足選手を 活用した 相手 CB と SB 間の 攻略', text: 'SB が 高い 位置から プレスに 出てきたら、その 背中（CB と SB の 間）を 使う。ダイレクトの パスなら、相手が 戻って うめる 時間が ない。' },
+    ],
+    players: roster(PRESSED_HOME, PRESSED_AWAY, 'gk'),
+    start: 'ps-1',
+    kickFrom: 'h6',
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 const MARKED_M = 2.5;
 const SHOT_TEST_POWER = 2.5;
 
@@ -1423,4 +1912,11 @@ export const STAGES: Stage[] = [
   withImplicitPasses(pausaStage()),
   withImplicitPasses(switchStage()),
   withImplicitPasses(behindStage()),
+  withImplicitPasses(heightStage()),
+  withImplicitPasses(boxStage()),
+  withImplicitPasses(wideStage()),
+  withImplicitPasses(squareStage()),
+  withImplicitPasses(zoneStage()),
+  withImplicitPasses(earlyStage()),
+  withImplicitPasses(pressedStage()),
 ];
