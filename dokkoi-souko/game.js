@@ -2,7 +2,7 @@ import { DIRS, boxesOnGoal, isSolved, move, parseLevel, pathTo, rank, stuckBoxes
 import { LEVELS } from './levels.js';
 import { PX, buildSprites } from './sprites.js';
 
-const PROGRESS_KEY = 'dokkoi-souko-progress';
+const PROGRESS_KEY = 'dokkoi-souko-progress-v2';
 const SOUND_KEY = 'dokkoi-souko-sound';
 const STEP_MS = 110;
 const WALK_MS = 70;

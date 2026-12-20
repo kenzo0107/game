@@ -74,3 +74,11 @@ test('ステージは だんだん むずかしく なる', () => {
     const bests = LEVELS.map((l) => l.best);
     assert.deepEqual(bests, [...bests].sort((a, b) => a - b));
 });
+
+test('さいしょの 18 ステージは にもつ 3こまで、おす かず 6かいまでで とける', () => {
+    LEVELS.slice(0, 18).forEach(({ map, best }, i) => {
+        const { state } = parseLevel(map);
+        assert.ok(state.boxes.length <= 3, `STAGE ${i + 1}`);
+        assert.ok(best <= 6, `STAGE ${i + 1}`);
+    });
+});
