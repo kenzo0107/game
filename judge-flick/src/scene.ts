@@ -21,7 +21,8 @@ const HOLDER_FILL_OPACITY = 0.5;
 const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
-const ACTOR_COLOR = 0x4fe3ff;
+const ACTOR_COLOR = 0xff2d2d;
+const SPOT_COLOR = 0x4fe3ff;
 const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
@@ -559,7 +560,8 @@ export class Pitch {
   private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly actorMaterial = new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 32), this.actorMaterial);
-  private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.actorMaterial));
+  private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
+  private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.spotMaterial));
   private readonly actorPointer = pointerMesh();
   private actor: string | null = null;
 
@@ -738,7 +740,8 @@ export class Pitch {
     const actorView = this.actor ? this.views.get(this.actor) : undefined;
     if (actorView) {
       this.actorRing.position.set(actorView.group.position.x, 0.05, actorView.group.position.z);
-      this.actorMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
+      this.actorMaterial.opacity = 0.9 + 0.1 * Math.sin(this.guidePulse * 6);
+      this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
       this.actorPointer.position.set(actorView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), actorView.group.position.z);
       this.actorPointer.rotation.y = this.guidePulse * POINTER_SPIN;
     }
