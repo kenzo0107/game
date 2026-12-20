@@ -299,13 +299,23 @@ class Game {
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
     const support = this.beat.mover !== undefined;
-    $('hint').textContent = support ? '光る 味方から、光る 輪へ なぞって 動かそう' : touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
+    $('hint').textContent = support ? '光る 味方から、光る 輪へ なぞって 動かそう' : touch ? 'トラップの むきへ フリック！' : this.choiceHint();
     const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
     if (guide) {
       this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
       const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう', support: 'なぞろう' }[guide.kind];
       $('hint').textContent = `ガイド：緑の矢印の むきへ ${how}`;
     }
+  }
+
+  private choiceHint(): string {
+    const kinds = new Set(this.beat.options.map((o) => o.kind));
+    const parts = [
+      kinds.has('pass') && 'パス：なぞって はなす',
+      kinds.has('dribble') && 'ドリブル：止めて 待つ',
+      kinds.has('shoot') && 'シュート：ゴールへ',
+    ].filter(Boolean);
+    return parts.join(' ／ ');
   }
 
   private setTimer(ratio: number | null): void {

@@ -21,11 +21,12 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 #caption:empty { display: none; }
 #hint {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px); transform: translateX(-50%);
-  padding: 8px 16px; border-radius: 999px; background: rgba(0,0,0,0.6); font-size: 14px; font-weight: 700; white-space: nowrap;
+  padding: 8px 16px; border-radius: 999px; background: rgba(0,0,0,0.6); font-size: 14px; font-weight: 700;
+  width: max-content; max-width: 92vw; text-align: center;
 }
 #hint:empty { display: none; }
 #action {
-  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 72px); transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 22px; border-radius: 18px;
   background: rgba(0,0,0,0.7); border: 3px solid var(--tone, #fff); white-space: nowrap; text-align: center;
 }
