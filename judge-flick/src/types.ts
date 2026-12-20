@@ -15,7 +15,7 @@ export interface PlayerDef {
 
 export type OptionResult =
   | { type: 'next'; beat: string }
-  | { type: 'lost'; by: string }
+  | { type: 'lost'; by: string; how?: 'pressed' | 'offside' | 'rule' }
   | { type: 'clear' }
   | { type: 'shot' };
 

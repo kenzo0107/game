@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { framingFor } from './framing';
 import { termsFor } from './glossary';
-import { PASS_CLEARANCE_M, closestApproach } from './motion';
-import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, isOffside } from './stages';
-import { GOAL, SHOT_MIN_POWER, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, motionDuration } from './motion';
+import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside } from './stages';
+import { GOAL, SHOT_MIN_POWER, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -110,6 +110,13 @@ describe('シュート', () => {
   });
   it('弱いシュートは 入らない', () => {
     expect(shotOutcome(from, { x: -11.5, y: 18.5 }, 0.8, keeper)).toBe('weak');
+  });
+  it('コースに DF が いると ブロックされる', () => {
+    expect(shotOutcome(from, { x: -11.5, y: 18.5 }, 2.5, keeper, [{ x: 3, y: 44 }])).toBe('blocked');
+  });
+  it('キーパーの 逆の すみを DF が ふさいでいると、もう一方の すみを ねらう', () => {
+    const blocker = { x: 3, y: 44 };
+    expect(shotOutcome(from, cornerShot(from, keeper, [blocker]), 2.5, { x: -3, y: 50.5 }, [blocker])).toBe('goal');
   });
 });
 
@@ -222,11 +229,12 @@ describe('パスの間の 相手の動き', () => {
       const tooClose: string[] = [];
       for (const b of Object.values(s.beats)) {
         for (const o of b.options) {
-          if ((o.kind !== 'pass' && o.kind !== 'support') || o.result.type !== 'next') continue;
-          const next = s.beats[o.result.beat];
-          if (next.holder === b.holder) continue;
+          if ((o.kind !== 'pass' && o.kind !== 'support') || (o.result.type !== 'next' && o.result.type !== 'clear')) continue;
+          const next = o.result.type === 'next' ? s.beats[o.result.beat] : b;
+          if (o.result.type === 'next' && next.holder === b.holder) continue;
+          const to = o.result.type === 'clear' && o.spot ? o.spot : next.positions[o.to!];
           for (const id of away) {
-            const closest = closestApproach(b.positions[b.holder], next.positions[o.to!], b.positions[id], next.positions[id]);
+            const closest = closestApproach(b.positions[b.holder], to, b.positions[id], next.positions[id]);
             if (closest <= PASS_CLEARANCE_M) tooClose.push(`${b.id} → ${o.to}：${id} ${closest.toFixed(1)}m`);
           }
         }
@@ -234,6 +242,67 @@ describe('パスの間の 相手の動き', () => {
       expect(tooClose).toEqual([]);
     });
   }
+});
+
+describe('ボールを 奪う 相手', () => {
+  for (const s of STAGES) {
+    it(`${s.title}：パスを カットする 相手は、強い パスにも 先回り できる`, () => {
+      const far: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind !== 'pass' || o.result.type !== 'lost' || o.result.how) continue;
+          if (!canCut(b.positions[o.result.by], b.positions[b.holder], b.positions[o.to!])) far.push(`${b.id} → ${o.to}：${o.result.by}`);
+        }
+      }
+      expect(far).toEqual([]);
+    });
+
+    it(`${s.title}：「寄せられた」失敗は、パスが 届いてから 受け手が 奪われる`, () => {
+      const cut: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.result.type === 'lost' && o.note.includes('寄せられた') && o.result.how !== 'pressed') cut.push(`${b.id} → ${o.to}`);
+        }
+      }
+      expect(cut).toEqual([]);
+    });
+
+    it(`${s.title}：ドリブルを 止める 相手は、1秒ほどで 届く 近さに いる`, () => {
+      const far: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind !== 'dribble' || o.result.type !== 'lost') continue;
+          const from = b.positions[b.holder];
+          const dir = o.dir ?? { x: 0, y: 1 };
+          const len = Math.hypot(dir.x, dir.y);
+          const at = { x: from.x + (dir.x / len) * 3, y: from.y + (dir.y / len) * 3 };
+          const d = dist(b.positions[o.result.by], at);
+          if (d > PLAYER_MAX_SPEED_MPS * 1.1) far.push(`${b.id}：${o.result.by} ${d.toFixed(1)}m`);
+        }
+      }
+      expect(far).toEqual([]);
+    });
+  }
+});
+
+describe('選手の 位置', () => {
+  for (const s of STAGES) {
+    it(`${s.title}：2人の 選手が 重なって 立たない`, () => {
+      const overlaps: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        const ids = Object.keys(b.positions);
+        ids.forEach((a, i) => ids.slice(i + 1).forEach((c) => dist(b.positions[a], b.positions[c]) < 1 && overlaps.push(`${b.id}：${a} と ${c}`)));
+      }
+      expect([...new Set(overlaps)]).toEqual([]);
+    });
+  }
+
+  it(`どの 選手も 秒速 ${PLAYER_MAX_SPEED_MPS}m より 速くは 動かない`, () => {
+    const from = { a: { x: 0, y: 0 }, b: { x: 0, y: 0 } };
+    const to = { a: { x: 3, y: 0 }, b: { x: 27, y: 0 } };
+    expect(motionDuration(0.7, from, to)).toBeCloseTo(27 / PLAYER_MAX_SPEED_MPS);
+    expect(motionDuration(5, from, to)).toBe(5);
+  });
 });
 
 describe('ロンドの 得点', () => {
@@ -454,7 +523,7 @@ describe('ガイド', () => {
   it('ガイドの向きに なぞれば 良い判断の選択肢が選ばれる', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
-        const g = guideFor(b, b.positions.gk ?? null)!;
+        const g = guideFor(b, b.positions.gk ?? null, fieldDefenders(s, b))!;
         const option = matchOption(b, { dir: g.dir, power: 2.5, dribble: g.kind === 'dribble' });
         const best = b.options.some((o) => o.grade === 'cool' || o.grade === 'good') ? ['cool', 'good'] : ['ok'];
         expect(best, `${s.id}/${b.id}`).toContain(option?.grade);
@@ -465,9 +534,9 @@ describe('ガイド', () => {
   it('どのシュート場面でも ガイドどおりに 蹴れば ゴールになる', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
-        const g = guideFor(b, b.positions.gk ?? null)!;
+        const g = guideFor(b, b.positions.gk ?? null, fieldDefenders(s, b))!;
         if (g.kind !== 'shoot') continue;
-        expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk), `${s.id}/${b.id}`).toBe('goal');
+        expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk, fieldDefenders(s, b)), `${s.id}/${b.id}`).toBe('goal');
       }
     }
   });

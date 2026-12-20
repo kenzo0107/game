@@ -1,3 +1,4 @@
+import { distanceToSegment } from './motion';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Vec } from './types';
 
 export const GOAL = { y: 52.5, halfWidth: 3.66 };
@@ -8,6 +9,8 @@ export const PASS_OVERSHOOT_ALLOWANCE_M = 22;
 export const AIM_MIN_M = 4;
 export const AIM_M_PER_SCREEN = 40;
 export const SHOT_MIN_POWER = 1.3;
+/** 足を 伸ばせば 届く きょり。シュートが これより 近くを 通ると DF に 当たる */
+export const SHOT_BLOCK_M = 1.2;
 export const GRADE_POINTS: Record<Grade, number> = { cool: 5, good: 3, ok: 1, risky: 0 };
 
 export function angleBetween(a: Vec, b: Vec): number {
@@ -90,16 +93,25 @@ export function passQuality(distance: number, power: number): PassQuality {
   return 'ok';
 }
 
-export function cornerShot(from: Vec, keeper: Vec | null): Vec {
-  const cornerX = (keeper && keeper.x > 0 ? -1 : 1) * (GOAL.halfWidth - 0.9);
-  return { x: cornerX - from.x, y: GOAL.y - from.y };
+export function shotBlocker(from: Vec, dir: Vec, defenders: Vec[]): Vec | null {
+  const x = goalLineX(from, dir);
+  if (x === null) return null;
+  const goal = { x, y: GOAL.y };
+  return defenders.find((d) => distanceToSegment(d, from, goal) <= SHOT_BLOCK_M) ?? null;
 }
 
-export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'weak';
+export function cornerShot(from: Vec, keeper: Vec | null, defenders: Vec[] = []): Vec {
+  const away = keeper && keeper.x > 0 ? -1 : 1;
+  const corners = [away, -away].map((side) => ({ x: side * (GOAL.halfWidth - 0.9) - from.x, y: GOAL.y - from.y }));
+  return corners.find((dir) => !shotBlocker(from, dir, defenders)) ?? corners[0];
+}
 
-export function shotOutcome(from: Vec, dir: Vec, power: number, keeper: Vec): ShotOutcome {
+export type ShotOutcome = 'goal' | 'saved' | 'wide' | 'weak' | 'blocked';
+
+export function shotOutcome(from: Vec, dir: Vec, power: number, keeper: Vec, defenders: Vec[] = []): ShotOutcome {
   const x = goalLineX(from, dir);
   if (x === null || Math.abs(x) > GOAL.halfWidth - 0.25) return 'wide';
+  if (shotBlocker(from, dir, defenders)) return 'blocked';
   if (power < SHOT_MIN_POWER) return 'weak';
   const reach = (power > 3 ? 1.1 : 1.6) + Math.max(0, GOAL.y - from.y - 12) / 20;
   return Math.abs(x - keeper.x) < reach ? 'saved' : 'goal';
@@ -137,7 +149,7 @@ export interface Guide {
   lookSides: ('left' | 'right')[];
 }
 
-export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
+export function guideFor(beat: Beat, keeper: Vec | null, defenders: Vec[] = []): Guide | null {
   const option = (['cool', 'good', 'ok'] as const).map((g) => beat.options.find((o) => o.grade === g)).find(Boolean);
   if (!option) return null;
   const holder = beat.positions[beat.holder];
@@ -153,7 +165,7 @@ export function guideFor(beat: Beat, keeper: Vec | null): Guide | null {
     return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1.5), lookSides };
   }
   if (option.kind === 'shoot') {
-    const dir = cornerShot(holder, keeper);
+    const dir = cornerShot(holder, keeper, defenders);
     return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1), lookSides };
   }
   return { kind: option.kind, dir: option.dir ?? { x: 0, y: 1 }, length: 6, lookSides };

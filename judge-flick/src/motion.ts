@@ -7,6 +7,36 @@ const PRESS_PHASE = 0.15;
 const ARRIVAL_PHASE = 0.97;
 const SAMPLES = 100;
 
+/** 全力で 走る 人の 速さ。これより 速く 動くと、ボールの 動きに あわせて 瞬間移動したように 見える */
+export const PLAYER_MAX_SPEED_MPS = 9;
+
+export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / (abx * abx + aby * aby)));
+  return Math.hypot(a.x + abx * t - p.x, a.y + aby * t - p.y);
+}
+
+/** 強く 蹴った パスの 速さ。相手が これより 遅い パスにしか 追いつけないなら、カットは 「読めた」とは 言えない */
+export const FASTEST_PASS_MPS = 30;
+
+export function cutPoint(p: Vec, a: Vec, b: Vec): Vec {
+  const ab = { x: b.x - a.x, y: b.y - a.y };
+  const t = Math.max(0.15, Math.min(0.9, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+  return lerpVec(a, b, t);
+}
+
+export function canCut(defender: Vec, from: Vec, to: Vec): boolean {
+  const at = cutPoint(defender, from, to);
+  const ballTime = Math.hypot(at.x - from.x, at.y - from.y) / FASTEST_PASS_MPS;
+  return Math.hypot(at.x - defender.x, at.y - defender.y) <= PASS_CLEARANCE_M + PLAYER_MAX_SPEED_MPS * ballTime;
+}
+
+export function motionDuration(base: number, from: Record<string, Vec>, to: Record<string, Vec>): number {
+  const farthest = Math.max(0, ...Object.keys(to).map((id) => (from[id] ? Math.hypot(to[id].x - from[id].x, to[id].y - from[id].y) : 0)));
+  return Math.max(base, farthest / PLAYER_MAX_SPEED_MPS);
+}
+
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export const ballProgress = (t: number) => 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;

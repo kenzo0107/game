@@ -3,12 +3,12 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
-import { ballProgress, smooth } from './motion';
+import { ballProgress, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
-import { STAGES } from './stages';
+import { STAGES, fieldDefenders } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
@@ -36,6 +36,9 @@ const HOLD_MS = 450;
 const HOLD_SLOP_PX = 8;
 /** 矢印の根元から先端までの長さ。ここを引いて、先端がボールの届く所に来るようにする */
 const ARROW_TIP_EXTRA_M = 2.6;
+/** ボールを 持つ 選手に 寄せた 相手が 体を 重ねずに 立つ きょり */
+const PRESS_GAP_M = 0.9;
+const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！' } as const;
 
 type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'end';
 
@@ -60,12 +63,6 @@ const norm = (v: Vec): Vec => {
   return { x: v.x / l, y: v.y / l };
 };
 const voicePitch = (id: string) => 0.85 + ([...id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7) % 31) / 100;
-
-function closestOnSegment(p: Vec, a: Vec, b: Vec): Vec {
-  const ab = { x: b.x - a.x, y: b.y - a.y };
-  const t = Math.max(0.15, Math.min(0.9, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
-  return lerp(a, b, t);
-}
 
 function loadStars(): Record<string, number> {
   try {
@@ -284,7 +281,7 @@ class Game {
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void): void {
-    this.motion = { duration, elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, onDone };
+    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, onDone };
   }
 
   private choicePoints(): Vec[] {
@@ -303,7 +300,7 @@ class Game {
     const touch = this.beat.options.some((o) => o.kind === 'touch');
     const support = this.beat.mover !== undefined;
     $('hint').textContent = support ? '光る 味方から、光る 輪へ なぞって 動かそう' : touch ? 'トラップの むきへ フリック！' : 'なぞって パス・シュート ／ 止めて待つと ドリブル';
-    const guide = this.guided ? guideFor(this.beat, this.keeperPos()) : null;
+    const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
     if (guide) {
       this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
       const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう', support: 'なぞろう' }[guide.kind];
@@ -597,7 +594,12 @@ class Game {
     this.sfx.hey(voicePitch(option.to!));
     this.pitch.kick(this.beat.holder);
     if (result.type === 'lost') {
-      const cut = closestOnSegment(this.positions[result.by], from, target);
+      if (result.how) {
+        this.record(option, target, option.note);
+        this.loseBall(from, target, result.by, LOST_HEADLINE[result.how], option.to);
+        return;
+      }
+      const cut = cutPoint(this.positions[result.by], from, target);
       this.record(option, cut, option.note);
       this.loseBall(from, cut, result.by, 'カットされた！');
       return;
@@ -648,8 +650,10 @@ class Game {
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
       this.sfx.kick(1.5);
       this.pitch.kick(holder);
-      if (result.type === 'lost') {
-        this.loseBall(ballAt, closestOnSegment(this.positions[result.by], ballAt, spot), result.by, 'カットされた！');
+      if (result.type === 'lost' && result.how) {
+        this.loseBall(ballAt, spot, result.by, LOST_HEADLINE[result.how], mover);
+      } else if (result.type === 'lost') {
+        this.loseBall(ballAt, cutPoint(this.positions[result.by], ballAt, spot), result.by, 'カットされた！');
       } else if (result.type === 'next') {
         this.goTo(this.stage.beats[result.beat], ballAt, { speed: SUPPORT_PASS_SPEED });
       } else {
@@ -686,7 +690,9 @@ class Game {
     this.pitch.kick(this.beat.holder);
     const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
-    const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos);
+    const defenders = fieldDefenders(this.stage, this.beat);
+    const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos, defenders);
+    const blocker = shotBlocker(from, flick.dir, defenders);
     const dir = norm(flick.dir);
     const t = dir.y > 0 ? (GOAL.y - from.y) / dir.y : 20;
     const lineX = from.x + dir.x * t;
@@ -694,6 +700,7 @@ class Game {
     let ballTo: Vec;
     if (outcome === 'goal') ballTo = { x: lineX, y: GOAL.y + 1.6 };
     else if (outcome === 'wide') ballTo = { x: from.x + dir.x * (t + 4), y: from.y + dir.y * (t + 4) };
+    else if (outcome === 'blocked' && blocker) ballTo = cutPoint(blocker, from, { x: lineX, y: GOAL.y });
     else {
       ballTo = { x: (lineX + keeperPos.x) / 2, y: GOAL.y - 1 };
       if (keeper) to[keeper.id] = { x: ballTo.x, y: ballTo.y - 0.3 };
@@ -711,7 +718,7 @@ class Game {
         return;
       }
       this.sfx.bad();
-      const message = { saved: 'キーパーに 止められた！', wide: 'シュートが 外れた！', weak: 'シュートが 弱かった！' }[outcome];
+      const message = { saved: 'キーパーに 止められた！', wide: 'シュートが 外れた！', weak: 'シュートが 弱かった！', blocked: 'DF に ブロックされた！' }[outcome];
       this.popup(message, '#ff8a8a');
       this.finish(false, message);
     });
@@ -719,7 +726,11 @@ class Game {
 
   private loseBall(from: Vec, to: Vec, by: string, headline: string, carrier?: string): void {
     const target = { ...this.positions, [by]: to };
-    if (carrier) target[carrier] = to;
+    if (carrier) {
+      target[carrier] = to;
+      const toward = norm({ x: this.positions[by].x - to.x, y: this.positions[by].y - to.y });
+      target[by] = { x: to.x + toward.x * PRESS_GAP_M, y: to.y + toward.y * PRESS_GAP_M };
+    }
     this.pitch.alert(by);
     this.startMotion(target, from, to, Math.max(0.6, dist(from, to) / 14), 0, undefined, () => {
       this.pitch.setHolder(by);

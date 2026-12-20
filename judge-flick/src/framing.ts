@@ -71,3 +71,4 @@ export function framingFor(
   }
   return best ?? { x, lead: CAMERA_LEAD * framing * MAX_ZOOM_OUT, zoom: MAX_ZOOM_OUT, fits: false };
 }
+

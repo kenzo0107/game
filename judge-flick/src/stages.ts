@@ -1,5 +1,5 @@
 import { cornerShot, shotOutcome } from './judge';
-import { PASS_CLEARANCE_M, closestApproach } from './motion';
+import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
 
 type Spots = Record<string, [number, number]>;
@@ -27,11 +27,10 @@ const RONDO_SPOTS: Vec[] = [
 export const SUPPORT_HEIGHT_M = 4;
 const SUPPORT_TIME_LIMIT = 4.5;
 
-export function distanceToSegment(p: Vec, a: Vec, b: Vec): number {
-  const abx = b.x - a.x;
-  const aby = b.y - a.y;
-  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / (abx * abx + aby * aby)));
-  return Math.hypot(a.x + abx * t - p.x, a.y + aby * t - p.y);
+export { distanceToSegment };
+
+export function fieldDefenders(stage: Stage, beat: Beat): Vec[] {
+  return stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => beat.positions[p.id]);
 }
 
 function sideOfLine(p: Vec, a: Vec, b: Vec): number {
@@ -303,8 +302,10 @@ function rondo6Tree(): Record<string, Beat> {
     const b = RONDO6_SPOTS[toIndex];
     return closestApproach(a, b, from.d1, to.d1) > PASS_CLEARANCE_M && closestApproach(a, b, from.d2, to.d2) > PASS_CLEARANCE_M;
   };
+  const clearsLastPass = (holderIndex: number, shape: Rondo6Shape): boolean =>
+    shape.lanes.every((l) => l.blocker || follows(holderIndex, shape, l.index, shape));
   const canContinue = (n: number, holderIndex: number, shape: Rondo6Shape): boolean =>
-    n + 1 >= RONDO_PASSES || shape.lanes.every((l) => l.blocker || shapes[l.index].some((next) => follows(holderIndex, shape, l.index, next)));
+    n + 1 >= RONDO_PASSES ? clearsLastPass(holderIndex, shape) : shape.lanes.every((l) => l.blocker || shapes[l.index].some((next) => follows(holderIndex, shape, l.index, next)));
   const pickShape = (n: number, holderIndex: number, seed: number, from?: { index: number; shape: Rondo6Shape }): Rondo6Shape => {
     const list = shapes[holderIndex];
     const wantSplit = n % 3 === 1;
@@ -394,8 +395,14 @@ function withRunZoneRule(stage: Stage): Stage {
     const options = b.options.map((o): ActionOption => {
       if (o.to !== RUN_TARGET || o.kind !== 'pass' || o.result.type === 'lost' || o.result.type === 'clear') return o;
       if (inZone) return { ...o, grade: 'good', result: { type: 'clear' }, note: '裏の ゾーンから 向こうの フリーマンへ とどけた！' };
-      const by = nearest(field, b.positions, (q) => distanceToSegment(q, from, b.positions[RUN_TARGET])).id;
-      return { ...o, grade: 'risky', result: { type: 'lost', by }, note: '裏の ゾーンの 外から 向こうへの 長い パスは、とちゅうで 相手に カットされる。走りこんだ 味方を 使おう' };
+      const to = b.positions[RUN_TARGET];
+      const cutter = field.filter((id) => canCut(b.positions[id], from, to));
+      if (cutter.length > 0) {
+        const by = nearest(cutter, b.positions, (q) => distanceToSegment(q, from, to)).id;
+        return { ...o, grade: 'risky', result: { type: 'lost', by }, note: '裏の ゾーンの 外から 向こうへの 長い パスは、とちゅうで 相手に カットされる。走りこんだ 味方を 使おう' };
+      }
+      const by = nearest(field, b.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y)).id;
+      return { ...o, grade: 'risky', result: { type: 'lost', by, how: 'rule' }, note: '裏の ゾーンの 外から 向こうへ 出すのは きまり違反。走りこんだ 味方を 使おう' };
     });
     return { ...b, options };
   });
@@ -759,7 +766,7 @@ function scanStage(): Stage {
       id: 's2-4c',
       caption: '折り返しを受けた！ゴールの すみを ねらおう',
       holder: 'h8',
-      positions: at({ h4: [-4, 2], h2: [20, 16], h8: [12, 38], h9: [5, 45], h7: [25, 38], h11: [-10, 41], a10: [7, 20], a6: [9, 33], a4: [4, 46], a5: [19, 34], a2: [23, 30], gk: [2.5, 50.5] }),
+      positions: at({ h4: [-4, 2], h2: [20, 16], h8: [12, 38], h9: [5, 45], h7: [25, 38], h11: [-10, 41], a10: [7, 20], a6: [9, 33], a4: [6, 46.5], a5: [19, 34], a2: [23, 30], gk: [2.5, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '折り返しから フリーで シュート' }],
     },
   ];
@@ -882,7 +889,7 @@ function overloadStage(): Stage {
       id: 's4-1',
       caption: '2対1！ 前の相手は 1人。どうやって 崩す？',
       holder: 'h8',
-      positions: at({ h8: [-4, 18], h7: [12, 20], h6: [-6, 6], a4: [1, 28], a5: [-14, 30], gk: [0, 51] }),
+      positions: at({ h8: [-4, 18], h7: [12, 20], h6: [-6, 6], a4: [1, 28], a5: [-12, 27], gk: [0, 51] }),
       options: [
         { kind: 'dribble', dir: { x: 0.2, y: 1 }, grade: 'good', result: { type: 'next', beat: 's4-2' }, note: 'ドリブルで 相手に向かって 引きつけた。これで 味方が フリーになる' },
         { kind: 'pass', to: 'h7', grade: 'ok', result: { type: 'next', beat: 's4-2b' }, note: 'パスが 早すぎた。相手が 味方の方へ 移れてしまう' },
@@ -987,14 +994,14 @@ function thirdManStage(): Stage {
       id: 's5-4',
       caption: '抜け出した！ キーパーと 1対1',
       holder: 'h9',
-      positions: at({ h4: [-4, 0], h6: [2, 8], h8: [-6, 18], h9: [1, 34], h11: [-22, 26], a9: [-4, 0], a10: [-8, 8], a6: [-8, 17], a4: [-3, 30], a5: [6, 30], gk: [0, 49] }),
+      positions: at({ h4: [-4, 0], h6: [2, 8], h8: [-6, 18], h9: [1, 34], h11: [-22, 26], a9: [-3, 1.8], a10: [-8, 8], a6: [-8, 17], a4: [-3, 30], a5: [6, 30], gk: [0, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '三人目の動きで 一気に ゴール前へ' }],
     },
     {
       id: 's5-4b',
       caption: 'サイドから。中で フリーの 味方は？',
       holder: 'h11',
-      positions: at({ h4: [-4, 0], h6: [0, 14], h8: [-8, 36], h9: [2, 42], h11: [-24, 22], a9: [-4, 0], a10: [-8, 10], a6: [-7, 24], a4: [1, 43.5], a5: [7, 40], gk: [-2, 50.5] }),
+      positions: at({ h4: [-4, 0], h6: [0, 14], h8: [-8, 36], h9: [2, 42], h11: [-24, 22], a9: [-3, 1.8], a10: [-8, 10], a6: [-7, 24], a4: [1, 43.5], a5: [7, 40], gk: [-2, 50.5] }),
       options: [
         { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'next', beat: 's5-5' }, note: 'マークの 外れた 味方へ' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている 味方への パスは カットされやすい' },
@@ -1005,7 +1012,7 @@ function thirdManStage(): Stage {
       id: 's5-5',
       caption: 'フリーで 受けた！ 決めよう',
       holder: 'h8',
-      positions: at({ h4: [-4, 2], h6: [0, 18], h8: [-7, 38], h9: [3, 44], h11: [-23, 26], a9: [-4, 2], a10: [-8, 14], a6: [-7, 28], a4: [1, 45], a5: [7, 42], gk: [-2, 50.5] }),
+      positions: at({ h4: [-4, 2], h6: [0, 18], h8: [-7, 38], h9: [3, 44], h11: [-23, 26], a9: [-3, 3.8], a10: [-8, 14], a6: [-7, 28], a4: [1, 45], a5: [7, 42], gk: [-2, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'サイドから 中へ つないで フィニッシュ' }],
     },
   ];
@@ -1219,7 +1226,7 @@ function switchStage(): Stage {
       id: 'sw-4',
       caption: 'マイナスの クロスを 受けた！ 決めよう',
       holder: 'h8',
-      positions: at({ h6: [2, 22], h8: [11, 36], h9: [3, 45], h11: [-8, 42], h7: [18, 34], h2: [25, 44], a8: [4, 28], a6: [-1, 32], a2: [-11, 40], a4: [3, 47], a5: [7, 46], a3: [21, 38], gk: [2.5, 50.5] }),
+      positions: at({ h6: [2, 22], h8: [11, 36], h9: [3, 45], h11: [-8, 42], h7: [18, 34], h2: [25, 44], a8: [4, 28], a6: [-1, 32], a2: [-11, 40], a4: [4, 47.5], a5: [7, 46], a3: [21, 38], gk: [2.5, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'サイドチェンジ → 追い越し → マイナス。相手を 左右に ゆさぶって ゴール' }],
     },
   ];
@@ -1550,7 +1557,7 @@ function squareStage(): Stage {
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h8', spot: { x: -2, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'sq-2' }, note: '4人の まん中へ！ どの 相手からも はなれていて、受けてから 時間が ある' },
-        { kind: 'support', to: 'h8', spot: { x: 5, y: 7.3 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '奥の 相手の そばで、ボールからも 遠い。とどく 前に 寄せられた' },
+        { kind: 'support', to: 'h8', spot: { x: 5, y: 7.3 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: '奥の 相手の そばで、ボールからも 遠い。とどく 前に 寄せられた' },
       ],
     },
     {
@@ -1799,8 +1806,8 @@ function pressedStage(): Stage {
 const MARKED_M = 2.5;
 const SHOT_TEST_POWER = 2.5;
 
-function canScore(from: Vec, keeper: Vec): boolean {
-  return shotOutcome(from, cornerShot(from, keeper), SHOT_TEST_POWER, keeper) === 'goal';
+function canScore(from: Vec, keeper: Vec, defenders: Vec[]): boolean {
+  return shotOutcome(from, cornerShot(from, keeper, defenders), SHOT_TEST_POWER, keeper, defenders) === 'goal';
 }
 const LONG_PASS_M = 20;
 const LONG_PASS_PRESSURE_M = 9;
@@ -1831,13 +1838,13 @@ function implicitPass(stage: Stage, beat: Beat, receiver: string, resetBeat: (re
   }
   const marker = nearest(field, beat.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y));
   if (marker.d < MARKED_M) {
-    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: 'その 味方には 相手が ぴったり ついていた', implicit: true };
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id, how: 'pressed' }, note: 'その 味方には 相手が ぴったり ついていた', implicit: true };
   }
   if (Math.hypot(to.x - from.x, to.y - from.y) >= LONG_PASS_M && marker.d < LONG_PASS_PRESSURE_M) {
-    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: '遠くへの パスは 届くまでに 時間が かかり、近くの 相手に 寄せられた', implicit: true };
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id, how: 'pressed' }, note: '遠くへの パスは 届くまでに 時間が かかり、近くの 相手に 寄せられた', implicit: true };
   }
   if (isOffside(stage, beat, receiver)) {
-    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id }, note: 'オフサイド！ 相手の DF より 前で 待っていた 味方には 出せない', implicit: true };
+    return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: marker.id, how: 'offside' }, note: 'オフサイド！ 相手の DF より 前で 待っていた 味方には 出せない', implicit: true };
   }
   const back = to.y < from.y - 2;
   const couldShoot = beat.options.some((o) => o.kind === 'shoot' && o.grade !== 'risky');
@@ -1863,7 +1870,7 @@ function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
         if (o.result.type !== 'next' || !deadIds.has(o.result.beat)) return o;
         const to = b.positions[o.to!];
         const marker = nearest(field, b.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y));
-        return { ...o, grade: 'risky', result: { type: 'lost', by: marker.id }, note: DEAD_END_NOTE };
+        return { ...o, grade: 'risky', result: { type: 'lost', by: marker.id, how: 'pressed' }, note: DEAD_END_NOTE };
       });
     }
   }
@@ -1879,7 +1886,7 @@ function withImplicitPasses(stage: Stage): Stage {
     const extra = home
       .filter((id) => id !== beat.holder && !listed.has(id))
       .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
-    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id]);
+    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
     const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '味方に つないで、フリーで シュート', implicit: true }] : [];
     return { ...beat, caption: canShoot ? RESET_SHOT_CAPTION : beat.caption, options: [...beat.options, ...extra, ...shot] };
   };
