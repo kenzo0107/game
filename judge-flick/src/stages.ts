@@ -2043,7 +2043,7 @@ function curveStage(): Stage {
       positions: at({ h6: [2, 20], h7: [24, 34], h8: [14, 28], h9: [6, 43], a4: [0, 41], a5: [10, 41], a6: [-5, 27], a8: [10, 24], gk: [2, 51] }),
       timeLimit: 5,
       options: [
-        { kind: 'support', to: 'h9', spot: { x: 11, y: 38.5 }, grade: 'cool', result: { type: 'next', beat: 'cv-2' }, note: 'いったん 戻って、まるく 弧を 描いた。DF より うしろに 戻れて、勢いも つく' },
+        { kind: 'support', to: 'h9', spot: { x: 2, y: 37 }, grade: 'cool', result: { type: 'next', beat: 'cv-2' }, note: 'いったん 戻って、まるく 弧を 描いた。DF より うしろに 戻れて、勢いも つく' },
         { kind: 'support', to: 'h9', spot: { x: 6, y: 46 }, grade: 'risky', result: { type: 'lost', by: 'a4', how: 'offside' }, note: 'DF より 前で 待つと オフサイド。いったん 戻ろう' },
       ],
     },
@@ -2051,7 +2051,8 @@ function curveStage(): Stage {
       id: 'cv-2',
       caption: '弧を 描いて 戻った！ 今なら 裏へ 走れる',
       holder: 'h6',
-      positions: at({ h6: [2, 20], h7: [24, 34], h8: [14, 28], h9: [11, 38.5], a4: [0, 41], a5: [10, 41], a6: [-5, 27], a8: [10, 24], gk: [2, 51] }),
+      curves: { h9: { x: 1, y: 44 } },
+      positions: at({ h6: [2, 20], h7: [24, 34], h8: [14, 28], h9: [2, 37], a4: [0, 41], a5: [10, 41], a6: [-5, 27], a8: [10, 24], gk: [2, 51] }),
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'cv-3' }, note: '弧を 描いて 勢いが ついた FW へ。DF を 置き去りに した' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '前には 相手が 待っている。持つと つかまった' },
@@ -2061,6 +2062,7 @@ function curveStage(): Stage {
       id: 'cv-3',
       caption: 'DF を 置き去りに した！ 決めよう',
       holder: 'h9',
+      curves: { h9: { x: 3, y: 32 } },
       positions: at({ h6: [3, 24], h7: [23, 38], h8: [14, 32], h9: [9, 47], a4: [2, 44], a5: [13, 44], a6: [-4, 30], a8: [9, 28], gk: [3, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '弧を 描く 走りで オフサイドに ならず、勢いで 抜け出した' }],
     },

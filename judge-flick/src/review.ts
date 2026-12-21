@@ -16,7 +16,7 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
   const ctx = canvas.getContext('2d')!;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const points = records.flatMap((r) => [r.from, r.to]);
+  const points = records.flatMap((r) => [r.from, r.to, ...(r.via ? [r.via] : []), ...(r.runs ?? []).flatMap((run) => [run.from, run.via, run.to])]);
   if (end) points.push(end);
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
@@ -50,22 +50,9 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
     ctx.globalAlpha = focus === null || i === focus ? 1 : 0.35;
     const style = GRADE_STYLE[r.grade];
     const a = { x: sx(r.from.x), y: sy(r.from.y) };
-    const b = { x: sx(r.to.x), y: sy(r.to.y) };
-    ctx.strokeStyle = style.color;
-    ctx.fillStyle = style.color;
-    ctx.lineWidth = 3;
-    ctx.setLineDash([7, 5]);
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    const angle = Math.atan2(b.y - a.y, b.x - a.x);
-    ctx.beginPath();
-    ctx.moveTo(b.x, b.y);
-    ctx.lineTo(b.x - 10 * Math.cos(angle - 0.45), b.y - 10 * Math.sin(angle - 0.45));
-    ctx.lineTo(b.x - 10 * Math.cos(angle + 0.45), b.y - 10 * Math.sin(angle + 0.45));
-    ctx.fill();
+    const toScreen = (p: Vec) => ({ x: sx(p.x), y: sy(p.y) });
+    for (const run of r.runs ?? []) arrow(ctx, toScreen(run.from), toScreen(run.via), toScreen(run.to), '#ffffff', 3, [5, 4]);
+    arrow(ctx, a, toScreen(r.via ?? r.from), toScreen(r.to), style.color, 3, [7, 5]);
     ctx.beginPath();
     ctx.arc(a.x, a.y, 9, 0, Math.PI * 2);
     ctx.fillStyle = '#111';
@@ -80,4 +67,24 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
     ctx.fillText(String(i + 1), a.x, a.y);
   });
   ctx.globalAlpha = 1;
+}
+
+function arrow(ctx: CanvasRenderingContext2D, a: Vec, via: Vec, b: Vec, color: string, width: number, dash: number[]): void {
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = width;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(via.x, via.y, b.x, b.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const tail = via.x === b.x && via.y === b.y ? a : via;
+  const angle = Math.atan2(b.y - tail.y, b.x - tail.x);
+  const head = 3.5 * width;
+  ctx.beginPath();
+  ctx.moveTo(b.x, b.y);
+  ctx.lineTo(b.x - head * Math.cos(angle - 0.45), b.y - head * Math.sin(angle - 0.45));
+  ctx.lineTo(b.x - head * Math.cos(angle + 0.45), b.y - head * Math.sin(angle + 0.45));
+  ctx.fill();
 }

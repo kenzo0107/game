@@ -41,6 +41,11 @@ export const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export const ballProgress = (t: number) => 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;
 
+export function curvePoint(a: Vec, via: Vec, b: Vec, t: number): Vec {
+  const u = 1 - t;
+  return { x: u * u * a.x + 2 * u * t * via.x + t * t * b.x, y: u * u * a.y + 2 * u * t * via.y + t * t * b.y };
+}
+
 export const lerpVec = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
 export function closestApproach(ballFrom: Vec, ballTo: Vec, playerFrom: Vec, playerTo: Vec): number {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
-import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, motionDuration } from './motion';
+import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
 import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
@@ -582,6 +582,48 @@ describe('スマホの 縦画面', () => {
       expect(wrong).toEqual([]);
     });
   }
+});
+
+describe('弧を 描いて 抜け出す', () => {
+  const runOf = (prevId: string, nextId: string, id: string) => {
+    const prev = beat('curve', prevId);
+    const next = beat('curve', nextId);
+    return { prev, next, at: (t: number) => curvePoint(prev.positions[id], next.curves![id], next.positions[id], t) };
+  };
+  const headingAt = (run: ReturnType<typeof runOf>, t: number) => {
+    const a = run.at(t);
+    const b = run.at(t + 0.01);
+    return Math.atan2(b.y - a.y, b.x - a.x);
+  };
+
+  it('FW は 戻る 走りも 抜け出す 走りも、まっすぐ ではなく 曲がって 走る', () => {
+    for (const [p, n] of [['cv-1', 'cv-2'], ['cv-2', 'cv-3']]) {
+      const run = runOf(p, n, 'h9');
+      const turn = Math.abs(headingAt(run, 0.9) - headingAt(run, 0));
+      expect(Math.min(turn, Math.PI * 2 - turn)).toBeGreaterThan(Math.PI / 4);
+    }
+  });
+
+  it('戻りおわりの 向きのまま 抜け出しへ つながり、走りが 折れ曲がらない', () => {
+    const back = runOf('cv-1', 'cv-2', 'h9');
+    const out = runOf('cv-2', 'cv-3', 'h9');
+    const gap = Math.abs(headingAt(out, 0) - headingAt(back, 0.99));
+    expect(Math.min(gap, Math.PI * 2 - gap)).toBeLessThan(Math.PI / 6);
+  });
+
+  it('弧の 走りは DF と ぶつからない', () => {
+    for (const [p, n] of [['cv-1', 'cv-2'], ['cv-2', 'cv-3']]) {
+      const run = runOf(p, n, 'h9');
+      for (let i = 0; i <= 20; i++) {
+        const t = smooth(i / 20);
+        const fw = run.at(t);
+        for (const df of ['a4', 'a5']) {
+          const d = { x: run.prev.positions[df].x + (run.next.positions[df].x - run.prev.positions[df].x) * t, y: run.prev.positions[df].y + (run.next.positions[df].y - run.prev.positions[df].y) * t };
+          expect(Math.hypot(fw.x - d.x, fw.y - d.y)).toBeGreaterThan(2);
+        }
+      }
+    }
+  });
 });
 
 describe('シュートだけの 場面', () => {

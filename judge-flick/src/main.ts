@@ -6,7 +6,7 @@ import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
-import { ballProgress, cutPoint, motionDuration, smooth } from './motion';
+import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
 import { STAGES, fieldDefenders, lessonPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
@@ -55,6 +55,7 @@ interface Motion {
   ballTo: Vec;
   arc: number;
   carrier?: string;
+  curves: Record<string, Vec>;
   onDone: () => void;
 }
 
@@ -283,10 +284,19 @@ class Game {
     document.body.classList.toggle('slowmo', scan);
     $('hint').textContent = scan ? this.scanHint(beat) : '';
     this.phase = 'moving';
-    this.startMotion(beat.positions, ballFrom, ballTo, duration, opts.arc ?? 0, opts.carrier, () => {
-      document.body.classList.remove('slowmo');
-      this.beginDecision();
-    });
+    this.startMotion(
+      beat.positions,
+      ballFrom,
+      ballTo,
+      duration,
+      opts.arc ?? 0,
+      opts.carrier,
+      () => {
+        document.body.classList.remove('slowmo');
+        this.beginDecision();
+      },
+      beat.curves,
+    );
   }
 
   private scanHint(beat: Beat): string {
@@ -295,8 +305,8 @@ class Game {
     return `ガイド：${sides.map((side) => (side === 'left' ? '◀ 左' : '右 ▶')).join('と')}を 見よう！`;
   }
 
-  private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void): void {
-    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, onDone };
+  private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
+    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, curves, onDone };
   }
 
   private choicePoints(): Vec[] {
@@ -362,7 +372,8 @@ class Game {
       const t = Math.min(1, m.elapsed / m.duration);
       const prevBall = { ...this.pitch.ballPos };
       for (const id of Object.keys(m.to)) {
-        const next = lerp(m.from[id], m.to[id], smooth(t));
+        const via = m.curves[id];
+        const next = via ? curvePoint(m.from[id], via, m.to[id], smooth(t)) : lerp(m.from[id], m.to[id], smooth(t));
         const prev = this.positions[id];
         if (dist(prev, next) > 1e-3) {
           moving.add(id);
@@ -583,13 +594,23 @@ class Game {
     const base = option?.grade ?? 'risky';
     const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
     const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
-    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[actorOf(this.beat)] }, to, grade, note: fullNote, scanned };
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[actorOf(this.beat)] }, to, grade, note: fullNote, scanned, ...this.curvedRuns(option) };
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
     this.popup(gradeTag(grade, true), style.color);
     if (grade !== 'risky') this.gradeSound(grade);
     return record;
+  }
+
+  private curvedRuns(option: ActionOption | null): Pick<DecisionRecord, 'via' | 'runs'> {
+    if (option?.result.type !== 'next') return {};
+    const next = this.stage.beats[option.result.beat];
+    const actor = actorOf(this.beat);
+    const runs = Object.entries(next.curves ?? {}).map(([id, via]) => ({ id, from: { ...this.positions[id] }, via, to: next.positions[id] }));
+    const own = runs.find((r) => r.id === actor);
+    const others = runs.filter((r) => r !== own).map(({ from, via, to }) => ({ from, via, to }));
+    return { ...(own ? { via: own.via } : {}), ...(others.length > 0 ? { runs: others } : {}) };
   }
 
   private act(flick: Flick): void {
@@ -692,7 +713,7 @@ class Game {
     if (result.type === 'next' && this.stage.beats[result.beat].holder === holder) {
       const next = this.stage.beats[result.beat];
       this.enterBeat(next);
-      this.startMotion(next.positions, ballAt, ballAt, run, 0, undefined, () => this.beginDecision());
+      this.startMotion(next.positions, ballAt, ballAt, run, 0, undefined, () => this.beginDecision(), next.curves);
       return;
     }
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
@@ -724,7 +745,7 @@ class Game {
       this.enterBeat(next);
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED);
-      this.startMotion(next.positions, from, next.positions[holder], duration, 0, holder, () => this.beginDecision());
+      this.startMotion(next.positions, from, next.positions[holder], duration, 0, holder, () => this.beginDecision(), next.curves);
       return;
     }
     const d = norm(option.dir ?? { x: 0, y: 1 });

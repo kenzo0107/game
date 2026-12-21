@@ -39,6 +39,8 @@ export interface Beat {
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;
   options: ActionOption[];
+  /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
+  curves?: Record<string, Vec>;
 }
 
 export interface BookRef {
@@ -69,10 +71,18 @@ export interface Flick {
   dribble: boolean;
 }
 
+export interface Run {
+  from: Vec;
+  via: Vec;
+  to: Vec;
+}
+
 export interface DecisionRecord {
   beat: string;
   from: Vec;
   to: Vec;
+  via?: Vec;
+  runs?: Run[];
   grade: Grade;
   note: string;
   scanned: boolean | null;
