@@ -701,12 +701,13 @@ function shadowStage(): Stage {
     },
     {
       id: 'sg-4',
-      caption: 'まん中で 受けた！ 長く いると かこまれる。反対側で あいているのは？',
+      caption: 'まん中で 受けた！ 長く いると かこまれる。受ける 前に 見た 反対側で、あいているのは？',
       holder: 'r3',
       positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [6, 2], d2: [2.5, -3], d3: [-2, 2.5] }),
+      hidden: { left: ['r4', 'r5', 'd3'] },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'r5', grade: 'good', result: { type: 'clear' }, note: 'まん中から 反対側へ。相手は 3人とも 逆を つかれた' },
+        { kind: 'pass', to: 'r5', grade: 'good', result: { type: 'clear' }, note: '受ける 前に 反対側を 見ていたから、すぐ フリーの 味方へ。相手は 3人とも 逆を つかれた' },
         { kind: 'pass', to: 'r4', grade: 'risky', result: { type: 'lost', by: 'd3' }, note: '寄せてきた 相手の 足に 当たった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まん中で 持ちすぎると 3人に かこまれる' },
       ],
@@ -716,8 +717,8 @@ function shadowStage(): Stage {
     id: 'shadow',
     title: '影を 突く',
     theme: '相手が 出た うしろで 受ける',
-    tip: 'まん中の 相手が ボールへ 飛び出すと、その うしろ（影）が あく。そこへ タイミングよく 入って 受けよう。まん中に 長く いると かこまれるから、受けたら すぐ 反対へ！',
-    mission: { goal: '影で 受けて 反対へ！', key: '相手が 出ていった うしろを ねらう' },
+    tip: 'まん中の 相手が ボールへ 飛び出すと、その うしろ（影）が あく。そこへ タイミングよく 入って 受けよう。まん中に 長く いると かこまれるから、ボールが 来る 前に 反対側へ スワイプして 見ておけば、受けて すぐ 反対へ 出せるよ！',
+    mission: { goal: '影で 受けて 反対へ！', key: '相手が 出ていった うしろを ねらい、受ける 前に 反対側を 見る' },
     clearHeadline: 'ロンド クリア！',
     book: [
       { pages: '172-173', title: '「小グリッド設置」ロンド', text: 'プレスに 出た DF の うしろ（影）の 小さな 四角で 受けると 2点。外から まん中へ 入る タイミングが 大事。' },

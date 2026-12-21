@@ -654,11 +654,12 @@ class Game {
     this.pitch.look(side);
     this.sfx.look();
     this.looked.add(side);
-    for (const id of this.beat.hidden?.[side] ?? []) {
-      this.pitch.setVisible(id, true);
-      this.pitch.alert(id);
-      this.popup('相手が いた！', '#ff8a8a');
+    const found = this.stage.players.filter((p) => this.beat.hidden?.[side]?.includes(p.id));
+    for (const p of found) {
+      this.pitch.setVisible(p.id, true);
+      if (p.team === 'away') this.pitch.alert(p.id);
     }
+    if (found.length > 0) this.popup(...foundMessage(found));
   }
 
   private scannedEnough(): boolean {
@@ -1091,6 +1092,13 @@ function gradeTag(grade: Grade, still = false): HTMLElement {
   pts.textContent = `+${GRADE_POINTS[grade]}`;
   tag.append(badge, pts);
   return tag;
+}
+
+function foundMessage(found: PlayerDef[]): [string, string] {
+  const rival = found.some((p) => p.team === 'away');
+  const mate = found.some((p) => p.team === 'home');
+  if (rival && mate) return ['味方と 相手が 見えた！', '#ffe08a'];
+  return mate ? ['味方が いた！', '#8affb0'] : ['相手が いた！', '#ff8a8a'];
 }
 
 /** パネルを出し直しても 同じ演出が もう一度 走るように、アニメーションを 最初から やり直す */

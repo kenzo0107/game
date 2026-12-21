@@ -140,6 +140,12 @@ describe('評価', () => {
     expect(gradeWithScan('good', beat('scan', 's2-1'), true)).toBe('good');
     expect(gradeWithScan('good', beat('scan', 's2-2'), false)).toBe('good');
   });
+  it('影で 受ける 場面では、受ける 前に 逆サイドを 見ないと 評価が 下がる', () => {
+    const b = beat('shadow', 'sg-4');
+    expect(guideFor(b, null)?.lookSides).toEqual(['left']);
+    expect(gradeWithScan('good', b, false)).toBe('ok');
+    expect(gradeWithScan('good', b, true)).toBe('good');
+  });
 });
 
 describe('ステージのデータ', () => {
