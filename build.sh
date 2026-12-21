@@ -355,8 +355,9 @@ cat >"$OUT_DIR/index.html" <<EOF
         color: #000;
         background: var(--accent);
       }
-      h2 { margin: 2px 0 0; font-weight: 400; font-size: 1.15rem; }
-      h2::before { content: "▶ "; color: var(--accent); visibility: hidden; }
+      h2 { position: relative; margin: 2px 0 0; font-weight: 400; font-size: 1.15rem; word-break: keep-all; overflow-wrap: anywhere; }
+      /* 行内に置くと見えないあいだも幅をとってタイトルを折り返させるため、余白側に浮かせる */
+      h2::before { content: "▶"; position: absolute; right: 100%; top: 0.35em; margin-right: 2px; font-size: 0.6em; color: var(--accent); visibility: hidden; }
       .card:hover h2::before, .card:focus-visible h2::before {
         visibility: visible;
         animation: blink 0.6s steps(2) infinite;
