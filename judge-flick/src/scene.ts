@@ -27,13 +27,14 @@ const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
 const POINTER_SPIN = 3;
-/** 味方は 足元の 下、相手は 頭の 上に 出して、張り付いた 二人の 名札が 重ならないようにする */
+/** 味方は 足元の 下、相手は 頭の 上に 出して、張り付いた 二人の 名札が 重ならないようにする。横に 出すと まわりの 選手を 隠す */
 const TAG_BELOW = 1.25;
 const TAG_ABOVE = -0.15;
 const HEAD_HEIGHT = 2.5;
 /** カメラが 引いても 読めるように、画面の 高さに 対する 一定の 大きさで 出す */
 const TAG_SCREEN_SCALE = 0.07;
 const TAG_RING_OPACITY = 0.75;
+export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const RUN_COLOR = 0xffd23f;
 const RUN_STOP_SHORT = 1.2;
 const ARROW_TAIL = 1;
@@ -49,8 +50,7 @@ function tagSprite(text: string, color: number, above: boolean): THREE.Sprite {
   const ctx = canvas.getContext('2d')!;
   const font = 'bold 56px sans-serif';
   ctx.font = font;
-  const pad = 22;
-  canvas.width = Math.ceil(ctx.measureText(text).width) + pad * 2;
+  canvas.width = Math.ceil(ctx.measureText(text).width) + 44;
   canvas.height = 84;
   ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
   ctx.beginPath();
@@ -764,7 +764,7 @@ export class Pitch {
     }
     this.tags = Object.entries(tags).map(([id, text]) => {
       const above = this.teams.get(id) === 'away';
-      const color = above ? 0xc07a00 : COLORS.home;
+      const color = above ? TAG_COLORS.away : TAG_COLORS.home;
       const sprite = tagSprite(text, color, above);
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.45, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: TAG_RING_OPACITY, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;

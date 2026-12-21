@@ -5,7 +5,7 @@ import { Sfx } from './audio';
 import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
-import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
+import { Pitch, TAG_COLORS, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
 import { STAGES, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
@@ -212,6 +212,7 @@ class Game {
     $('stageTitle').textContent = stage.title;
     $('caption').textContent = '';
     $('hint').textContent = '';
+    $('legend').hidden = true;
     this.setTimer(null);
     this.updateCount();
     if (!showIntro) return;
@@ -276,11 +277,31 @@ class Game {
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
+    this.showLegend(beat);
     this.pitch.setMarks(
-      beat.tags ?? {},
+      Object.fromEntries(Object.entries(beat.tags ?? {}).map(([id, tag]) => [id, tag.name])),
       Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
     );
     this.showCaption(beat.caption);
+  }
+
+  private showLegend(beat: Beat): void {
+    const legend = $('legend');
+    const tags = Object.entries(beat.tags ?? {});
+    legend.hidden = tags.length === 0;
+    legend.replaceChildren(
+      ...tags.map(([id, tag]) => {
+        const li = document.createElement('li');
+        const team = this.stage.players.find((p) => p.id === id)?.team ?? 'home';
+        li.style.setProperty('--tag', `#${TAG_COLORS[team].toString(16).padStart(6, '0')}`);
+        const name = document.createElement('b');
+        name.textContent = tag.name;
+        const role = document.createElement('span');
+        role.textContent = tag.role;
+        li.append(name, role);
+        return li;
+      }),
+    );
   }
 
   private showCaption(text: string): void {
@@ -905,6 +926,7 @@ class Game {
   }
 
   private finish(success: boolean, headline: string): void {
+    $('legend').hidden = true;
     this.phase = 'end';
     const failsBefore = this.fails.get(this.stage.id) ?? 0;
     this.fails.set(this.stage.id, success ? 0 : failsBefore + 1);

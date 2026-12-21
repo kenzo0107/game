@@ -33,6 +33,16 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
   width: max-content; max-width: 92vw; text-align: center;
 }
 #hint:empty { display: none; }
+#legend {
+  position: fixed; left: calc(env(safe-area-inset-left) + 12px); bottom: calc(env(safe-area-inset-bottom) + 70px);
+  display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; pointer-events: none;
+}
+#legend[hidden] { display: none; }
+#legend li {
+  display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; border-radius: 12px;
+  background: rgba(0,0,0,0.6); border-left: 6px solid var(--tag); font-size: 13px; font-weight: 700;
+}
+#legend b { color: #fff; font-size: 16px; padding: 1px 8px; border-radius: 8px; background: var(--tag); }
 #action {
   position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 100px); transform: translateX(-50%);
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 22px; border-radius: 18px;

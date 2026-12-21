@@ -43,8 +43,8 @@ export interface Beat {
   curves?: Record<string, Vec>;
   /** ステージの 最初の 場面で、キックオフの 前に いる 位置。ここから 走ってきた 道を 矢印で 残す */
   from?: Record<string, Vec>;
-  /** 頭上に 役割の 名前を 出す 選手 */
-  tags?: Record<string, string>;
+  /** 選手の そばに 名札を、画面の すみに 小学生にも わかる ことばで 役割を 出す */
+  tags?: Record<string, { name: string; role: string }>;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */
   opening?: { at: Vec; radius: number };
 }
