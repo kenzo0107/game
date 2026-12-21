@@ -1,4 +1,4 @@
-import { GOAL, cornerShot, shotOutcome } from './judge';
+import { GOAL, GRADE_POINTS, cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -32,7 +32,21 @@ export { distanceToSegment };
 /** パスの コースや 受け手に この きょりまで 近い 相手は、その パスが 通るかを 決めるので 画面に 入れる */
 const LESSON_NEAR_M = 8;
 
+// シュートの 場面にも 味方への パスが 足されるが、それを 写すために 引くと 決めるだけの 1対1 が 遠く 小さく なるため、
+// シュートが ほかの どの 選択肢よりも 良い ときは パスを 選択肢として 扱わない
+export function shotOnly(beat: Beat): boolean {
+  const best = (options: ActionOption[]) => Math.max(-1, ...options.map((o) => GRADE_POINTS[o.grade]));
+  const shot = best(beat.options.filter((o) => o.kind === 'shoot' && o.grade !== 'risky'));
+  return shot >= 0 && shot > best(beat.options.filter((o) => o.kind !== 'shoot'));
+}
+
+export function shotPoints(stage: Stage, beat: Beat): Vec[] {
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
+  return [...(keeper ? [beat.positions[keeper.id]] : []), { x: 0, y: GOAL.y }];
+}
+
 export function choiceTargets(beat: Beat): Vec[] {
+  if (shotOnly(beat)) return [];
   const spots = beat.options.flatMap((o) => (o.kind === 'support' && o.spot ? [o.spot] : []));
   if (spots.length > 0) return spots;
   const passes = beat.options.filter((o) => o.kind === 'pass' && o.to);
@@ -51,6 +65,7 @@ export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => 
     lanes.some(([a, b]) => distanceToSegment(p, a, b) <= LESSON_NEAR_M);
   if (stage.cones) return [...stage.players.filter((p) => visible(p.id)).map((p) => beat.positions[p.id]), ...targets];
   const opponents = stage.players.filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
+  if (shotOnly(beat)) return [holder, ...opponents, ...shotPoints(stage, beat)];
   const goal = beat.options.some((o) => o.kind === 'shoot' && !o.implicit) ? [{ x: 0, y: GOAL.y }] : [];
   return [holder, ...targets, ...opponents, ...goal];
 }

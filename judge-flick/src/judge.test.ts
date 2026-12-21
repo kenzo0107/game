@@ -584,6 +584,35 @@ describe('スマホの 縦画面', () => {
   }
 });
 
+describe('シュートだけの 場面', () => {
+  it('キーパーと 1対1 なら、打つ 選手と キーパーと ゴールだけに 寄り、ほかの 味方は 写さない', () => {
+    const s = STAGES.find((st) => st.id === 'split')!;
+    const b = s.beats['sp-3'];
+    const points = lessonPoints(s, b, () => true);
+    const others = s.players.filter((p) => p.team === 'home' && p.id !== b.holder).map((p) => b.positions[p.id]);
+    expect(points).toContainEqual(b.positions.gk);
+    expect(points).toContainEqual({ x: 0, y: GOAL.y });
+    expect(points.filter((p) => others.includes(p))).toEqual([]);
+  });
+
+  it('パスも 出せるが シュートが いちばん 良い 場面でも、打つ 選手と キーパーと ゴールに 寄る', () => {
+    const s = STAGES.find((st) => st.id === 'scan')!;
+    const b = s.beats['s2-4'];
+    const points = lessonPoints(s, b, () => true);
+    expect(points).toContainEqual(b.positions.gk);
+    expect(points).not.toContainEqual(b.positions.h11);
+  });
+
+  it('シュートより 良い パスが ある 場面では、受け手も 写す', () => {
+    const s = STAGES.find((st) => st.id === 'behind')!;
+    const b = s.beats['bh-2'];
+    const authored = b.options.filter((o) => o.kind === 'pass' && !o.implicit).map((o) => b.positions[o.to!]);
+    expect(authored.length).toBeGreaterThan(0);
+    const points = lessonPoints(s, b, () => true);
+    for (const t of authored) expect(points).toContainEqual(t);
+  });
+});
+
 describe('用意した 選択肢に ない プレー', () => {
   it('シュートの 場面でも、フリーの 味方へ 出すと つながり、自分で 打てたことを 教える', () => {
     const pass = beat('pausa', 'pa-3').options.find((o) => o.to === 'h11')!;

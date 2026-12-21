@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
-import { STAGES, fieldDefenders, lessonPoints } from './stages';
+import { STAGES, fieldDefenders, lessonPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
@@ -300,6 +300,7 @@ class Game {
   }
 
   private choicePoints(): Vec[] {
+    if (shotOnly(this.beat)) return shotPoints(this.stage, { ...this.beat, positions: this.positions });
     const spots = this.beat.options.filter((o) => o.kind === 'support' && o.spot).map((o) => o.spot!);
     if (spots.length > 0 || this.stage.cones) return [...spots, ...Object.values(this.positions)];
     const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
