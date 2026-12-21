@@ -1,19 +1,8 @@
 import { GOAL, GRADE_POINTS, cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
-import type { ActionOption, Beat, Grade, PlayerDef, Stage, Vec } from './types';
-
-type Spots = Record<string, [number, number]>;
-
-function at(spots: Spots): Record<string, Vec> {
-  return Object.fromEntries(Object.entries(spots).map(([id, [x, y]]) => [id, { x, y }]));
-}
-
-function roster(home: string[], away: string[], ...keepers: string[]): PlayerDef[] {
-  return [
-    ...home.map((id): PlayerDef => ({ id, team: 'home', keeper: keepers.includes(id) })),
-    ...away.map((id): PlayerDef => ({ id, team: 'away', keeper: keepers.includes(id) })),
-  ];
-}
+import { newLineStage, passAndGoStage, repeatStage, shortComboStage } from './bookStages';
+import { type Spots, at, roster } from './stageKit';
+import type { ActionOption, Beat, Grade, Stage, Vec } from './types';
 
 export const RONDO_PASSES = 6;
 const LANE_BLOCK_RADIUS = 1.4;
@@ -2414,4 +2403,8 @@ export const STAGES: Stage[] = [
   withImplicitPasses(diagonalStage()),
   withImplicitPasses(diamondStage()),
   withImplicitPasses(hexagonStage()),
+  withImplicitPasses(repeatStage()),
+  withImplicitPasses(passAndGoStage()),
+  withImplicitPasses(newLineStage()),
+  withImplicitPasses(shortComboStage()),
 ];
