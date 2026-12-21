@@ -27,10 +27,13 @@ const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
 const POINTER_SPIN = 3;
-const TAG_HEIGHT = 0.4;
-/** 頭上だと 画面上の 字幕と 重なるので、足元の 手前に 出す */
-const TAG_FRONT = 1.9;
-const TAG_SCALE = 1.25;
+/** 味方は 足元の 下、相手は 頭の 上に 出して、張り付いた 二人の 名札が 重ならないようにする */
+const TAG_BELOW = 1.25;
+const TAG_ABOVE = -0.15;
+const HEAD_HEIGHT = 2.5;
+/** カメラが 引いても 読めるように、画面の 高さに 対する 一定の 大きさで 出す */
+const TAG_SCREEN_SCALE = 0.07;
+const TAG_RING_OPACITY = 0.75;
 const RUN_COLOR = 0xffd23f;
 const RUN_STOP_SHORT = 1.2;
 const ARROW_TAIL = 1;
@@ -41,7 +44,7 @@ const OPENING_CLOSE_PER_SEC = 2.5;
 const WAVE_S = 0.6;
 const BURST_S = 0.7;
 
-function tagSprite(text: string, color: number): THREE.Sprite {
+function tagSprite(text: string, color: number, above: boolean): THREE.Sprite {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
   const font = 'bold 56px sans-serif';
@@ -60,8 +63,9 @@ function tagSprite(text: string, color: number): THREE.Sprite {
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
-  sprite.scale.set((TAG_SCALE * canvas.width) / canvas.height, TAG_SCALE, 1);
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }));
+  sprite.scale.set((TAG_SCREEN_SCALE * canvas.width) / canvas.height, TAG_SCREEN_SCALE, 1);
+  sprite.center.set(0.5, above ? TAG_ABOVE : TAG_BELOW);
   sprite.renderOrder = 10;
   return sprite;
 }
@@ -606,7 +610,7 @@ export class Pitch {
   private readonly trailDot = new THREE.CircleGeometry(0.2, 12);
   private readonly trailMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
   private readonly teams = new Map<string, PlayerDef['team']>();
-  private tags: { id: string; sprite: THREE.Sprite }[] = [];
+  private tags: { id: string; above: boolean; sprite: THREE.Sprite; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
   private runArrows: GroundArrow[] = [];
   private readonly openingMaterial = new THREE.MeshBasicMaterial({ color: OPENING_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly openingDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.openingMaterial);
@@ -745,21 +749,27 @@ export class Pitch {
     this.actorRing.visible = id !== null;
   }
 
-  /** 役割の 名前を 頭上に、場面の 前に 走ってきた 道を 地面の 矢印に 出す */
+  /** 役割の 名前を 足元に、場面の 前に 走ってきた 道を 地面の 矢印に 出す */
   setMarks(tags: Record<string, string>, runs: { from: Vec; to: Vec }[]): void {
-    for (const { sprite } of this.tags) {
+    for (const { sprite, ring } of this.tags) {
       sprite.material.map?.dispose();
       sprite.material.dispose();
-      this.scene.remove(sprite);
+      ring.geometry.dispose();
+      ring.material.dispose();
+      this.scene.remove(sprite, ring);
     }
     for (const arrow of this.runArrows) {
       arrow.dispose();
       this.scene.remove(arrow.group);
     }
     this.tags = Object.entries(tags).map(([id, text]) => {
-      const sprite = tagSprite(text, this.teams.get(id) === 'away' ? 0xc07a00 : COLORS.home);
-      this.scene.add(sprite);
-      return { id, sprite };
+      const above = this.teams.get(id) === 'away';
+      const color = above ? 0xc07a00 : COLORS.home;
+      const sprite = tagSprite(text, color, above);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.45, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: TAG_RING_OPACITY, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      this.scene.add(sprite, ring);
+      return { id, above, sprite, ring };
     });
     this.runArrows = runs.map(({ from, to }) => {
       const arrow = new GroundArrow(RUN_COLOR, 0.85);
@@ -936,9 +946,12 @@ export class Pitch {
       this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
       this.hover(this.actorPointer, pointedView);
     }
-    for (const { id, sprite } of this.tags) {
+    for (const { id, above, sprite, ring } of this.tags) {
       const view = this.views.get(id);
-      if (view) sprite.position.set(view.group.position.x, TAG_HEIGHT, view.group.position.z + TAG_FRONT);
+      if (!view) continue;
+      sprite.position.set(view.group.position.x, above ? HEAD_HEIGHT : 0, view.group.position.z);
+      ring.position.set(view.group.position.x, 0.05, view.group.position.z);
+      ring.material.opacity = TAG_RING_OPACITY + 0.2 * Math.sin(this.guidePulse * 6);
     }
     this.renderOpening(dt);
     this.ballSpin += ballRolling;

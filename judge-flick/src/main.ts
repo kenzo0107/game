@@ -326,6 +326,11 @@ class Game {
     this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, curves, onDone };
   }
 
+  /** 下りてくる 走りが この 場面の 見どころなので、走る 前と 後の 位置を 画面に 入れる */
+  private runPoints(beat: Beat): Vec[] {
+    return Object.entries(beat.from ?? {}).flatMap(([id, from]) => [from, beat.positions[id]]);
+  }
+
   private choicePoints(): Vec[] {
     if (shotOnly(this.beat)) return shotPoints(this.stage, { ...this.beat, positions: this.positions });
     const spots = this.beat.options.filter((o) => o.kind === 'support' && o.spot).map((o) => o.spot!);
@@ -466,6 +471,8 @@ class Game {
     if (this.phase === 'decide') {
       const overview = { actor: this.positions[actorOf(this.beat)], points: lessonPoints(this.stage, this.beat, (id) => this.pitch.isVisible(id)) };
       this.pitch.setFocus(this.choicePoints(), overview);
+    } else if (this.beat.from && this.records.length === 0) {
+      this.pitch.setFocus(this.runPoints(this.beat));
     } else {
       this.pitch.setFocus(null);
     }
