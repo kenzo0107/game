@@ -15,8 +15,16 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 #timer i { display: block; height: 100%; width: calc(var(--ratio, 1) * 100%); background: #3ee08f; transition: width 0.1s linear; }
 #timer.hurry i { background: #ff5c5c; }
 #caption {
-  margin: 10px 14px 0; padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,0.92); color: #13311a;
-  font-weight: 700; font-size: 15px; line-height: 1.5; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  position: fixed; left: 50%; top: max(22%, calc(env(safe-area-inset-top) + 92px)); transform: translate(-50%, -50%);
+  width: max-content; max-width: min(92vw, 960px); word-break: keep-all; overflow-wrap: anywhere; padding: 10px 22px; border-radius: 18px; text-align: center;
+  background: radial-gradient(closest-side, rgba(0,0,0,0.38), rgba(0,0,0,0.12) 80%, transparent);
+  color: rgba(255,255,255,0.92); font-weight: 800; font-size: clamp(17px, 2.4vw, 26px); line-height: 1.45;
+  text-shadow: 0 2px 0 rgba(0,0,0,0.55), 0 0 12px rgba(0,0,0,0.6);
+}
+#caption.fresh { animation: caption-in 0.45s ease-out; }
+@keyframes caption-in {
+  from { opacity: 0; transform: translate(-50%, -30%) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 #caption:empty { display: none; }
 #hint {

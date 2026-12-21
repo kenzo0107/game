@@ -262,7 +262,16 @@ class Game {
     this.pitch.setHolder(beat.holder);
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
-    $('caption').textContent = beat.caption;
+    this.showCaption(beat.caption);
+  }
+
+  private showCaption(text: string): void {
+    const caption = $('caption');
+    caption.textContent = text;
+    caption.classList.remove('fresh');
+    // 同じ要素にクラスを付け直すだけでは再生されないので、リフローを挟んでアニメーションを最初から流す
+    void caption.offsetWidth;
+    caption.classList.add('fresh');
   }
 
   private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
