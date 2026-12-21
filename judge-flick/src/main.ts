@@ -261,6 +261,7 @@ class Game {
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
     this.pitch.setHolder(beat.holder);
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
+    this.pitch.pointAt(actorOf(beat));
     $('caption').textContent = beat.caption;
   }
 
@@ -592,6 +593,7 @@ class Game {
     const option = matchOption(this.beat, flick);
     this.revealAll();
     this.pitch.setSupport(null);
+    this.pitch.pointAt(null);
     if (option?.kind === 'support') {
       this.doSupport(option);
       return;
@@ -789,6 +791,7 @@ class Game {
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
     this.pitch.setSupport(null);
+    this.pitch.pointAt(null);
     const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 高さを 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
     this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.tell('時間切れ', '相手に つめられた', note, false);

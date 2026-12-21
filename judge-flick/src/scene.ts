@@ -564,7 +564,7 @@ export class Pitch {
   private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.spotMaterial));
   private readonly actorPointer = pointerMesh();
-  private actor: string | null = null;
+  private pointed: string | null = null;
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -657,12 +657,17 @@ export class Pitch {
       this.stageObjects.add(mesh);
     }
     this.setSupport(null);
+    this.pointAt(null);
+  }
+
+  /** 次に動かす選手の頭上に三角、足元に輪を出す。受ける位置は、動きで受ける場面だけ setSupport で出す */
+  pointAt(id: string | null): void {
+    this.pointed = id;
+    this.actorPointer.visible = id !== null;
+    this.actorRing.visible = id !== null;
   }
 
   setSupport(actor: string | null, spots: Vec[] = []): void {
-    this.actor = actor;
-    this.actorRing.visible = actor !== null;
-    this.actorPointer.visible = actor !== null;
     this.spotRings.forEach((ring, i) => {
       ring.visible = actor !== null && i < spots.length;
       if (ring.visible) ring.position.copy(toWorld(spots[i], 0.06));
@@ -738,12 +743,12 @@ export class Pitch {
     this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
     this.guidePulse += dt;
     this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
-    const actorView = this.actor ? this.views.get(this.actor) : undefined;
-    if (actorView) {
-      this.actorRing.position.set(actorView.group.position.x, 0.05, actorView.group.position.z);
+    this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
+    const pointedView = this.pointed ? this.views.get(this.pointed) : undefined;
+    if (pointedView) {
+      this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
       this.actorMaterial.opacity = 0.9 + 0.1 * Math.sin(this.guidePulse * 6);
-      this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
-      this.actorPointer.position.set(actorView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), actorView.group.position.z);
+      this.actorPointer.position.set(pointedView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), pointedView.group.position.z);
       this.actorPointer.rotation.y = this.guidePulse * POINTER_SPIN;
     }
     this.ballSpin += ballRolling;
