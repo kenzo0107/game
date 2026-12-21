@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
-import { STAGES, fieldDefenders, lessonPoints, shotOnly, shotPoints } from './stages';
+import { STAGES, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
@@ -99,6 +99,7 @@ class Game {
   private records: DecisionRecord[] = [];
   private trailFrom: Record<string, Vec> = {};
   private trailPoints: Vec[] = [];
+  private burstPoints: Vec[] = [];
   private starTimers: number[] = [];
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
@@ -191,6 +192,7 @@ class Game {
     this.records = [];
     this.trailFrom = {};
     this.trailPoints = [];
+    this.burstPoints = [];
     this.motion = null;
     this.looked.clear();
     this.pitch.setStage(stage);
@@ -273,6 +275,7 @@ class Game {
     this.pitch.setHolder(beat.holder);
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
+    if (beat.opening) this.pitch.setOpening(beat.opening);
     this.pitch.setMarks(
       beat.tags ?? {},
       Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
@@ -330,11 +333,18 @@ class Game {
     const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
     const authored = passes.filter((o) => !o.implicit);
     const shown = authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky');
-    return shown.map((o) => this.positions[o.to!]);
+    return [...shown.map((o) => this.positions[o.to!]), ...openingPoints(this.beat)];
   }
 
   private beginDecision(): void {
     this.phase = 'decide';
+    this.burstPoints = [];
+    if (this.beat.opening) {
+      this.pitch.growOpening(1);
+      this.pitch.waveOpening();
+      this.sfx.opened();
+      this.popup('あいた！', '#8ff7ff');
+    }
     this.timeLeft = this.timeLimit();
     this.lastTickSecond = -1;
     const touch = this.beat.options.some((o) => o.kind === 'touch');
@@ -366,11 +376,11 @@ class Game {
     this.pitch.addTrail(at);
   }
 
-  /** 弧の 走りを 見せる 場面なので、結果の 表示で 走る 道や 軌跡を 隠さない */
+  /** 弧の 走りや はじける スペースを 見せる 場面なので、結果の 表示で 隠さない */
   private keepPathClear(): void {
     const m = this.motion;
     const planned = m ? Object.entries(m.curves).flatMap(([id, via]) => Array.from({ length: 11 }, (_, i) => curvePoint(m.from[id], via, m.to[id], i / 10))) : [];
-    const path = [...this.trailPoints, ...planned].map((p) => this.pitch.screenOf(p));
+    const path = [...this.trailPoints, ...planned, ...this.burstPoints].map((p) => this.pitch.screenOf(p));
     if (path.length === 0) return;
     const covers = (el: HTMLElement, p: Vec) => {
       if (el.hidden || Number(getComputedStyle(el).opacity) < 0.05) return false;
@@ -431,6 +441,7 @@ class Game {
         this.positions[id] = next;
         if (via) this.leaveTrail(id, next);
       }
+      if (this.beat.opening) this.pitch.growOpening(smooth(t));
       if (m.carrier) {
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
@@ -674,6 +685,7 @@ class Game {
     const dir = norm(flick.dir);
     const option = matchOption(this.beat, flick);
     this.revealAll();
+    this.pitch.closeOpening();
     this.pitch.setSupport(null);
     this.pitch.pointAt(null);
     if (option?.kind === 'support') {
@@ -737,6 +749,11 @@ class Game {
       return;
     }
     this.tell('パス', 'つながった！', option.note, true);
+    const opening = this.beat.opening;
+    if (opening && dist(target, opening.at) < opening.radius) {
+      this.burstPoints = openingPoints(this.beat);
+      this.pitch.armOpening(() => this.sfx.burst());
+    }
     const speed = Math.min(MAX_PASS_SPEED, Math.max(MIN_PASS_SPEED, flick.power * 7));
     const arc = dist(from, target) > 25 ? 2.5 : 0;
     if (result.type === 'next') {

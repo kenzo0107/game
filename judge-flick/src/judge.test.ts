@@ -165,6 +165,18 @@ describe('ステージのデータ', () => {
         }
       });
 
+      it('光る スペースには 相手が おらず、良い パスの 受け手は そこで 受ける', () => {
+        for (const b of Object.values(s.beats)) {
+          const o = b.opening;
+          if (!o) continue;
+          const inside = (p: Vec) => Math.hypot(p.x - o.at.x, p.y - o.at.y) < o.radius;
+          const away = s.players.filter((p) => p.team === 'away').map((p) => p.id);
+          expect(away.filter((id) => inside(b.positions[id])), b.id).toEqual([]);
+          const through = b.options.filter((x) => x.kind === 'pass' && x.grade !== 'risky' && x.result.type === 'next' && inside(s.beats[x.result.beat].positions[x.to!]));
+          expect(through.length, b.id).toBeGreaterThan(0);
+        }
+      });
+
       it('パスを選ぶ場面では、どの 味方へ 出しても 結果が 決まっている', () => {
         if (s.id.startsWith('rondo')) return;
         const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);

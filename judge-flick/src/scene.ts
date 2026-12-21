@@ -35,6 +35,11 @@ const RUN_COLOR = 0xffd23f;
 const RUN_STOP_SHORT = 1.2;
 const ARROW_TAIL = 1;
 const ARROW_HEAD = 1.6;
+const OPENING_COLOR = 0x8ff7ff;
+const OPENING_OPACITY = 0.42;
+const OPENING_CLOSE_PER_SEC = 2.5;
+const WAVE_S = 0.6;
+const BURST_S = 0.7;
 
 function tagSprite(text: string, color: number): THREE.Sprite {
   const canvas = document.createElement('canvas');
@@ -559,6 +564,10 @@ class PlayerView {
   }
 }
 
+function dist2(a: Vec, b: Vec): number {
+  return (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+}
+
 export class Pitch {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -599,6 +608,17 @@ export class Pitch {
   private readonly teams = new Map<string, PlayerDef['team']>();
   private tags: { id: string; sprite: THREE.Sprite }[] = [];
   private runArrows: GroundArrow[] = [];
+  private readonly openingMaterial = new THREE.MeshBasicMaterial({ color: OPENING_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  private readonly openingDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.openingMaterial);
+  private readonly waveMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
+  private readonly openingWave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), this.waveMaterial);
+  private opening: { at: Vec; radius: number } | null = null;
+  private openingGrow = 0;
+  private openingFade = 1;
+  private openingClosing = false;
+  private onBallInOpening: (() => void) | null = null;
+  private waveTime = -1;
+  private burstTime = -1;
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -636,6 +656,11 @@ export class Pitch {
       this.scene.add(ring);
     }
     this.scene.add(this.actorPointer, this.trail);
+    for (const mesh of [this.openingDisc, this.openingWave]) {
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.visible = false;
+      this.scene.add(mesh);
+    }
   }
 
   /** 弧を 描いて 走った 選手の 通り道に 点を 残す */
@@ -690,6 +715,7 @@ export class Pitch {
     this.views.clear();
     this.teams.clear();
     this.setMarks({}, []);
+    this.setOpening(null);
     for (const def of stage.players) {
       this.teams.set(def.id, def.team);
       const view = new PlayerView(def, this.playerAsset);
@@ -742,6 +768,84 @@ export class Pitch {
       this.scene.add(arrow.group);
       return arrow;
     });
+  }
+
+  setOpening(opening: { at: Vec; radius: number } | null): void {
+    this.opening = opening;
+    this.openingGrow = 0;
+    this.openingFade = 1;
+    this.openingClosing = false;
+    this.onBallInOpening = null;
+    this.waveTime = -1;
+    this.burstTime = -1;
+    this.openingDisc.visible = opening !== null;
+    this.openingWave.visible = false;
+    if (opening) {
+      this.openingDisc.position.copy(toWorld(opening.at, 0.04));
+      this.openingWave.position.copy(toWorld(opening.at, 0.05));
+    }
+  }
+
+  /** 0 から 1 へ、スペースが あいていく 度合い */
+  growOpening(level: number): void {
+    this.openingGrow = Math.min(1, Math.max(0, level));
+  }
+
+  /** あききった 合図に、白い 輪を 一度 広げる */
+  waveOpening(): void {
+    if (this.opening) this.waveTime = 0;
+  }
+
+  /** ボールが スペースに 入ったら はじけさせる */
+  armOpening(onEnter: () => void): void {
+    if (!this.opening || this.burstTime >= 0) return;
+    this.openingClosing = false;
+    this.onBallInOpening = onEnter;
+  }
+
+  closeOpening(): void {
+    if (this.burstTime < 0) this.openingClosing = true;
+    this.onBallInOpening = null;
+  }
+
+  private renderOpening(dt: number): void {
+    const o = this.opening;
+    if (!o) return;
+    if (this.onBallInOpening && dist2(this.ballPos, o.at) < o.radius ** 2) {
+      this.onBallInOpening();
+      this.onBallInOpening = null;
+      this.burstTime = 0;
+      this.waveTime = 0;
+    }
+    let scale = o.radius * (0.35 + 0.65 * this.openingGrow);
+    let opacity = OPENING_OPACITY * this.openingGrow * (0.8 + 0.2 * Math.sin(this.guidePulse * 5));
+    if (this.burstTime >= 0) {
+      this.burstTime += dt;
+      const k = this.burstTime / BURST_S;
+      if (k >= 1) {
+        this.setOpening(null);
+        return;
+      }
+      scale = o.radius * (1 + k * 0.8);
+      opacity = (OPENING_OPACITY + 0.4) * (1 - k);
+    } else if (this.openingClosing) {
+      this.openingFade -= dt * OPENING_CLOSE_PER_SEC;
+      if (this.openingFade <= 0) {
+        this.setOpening(null);
+        return;
+      }
+      opacity *= this.openingFade;
+    }
+    this.openingDisc.scale.setScalar(scale);
+    this.openingMaterial.opacity = opacity;
+    if (this.waveTime >= 0) {
+      this.waveTime += dt;
+      const k = this.waveTime / WAVE_S;
+      this.openingWave.visible = k < 1;
+      this.openingWave.scale.setScalar(o.radius * (1 + k * 0.7));
+      this.waveMaterial.opacity = 0.9 * (1 - k);
+      if (k >= 1) this.waveTime = -1;
+    }
   }
 
   setSupport(actor: string | null, spots: Vec[] = []): void {
@@ -836,6 +940,7 @@ export class Pitch {
       const view = this.views.get(id);
       if (view) sprite.position.set(view.group.position.x, TAG_HEIGHT, view.group.position.z + TAG_FRONT);
     }
+    this.renderOpening(dt);
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 

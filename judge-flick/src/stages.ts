@@ -54,6 +54,12 @@ export function choiceTargets(beat: Beat): Vec[] {
   return (authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky')).map((o) => beat.positions[o.to!]);
 }
 
+export function openingPoints(beat: Beat): Vec[] {
+  const o = beat.opening;
+  if (!o) return [];
+  return [o.at, { x: o.at.x, y: o.at.y + o.radius }, { x: o.at.x + o.radius, y: o.at.y }, { x: o.at.x - o.radius, y: o.at.y }];
+}
+
 export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => boolean): Vec[] {
   const holder = beat.positions[beat.holder];
   const actor = beat.positions[beat.mover ?? beat.holder];
@@ -67,7 +73,7 @@ export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => 
   const opponents = stage.players.filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
   if (shotOnly(beat)) return [holder, ...opponents, ...shotPoints(stage, beat)];
   const goal = beat.options.some((o) => o.kind === 'shoot' && !o.implicit) ? [{ x: 0, y: GOAL.y }] : [];
-  return [holder, ...targets, ...opponents, ...goal];
+  return [holder, ...targets, ...opponents, ...goal, ...openingPoints(beat)];
 }
 
 export function fieldDefenders(stage: Stage, beat: Beat): Vec[] {
@@ -1940,6 +1946,7 @@ function decoyStage(): Stage {
       positions: at({ h4: [-6, 0], h6: [4, 12], h7: [24, 20], h8: [12, 24], h9: [2, 36], h10: [-4, 26], a3: [22, 22.5], a4: [1, 38.5], a5: [10, 37], a6: [0, 17], a8: [-6, 22], gk: [0, 51] }),
       from: at({ h7: [24, 33], a3: [22, 35] }),
       tags: { h7: 'ウイング', a3: 'SB' },
+      opening: { at: { x: 18, y: 31 }, radius: 5 },
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'dw-2' }, note: 'ウイングが SB を 連れてきて できた すきまへ。走りこむ 味方に 通した' },
         { kind: 'pass', to: 'h7', grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: 'ウイングには SB が ついてきている。受けても すぐ 寄せられた' },

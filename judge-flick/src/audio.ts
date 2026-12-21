@@ -191,6 +191,15 @@ export class Sfx {
     [2637, 3136, 3951].forEach((f, i) => this.tone(f, 0.26 + i * 0.05, 0.3, 'sine', 0.05));
   }
 
+  opened(): void {
+    [1047, 1568].forEach((f, i) => this.tone(f, i * 0.09, 0.35, 'sine', 0.09));
+  }
+
+  burst(): void {
+    [2093, 2637, 3136, 4186].forEach((f, i) => this.tone(f, i * 0.03, 0.4, 'sine', 0.06));
+    this.noise(0.12, 0.08, 5000);
+  }
+
   tick(): void {
     this.tone(1200, 0, 0.05, 'square', 0.04);
   }

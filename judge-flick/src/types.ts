@@ -45,6 +45,8 @@ export interface Beat {
   from?: Record<string, Vec>;
   /** 頭上に 役割の 名前を 出す 選手 */
   tags?: Record<string, string>;
+  /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */
+  opening?: { at: Vec; radius: number };
 }
 
 export interface BookRef {
