@@ -14,6 +14,7 @@ import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
 const SLOWMO = 2.4;
+const SCAN_HOLD_AT = 0.6;
 const DEFAULT_TIME_LIMIT = 8;
 const CARRY_SPEED = 7;
 const KICKOFF_SPEED = 16;
@@ -57,6 +58,8 @@ interface Motion {
   carrier?: string;
   curves: Record<string, Vec>;
   onDone: () => void;
+  /** 練習中は ボールが 届く 前に ここで 止め、首ふりが 終わるまで 待つ */
+  holdAt?: number;
 }
 
 /** 通り道の 点の 間かく。足あとの ように 1歩ずつ 並ぶ */
@@ -103,6 +106,8 @@ class Game {
   private starTimers: number[] = [];
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
+  /** まだ クリアしていない ステージ。説明を 読みながら 進められるよう 時間制限を つけない */
+  private practice = false;
   private lastTickSecond = -1;
   private pointer: { x: number; y: number; id: number; lastX: number; lastY: number; stillSince: number } | null = null;
   private lastFrame = performance.now();
@@ -188,6 +193,7 @@ class Game {
     $('effect').hidden = true;
     delete document.body.dataset.dodge;
     this.stage = stage;
+    this.practice = (loadStars()[stage.id] ?? 0) === 0;
     this.beat = stage.beats[stage.start];
     this.records = [];
     this.trailFrom = {};
@@ -244,6 +250,7 @@ class Game {
     );
     $<HTMLDetailsElement>('introMore').open = false;
     $('introGuide').hidden = !this.guided;
+    $('introPractice').hidden = !this.practice;
     this.show('intro');
     restartAnimations($('introCard'));
     this.sfx.shakin();
@@ -335,11 +342,12 @@ class Game {
       },
       beat.curves,
     );
+    if (scan && this.practice && this.motion) this.motion.holdAt = SCAN_HOLD_AT;
   }
 
   private scanHint(beat: Beat): string {
     const sides = guideFor(beat, null)?.lookSides ?? [];
-    if (!this.guided || sides.length === 0) return '👀 ボールが届く前に、左右に スワイプして 見よう！';
+    if (!this.guided || sides.length === 0) return this.practice ? '👀 左右に スワイプして 見よう！ 見るまで ボールは 止まって 待つよ' : '👀 ボールが届く前に、左右に スワイプして 見よう！';
     return `ガイド：${sides.map((side) => (side === 'left' ? '◀ 左' : '右 ▶')).join('と')}を 見よう！`;
   }
 
@@ -454,6 +462,7 @@ class Game {
     if (this.motion) {
       const m = this.motion;
       m.elapsed += dt;
+      if (m.holdAt !== undefined && !this.scannedEnough()) m.elapsed = Math.min(m.elapsed, m.holdAt * m.duration);
       const t = Math.min(1, m.elapsed / m.duration);
       const prevBall = { ...this.pitch.ballPos };
       for (const id of Object.keys(m.to)) {
@@ -510,6 +519,7 @@ class Game {
   }
 
   private tickDecision(dt: number): void {
+    if (this.practice) return;
     const limit = this.timeLimit();
     this.timeLeft -= dt;
     this.setTimer(Math.max(0, this.timeLeft / limit));
@@ -1042,6 +1052,7 @@ class Game {
     const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
     $('next').hidden = !hasNext;
     $('guideNotice').hidden = !guideNow;
+    $('timedNotice').hidden = !(success && this.practice);
     this.show('result');
     drawReview($<HTMLCanvasElement>('review'), this.records, end);
   }

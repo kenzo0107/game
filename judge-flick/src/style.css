@@ -306,3 +306,4 @@ button { font: inherit; cursor: pointer; }
   max-width: 420px; padding: 10px 14px; border-radius: 12px; font-weight: 700; line-height: 1.6;
   color: #0b2410; background: #3ee08f;
 }
+#intro .guide-note { padding: 3px 12px; font-size: 13px; line-height: 1.4; }
