@@ -27,6 +27,39 @@ const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
 const POINTER_SPIN = 3;
+const TAG_HEIGHT = 0.4;
+/** 頭上だと 画面上の 字幕と 重なるので、足元の 手前に 出す */
+const TAG_FRONT = 1.9;
+const TAG_SCALE = 1.25;
+const RUN_COLOR = 0xffd23f;
+const RUN_STOP_SHORT = 1.2;
+const ARROW_TAIL = 1;
+const ARROW_HEAD = 1.6;
+
+function tagSprite(text: string, color: number): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d')!;
+  const font = 'bold 56px sans-serif';
+  ctx.font = font;
+  const pad = 22;
+  canvas.width = Math.ceil(ctx.measureText(text).width) + pad * 2;
+  canvas.height = 84;
+  ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
+  ctx.fill();
+  ctx.font = font;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
+  sprite.scale.set((TAG_SCALE * canvas.width) / canvas.height, TAG_SCALE, 1);
+  sprite.renderOrder = 10;
+  return sprite;
+}
 
 function pointerMesh(): THREE.Mesh {
   const geometry = new THREE.ConeGeometry(0.9, 1.5, 3);
@@ -167,6 +200,12 @@ class GroundArrow {
 
   setColor(color: number): void {
     this.material.color.setHex(color);
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    this.shaft.geometry.dispose();
+    this.head.geometry.dispose();
   }
 
   setOpacity(opacity: number): void {
@@ -557,6 +596,9 @@ export class Pitch {
   private readonly trail = new THREE.Group();
   private readonly trailDot = new THREE.CircleGeometry(0.2, 12);
   private readonly trailMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
+  private readonly teams = new Map<string, PlayerDef['team']>();
+  private tags: { id: string; sprite: THREE.Sprite }[] = [];
+  private runArrows: GroundArrow[] = [];
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -646,7 +688,10 @@ export class Pitch {
     this.stageObjects.clear();
     this.trail.clear();
     this.views.clear();
+    this.teams.clear();
+    this.setMarks({}, []);
     for (const def of stage.players) {
+      this.teams.set(def.id, def.team);
       const view = new PlayerView(def, this.playerAsset);
       this.views.set(def.id, view);
       this.stageObjects.add(view.group);
@@ -672,6 +717,31 @@ export class Pitch {
     this.pointed = id;
     this.actorPointer.visible = id !== null;
     this.actorRing.visible = id !== null;
+  }
+
+  /** 役割の 名前を 頭上に、場面の 前に 走ってきた 道を 地面の 矢印に 出す */
+  setMarks(tags: Record<string, string>, runs: { from: Vec; to: Vec }[]): void {
+    for (const { sprite } of this.tags) {
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+      this.scene.remove(sprite);
+    }
+    for (const arrow of this.runArrows) {
+      arrow.dispose();
+      this.scene.remove(arrow.group);
+    }
+    this.tags = Object.entries(tags).map(([id, text]) => {
+      const sprite = tagSprite(text, this.teams.get(id) === 'away' ? 0xc07a00 : COLORS.home);
+      this.scene.add(sprite);
+      return { id, sprite };
+    });
+    this.runArrows = runs.map(({ from, to }) => {
+      const arrow = new GroundArrow(RUN_COLOR, 0.85);
+      const dir = { x: to.x - from.x, y: to.y - from.y };
+      arrow.show(from, dir, Math.hypot(dir.x, dir.y) - ARROW_TAIL - ARROW_HEAD - RUN_STOP_SHORT, 0.04);
+      this.scene.add(arrow.group);
+      return arrow;
+    });
   }
 
   setSupport(actor: string | null, spots: Vec[] = []): void {
@@ -761,6 +831,10 @@ export class Pitch {
       this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
       this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
       this.hover(this.actorPointer, pointedView);
+    }
+    for (const { id, sprite } of this.tags) {
+      const view = this.views.get(id);
+      if (view) sprite.position.set(view.group.position.x, TAG_HEIGHT, view.group.position.z + TAG_FRONT);
     }
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;

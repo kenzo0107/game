@@ -158,6 +158,13 @@ describe('ステージのデータ', () => {
         }
       });
 
+      it('走ってきた 位置と 名札は、いる 選手に つけ、走ってきた 位置は 最初の 場面だけに 置く', () => {
+        for (const b of Object.values(s.beats)) {
+          for (const id of [...Object.keys(b.from ?? {}), ...Object.keys(b.tags ?? {})]) expect(ids, b.id).toContain(id);
+          if (b.id !== s.start) expect(b.from, b.id).toBeUndefined();
+        }
+      });
+
       it('パスを選ぶ場面では、どの 味方へ 出しても 結果が 決まっている', () => {
         if (s.id.startsWith('rondo')) return;
         const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);

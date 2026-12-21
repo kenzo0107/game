@@ -1938,6 +1938,8 @@ function decoyStage(): Stage {
       caption: 'ウイングが 下りてきて、相手の SB を 連れてきた。SB の うしろが あいた！',
       holder: 'h6',
       positions: at({ h4: [-6, 0], h6: [4, 12], h7: [24, 20], h8: [12, 24], h9: [2, 36], h10: [-4, 26], a3: [22, 22.5], a4: [1, 38.5], a5: [10, 37], a6: [0, 17], a8: [-6, 22], gk: [0, 51] }),
+      from: at({ h7: [24, 33], a3: [22, 35] }),
+      tags: { h7: 'ウイング', a3: 'SB' },
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'dw-2' }, note: 'ウイングが SB を 連れてきて できた すきまへ。走りこむ 味方に 通した' },
         { kind: 'pass', to: 'h7', grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: 'ウイングには SB が ついてきている。受けても すぐ 寄せられた' },

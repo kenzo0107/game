@@ -41,6 +41,10 @@ export interface Beat {
   options: ActionOption[];
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
   curves?: Record<string, Vec>;
+  /** ステージの 最初の 場面で、キックオフの 前に いる 位置。ここから 走ってきた 道を 矢印で 残す */
+  from?: Record<string, Vec>;
+  /** 頭上に 役割の 名前を 出す 選手 */
+  tags?: Record<string, string>;
 }
 
 export interface BookRef {

@@ -195,7 +195,7 @@ class Game {
     this.looked.clear();
     this.pitch.setStage(stage);
     this.pitch.framing = stage.cones ? 0.72 : 1;
-    this.positions = { ...this.beat.positions };
+    this.positions = { ...this.beat.positions, ...this.beat.from };
     this.facing = {};
     for (const p of stage.players) this.pitch.setVisible(p.id, true, true);
     const ballStart = this.positions[stage.kickFrom ?? this.beat.holder];
@@ -273,6 +273,10 @@ class Game {
     this.pitch.setHolder(beat.holder);
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
+    this.pitch.setMarks(
+      beat.tags ?? {},
+      Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
+    );
     this.showCaption(beat.caption);
   }
 
