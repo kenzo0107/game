@@ -436,3 +436,255 @@ export function crossStage(): Stage {
     beats: byId(beats),
   };
 }
+
+export function desmarqueStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'ds-1',
+      caption: 'FW の うしろで CB が 待っている。光る FW は どこで 受ける？',
+      holder: 'h6',
+      mover: 'h9',
+      positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
+      tags: { h9: { name: 'FW', role: 'いちばん 前の 味方' } },
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: 'CB から はなれて、ボールへ 寄った（アポージョ）！ 下がって 待つ CB の 前は あいている' },
+        { kind: 'support', to: 'h9', spot: { x: 4, y: 33 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'うしろで 待つ CB の 方へ 走ると、パスの 通り道に CB が いた' },
+      ],
+    },
+    {
+      id: 'ds-2',
+      caption: 'FW が 寄ってきた。CB が あわてて 前へ 出てくる',
+      holder: 'h6',
+      positions: at({ h6: [0, 4], h9: [3, 17], h11: [-16, 22], a6: [6, 9], a8: [-6, 11], a4: [3, 22], a5: [-7, 29], gk: [0, 51] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'ds-3' }, note: '寄った FW の 足元へ' }],
+    },
+    {
+      id: 'ds-3',
+      caption: 'CB が 背中に ぴったり ついてきた！',
+      holder: 'h9',
+      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a6: [6, 10], a8: [-6, 12], a4: [3, 19.5], a5: [-7, 30], gk: [0, 51] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: 'ワンタッチで 落とした！ CB を 前に 引き出したまま' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '背中の CB に 取られた' },
+      ],
+    },
+    {
+      id: 'ds-4',
+      caption: 'CB は 前に 出てきた。光る FW は どこへ 動く？',
+      holder: 'h6',
+      mover: 'h9',
+      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a6: [6, 11], a8: [-5, 12], a4: [3, 19.5], a5: [-7, 31.5], gk: [0, 51] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h9', spot: { x: -2, y: 30 }, grade: 'cool', result: { type: 'next', beat: 'ds-5' }, note: '寄ってから、出てきた CB の 背中へ ぬけた（ルプトゥーラ）！' },
+        { kind: 'support', to: 'h9', spot: { x: 3, y: 12 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: 'また 寄ると、CB と MF に はさまれた。CB が 出てきたら 背中が あいている' },
+      ],
+    },
+    {
+      id: 'ds-5',
+      caption: 'CB の 背中へ ぬけた！',
+      holder: 'h6',
+      positions: at({ h6: [0, 7], h9: [-2, 30], h11: [-16, 25], a6: [6, 11], a8: [-5, 12], a4: [2, 22], a5: [-7, 31.5], gk: [0, 51] }),
+      timeLimit: 3,
+      options: [{ kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'ds-6' }, note: 'ぬけた FW へ スルーパス！ 相手が 前に 出た ぶん、うしろは 広い' }],
+    },
+    {
+      id: 'ds-6',
+      caption: 'キーパーと 1対1！ 決めよう',
+      holder: 'h9',
+      positions: at({ h6: [0, 12], h9: [-2, 37], h11: [-16, 30], a6: [6, 15], a8: [-5, 16], a4: [1, 31], a5: [-7, 34], gk: [-1, 48.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'はなれて 寄り、寄ってから ぬける。マークを はずす 動きで ゴール' }],
+    },
+  ];
+  return {
+    id: 'desmarque',
+    title: 'マークを はずす',
+    theme: 'アポージョと ルプトゥーラ',
+    tip: '相手に マークされている ときは、ただ 待っても パスは 来ない。相手が うしろで 待つなら、はなれて 寄る（アポージョ）。相手が 前に 出てきたら、その 背中へ ぬける（ルプトゥーラ）。',
+    mission: { goal: 'マークを はずして ゴール！', key: '相手が 下がれば 寄る、出てくれば ぬける' },
+    book: [
+      { pages: '30-31', title: '「サポート」と「デスマルケ」の 差別化', text: 'マークされている ときに はずす 動きが デスマルケ。相手の 背中へ ぬける ルプトゥーラと、ボールへ 寄る アポージョが ある。' },
+      { pages: '34-35', title: '戦術意図から 見る 6つの サポートタイプ', text: '安全・継続・前進・超える・背後を 取る・固定。ボールの 味方の ようすで、どの サポートが いいかは 変わる。' },
+    ],
+    players: roster(['h6', 'h9', 'h11'], ['a6', 'a8', 'a4', 'a5', 'gk'], 'gk'),
+    start: 'ds-1',
+    beats: byId(beats),
+  };
+}
+
+export function threeZoneStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'tz-1',
+      caption: 'いちばん 手前の ゾーンから スタート。FW へは まん中の ゾーンを 通さないと とどかない',
+      holder: 'c2',
+      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -5], m1: [-2, -6], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-5, -7], p2: [5, -8], p3: [-3, 3], p4: [5, 3] }),
+      tags: { c2: { name: 'CB', role: 'うしろの まん中の 味方' }, s2: { name: 'SB', role: 'サイドの 味方' }, m1: { name: 'MF', role: 'まん中で つなぐ 味方' }, m2: { name: 'MF', role: 'まん中で つなぐ 味方' } },
+      options: [{ kind: 'pass', to: 's2', grade: 'good', result: { type: 'next', beat: 'tz-2' }, note: 'SB へ。相手が 外へ 寄ってくる' }],
+    },
+    {
+      id: 'tz-2',
+      caption: 'SB が 受けた。まん中の ゾーンの MF は 相手の 間に いる',
+      holder: 's2',
+      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -5], m1: [-2, -6], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-4, -8], p2: [9, -6.5], p3: [-3, 3], p4: [5, 3.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'm2', grade: 'cool', result: { type: 'next', beat: 'tz-3' }, note: 'まん中の ゾーンの MF へ 縦パス！ 相手の 列を 1つ こえた' },
+        { kind: 'pass', to: 'f2', grade: 'risky', result: { type: 'lost', by: 'p4', how: 'rule' }, note: '手前の ゾーンから FW へ 直接は きまり違反。まん中の ゾーンを 通そう' },
+      ],
+    },
+    {
+      id: 'tz-3',
+      caption: 'MF が 背中から 寄せられた！ もう 1人の MF が 上がってくる',
+      holder: 'm2',
+      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -4], m1: [-3, -1], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-5, -6], p2: [8, -5], p3: [-3, 3.5], p4: [3.5, 4] }),
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'tz-4' }, note: '上がってきた MF へ 落とした！ 3人目が 前を 向いて 受ける' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'p4' }, note: 'むりに 前を 向くと、背中の 相手に 取られた' },
+      ],
+    },
+    {
+      id: 'tz-4',
+      caption: '3人目の MF が 前を 向いた！ FW へ',
+      holder: 'm1',
+      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -4], s2: [12, -3], m1: [-3, -1], m2: [2, 3], f1: [-4, 12], f2: [4, 12], p1: [-5, -5], p2: [7, -4], p3: [0, 4], p4: [3, 5.5] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'clear' }, note: 'SB → MF → 落とし → FW。まん中の ゾーンで 3人目を 使って、FW まで とどけた！' }],
+    },
+  ];
+  return {
+    id: 'three-zone',
+    title: '3つの ゾーン',
+    theme: 'まん中の ゾーンで 3人目',
+    tip: 'FW へは まん中の ゾーンを 通して とどける。まん中の MF へ 縦パスが 入ったら、もう 1人の MF や SB は 上がって 落としを もらう 準備を しよう。前を 向いた 3人目から FW へ。',
+    mission: { goal: 'まん中を 通して FW へ！', key: '縦パスが 入ったら、3人目が 上がる' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '198-199', title: '「3ゾーン」ロンド', text: '手前の ゾーン（6対2）から まん中の ゾーン（4対2）を 必ず 通して FW へ。SB と MF は 縦パスを 予想して、3人目として 落としを もらう 準備を する。' },
+      { pages: '150-151', title: 'ロンドの 4つの 実施タイプ ②', text: '試合の ポジション（CB・SB・MF・FW）に 立って 行う ロンド。中央に 線を 引くと、ねらいが はっきりする。' },
+      { pages: '154-155', title: '目的に 応じて スペースを 調整する', text: '横に 長い 四角は、相手 FW の うしろで MF を 組み立てに 関わらせる ため。せまいほど 決める スピードは 速く なる。' },
+    ],
+    players: roster(['c1', 'c2', 's1', 's2', 'm1', 'm2', 'f1', 'f2'], ['p1', 'p2', 'p3', 'p4']),
+    start: 'tz-1',
+    cones: [
+      { x: -12, y: -12 },
+      { x: 12, y: -12 },
+      { x: 12, y: 12 },
+      { x: -12, y: 12 },
+    ],
+    beats: byId(beats),
+  };
+}
+
+export function diagonalPassStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'dp-1',
+      caption: 'まっすぐ 前は 相手が ふさいでいる。ななめ 向こうの 味方は？',
+      holder: 'b1',
+      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [3, -1], f1: [-9, -2], f2: [9, 4], d1: [-5, -4], d2: [5, -6], d3: [-3, 6], d4: [5, 6] }),
+      tags: { f1: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側の 味方' }, f2: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側の 味方' } },
+      options: [
+        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'next', beat: 'dp-2' }, note: 'ななめの 長い パス！ 相手の 間を 通して、向こうの ゾーンへ' },
+        { kind: 'pass', to: 't2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まっすぐの パスは、相手の 正面を 通る。ななめの 方が 相手の 間を 通せる' },
+      ],
+    },
+    {
+      id: 'dp-2',
+      caption: 'ななめの パスが 通った！ 相手が ボールへ 寄せる。3人目は？',
+      holder: 't1',
+      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [2, 4], f1: [-9, -2], f2: [9, 6], d1: [-5, -3], d2: [4, -4], d3: [-3, 7], d4: [6, 8] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'm2', grade: 'cool', result: { type: 'next', beat: 'dp-3' }, note: '上がってきた 3人目へ 落とした！ 3つの ちがう 高さに 立っていたから つながった' }],
+    },
+    {
+      id: 'dp-3',
+      caption: '3人目が 受けた。相手は みんな 右に 寄っている',
+      holder: 'm2',
+      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [2, 4], f1: [-9, -2], f2: [9, 6], d1: [-4, -3], d2: [4, -2], d3: [-2, 7.5], d4: [5, 7] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'clear' }, note: 'ななめの パス → 3人目 → 反対の フリーマン。体の 向きが 自然に 前を 向いた！' }],
+    },
+  ];
+  return {
+    id: 'diagonal-pass',
+    title: 'ななめの パスで 前へ',
+    theme: 'ななめの パスと 3人目',
+    tip: 'まっすぐの パスは 相手の 正面を 通る。ななめに 出すと、相手の 間を 通しやすく、受ける 人も 前を 向きやすい。受けたら、ちがう 高さで 待つ 3人目へ。サポートが 間に合わない ときは、むりせず 落として やり直そう。',
+    mission: { goal: 'ななめの パスから 反対の フリーマンへ！', key: 'まっすぐより、ななめ' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '192-193', title: '「斜めのパス＆サポート誘発」ロンド', text: '2つの ゾーンに 分けた 4対4＋2フリーマン。ななめの パスと、3つの 高さで 待つ 3人目で 前へ 進む。間に合わない ときは 落として やり直す。' },
+      { pages: '144-145', title: 'ロンドを 通して 獲得できる 要素は？', text: '体の 向き、サポートの 高さ、受ける 前に 見ること、3人目の 動き。ロンドで 起こる 場面は 試合でも 起こる。' },
+      { pages: '146-147', title: 'ロンドと フエゴ・デ・ポシシオンの 違い', text: 'ロンドは せまい 場所と 少ない 人数で 行う。だから 決める スピードが 速く なる。' },
+    ],
+    players: roster(['b1', 't1', 't2', 'm1', 'm2', 'f1', 'f2'], ['d1', 'd2', 'd3', 'd4']),
+    start: 'dp-1',
+    cones: [
+      { x: -10, y: -13 },
+      { x: 10, y: -13 },
+      { x: 10, y: 13 },
+      { x: -10, y: 13 },
+    ],
+    beats: byId(beats),
+  };
+}
+
+export function dynamicRondoStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'dy-1',
+      caption: '左の ゾーンで ボールを 回そう。右の ゾーンの 味方は 遠いけど、ちゃんと 役に 立っている',
+      holder: 'l1',
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-10, -3], d2: [-6, 2], d3: [-3, -4] }),
+      tags: { c: { name: 'F', role: 'フリーマン：2つの ゾーンを つなぐ 味方' } },
+      options: [{ kind: 'pass', to: 'l2', grade: 'good', result: { type: 'next', beat: 'dy-2' }, note: 'まず 同じ ゾーンで つなぐ。相手が みんな 左に 集まってくる' }],
+    },
+    {
+      id: 'dy-2',
+      caption: '相手 3人が 左の ゾーンに 集まった！ 反対へ 運ぶには？',
+      holder: 'l2',
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-9, -4], d2: [-6, -1], d3: [-2, -5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'c', grade: 'cool', result: { type: 'next', beat: 'dy-3' }, note: 'まん中の フリーマンへ。ここから 反対へ ひらける' },
+        { kind: 'pass', to: 'r1', grade: 'risky', result: { type: 'lost', by: 'd3' }, note: '遠い 反対へ 直接は、とちゅうの 相手に カットされた' },
+      ],
+    },
+    {
+      id: 'dy-3',
+      caption: 'フリーマンに 相手が 寄せてきた。右の ゾーンは がら空き！',
+      holder: 'c',
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-6, -4], d2: [-3, 0.5], d3: [-1.5, -3] }),
+      timeLimit: 3,
+      options: [{ kind: 'pass', to: 'r1', grade: 'cool', result: { type: 'clear' }, note: '相手を 左に 集めてから サイドチェンジ！ 遠くに いた 味方が 主役に なった' }],
+    },
+  ];
+  return {
+    id: 'dynamic-rondo',
+    title: '集めてから 反対へ',
+    theme: '2つの ゾーンの ロンド',
+    tip: '同じ ゾーンで つなぐと、相手は ボールの ほうへ 集まる。集まりきったら、まん中を 通して 反対の ゾーンへ。遠くの 味方も、反対へ 出す 選択肢を 作って プレーに 関わっている。',
+    mission: { goal: '反対の ゾーンへ とどけろ！', key: '集めて、まん中を 通して、反対へ' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '148-149', title: 'ロンドの 4つの 実施タイプ ①', text: 'ベーシックロンドは ボールを 持ち続ける 練習。ダイナミックロンドは ゾーンを 2つに 分け、相手を 片方に 引きつけてから サイドチェンジする。' },
+      { pages: '18-19', title: '3つの スペースと その 関係', text: 'ボールの 近く（介入）、少し はなれた ところ（相互支援）、遠く（協働）。遠い 選手も サイドチェンジの 選択肢として プレーに 関わっている。' },
+      { pages: '22-23', title: '6つの 攻撃的 戦術意図', text: '固定・保持・前進・遅らせる・監視・フィニッシュ。「何の ために その プレーを するか」を 決めてから、動きを 選ぶ。' },
+      { pages: '204-205', title: 'おわりに', text: '頭で サッカーを 理解する くせを つけ、ピッチで 失敗と 成功を たくさん 積もう。' },
+    ],
+    players: roster(['l1', 'l2', 'l3', 'c', 'r1', 'r2'], ['d1', 'd2', 'd3']),
+    start: 'dy-1',
+    cones: [
+      { x: -15, y: -8 },
+      { x: 15, y: -8 },
+      { x: 15, y: 8 },
+      { x: -15, y: 8 },
+    ],
+    beats: byId(beats),
+  };
+}

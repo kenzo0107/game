@@ -1,6 +1,19 @@
 import { GOAL, GRADE_POINTS, cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
-import { crossStage, dribblerStage, newLineStage, outsideBlockStage, passAndGoStage, repeatStage, roleChangeStage, shortComboStage } from './bookStages';
+import {
+  crossStage,
+  desmarqueStage,
+  diagonalPassStage,
+  dribblerStage,
+  dynamicRondoStage,
+  newLineStage,
+  outsideBlockStage,
+  passAndGoStage,
+  repeatStage,
+  roleChangeStage,
+  shortComboStage,
+  threeZoneStage,
+} from './bookStages';
 import { type Spots, at, roster } from './stageKit';
 import type { ActionOption, Beat, Grade, Stage, Vec } from './types';
 
@@ -2411,4 +2424,8 @@ export const STAGES: Stage[] = [
   withImplicitPasses(dribblerStage()),
   withImplicitPasses(roleChangeStage()),
   withImplicitPasses(crossStage()),
+  withImplicitPasses(desmarqueStage()),
+  withImplicitPasses(threeZoneStage()),
+  withImplicitPasses(diagonalPassStage()),
+  withImplicitPasses(dynamicRondoStage()),
 ];
