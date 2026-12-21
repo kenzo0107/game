@@ -59,6 +59,11 @@ interface Motion {
   onDone: () => void;
 }
 
+/** 通り道の 点の 間かく。足あとの ように 1歩ずつ 並ぶ */
+const TRAIL_STEP_M = 0.9;
+/** 結果の 表示が 弧の 走りの この きょり(px)より 近くに あれば、別の 位置へ よける */
+const DODGE_MARGIN_PX = 40;
+
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -92,6 +97,8 @@ class Game {
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
   private records: DecisionRecord[] = [];
+  private trailFrom: Record<string, Vec> = {};
+  private trailPoints: Vec[] = [];
   private starTimers: number[] = [];
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
@@ -178,9 +185,12 @@ class Game {
 
   private startStage(stage: Stage, showIntro = true): void {
     $('effect').hidden = true;
+    delete document.body.dataset.dodge;
     this.stage = stage;
     this.beat = stage.beats[stage.start];
     this.records = [];
+    this.trailFrom = {};
+    this.trailPoints = [];
     this.motion = null;
     this.looked.clear();
     this.pitch.setStage(stage);
@@ -344,6 +354,41 @@ class Game {
     return parts.join(' ／ ');
   }
 
+  private leaveTrail(id: string, at: Vec): void {
+    const last = this.trailFrom[id];
+    if (last && dist(last, at) < TRAIL_STEP_M) return;
+    this.trailFrom[id] = { ...at };
+    this.trailPoints.push({ ...at });
+    this.pitch.addTrail(at);
+  }
+
+  /** 弧の 走りを 見せる 場面なので、結果の 表示で 走る 道や 軌跡を 隠さない */
+  private keepPathClear(): void {
+    const m = this.motion;
+    const planned = m ? Object.entries(m.curves).flatMap(([id, via]) => Array.from({ length: 11 }, (_, i) => curvePoint(m.from[id], via, m.to[id], i / 10))) : [];
+    const path = [...this.trailPoints, ...planned].map((p) => this.pitch.screenOf(p));
+    if (path.length === 0) return;
+    const covers = (el: HTMLElement, p: Vec) => {
+      if (el.hidden || Number(getComputedStyle(el).opacity) < 0.05) return false;
+      const r = el.getBoundingClientRect();
+      return p.x > r.left - DODGE_MARGIN_PX && p.x < r.right + DODGE_MARGIN_PX && p.y > r.top - DODGE_MARGIN_PX && p.y < r.bottom + DODGE_MARGIN_PX;
+    };
+    const covered = () => path.filter((p) => covers($('effect'), p) || covers($('popup'), p)).length;
+    if (covered() === 0) return;
+    const place = (side: string) => {
+      if (side) document.body.dataset.dodge = side;
+      else delete document.body.dataset.dodge;
+    };
+    let best = '';
+    let fewest = Infinity;
+    for (const side of ['', 'left', 'right']) {
+      place(side);
+      const n = covered();
+      if (n < fewest) [best, fewest] = [side, n];
+    }
+    place(best);
+  }
+
   private tell(kind: string, outcome: string, note: string, good: boolean): void {
     const box = $('effect');
     box.hidden = false;
@@ -380,6 +425,7 @@ class Game {
           this.facing[id] = { x: next.x - prev.x, y: next.y - prev.y };
         }
         this.positions[id] = next;
+        if (via) this.leaveTrail(id, next);
       }
       if (m.carrier) {
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
@@ -397,6 +443,7 @@ class Game {
       }
     }
     this.placeAll(dt, moving);
+    this.keepPathClear();
     if (this.phase === 'decide') {
       this.tickDecision(dt);
       this.updateAim();

@@ -556,6 +556,9 @@ export class Pitch {
   private readonly holderPointer = pointerMesh();
   private holder: string | null = null;
   private pointed: string | null = null;
+  private readonly trail = new THREE.Group();
+  private readonly trailDot = new THREE.CircleGeometry(0.2, 12);
+  private readonly trailMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -592,7 +595,21 @@ export class Pitch {
       ring.visible = false;
       this.scene.add(ring);
     }
-    this.scene.add(this.actorPointer, this.holderPointer);
+    this.scene.add(this.actorPointer, this.holderPointer, this.trail);
+  }
+
+  /** 弧を 描いて 走った 選手の 通り道に 点を 残す */
+  addTrail(p: Vec): void {
+    const dot = new THREE.Mesh(this.trailDot, this.trailMaterial);
+    dot.rotation.x = -Math.PI / 2;
+    dot.position.copy(toWorld(p, 0.03));
+    this.trail.add(dot);
+  }
+
+  screenOf(p: Vec): Vec {
+    const v = toWorld(p).project(this.camera);
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
   }
 
   private buildGoal(): THREE.Group {
@@ -629,6 +646,7 @@ export class Pitch {
   setStage(stage: Stage): void {
     for (const view of this.views.values()) view.dispose();
     this.stageObjects.clear();
+    this.trail.clear();
     this.views.clear();
     for (const def of stage.players) {
       const view = new PlayerView(def, this.playerAsset);

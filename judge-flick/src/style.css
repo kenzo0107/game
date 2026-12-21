@@ -53,6 +53,11 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 #effect.bad strong { color: #ff8a8a; }
 #effect small { font-size: 14px; font-weight: 700; color: #e3efe5; line-height: 1.5; }
 #effect small:empty { display: none; }
+body[data-dodge] #effect { max-width: 44vw; transform: none; }
+body[data-dodge='right'] #effect { left: auto; right: 12px; }
+body[data-dodge='left'] #effect { left: 12px; }
+body[data-dodge='right'] #popup { left: 78%; }
+body[data-dodge='left'] #popup { left: 22%; }
 
 #popup {
   position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(0.6); opacity: 0; pointer-events: none;
