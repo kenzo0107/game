@@ -417,6 +417,89 @@ function rondo6Stage(): Stage {
   };
 }
 
+const LINE_HOME = ['r0', 'r1', 'r2', 'r3'];
+const LINE_AWAY = ['d1', 'd2'];
+
+function lineBreakStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'lb-1',
+      caption: '1人目の 相手が ボールへ 向かってきた。光る 味方は どこで 受ける？',
+      holder: 'r0',
+      mover: 'r1',
+      positions: at({ r0: [0, -8], r1: [8, -7], r2: [5, 8], r3: [-8, -7], d1: [-1, -4.5], d2: [1, 2] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'r1', spot: { x: 8, y: -1.5 }, grade: 'cool', result: { type: 'next', beat: 'lb-2' }, note: '1人目の 相手より 奥まで ラインを 上げて 受けた！ パス 1本で 1人目を こえたので、もう 守りに 戻れない' },
+        { kind: 'support', to: 'r1', spot: { x: 6, y: -8.5 }, grade: 'ok', result: { type: 'next', beat: 'lb-1b' }, note: 'つながったけど、1人目の 相手と 同じ 高さで 受けた。相手は 横に ずれるだけで また つめてくる' },
+      ],
+    },
+    {
+      id: 'lb-1b',
+      caption: '1人目の 相手が 横に ずれて つめてきた',
+      holder: 'r1',
+      positions: at({ r0: [0, -8], r1: [6, -8.5], r2: [5, 8], r3: [-8, -7], d1: [4, -5.5], d2: [2.5, 1] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'r0', grade: 'ok', result: { type: 'next', beat: 'lb-1' }, note: '戻して やり直し。次は 1人目の 相手より 奥まで 上がろう' },
+      ],
+    },
+    {
+      id: 'lb-2',
+      caption: '1人目を こえた！ 今度は もう 1人の 相手が 寄ってくる。光る 味方は どこで 受ける？',
+      holder: 'r1',
+      mover: 'r2',
+      positions: at({ r0: [0, -8], r1: [8, -1.5], r2: [5, 8], r3: [-8, -7], d1: [2, -5], d2: [4.5, -1] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'r2', spot: { x: -1.5, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'lb-3' }, note: '寄ってきた 相手より 奥まで ラインを 上げた！ 相手は 2人とも ボールの うしろに 置いていかれた' },
+        { kind: 'support', to: 'r2', spot: { x: 7.5, y: 6.5 }, grade: 'ok', result: { type: 'next', beat: 'lb-2b' }, note: 'つながったけど、寄ってきた 相手の 手前で 受けた。相手を こえていないので すぐ つめられる' },
+      ],
+    },
+    {
+      id: 'lb-2b',
+      caption: '相手の 手前で 受けた。寄せてくる！',
+      holder: 'r2',
+      positions: at({ r0: [0, -8], r1: [8, -1.5], r2: [7.5, 6.5], r3: [-8, -7], d1: [2, -4], d2: [5.5, 3.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'r1', grade: 'ok', result: { type: 'next', beat: 'lb-2' }, note: '戻して やり直し。次は 寄ってくる 相手より 奥まで 上がろう' },
+      ],
+    },
+    {
+      id: 'lb-3',
+      caption: '相手 2人を こえた！ 反対の 味方へ つなごう',
+      holder: 'r2',
+      positions: at({ r0: [0, -8], r1: [8, -1.5], r2: [-1.5, 8], r3: [-8, -7], d1: [1.5, -3], d2: [3, -1] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'r3', grade: 'good', result: { type: 'clear' }, note: 'ラインを 上げた 2本の パスで、相手 2人を こえて 反対まで 運んだ！' },
+      ],
+    },
+  ];
+  return {
+    id: 'line-break',
+    title: 'ラインを 上げる',
+    theme: '1人目の 相手より 奥で 受ける',
+    tip: 'ボールを 持つ 味方に よゆうが あるとき、となりの 味方は 1人目の 相手と 同じ 高さで 待たずに、その 相手より 奥まで ラインを 上げよう。そこへ パスが 通れば、1人目の 相手は パス 1本で こえられて 守りに 戻れない。',
+    mission: { goal: '相手 2人を こえて 反対へ！', key: 'ボールを 持たない 味方が ラインを 上げる' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '158-159', title: 'ロンドで 意識する 4つの サポート', text: 'いちばん 大事なのは、相手を こえた 先の 味方（こえる サポート）。ボールを 持たない 味方が 先に 上がって おくから、こえる パスが 出せる。' },
+      { pages: '164-165', title: '「サポートの高さ調整」ロンド', text: 'ボールを 持つ 味方に よゆうが あれば 奥の マーカーへ。1人目の 相手を こえた 高さで 受けると 2点。' },
+    ],
+    players: roster(LINE_HOME, LINE_AWAY),
+    start: 'lb-1',
+    cones: [
+      { x: -9, y: -9 },
+      { x: 9, y: -9 },
+      { x: 9, y: 9 },
+      { x: -9, y: 9 },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 const SHADOW_HOME = ['r0', 'r1', 'r2', 'r3', 'r4', 'r5'];
 const SHADOW_AWAY = ['d1', 'd2', 'd3'];
 const SMALL_GRID = 2.5;
@@ -2102,6 +2185,7 @@ function withImplicitPasses(stage: Stage): Stage {
 export const STAGES: Stage[] = [
   rondoStage(),
   rondo6Stage(),
+  withImplicitPasses(lineBreakStage()),
   withRunZoneRule(withImplicitPasses(runStage())),
   withImplicitPasses(shadowStage()),
   withImplicitPasses(splitStage()),
