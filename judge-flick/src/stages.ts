@@ -2093,6 +2093,198 @@ function curveStage(): Stage {
   };
 }
 
+const DIAGONAL_HOME = ['h1', 'h2', 'h3', 'h4'];
+const DIAGONAL_AWAY = ['d1', 'd2', 'd3'];
+
+function diagonalStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'dg-1',
+      caption: '寄せてきた 相手の うしろに、もう 1人 相手が いる。光る 味方は どこで 受ける？',
+      holder: 'h1',
+      mover: 'h2',
+      positions: at({ h1: [-8, -8], h2: [-2.5, 8], h3: [8, -8], h4: [8, 8], d1: [-5.4, -8.2], d2: [-5.2, 0], d3: [5, 2] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h2', spot: { x: 3, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'dg-2' }, note: '相手の 真うしろから ななめに ずれて 顔を 出した！ パスの 通り道が あいた' },
+        { kind: 'support', to: 'h2', spot: { x: -2.5, y: 8.5 }, grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '相手の 真うしろに かくれたまま だった。ボールと 自分の あいだに 相手が いると 通らない' },
+      ],
+    },
+    {
+      id: 'dg-2',
+      caption: 'ななめで 受けた！ 相手が 寄せてくる。となり？ それとも 1人 とばす？',
+      holder: 'h2',
+      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], h4: [8, 8], d1: [-3, -5], d2: [-1.5, 4.5], d3: [6, 6] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '1人 とばして ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },
+        { kind: 'pass', to: 'h4', grade: 'ok', result: { type: 'next', beat: 'dg-2b' }, note: 'となりへ つないだ。でも 近くの 相手も すぐ 寄せられる' },
+      ],
+    },
+    {
+      id: 'dg-2b',
+      caption: 'となりで 受けたら、相手が すぐ 寄せてきた',
+      holder: 'h4',
+      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], h4: [8, 8], d1: [-3, -5], d2: [1, 5], d3: [7.5, 5.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 'dg-2' }, note: '戻して やり直し。次は 1人 とばした 遠くを ねらおう' },
+      ],
+    },
+  ];
+  return {
+    id: 'diagonal',
+    title: 'ななめに 顔を 出す',
+    theme: '相手の 真うしろに かくれない',
+    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。受けたら、となりより 1人 とばした 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
+    mission: { goal: '相手 3人を こえて 遠くへ！', key: '相手の 真うしろから ななめに ずれる' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '186-187', title: '「斜め2ゾーン」ロンド', text: '相手の プレスを こえるのは、ななめの サポート。相手が 読んでいる 方向とは 逆に 顔を 出し、1人 とばした パスを 先に ねらう。' },
+    ],
+    players: roster(DIAGONAL_HOME, DIAGONAL_AWAY),
+    start: 'dg-1',
+    cones: [
+      { x: -10, y: -10 },
+      { x: 10, y: -10 },
+      { x: 10, y: 10 },
+      { x: -10, y: 10 },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const DIAMOND_HOME = ['h1', 'h2', 'f', 't1', 't2'];
+const DIAMOND_AWAY = ['d1', 'd2'];
+
+function diamondStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'dm-1',
+      caption: 'となりの 味方への パスは 相手が ふさいでいる。まん中の フリーマン（F）は？',
+      holder: 'h1',
+      positions: at({ h1: [4, -8], h2: [-5, -6], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [0, -6.5], d2: [0, 5] }),
+      tags: { f: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側の 味方' } },
+      options: [
+        { kind: 'pass', to: 'f', grade: 'good', result: { type: 'next', beat: 'dm-2' }, note: 'まん中の フリーマンへ 縦パス。相手の 目が ボールに 集まった' },
+      ],
+    },
+    {
+      id: 'dm-2',
+      caption: 'フリーマンに 縦パスが 入った！ 光る 味方は どの 高さで 受ける？',
+      holder: 'f',
+      mover: 'h2',
+      positions: at({ h1: [4, -8], h2: [-5, -6], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-1, -4.5], d2: [1.5, 2.5] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h2', spot: { x: -5, y: -2 }, grade: 'cool', result: { type: 'next', beat: 'dm-3' }, note: '高さを 上げて、3人が ちがう 高さに ならんだ！ 落としの パスを 前を 向いて 受けられる' },
+        { kind: 'support', to: 'h2', spot: { x: -5, y: -7 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '低いまま 待つと、ボールの 味方と 同じ 高さ。相手 1人で 通り道を ふさがれた' },
+      ],
+    },
+    {
+      id: 'dm-3',
+      caption: '3人目で 前を 向いた！ 向こうの ゾーンへ 運ぼう',
+      holder: 'h2',
+      positions: at({ h1: [4, -8], h2: [-5, -2], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-2, -3.5], d2: [1.5, 2] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'clear' }, note: '縦パス → 落とし → 前へ。3人目の 動きで 相手 2人を こえて、向こうの ゾーンへ！' },
+      ],
+    },
+  ];
+  return {
+    id: 'diamond',
+    title: '3つの 高さ',
+    theme: 'フリーマンを 使って 三人目',
+    tip: 'まん中の フリーマン（F）へ 縦パスが 入る しゅん間に、まわりの 味方は 高さを 上げよう。ボールの 味方・自分・フリーマンが 3つの ちがう 高さに ならぶと、落としの パスを 前を 向いて 受けられる。',
+    mission: { goal: '向こうの ゾーンへ 運べ！', key: '縦パスが 入ったら、高さを 上げる' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '188-189', title: '「菱形」ロンド', text: 'フリーマンへ 縦パスが 入る タイミングで 高さを 上げ、3人が ちがう 高さに 立つ。フリーマン 経由で 向こうの ゾーンへ 運ぶと 2点。' },
+    ],
+    players: roster(DIAMOND_HOME, DIAMOND_AWAY),
+    start: 'dm-1',
+    cones: [
+      { x: 0, y: -11 },
+      { x: 11, y: 0 },
+      { x: 0, y: 11 },
+      { x: -11, y: 0 },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
+const HEXAGON_HOME = ['c1', 'c2', 'm1', 'm2', 's1', 's2', 'w1', 'w2'];
+const HEXAGON_AWAY = ['p1', 'p2', 'p3', 'p4'];
+
+function hexagonStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'hx-1',
+      caption: 'CB どうしで ボールを 動かして、相手を 動かそう',
+      holder: 'c1',
+      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -3], w1: [-7.5, 11], w2: [6, 11], p1: [-4, -6], p2: [4, -4], p3: [3, 4], p4: [-1, 7] }),
+      tags: { c1: { name: 'CB', role: 'うしろの まん中の 味方' }, c2: { name: 'CB', role: 'うしろの まん中の 味方' }, m1: { name: 'MF', role: 'まん中で つなぐ 味方' }, s2: { name: 'SB', role: 'サイドの 味方' }, w2: { name: 'FW', role: 'いちばん 前の 味方' } },
+      options: [
+        { kind: 'pass', to: 'c2', grade: 'good', result: { type: 'next', beat: 'hx-2' }, note: 'となりの CB へ。相手が ボールを 追って 出てきた' },
+      ],
+    },
+    {
+      id: 'hx-2',
+      caption: '相手が 外から 寄せてきて、SB への コースを 消した！ どこへ 出す？',
+      holder: 'c2',
+      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -3], w1: [-7.5, 11], w2: [6, 11], p1: [-4, -5], p2: [6, -7.5], p3: [3.5, 3.5], p4: [-1, 7] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'hx-3' }, note: '外を 消されたので、中の MF へ。寄せてきた 相手の 内側を 通した！' },
+        { kind: 'pass', to: 's2', grade: 'risky', result: { type: 'lost', by: 'p2' }, note: '寄せてきた 相手は、SB への コースを 消しながら 出てきていた' },
+      ],
+    },
+    {
+      id: 'hx-3',
+      caption: 'MF が 受けた！ 寄せてきた 相手は 中に 入って、外が あいた',
+      holder: 'm1',
+      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -1], w1: [-7.5, 11], w2: [6, 11], p1: [-2.5, -4], p2: [3.5, -6], p3: [4, 4], p4: [-1, 7] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 's2', grade: 'good', result: { type: 'next', beat: 'hx-4' }, note: '中を 通してから 外へ。さっき 消されていた SB が フリーに なった' },
+      ],
+    },
+    {
+      id: 'hx-4',
+      caption: 'SB が 前を 向いた！ いちばん 前の FW へ',
+      holder: 's2',
+      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, 1], w1: [-7.5, 11], w2: [6, 11], p1: [-2, -4], p2: [5, -4], p3: [7, 3.5], p4: [1, 7] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'w2', grade: 'cool', result: { type: 'clear' }, note: 'CB → CB → MF → SB → FW。外を 消されても 中を 通して、外から 前へ 進んだ！' },
+      ],
+    },
+  ];
+  return {
+    id: 'hexagon',
+    title: '外を 消されたら 中へ',
+    theme: 'MF を 通して 外から 前へ',
+    tip: '相手が 外から 寄せて SB への コースを 消してきたら、むりに 外へ 出さずに 中の MF へ。寄せてきた 相手が 中へ 入ると、今度は 外が あく。中を 通してから 外へ 出そう。',
+    mission: { goal: 'いちばん 前の FW へ とどけろ！', key: '外が ふさがれたら、中を 通す' },
+    clearHeadline: 'ロンド クリア！',
+    book: [
+      { pages: '196-197', title: '「六角形」ロンド', text: '相手が 外（SB）を 消すように 寄せてきたら、CB どうしの きょりを 縮め、MF との 関係を 使って 外から 前へ 進む。' },
+    ],
+    players: roster(HEXAGON_HOME, HEXAGON_AWAY),
+    start: 'hx-1',
+    cones: [
+      { x: -7, y: -12 },
+      { x: 7, y: -12 },
+      { x: 13, y: 0 },
+      { x: 7, y: 12 },
+      { x: -7, y: 12 },
+      { x: -13, y: 0 },
+    ],
+    beats: Object.fromEntries(beats.map((b) => [b.id, b])),
+  };
+}
+
 const SHOT_TEST_POWER = 2.5;
 
 function canScore(from: Vec, keeper: Vec, defenders: Vec[]): boolean {
@@ -2219,4 +2411,7 @@ export const STAGES: Stage[] = [
   withImplicitPasses(decoyStage()),
   withImplicitPasses(innerLapStage()),
   withImplicitPasses(curveStage()),
+  withImplicitPasses(diagonalStage()),
+  withImplicitPasses(diamondStage()),
+  withImplicitPasses(hexagonStage()),
 ];

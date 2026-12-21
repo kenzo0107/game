@@ -15,6 +15,7 @@ export const TERMS: Term[] = [
   { word: 'DF', hints: ['DF'], text: 'ディフェンダー。うしろで 守る 選手' },
   { word: 'CB', hints: ['CB', 'センターバック'], text: 'センターバック。ゴール前の まん中を 守る DF' },
   { word: 'SB', hints: ['SB', 'サイドバック'], text: 'サイドバック。サイドを 守る DF。前へ 上がって 攻めることも ある' },
+  { word: 'MF', hints: ['MF'], text: 'ミッドフィルダー。まん中で 守りと 攻めを つなぐ 選手' },
   { word: 'FW', hints: ['FW'], text: 'フォワード。いちばん 前で 点を ねらう 選手' },
   { word: 'ウイング', hints: ['ウイング'], text: 'サイドの いちばん 前で 攻める 選手' },
   { word: 'ハーフスペース', hints: ['ハーフスペース'], text: 'サイドと まん中の あいだの、たての 通り道' },
