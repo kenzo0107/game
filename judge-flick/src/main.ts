@@ -294,7 +294,7 @@ class Game {
 
   private showLegend(beat: Beat): void {
     const legend = $('legend');
-    const tags = Object.entries(beat.tags ?? {});
+    const tags = Object.entries(beat.tags ?? {}).filter(([, tag], i, all) => all.findIndex(([, t]) => t.name === tag.name) === i);
     legend.hidden = tags.length === 0;
     legend.replaceChildren(
       ...tags.map(([id, tag]) => {
