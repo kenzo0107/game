@@ -553,8 +553,6 @@ export class Pitch {
   private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.spotMaterial));
   private readonly actorPointer = pointerMesh();
-  private readonly holderPointer = pointerMesh();
-  private holder: string | null = null;
   private pointed: string | null = null;
   private readonly trail = new THREE.Group();
   private readonly trailDot = new THREE.CircleGeometry(0.2, 12);
@@ -595,7 +593,7 @@ export class Pitch {
       ring.visible = false;
       this.scene.add(ring);
     }
-    this.scene.add(this.actorPointer, this.holderPointer, this.trail);
+    this.scene.add(this.actorPointer, this.trail);
   }
 
   /** 弧を 描いて 走った 選手の 通り道に 点を 残す */
@@ -712,7 +710,6 @@ export class Pitch {
   }
 
   setHolder(id: string | null): void {
-    this.holder = id;
     for (const [pid, view] of this.views) view.setHolder(pid === id);
   }
 
@@ -765,9 +762,6 @@ export class Pitch {
       this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
       this.hover(this.actorPointer, pointedView);
     }
-    const holderView = this.holder ? this.views.get(this.holder) : undefined;
-    this.holderPointer.visible = holderView !== undefined && this.holder !== this.pointed && this.isVisible(this.holder!);
-    if (this.holderPointer.visible) this.hover(this.holderPointer, holderView!);
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 
