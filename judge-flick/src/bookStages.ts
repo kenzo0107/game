@@ -224,3 +224,215 @@ export function shortComboStage(): Stage {
     beats: byId(beats),
   };
 }
+
+export function outsideBlockStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'ob-1',
+      caption: '相手の 守りが かたく、ライン間では 受けられない。光る IH は どこへ 動く？',
+      holder: 'h2',
+      mover: 'h8',
+      positions: at({ h2: [-16, 10], h8: [-10, 22], h11: [-30, 31], h9: [0, 34], a2: [-25, 29], a4: [-8, 32], a6: [-8, 18], a8: [1, 20] }),
+      tags: { h2: { name: 'SB', role: 'サイドの 味方。いまは 内側に 立っている' }, h8: { name: 'IH', role: 'まん中と サイドの あいだの 味方' }, h11: { name: 'WG', role: 'ウイング：サイドの いちばん 前で 幅を 取る 味方' } },
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h8', spot: { x: -22, y: 22 }, grade: 'cool', result: { type: 'next', beat: 'ob-2' }, note: '守りの ブロックの 外へ 出た！ SB・IH・WG で 3つの 高さが できた' },
+        { kind: 'support', to: 'h8', spot: { x: -9, y: 24 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: 'ライン間に とどまると、相手の MF と CB に はさまれた' },
+      ],
+    },
+    {
+      id: 'ob-2',
+      caption: '相手の SB は ウイングを 見ていて 出られない！',
+      holder: 'h2',
+      positions: at({ h2: [-16, 10], h8: [-22, 22], h11: [-30, 31], h9: [0, 34], a2: [-26, 28], a4: [-8, 32], a6: [-9, 18], a8: [0, 20] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'ob-3' }, note: 'ブロックの 外で フリーの IH へ。相手の SB は 2人の 間で 迷っている' }],
+    },
+    {
+      id: 'ob-3',
+      caption: 'IH が 前を 向いた。迷った SB が IH へ 出てきた',
+      holder: 'h8',
+      positions: at({ h2: [-16, 12], h8: [-22, 23], h11: [-30, 32], h9: [0, 34], a2: [-21, 27], a4: [-8, 32], a6: [-11, 19], a8: [-1, 21] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'clear' }, note: 'SB が 出たら、その 外の ウイングが フリー！ 3つの 高さで 相手の SB を こわした' }],
+    },
+  ];
+  return {
+    id: 'outside-block',
+    title: 'ブロックの 外へ',
+    theme: '外で 3つの 高さを 作る',
+    tip: 'ライン間が せまくて 受けられない ときは、守りの ブロックの 外へ 出よう。ボールの 味方・自分・大外の ウイングが ちがう 高さに 並ぶと、相手の SB は だれに 出るか 迷う。',
+    mission: { goal: '大外の ウイングへ とどけろ！', key: 'せまい 中より、ブロックの 外' },
+    book: [
+      { pages: '80-81', title: '守備ブロックの 外で 3つの 高さを 生み出す', text: 'ライン間で 受けられない ときは ブロックの 外へ。ボールの 味方と 大外の 固定役の 間で 3つの 高さを 作ると、相手の SB は 外へ 出られない。' },
+    ],
+    players: roster(['h2', 'h8', 'h11', 'h9'], ['a2', 'a4', 'a6', 'a8']),
+    start: 'ob-1',
+    beats: byId(beats),
+  };
+}
+
+export function dribblerStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'db-1',
+      caption: 'ウイングが 1対1。前は あいている',
+      holder: 'h7',
+      positions: at({ h7: [24, 30], h8: [12, 24], h9: [4, 38], a3: [21, 34], a6: [6, 28], a5: [6, 40], a4: [-2, 40], gk: [0, 51] }),
+      tags: { h7: { name: 'WG', role: 'ウイング：サイドの いちばん 前の 味方' } },
+      options: [
+        { kind: 'dribble', dir: { x: 0.15, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'db-2' }, note: '深い 位置まで 運んだ！ 相手は ゴールを 守ろうと 下がり、目が ボールに 集まる' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5', how: 'pressed' }, note: 'ゴール前の FW には CB が ついていた' },
+      ],
+    },
+    {
+      id: 'db-2',
+      caption: 'ゴールライン 近くまで 来た！ 相手は みんな ゴール前へ 下がった',
+      holder: 'h7',
+      positions: at({ h7: [25, 45], h8: [12, 37], h9: [3, 45], a3: [25, 41.5], a6: [7, 31], a5: [5, 47], a4: [-2, 46], gk: [3, 49.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'db-3' }, note: 'ななめ うしろへ マイナスの パス！ 下がった 相手の 前に あいた 場所' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5', how: 'pressed' }, note: 'ゴール前の FW は CB に はさまれていた' },
+      ],
+    },
+    {
+      id: 'db-3',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h8',
+      positions: at({ h7: [25, 46], h8: [12, 38], h9: [3, 45], a3: [23, 43], a6: [9, 33], a5: [6, 46.5], a4: [-2, 46], gk: [4, 49.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '運ぶ ドリブルで 相手を 下げ、あいた 場所へ マイナス。ドリブルは 味方の ための 武器' }],
+    },
+  ];
+  return {
+    id: 'dribbler',
+    title: 'ドリブラーの 武器',
+    theme: '運んで 下げて、マイナス',
+    tip: 'ドリブルが 得意な 選手は、相手の 目を 集める 力が ある。ぬくことだけ 考えず、深くまで 運んで 相手を 下げよう。下がった 相手の 前に、マイナスの パスの 場所が あく。',
+    mission: { goal: '運んで、マイナスで ゴール！', key: '相手を 下げてから、ななめ うしろへ' },
+    book: [
+      { pages: '102-103', title: '「ドリブラータイプ」が 理解すべき 3つの コンセプト', text: '① 運ぶ ドリブルで 深くまで 行き、下がった 相手の 前へ マイナスの パス。② ウイング＋オーバーラップで 2対1。③ ゴール前の キックフェイントで 相手を 中に 集め、脇を 使う。' },
+    ],
+    players: roster(['h7', 'h8', 'h9'], ['a3', 'a6', 'a5', 'a4', 'gk'], 'gk'),
+    start: 'db-1',
+    beats: byId(beats),
+  };
+}
+
+export function roleChangeStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'rc-1',
+      caption: '裏へ 走ったのに ボールが 来なかった！ 光る IH は どうする？',
+      holder: 'h7',
+      mover: 'h8',
+      positions: at({ h7: [26, 34], h8: [17, 45], h9: [2, 43], a3: [22, 38], a6: [10, 34], a5: [13, 45], a4: [1, 46], gk: [2, 50] }),
+      tags: { h7: { name: 'WG', role: 'ウイング：大外で 幅を 取る 味方' }, h8: { name: 'IH', role: 'まん中と サイドの あいだの 味方' } },
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h8', spot: { x: 28, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'rc-2' }, note: '止まらずに 外へ ふくらんだ！ ウイングと 役わりを 入れかえる（ロールチェンジ）' },
+        { kind: 'support', to: 'h8', spot: { x: 16, y: 46 }, grade: 'risky', result: { type: 'lost', by: 'a5', how: 'pressed' }, note: '「来なかった…」と 止まると、CB に つかまれた まま' },
+      ],
+    },
+    {
+      id: 'rc-2',
+      caption: 'IH が 外へ 出た。こんどは ウイングが 中へ 運ぶ ばん',
+      holder: 'h7',
+      positions: at({ h7: [26, 34], h8: [28, 43], h9: [2, 43], a3: [23, 38], a6: [10, 34], a5: [12, 44], a4: [1, 46], gk: [3, 50] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'dribble', dir: { x: -1, y: 0.1 }, grade: 'cool', result: { type: 'next', beat: 'rc-3' }, note: '中へ 運んで 相手を 中へ 集めた。外の IH から 相手が はなれる' }],
+    },
+    {
+      id: 'rc-3',
+      caption: '相手が ボールに つられて 中へ 寄った！ 外は？',
+      holder: 'h7',
+      positions: at({ h7: [17, 35], h8: [27, 43], h9: [2, 43], a3: [16, 38.5], a6: [12, 36], a5: [10, 43], a4: [1, 46], gk: [3, 50] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'rc-4' }, note: '外で フリーの IH へ！ 入れかわった 2人に、相手は ついていけない' }],
+    },
+    {
+      id: 'rc-4',
+      caption: 'IH が ゴールライン 近くへ。ウイングは 止まらず 中へ 走りこんでいる',
+      holder: 'h8',
+      positions: at({ h7: [10, 39], h8: [27, 44], h9: [-1, 45], a3: [19, 37], a6: [12, 34], a5: [7, 45], a4: [-2, 46.5], gk: [5, 49.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'rc-5' }, note: '走りこんだ ウイングへ マイナス！ 2人とも 止まらなかったから 生まれた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'pressed' }, note: 'ゴール前の FW には CB が ついていた' },
+      ],
+    },
+    {
+      id: 'rc-5',
+      caption: 'フリーで 受けた！ 決めよう',
+      holder: 'h7',
+      positions: at({ h7: [10, 40], h8: [27, 45], h9: [-1, 45], a3: [20, 39], a6: [12, 35], a5: [7, 45.5], a4: [-2, 46.5], gk: [5, 49.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'ボールが 来なくても 止まらない。役わりを 入れかえて、相手の 守りを ずらした' }],
+    },
+  ];
+  return {
+    id: 'role-change',
+    title: '止まらずに 入れかわる',
+    theme: 'ロールチェンジ',
+    tip: '裏へ 走って ボールが 来なくても、止まっては いけない。外へ ふくらめば、ウイングと 役わりを 入れかえられる。ウイングは 中へ 運び、パスの あとも 止まらず 走りこもう。',
+    mission: { goal: '入れかわって ゴール！', key: '来なかったら、外へ ふくらむ' },
+    book: [
+      { pages: '124-125', title: '「ロールチェンジ」の 理解', text: '裏へ 抜けて ボールが 来なかったら、止まらずに 外へ ふくらむ。ウイングは 中へ 持ち出して 相手を 中に 集め、外で フリーに なった 味方へ。パスの あとも 中へ 走り続ける。' },
+    ],
+    players: roster(['h7', 'h8', 'h9'], ['a3', 'a6', 'a5', 'a4', 'gk'], 'gk'),
+    start: 'rc-1',
+    beats: byId(beats),
+  };
+}
+
+export function crossStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'cr-1',
+      caption: 'IH が ボールを 持った。大外の ウイングが ゴールラインへ 走り出す',
+      holder: 'h8',
+      positions: at({ h8: [-18, 26], h11: [-29, 34], h9: [0, 42], h7: [12, 38], a2: [-24, 38], a6: [-10, 30], a4: [-2, 45], a5: [6, 45], gk: [0, 51] }),
+      tags: { h8: { name: 'IH', role: 'うしろから 2番目の 幅に いる 味方' }, h11: { name: 'WG', role: 'いちばん 外の 幅（最終幅）に いる 味方' } },
+      options: [{ kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'cr-2' }, note: 'ゴールラインの 深い 位置（アシストゾーン）へ！ いちばん ゴールが 生まれやすい 場所' }],
+    },
+    {
+      id: 'cr-2',
+      caption: 'アシストゾーンに 入った！ ニア・ファー・マイナス、どこへ 送る？',
+      holder: 'h11',
+      positions: at({ h8: [-12, 37], h11: [-18, 46], h9: [-6, 45], h7: [7, 44], a2: [-22, 42], a6: [-8, 33], a4: [-5, 47], a5: [3, 47.5], gk: [-3, 49.5] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'cr-3' }, note: 'うしろから 走りこんだ IH へ マイナス！ ゴールへ 戻る DF は 守りにくい' },
+        { kind: 'pass', to: 'h7', grade: 'good', result: { type: 'next', beat: 'cr-3b' }, note: 'ファーへ 走りこんだ 反対の ウイングへ。ニアの FW と かぶらずに 入れた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'pressed' }, note: 'ニアの FW には CB が ついていた' },
+      ],
+    },
+    {
+      id: 'cr-3',
+      caption: 'マイナスで フリー！ 決めよう',
+      holder: 'h8',
+      positions: at({ h8: [-12, 38], h11: [-18, 47], h9: [-6, 46], h7: [7, 45], a2: [-21, 43], a6: [-9, 34], a4: [-5, 47.5], a5: [3, 48], gk: [-4, 49.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '深い 位置から マイナス。ニア・ファー・マイナスに 分かれて 入ったから 生まれた' }],
+    },
+    {
+      id: 'cr-3b',
+      caption: 'ファーで 受けた！ 決めよう',
+      holder: 'h7',
+      positions: at({ h8: [-12, 38], h11: [-18, 47], h9: [-6, 46], h7: [7, 44], a2: [-21, 43], a6: [-9, 34], a4: [-5, 47.5], a5: [7, 47], gk: [1, 49.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'ニアと ファーに 分かれて 入ったので、ファーが あいた' }],
+    },
+  ];
+  return {
+    id: 'cross',
+    title: 'クロスの 3つの ゾーン',
+    theme: 'アシストゾーンから 送る',
+    tip: 'クロスは どこから 上げるかが 大事。ゴールラインの 深い 位置（アシストゾーン）まで 行けば、ゴールへ 戻る DF は 守りにくい。中の 味方は ニア・ファー・マイナスに 分かれて、かぶらずに 入ろう。',
+    mission: { goal: 'アシストゾーンから ゴール！', key: '深く 入って、かぶらずに 待つ' },
+    book: [
+      { pages: '106-107', title: '多くの ゴールチャンスを 生み出す「クロス」', text: 'クロスが 生まれる 3つの ゾーンは、コーナー・アシスト（ゴールラインの 深い 位置）・コーナーの うしろ。キーマンは、いちばん 外の 幅の ウイングと、2番目の 幅の IH。' },
+      { pages: '200-201', title: '「クロスフィニッシュ」ロンド ①', text: 'パスを つないでから サイドへ。エリアに 入る 味方は かぶらない ように（ニアは FW、ファーは ウイング、マイナスは どちらも）。' },
+    ],
+    players: roster(['h8', 'h11', 'h9', 'h7'], ['a2', 'a6', 'a4', 'a5', 'gk'], 'gk'),
+    start: 'cr-1',
+    beats: byId(beats),
+  };
+}
