@@ -15,14 +15,13 @@ const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
 const GHOST_OPACITY = 0.14;
 const FADE_PER_SEC = 2.5;
-const HOLDER_COLOR = 0xffd400;
-const HOLDER_RING_OPACITY = 0.95;
-const HOLDER_FILL_OPACITY = 0.5;
+const HOLDER_COLOR = 0xffffff;
+const HOLDER_RING_OPACITY = 0.9;
 const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
-const ACTOR_COLOR = 0xff2d2d;
-const ACTOR_RING_OPACITY = 0.4;
+const ACTOR_COLOR = 0x5cc8ff;
+const ACTOR_RING_OPACITY = 0.65;
 const SPOT_COLOR = 0x4fe3ff;
 const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
@@ -251,7 +250,6 @@ class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly base: THREE.Mesh;
-  private readonly holderFill: THREE.Mesh;
   private readonly alert: THREE.Mesh;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly materials: THREE.MeshStandardMaterial[] = [];
@@ -323,7 +321,7 @@ class PlayerView {
       this.materials.push(mesh.material as THREE.MeshStandardMaterial);
     }
     this.ring = new THREE.Mesh(
-      new THREE.RingGeometry(0.75, 1, 32),
+      new THREE.RingGeometry(0.88, 1, 32),
       new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_RING_OPACITY, depthWrite: false }),
     );
     this.ring.rotation.x = -Math.PI / 2;
@@ -335,27 +333,18 @@ class PlayerView {
     );
     this.base.rotation.x = -Math.PI / 2;
     this.base.position.y = 0.02;
-    this.holderFill = new THREE.Mesh(
-      new THREE.CircleGeometry(0.75, 32),
-      new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_FILL_OPACITY, depthWrite: false }),
-    );
-    this.holderFill.rotation.x = -Math.PI / 2;
-    this.holderFill.position.y = 0.025;
-    this.holderFill.visible = false;
     this.alert = new THREE.Mesh(
       new THREE.RingGeometry(0.9, 1.3, 32),
       new THREE.MeshBasicMaterial({ color: 0xff3b3b, transparent: true, opacity: 0, depthWrite: false }),
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
-    this.group.add(this.base, this.holderFill, this.ring, this.alert);
+    this.group.add(this.base, this.ring, this.alert);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
   setHolder(on: boolean): void {
     this.ring.visible = on;
-    this.holderFill.visible = on;
-    this.base.visible = !on;
     this.holding = on;
   }
 
@@ -382,7 +371,6 @@ class PlayerView {
     }
     for (const mesh of this.meshes) mesh.castShadow = this.presence > 0.6;
     (this.ring.material as THREE.MeshBasicMaterial).opacity = HOLDER_RING_OPACITY * this.presence;
-    (this.holderFill.material as THREE.MeshBasicMaterial).opacity = HOLDER_FILL_OPACITY * this.presence;
     (this.base.material as THREE.MeshBasicMaterial).opacity = BASE_OPACITY * this.presence;
   }
 
@@ -416,7 +404,7 @@ class PlayerView {
     });
     for (const mat of this.materials) mat.dispose();
     if (this.ownsGeometry) for (const mesh of this.meshes) mesh.geometry.dispose();
-    for (const mark of [this.ring, this.base, this.holderFill, this.alert]) {
+    for (const mark of [this.ring, this.base, this.alert]) {
       mark.geometry.dispose();
       (mark.material as THREE.Material).dispose();
     }
@@ -565,6 +553,8 @@ export class Pitch {
   private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.spotMaterial));
   private readonly actorPointer = pointerMesh();
+  private readonly holderPointer = pointerMesh();
+  private holder: string | null = null;
   private pointed: string | null = null;
 
   constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
@@ -602,7 +592,7 @@ export class Pitch {
       ring.visible = false;
       this.scene.add(ring);
     }
-    this.scene.add(this.actorPointer);
+    this.scene.add(this.actorPointer, this.holderPointer);
   }
 
   private buildGoal(): THREE.Group {
@@ -704,6 +694,7 @@ export class Pitch {
   }
 
   setHolder(id: string | null): void {
+    this.holder = id;
     for (const [pid, view] of this.views) view.setHolder(pid === id);
   }
 
@@ -740,6 +731,11 @@ export class Pitch {
     this.camera.updateProjectionMatrix();
   }
 
+  private hover(pointer: THREE.Mesh, view: PlayerView): void {
+    pointer.position.set(view.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), view.group.position.z);
+    pointer.rotation.y = this.guidePulse * POINTER_SPIN;
+  }
+
   render(dt: number, ballRolling: number): void {
     this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
     this.guidePulse += dt;
@@ -749,9 +745,11 @@ export class Pitch {
     if (pointedView) {
       this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
       this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
-      this.actorPointer.position.set(pointedView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), pointedView.group.position.z);
-      this.actorPointer.rotation.y = this.guidePulse * POINTER_SPIN;
+      this.hover(this.actorPointer, pointedView);
     }
+    const holderView = this.holder ? this.views.get(this.holder) : undefined;
+    this.holderPointer.visible = holderView !== undefined && this.holder !== this.pointed && this.isVisible(this.holder!);
+    if (this.holderPointer.visible) this.hover(this.holderPointer, holderView!);
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 
