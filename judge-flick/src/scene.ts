@@ -22,6 +22,7 @@ const BASE_OPACITY = 0.3;
 /** チームの色そのままでは、キーパーの緑が芝に溶けて見えないため白に寄せる */
 const BASE_WHITEN = 0.5;
 const ACTOR_COLOR = 0xff2d2d;
+const ACTOR_RING_OPACITY = 0.4;
 const SPOT_COLOR = 0x4fe3ff;
 const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
@@ -747,7 +748,7 @@ export class Pitch {
     const pointedView = this.pointed ? this.views.get(this.pointed) : undefined;
     if (pointedView) {
       this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
-      this.actorMaterial.opacity = 0.9 + 0.1 * Math.sin(this.guidePulse * 6);
+      this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
       this.actorPointer.position.set(pointedView.group.position.x, POINTER_HEIGHT + POINTER_BOB * Math.sin(this.guidePulse * 4), pointedView.group.position.z);
       this.actorPointer.rotation.y = this.guidePulse * POINTER_SPIN;
     }
