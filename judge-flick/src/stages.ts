@@ -1,4 +1,4 @@
-import { GOAL, GRADE_POINTS, cornerShot, shotOutcome } from './judge';
+import { GOAL, GRADE_POINTS, cornerShot, isDefending, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import {
   crossStage,
@@ -2375,14 +2375,22 @@ function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
 function withImplicitPasses(stage: Stage): Stage {
   const beats: Record<string, Beat> = { ...stage.beats };
   const home = stage.players.filter((p) => p.team === 'home').map((p) => p.id);
-  const resetId = (origin: Beat, receiver: string) => (receiver === origin.holder ? origin.id : `${origin.id}~${receiver}`);
+  const defends = Object.values(stage.beats).some((b) => isDefending(stage, b));
+  const nextOption = (origin: Beat, receiver?: string) => origin.options.find((o) => o.kind === 'pass' && o.result.type === 'next' && (!receiver || o.to === receiver));
+  const resetId = (origin: Beat, receiver: string) => {
+    if (receiver === origin.holder) return origin.id;
+    const next = defends ? nextOption(origin, receiver)?.result : undefined;
+    return next?.type === 'next' ? next.beat : `${origin.id}~${receiver}`;
+  };
   const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   const fill = (beat: Beat, origin: Beat): Beat => {
     const listed = new Set(beat.options.map((o) => o.to));
     const extra = home
       .filter((id) => id !== beat.holder && !listed.has(id))
       .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
-    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
+    // 守る ステージで 途中の シュートを 許すと、このあとの 守る 場面を 飛ばして クリアできて しまう
+    const skipsDefending = defends && nextOption(origin) !== undefined;
+    const canShoot = !skipsDefending && beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
     const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '味方に つないで、フリーで シュート', implicit: true }] : [];
     return { ...beat, caption: canShoot ? RESET_SHOT_CAPTION : beat.caption, options: [...beat.options, ...extra, ...shot] };
   };

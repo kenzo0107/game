@@ -996,7 +996,7 @@ class Game {
       saved[this.stage.id] = stars;
       localStorage.setItem(STARS_KEY, JSON.stringify(saved));
     }
-    const end = success && this.stage.kickFrom && !this.stage.cones ? { x: 0, y: GOAL.y } : null;
+    const end = success && this.stage.kickFrom && !this.stage.cones && !isDefending(this.stage, this.stage.beats[this.stage.start]) ? { x: 0, y: GOAL.y } : null;
     setTimeout(() => {
       if (this.phase !== 'end') return;
       const showResult = () => this.showResult(success, headline, stars, guideNow, end);

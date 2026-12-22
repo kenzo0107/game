@@ -724,7 +724,7 @@ describe('まもる', () => {
 
   it('とり返す 動きは、ボールから フリーの 相手への 通り道に 入る', () => {
     const steals = defending.flatMap(({ s, b }) => b.options.filter((o) => o.result.type === 'next' && s.beats[o.result.beat].holder === o.to).map((o) => ({ b, o })));
-    expect(steals.length).toBe(2);
+    expect(steals.length).toBe(3);
     for (const { b, o } of steals) {
       const free = b.options.map((x) => x.result).find((r) => r.type === 'lost' && r.how === 'escaped') as { by: string };
       expect(distanceToSegment(o.spot!, b.positions[b.holder], b.positions[free.by]), b.id).toBeLessThan(PASS_CLEARANCE_M);
@@ -736,10 +736,31 @@ describe('まもる', () => {
       const spot = b.options.find((o) => o.grade === 'cool')!.spot!;
       return dist(spot, target) < 4 && dist(spot, target) < dist(b.positions[b.mover!], target);
     };
-    const watch = beat('df-watch', 'wt-1');
+    const watch = beat('df-watch', 'wt-3');
     const react = beat('df-react', 'rc-1');
     expect(closer(watch, watch.positions.a9)).toBe(true);
     expect(closer(react, react.positions.a1)).toBe(true);
+  });
+
+  it('先に 見はって いた 2回目は、1回目の 半分より 短い 走りで とり返せる', () => {
+    const run = (b: Beat) => dist(b.options.find((o) => o.result.type === 'next')!.spot!, b.positions[b.mover!]);
+    expect(run(beat('df-watch', 'wt-4'))).toBeLessThan(run(beat('df-watch', 'wt-1')) / 2);
+  });
+
+  it('先に 見はる 場面を 通らずに クリアできない', () => {
+    const s = stage('df-watch');
+    const seen = new Set<string>();
+    const queue = [s.start];
+    while (queue.length > 0) {
+      const id = queue.pop()!;
+      if (seen.has(id) || id === 'wt-3') continue;
+      seen.add(id);
+      for (const o of s.beats[id].options) {
+        expect(['clear', 'shot'], `${id} → ${o.to}`).not.toContain(o.result.type);
+        if (o.result.type === 'next') queue.push(o.result.beat);
+      }
+    }
+    expect([...seen].some((id) => id.includes('~'))).toBe(true);
   });
 
   it('つながれる 失敗では、ボールを 持つ 選手とは 別の 相手へ 渡り、味方の ボールなら 先に 相手が うばう', () => {

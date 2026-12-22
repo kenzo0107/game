@@ -105,7 +105,7 @@ export const PRAISE: Record<string, string> = {
   'ro-carry': '横へ 運んで、まん中を あけた',
   'three-zone': 'まん中を 通して、前まで とどけた',
   'ro-headup': '顔が 上がるのを 見て 走った',
-  'df-watch': '先に 見はって、すぐ とり返した',
+  'df-watch': '2回目は 先に 見はって、すぐ とり返した',
   'df-react': 'すぐ とり返して、すぐ 攻めた',
 };
 
