@@ -35,6 +35,8 @@ export interface Beat {
   caption: string;
   holder: string;
   mover?: string;
+  /** holder が タッチラインの 外から、両手で 頭の 上から 投げ入れる 場面 */
+  throwIn?: boolean;
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;

@@ -5,8 +5,8 @@ import { Sfx } from './audio';
 import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
-import { Pitch, TAG_COLORS, loadPlayerAsset, type PlayerAsset } from './scene';
-import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
+import { Pitch, TAG_COLORS, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
+import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -57,6 +57,8 @@ interface Motion {
   ballFrom: Vec;
   ballTo: Vec;
   arc: number;
+  heightFrom: number;
+  heightTo: number;
   carrier?: string;
   curves: Record<string, Vec>;
   onDone: () => void;
@@ -229,8 +231,9 @@ class Game {
     for (const p of stage.players) this.pitch.setVisible(p.id, true, true);
     const ballStart = this.positions[stage.kickFrom ?? this.beat.holder];
     this.pitch.ballPos = { ...ballStart };
-    this.pitch.ballHeight = 0;
+    this.pitch.ballHeight = this.beat.throwIn ? THROW_BALL_HEIGHT_M : 0;
     this.pitch.setHolder(stage.kickFrom ?? this.beat.holder);
+    this.pitch.raiseBall(this.beat.throwIn ? this.beat.holder : null);
     this.placeAll(0, new Set());
     this.pitch.snapCamera();
     this.pitch.showAim(null, null);
@@ -302,6 +305,7 @@ class Game {
     for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
     this.pitch.setHolder(beat.holder);
+    this.pitch.raiseBall(beat.throwIn ? beat.holder : null);
     this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
@@ -373,7 +377,9 @@ class Game {
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
-    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, carrier, curves, onDone };
+    const heightFrom = this.pitch.ballHeight;
+    const heightTo = dist(ballFrom, ballTo) < 1e-3 ? heightFrom : 0;
+    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, heightFrom, heightTo, carrier, curves, onDone };
   }
 
   /** 下りてくる 走りが この 場面の 見どころなので、走る 前と 後の 位置を 画面に 入れる */
@@ -479,7 +485,7 @@ class Game {
         this.pitch.ballHeight = 0;
       } else {
         this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
-        this.pitch.ballHeight = m.arc * 4 * t * (1 - t);
+        this.pitch.ballHeight = m.heightTo + fallHeight(m.heightFrom - m.heightTo, t) + m.arc * 4 * t * (1 - t);
       }
       rolling = dist(prevBall, this.pitch.ballPos);
       if (t >= 1) {
@@ -506,10 +512,18 @@ class Game {
     requestAnimationFrame((t) => this.frame(t));
   }
 
+  /** ボールは 投げる 選手の 真上に あり、ボールの ほうを 向かせると 向きが 決まらない */
+  private throwTarget(id: string): Vec | null {
+    if (!this.beat.throwIn || id !== this.beat.holder) return null;
+    const receiver = this.beat.mover ?? this.beat.options.find((o) => o.kind === 'pass')?.to;
+    return receiver ? this.positions[receiver] : null;
+  }
+
   private placeAll(dt: number, moving: Set<string>): void {
     for (const p of this.stage.players) {
       const pos = this.positions[p.id];
-      const face = moving.has(p.id) ? this.facing[p.id] : { x: this.pitch.ballPos.x - pos.x, y: this.pitch.ballPos.y - pos.y };
+      const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
+      const face = moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y };
       this.pitch.placePlayer(p.id, pos, face, dt);
     }
   }
@@ -740,8 +754,7 @@ class Game {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
       this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
       this.tell('ねらいが ずれた', '出したい 人へ なぞろう', false);
-      this.sfx.kick(flick.power);
-      this.pitch.kick(holder);
+      this.sendBall(flick.power);
       this.loseBall(from, to, this.nearestDefender(to), 'ねらいが ずれた！');
       return;
     }
@@ -757,12 +770,21 @@ class Game {
     }
   }
 
+  private sendBall(power: number): void {
+    if (this.beat.throwIn) {
+      this.sfx.toss();
+      this.pitch.throwBall(this.beat.holder);
+    } else {
+      this.sfx.kick(power);
+      this.pitch.kick(this.beat.holder);
+    }
+  }
+
   private doPass(option: ActionOption, flick: Flick, from: Vec): void {
     const result = option.result;
     const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
-    this.sfx.kick(flick.power);
+    this.sendBall(flick.power);
     this.sfx.hey(voicePitch(option.to!));
-    this.pitch.kick(this.beat.holder);
     if (result.type === 'lost') {
       this.tell(result.how ? LOST_EFFECT[result.how] : 'カットされた', option.note, false);
       if (result.how) {
@@ -831,8 +853,7 @@ class Game {
       return;
     }
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
-      this.sfx.kick(1.5);
-      this.pitch.kick(holder);
+      this.sendBall(1.5);
       if (result.type === 'lost' && result.how === 'escaped') {
         this.escape(result, LOST_HEADLINE.escaped);
       } else if (result.type === 'lost' && result.how) {
@@ -975,6 +996,15 @@ class Game {
     const by = this.nearestDefender(holder);
     this.pitch.setSupport(null);
     this.pitch.pointAt(null);
+    if (this.beat.throwIn) {
+      const late = '投げるのに 時間を かけすぎて、相手の ボールに なった。受ける 味方と 早めに 合わせよう';
+      this.record(null, holder, late);
+      this.tell('相手の ボールに', late, false);
+      this.sfx.whistle();
+      this.popup('時間切れ！', '#ff8a8a');
+      this.finish(false, '時間切れ！');
+      return;
+    }
     const escaped = this.beat.options.find((o) => o.result.type === 'lost' && o.result.how === 'escaped')?.result;
     if (escaped?.type === 'lost') {
       const late = '動くのが おそくて、相手に つながれた。とられる 前から 次を 考えておこう';

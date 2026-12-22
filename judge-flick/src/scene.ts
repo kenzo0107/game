@@ -268,6 +268,51 @@ const JUMP_REBOUND_S = 0.18;
 /** 素材のジャンプは腰の高さが変わらない（根の移動なし）ため、体ごと持ち上げる */
 const JUMP_HEIGHT_M = 0.45;
 
+/** 頭の 上に かかげた ボールの 高さ（地面に ある ときを 0 とする） */
+export const THROW_BALL_HEIGHT_M = 2.45;
+const THROW_S = 0.6;
+const THROW_SWING_S = 0.28;
+const THROW_SWING_RAD = 1.9;
+/** 選手の 表示倍率を かける 前の 寸法 */
+const THROW_SHOULDER_Y = 1.45;
+const THROW_REACH = 0.5;
+const THROW_HAND_X = 0.2;
+
+interface Arm {
+  upper: THREE.Object3D;
+  lower: THREE.Object3D;
+  hand: THREE.Object3D;
+  side: number;
+}
+
+function aimBone(bone: THREE.Object3D, dir: THREE.Vector3, weight: number): void {
+  const world = bone.getWorldQuaternion(new THREE.Quaternion());
+  const along = new THREE.Vector3(0, 1, 0).applyQuaternion(world);
+  const aimed = new THREE.Quaternion().setFromUnitVectors(along, dir).multiply(world);
+  const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
+  bone.quaternion.slerp(parent.invert().multiply(aimed), weight);
+  bone.updateWorldMatrix(false, true);
+}
+
+/** 肩と 手の 位置から、ひじを 外へ 開いた 形で 腕を 曲げる */
+function reachArm({ upper, lower, hand }: Arm, target: THREE.Vector3, outward: THREE.Vector3, weight: number): void {
+  const shoulder = upper.getWorldPosition(new THREE.Vector3());
+  const elbow = lower.getWorldPosition(new THREE.Vector3());
+  const a = shoulder.distanceTo(elbow);
+  const b = elbow.distanceTo(hand.getWorldPosition(new THREE.Vector3()));
+  const line = target.clone().sub(shoulder);
+  const d = THREE.MathUtils.clamp(line.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3);
+  line.normalize();
+  const along = (a * a - b * b + d * d) / (2 * d);
+  const bend = Math.sqrt(Math.max(0, a * a - along * along));
+  const side = outward.clone().addScaledVector(line, -outward.dot(line)).normalize();
+  const upperDir = line.clone().multiplyScalar(along).addScaledVector(side, bend).normalize();
+  const lowerDir = line.clone().multiplyScalar(d - along).addScaledVector(side, -bend).normalize();
+  aimBone(upper, upperDir, weight);
+  aimBone(lower, lowerDir, weight);
+  aimBone(hand, lowerDir, weight);
+}
+
 interface JumpState {
   phase: 'crouch' | 'air' | 'land';
   time: number;
@@ -319,6 +364,9 @@ class PlayerView {
   private last: Vec | null = null;
   private yaw = 0;
   private kickTime = -1;
+  private readonly arms: Arm[] = [];
+  private raised = false;
+  private throwTime = -1;
   private busy = 0;
   private pending: { kind: Reaction; delay: number } | null = null;
   private jump: JumpState | null = null;
@@ -347,6 +395,11 @@ class PlayerView {
       });
       this.thigh = model.getObjectByName('thigh_r');
       this.calf = model.getObjectByName('calf_r');
+      for (const s of ['l', 'r']) {
+        const [upper, lower, hand] = ['upperarm', 'lowerarm', 'hand'].map((name) => model.getObjectByName(`${name}_${s}`));
+        // モデルは 後ろ向きに 読み込んで 半回転させているので、左手が マイナス側に 来る
+        if (upper && lower && hand) this.arms.push({ upper, lower, hand, side: s === 'l' ? -1 : 1 });
+      }
       const mixer = new THREE.AnimationMixer(model);
       for (const name of CLIPS) {
         const clip = THREE.AnimationClip.findByName(asset.animations, name);
@@ -433,6 +486,33 @@ class PlayerView {
 
   kick(): void {
     this.kickTime = 0;
+  }
+
+  raiseBall(on: boolean): void {
+    this.raised = on;
+    if (on) this.throwTime = -1;
+  }
+
+  throwBall(): void {
+    this.raised = false;
+    this.throwTime = 0;
+  }
+
+  private poseThrow(dt: number): void {
+    if (this.throwTime >= 0) {
+      this.throwTime += dt;
+      if (this.throwTime >= THROW_S) this.throwTime = -1;
+    }
+    if (!this.raised && this.throwTime < 0) return;
+    const time = Math.max(0, this.throwTime);
+    const angle = THROW_SWING_RAD * Math.min(1, time / THROW_SWING_S);
+    const weight = 1 - THREE.MathUtils.smoothstep(time, THROW_SWING_S, THROW_S);
+    this.group.updateWorldMatrix(true, true);
+    const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
+    for (const arm of this.arms) {
+      const target = new THREE.Vector3(arm.side * THROW_HAND_X, THROW_SHOULDER_Y + THROW_REACH * Math.cos(angle), -THROW_REACH * Math.sin(angle));
+      reachArm(arm, this.group.localToWorld(target), new THREE.Vector3(arm.side, 0, -0.4).applyQuaternion(facing), weight);
+    }
   }
 
   react(kind: Reaction, delay: number): void {
@@ -562,9 +642,10 @@ class PlayerView {
       this.presence = this.presence < this.presenceTarget ? Math.min(this.presenceTarget, this.presence + step) : Math.max(this.presenceTarget, this.presence - step);
       this.applyPresence();
     }
-    const back = this.holding ? HOLDER_BACK_M : 0;
+    const back = this.holding && !this.raised ? HOLDER_BACK_M : 0;
     this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
     this.animate(dt);
+    this.poseThrow(dt);
     if (this.alertTime > 0) {
       this.alertTime = Math.max(0, this.alertTime - dt);
       const mat = this.alert.material as THREE.MeshBasicMaterial;
@@ -895,6 +976,15 @@ export class Pitch {
 
   kick(id: string): void {
     this.views.get(id)?.kick();
+  }
+
+  /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */
+  raiseBall(id: string | null): void {
+    for (const [pid, view] of this.views) view.raiseBall(pid === id);
+  }
+
+  throwBall(id: string): void {
+    this.views.get(id)?.throwBall();
   }
 
   react(id: string, kind: Reaction, delay = 0): void {

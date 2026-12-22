@@ -46,6 +46,9 @@ export function curvePoint(a: Vec, via: Vec, b: Vec, t: number): Vec {
   return { x: u * u * a.x + 2 * u * t * via.x + t * t * b.x, y: u * u * a.y + 2 * u * t * via.y + t * t * b.y };
 }
 
+/** 手から はなれた ボールが、はじめは ゆるく、だんだん 速く 落ちる 高さ */
+export const fallHeight = (from: number, t: number) => from * (1 - t * t);
+
 export const lerpVec = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 
 export function closestApproach(ballFrom: Vec, ballTo: Vec, playerFrom: Vec, playerTo: Vec): number {

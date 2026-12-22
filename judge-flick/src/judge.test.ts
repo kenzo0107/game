@@ -4,7 +4,7 @@ import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toW
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
+import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
 import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
@@ -652,6 +652,39 @@ describe('弧を 描いて 抜け出す', () => {
         }
       }
     }
+  });
+});
+
+describe('スローイン', () => {
+  const TOUCHLINE_X = 34;
+  const throwIns = Object.values(stage('at-throw-in').beats).filter((b) => b.throwIn);
+
+  it('投げる 選手は タッチラインの 外に 立ち、投げ終わるまで 動かない', () => {
+    expect(throwIns.map((b) => b.id)).toEqual(['at13-1', 'at13-2', 'at13-2b', 'at13-3']);
+    for (const b of throwIns) {
+      expect(Math.abs(b.positions[b.holder].x), b.id).toBeGreaterThan(TOUCHLINE_X);
+      expect(b.positions[b.holder], b.id).toEqual(throwIns[0].positions[b.holder]);
+    }
+  });
+
+  it('スローインでは、手で 投げる 選択肢か 受ける 味方の 動きだけを 選べる', () => {
+    for (const b of throwIns) expect(b.options.every((o) => o.kind === 'pass' || o.kind === 'support'), b.id).toBe(true);
+  });
+
+  it('一度 投げた あとに、スローインの 場面へ 戻らない', () => {
+    for (const b of Object.values(stage('at-throw-in').beats)) {
+      for (const o of b.options) {
+        if (o.result.type !== 'next' || !stage('at-throw-in').beats[o.result.beat].throwIn) continue;
+        expect(b.throwIn && o.kind === 'support', `${b.id} → ${o.result.beat}`).toBe(true);
+      }
+    }
+  });
+
+  it('投げた ボールは 頭の 上の 高さから 足元まで、上がらずに 落ちる', () => {
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((t) => fallHeight(2, t));
+    expect(heights[0]).toBe(2);
+    expect(heights[4]).toBe(0);
+    expect(heights).toEqual([...heights].sort((a, b) => b - a));
   });
 });
 

@@ -117,6 +117,10 @@ export class Sfx {
     this.noise(0.06, Math.min(0.4, 0.1 + power * 0.06), 1800);
   }
 
+  toss(): void {
+    this.noise(0.14, 0.16, 900);
+  }
+
   whistle(): void {
     this.tone(2600, 0, 0.18, 'sine', 0.08);
     this.tone(2600, 0.22, 0.45, 'sine', 0.08);
