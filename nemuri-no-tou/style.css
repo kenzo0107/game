@@ -1,0 +1,68 @@
+.status {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.status .gauge { display: block; height: 7px; margin-top: 3px; border-radius: 4px; background: #37305f; overflow: hidden; }
+.status .gauge i { display: block; height: 100%; background: #7ed957; transition: width 0.25s; }
+.status .mp .gauge i { background: #6fc6f0; }
+.status .low .gauge i { background: #ff7a5c; }
+.status button {
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+    color: var(--text);
+    background: var(--panel);
+    border: 2px solid var(--edge);
+    border-radius: 50%;
+}
+.status .gold { color: var(--edge); }
+.status button[aria-pressed='false'] { opacity: 0.4; text-decoration: line-through; }
+
+.talk {
+    width: 100%;
+    max-width: 560px;
+    height: 250px;
+    margin: 0 auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: var(--panel);
+    border: 3px solid var(--edge);
+    border-radius: 14px;
+}
+.talk p { min-height: 3.1em; word-break: keep-all; overflow-wrap: anywhere; font-size: 16px; line-height: 1.55; white-space: pre-line; }
+.talk.next p::after { content: ' ▼'; color: var(--edge); animation: blink 0.8s steps(2) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
+.choices { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; overflow: auto; touch-action: pan-y; }
+.choices button {
+    min-height: 44px;
+    padding: 4px 8px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--text);
+    background: #2f2866;
+    border: 2px solid #6a5fc0;
+    border-radius: 10px;
+}
+.choices button small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); }
+.choices button:disabled { opacity: 0.4; }
+.choices button:not(:disabled):active, .choices button:focus-visible { background: #4a40a0; border-color: var(--edge); outline: none; }
+.start.sub { margin-left: 8px; padding: 12px 20px; font-size: 1rem; background: #cfc8f5; }
+
+@media (orientation: landscape) and (max-height: 600px) {
+    .app { display: grid; grid-template: auto 1fr / 1fr 1fr; }
+    .status { grid-column: 1 / -1; max-width: none; }
+    .stage { grid-row: 2; }
+    .talk { height: 100%; min-height: 0; }
+}
