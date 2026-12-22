@@ -13,6 +13,7 @@ import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, mo
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
+import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, STAGES, areaOf, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
@@ -119,6 +120,7 @@ class Game {
   /** 守りの 走りは ボールから 遠い ところで 起きるので、走り終わるまで 画面に 入れておく 位置 */
   private runFocus: Vec[] = [];
   private starTimers: number[] = [];
+  private endTimers: number[] = [];
   private prompt: Prompt | null = null;
   private bubblePlace: BubblePlace | null = null;
   /** なぞっている 矢印。null の あいだは なぞっていない */
@@ -155,7 +157,7 @@ class Game {
       else void this.bgm.start();
       this.renderMute();
     });
-    $('quit').addEventListener('click', () => this.showMenu());
+    $('quit').addEventListener('click', () => this.navigate(MENU_HASH));
     $('intro').addEventListener('click', (e) => {
       if (this.phase !== 'intro' || (e.target as HTMLElement).closest('#introMore')) return;
       this.kickoff();
@@ -163,12 +165,33 @@ class Game {
     $('retry').addEventListener('click', () => this.startStage(this.stage));
     $('next').addEventListener('click', () => {
       const next = this.nextStage();
-      if (next) this.startStage(next);
+      if (next) this.navigate(stageHash(next));
     });
-    $('menuBtn').addEventListener('click', () => this.showMenu());
+    $('menuBtn').addEventListener('click', () => this.navigate(MENU_HASH));
+    addEventListener('hashchange', () => this.openFromUrl());
     this.startStage(STAGES[0], false);
-    this.showMenu();
+    this.openFromUrl();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private navigate(hash: string): void {
+    // 同じ ハッシュを 入れ直しても hashchange は 起きないので、自分で 開く
+    if (location.hash === hash) this.openFromUrl();
+    else location.hash = hash;
+  }
+
+  private openFromUrl(): void {
+    this.stopEnding();
+    const stage = stageFromHash(location.hash);
+    if (!stage) return this.showMenu();
+    localStorage.setItem(AREA_KEY, areaOf(stage).id);
+    this.startStage(stage);
+  }
+
+  private stopEnding(): void {
+    this.endTimers.forEach(clearTimeout);
+    this.endTimers = [];
+    $('highlight').onclick = null;
   }
 
   private nextStage(): Stage | undefined {
@@ -227,7 +250,7 @@ class Game {
         button.innerHTML = `<span class="no">STAGE ${i + 1}</span><strong></strong><small></small><span class="stars">${'★'.repeat(best)}${'☆'.repeat(3 - best)}</span>`;
         button.querySelector('strong')!.textContent = stage.title;
         button.querySelector('small')!.textContent = stage.theme;
-        button.addEventListener('click', () => this.startStage(stage));
+        button.addEventListener('click', () => this.navigate(stageHash(stage)));
         return button;
       }),
     );
@@ -1131,12 +1154,12 @@ class Game {
       saved[this.stage.id] = stars;
       localStorage.setItem(STARS_KEY, JSON.stringify(saved));
     }
-    setTimeout(() => {
+    this.endTimers.push(window.setTimeout(() => {
       if (this.phase !== 'end') return;
       const showResult = () => this.showResult(success, headline, stars, guideNow);
       if (success && this.records.length > 0) this.playHighlights(headline, showResult);
       else showResult();
-    }, delay);
+    }, delay));
   }
 
   /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 積み上げて見せる */
@@ -1148,18 +1171,17 @@ class Game {
     $('hlHeadline').textContent = headline;
     $('hlHow').textContent = 'タップで スキップ';
     $('hlScore').textContent = `得点 ${scoreOf(this.records)}`;
-    const timers: number[] = [];
+    this.stopEnding();
     let shown = 0;
     const finished = () => !final.hidden;
     const showFinal = () => {
       final.hidden = false;
       $('hlHow').textContent = 'タップで つぎへ';
       this.sfx.cheer();
-      timers.push(window.setTimeout(close, HIGHLIGHT_FINAL_MS));
+      this.endTimers.push(window.setTimeout(close, HIGHLIGHT_FINAL_MS));
     };
     const close = () => {
-      timers.forEach(clearTimeout);
-      $('highlight').onclick = null;
+      this.stopEnding();
       if (this.phase === 'end') done();
     };
     const addRow = (quiet: boolean) => {
@@ -1168,16 +1190,16 @@ class Game {
       if (quiet) return;
       this.sfx.swoosh();
       const grade = this.records[index].grade;
-      timers.push(window.setTimeout(() => this.gradeSound(grade), HIGHLIGHT_STAMP_MS));
+      this.endTimers.push(window.setTimeout(() => this.gradeSound(grade), HIGHLIGHT_STAMP_MS));
     };
     this.records.forEach((_, i) => {
-      timers.push(window.setTimeout(() => addRow(false), i * HIGHLIGHT_ROW_MS));
+      this.endTimers.push(window.setTimeout(() => addRow(false), i * HIGHLIGHT_ROW_MS));
     });
-    timers.push(window.setTimeout(showFinal, this.records.length * HIGHLIGHT_ROW_MS + HIGHLIGHT_STAMP_MS));
+    this.endTimers.push(window.setTimeout(showFinal, this.records.length * HIGHLIGHT_ROW_MS + HIGHLIGHT_STAMP_MS));
     $('highlight').onclick = () => {
       if (finished()) return close();
-      timers.forEach(clearTimeout);
-      timers.length = 0;
+      this.endTimers.forEach(clearTimeout);
+      this.endTimers = [];
       while (shown < this.records.length) addRow(true);
       showFinal();
     };

@@ -9,6 +9,7 @@ import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
+import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
@@ -1301,6 +1302,20 @@ describe('ことばづかい', () => {
 
   it('なじみの ない 略語（IH・VO）を、遊ぶ 画面に 出さない', () => {
     for (const s of STAGES) expect(JSON.stringify(s), s.id).not.toMatch(/(?<![A-Za-z])(IH|VO)(?![A-Za-z])/);
+  });
+});
+
+describe('ステージの URL', () => {
+  it('どの ステージの URL を 開いても、その ステージに なる', () => {
+    for (const s of STAGES) expect(stageFromHash(stageHash(s)), s.id).toBe(s);
+  });
+
+  it('どの ステージの URL も、書き換えられずに そのまま 残る 文字だけで できている', () => {
+    for (const s of STAGES) expect(s.id).toMatch(/^[A-Za-z0-9-]+$/);
+  });
+
+  it('ステージの ない URL では、どの ステージも 開かない', () => {
+    for (const hash of ['', '#', MENU_HASH, '#/no-such-stage']) expect(stageFromHash(hash), hash).toBeUndefined();
   });
 });
 
