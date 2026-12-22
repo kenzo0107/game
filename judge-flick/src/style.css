@@ -314,6 +314,7 @@ button { font: inherit; cursor: pointer; }
 #hlScore { font-size: 22px; font-weight: 900; }
 @keyframes pop-in { 0% { transform: scale(0.5); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
 .guide-note {
+  word-break: keep-all; overflow-wrap: anywhere;
   max-width: 420px; padding: 10px 14px; border-radius: 12px; font-weight: 700; line-height: 1.6;
   color: #0b2410; background: #3ee08f;
 }
