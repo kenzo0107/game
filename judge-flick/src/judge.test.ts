@@ -704,6 +704,32 @@ describe('本から 足した ステージ', () => {
   });
 });
 
+describe('GKと 組み立て', () => {
+  const s = stage('build-up');
+
+  it('最初の CB には、相手 FW が 3m 以内まで 寄せている', () => {
+    const b = s.beats[s.start];
+    expect(dist(b.positions[b.holder], b.positions.a9)).toBeLessThan(3);
+  });
+
+  it('キーパーへ 戻しても、サイドへ 運んで 逃げても、反対の CB が フリーに なる', () => {
+    const start = s.beats[s.start];
+    const next = (b: Beat, dir: Vec, dribble: boolean): Beat => {
+      const result = matchOption(b, { dir, power: 1, dribble })!.result;
+      if (result.type !== 'next') throw new Error(`${b.id}：つながらない`);
+      return s.beats[result.beat];
+    };
+    const toKeeper = (b: Beat): Vec => ({ x: b.positions.h1.x - b.positions[b.holder].x, y: b.positions.h1.y - b.positions[b.holder].y });
+    const direct = next(start, toKeeper(start), false);
+    const escaped = next(start, { x: -1, y: 0 }, true);
+    expect(escaped.holder).toBe('h4');
+    for (const b of [direct, next(escaped, toKeeper(escaped), false)]) {
+      expect(b.holder).toBe('h1');
+      expect(b.options.find((o) => o.grade === 'cool')?.to).toBe('h5');
+    }
+  });
+});
+
 describe('本との 対応', () => {
   it('どの ステージにも 本の ページと 説明がある', () => {
     for (const s of STAGES) {

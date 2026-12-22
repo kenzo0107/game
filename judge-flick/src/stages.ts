@@ -1267,14 +1267,39 @@ function buildUpStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'bu-1',
-      caption: 'FW が 2人 来る！',
+      caption: 'もう 目の前に FW が 来た！',
       holder: 'h4',
-      positions: at({ h1: [0, -49], h4: [-12, -38], h5: [12, -38], h6: [1, -22], h9: [-2, 4], a9: [-9, -34], a11: [2, -36.5], a6: [0, -18.5], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      positions: at({ h1: [0, -49], h4: [-12, -38], h5: [12, -38], h6: [1, -22], h9: [-2, 4], a9: [-10.4, -35.6], a11: [2, -36.5], a6: [0, -18.5], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h1', grade: 'good', result: { type: 'next', beat: 'bu-2' }, note: 'キーパーへ 戻した。キーパーも 11人目の 味方。相手 FW を 引き出せる' },
         { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a11' }, note: 'もう 1人の FW が CB の 間で 待っていた' },
         { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '前から 来た FW に コースを 消されていた' },
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '前から 来た FW に つかまった' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '遠くへ 大きく 蹴ると、相手の DF に はね返された' },
+        { kind: 'dribble', dir: { x: -1, y: 0.1 }, grade: 'good', result: { type: 'next', beat: 'bu-1s' }, note: 'サイドへ 逃げるように 運んだ。ボールを 守りながら、相手 FW を 外へ 引っぱれる' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '目の前の FW に つかまった' },
+      ],
+    },
+    {
+      id: 'bu-1s',
+      caption: 'FW が ついてきた！ 前は せまい',
+      holder: 'h4',
+      positions: at({ h1: [-5, -48], h4: [-21, -37], h5: [10, -40], h6: [-1, -23], h9: [-2, 4], a9: [-18.2, -35.3], a11: [-4, -38.5], a6: [-1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h1', grade: 'good', result: { type: 'next', beat: 'bu-2s' }, note: '外へ 引っぱってから キーパーへ。相手は 2人とも 左に 寄った' },
+        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a11' }, note: 'もう 1人の FW が CB の 間で 待っていた' },
+        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '中から 追ってきた FW に コースを 消されていた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a9' }, note: 'タッチラインぎわで 逃げ場が なくなり、つかまった' },
+      ],
+    },
+    {
+      id: 'bu-2s',
+      caption: '2人とも 左へ 寄った。あいているのは？',
+      holder: 'h1',
+      positions: at({ h1: [-4, -48], h4: [-18, -39], h5: [12, -40], h6: [2, -24], h9: [-2, 4], a9: [-10.5, -43.5], a11: [-6, -39.5], a6: [1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      options: [
+        { kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'next', beat: 'bu-3' }, note: 'サイドへ 運んで 相手を 引きつけたから、反対の CB が フリー！ キーパーを 使った 組み立ての お手本' },
+        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '追ってきた FW が、まだ パスの 通り道に いた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '遠くへ 大きく 蹴ると、相手の DF に はね返された' },
       ],
     },
     {
@@ -1324,7 +1349,7 @@ function buildUpStage(): Stage {
     id: 'build-up',
     title: 'GKと 組み立て',
     theme: 'キーパーも 使って 前へ',
-    tip: '前から 相手が 来たら、キーパーへ 戻すのも いい判断。相手が キーパーへ 寄ってくれば、反対側の 味方が フリーになる。最後は 相手を こえる 縦パスで 前へ！',
+    tip: '前から 相手が 来たら、キーパーへ 戻すのも、サイドへ 運んで 逃げるのも いい判断。相手が キーパーへ 寄ってくれば、反対側の 味方が フリーになる。最後は 相手を こえる 縦パスで 前へ！',
     mission: { goal: '相手の FW と 中盤を こえろ！', key: 'キーパーで 相手を 引き出して、反対へ' },
     clearHeadline: '前進 成功！',
     book: [
