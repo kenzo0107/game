@@ -414,7 +414,7 @@ function doubleRunStage(): Stage {
       caption: '間に 入った！ 奥の FW2 が 見えるか？',
       holder: 'h7',
       positions: at({ h7: [22, 22], h9: [13, 37.5], h10: [1, 37.5], a2: [18, 38], a4: [10, 39.5], a5: [-6, 38], gk: [0, 50] }),
-      opening: { at: { x: 0, y: 44 }, radius: 3 },
+      opening: { at: { x: 0, y: 45 }, radius: 3 },
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h10', space: { x: 0, y: 45 }, grade: 'cool', result: { type: 'next', beat: 'at8-3' }, note: '奥の FW2 へ！ 1人目が 広げた CB の 間を、2人目が 使った' },

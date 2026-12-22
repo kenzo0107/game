@@ -56,6 +56,8 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 
 @media (orientation: landscape) and (max-height: 500px) {
   #messages { margin-top: -46px; gap: 1px; }
+  /* 問題文と 同じ 行に 並ぶため、長い ステージ名が 重なる。消すと 右の ボタンが 左へ 寄るので、場所は 残す */
+  #stageTitle { visibility: hidden; }
   #timer { position: fixed; inset: 0 0 auto; margin: 0; height: 5px; border-radius: 0; }
   #caption { max-width: calc(100vw - 400px); }
 }

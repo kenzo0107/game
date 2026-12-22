@@ -122,6 +122,10 @@ describe('スルーパス', () => {
     expect(blocked).toEqual([]);
   });
 
+  it('光る スペースの 中心は、ねらう 輪と 同じ', () => {
+    for (const { x, o } of spaces()) if (x.opening) expect(x.opening.at, x.id).toEqual(o.space);
+  });
+
   it('スペースと 受け手の 足元の、どちらへ なぞっても「ねらいが ずれた」に ならない', () => {
     for (const { x, o } of spaces()) {
       const from = x.positions[x.holder];
