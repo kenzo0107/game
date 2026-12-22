@@ -91,22 +91,29 @@
   </section>
 
   <section id="result" class="panel" hidden>
-    <h2 id="resultTitle" class="slash-title"></h2>
-    <p id="resultStars"></p>
-    <p id="resultPraise" hidden></p>
+    <div id="resultHead">
+      <h2 id="resultTitle" class="slash-title"></h2>
+      <p id="resultStars"></p>
+      <p id="resultPraise" hidden></p>
+    </div>
     <div id="resultLesson" hidden>
-      <span class="mission-label">まなんだ こと</span>
-      <p id="lessonWhen"></p>
-      <p id="lessonAct"></p>
-      <p id="lessonAsk" role="status"></p>
-      <div id="lessonChoices"></div>
+      <div id="lessonDemo">
+        <canvas id="demo" role="img" aria-label="お手本の 動き"></canvas>
+        <p id="demoSay"></p>
+      </div>
+      <div id="lessonText">
+        <p id="lessonWhen"></p>
+        <p id="lessonAct"></p>
+        <p id="lessonAsk" role="status"></p>
+        <div id="lessonChoices"></div>
+      </div>
     </div>
     <p id="resultScore"></p>
-    <canvas id="review"></canvas>
     <p id="guideNotice" class="guide-note" hidden>むずかしかったかな？ 次からは ガイドを出すよ</p>
     <p id="timedNotice" class="guide-note" hidden>クリア！ 次からは 時間制限 ありで チャレンジ</p>
     <details id="resultMore">
       <summary>1つずつ ふりかえる</summary>
+      <canvas id="review"></canvas>
       <ol id="resultList"></ol>
     </details>
     <div class="buttons">

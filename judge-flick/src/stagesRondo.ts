@@ -293,6 +293,7 @@ function feintStage(): Stage {
       caption: '上へ つられた！ 足元が あいた',
       holder: 'h1',
       positions: at({ h1: [0, -11], h2: [-11, 0.5], h3: [11, 0], h4: [0, 11], a1: [-6, 5], a2: [3, -2] }),
+      curves: { h2: { x: -7, y: 4.5 } },
       timeLimit: 3,
       options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '動く ふりで 相手を 動かし、足元で 受けた！' }],
     },

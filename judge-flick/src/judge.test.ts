@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
+import { buildDemo, modelPath } from './demo';
+import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
@@ -863,6 +865,43 @@ describe('クリア後の 学び', () => {
   it('クイズの まちがいの 選択肢は、どの ステージの 正解とも 重ならない', () => {
     const answers = new Set(Object.values(LESSONS).map((l) => l.why));
     for (const [id, { wrong }] of Object.entries(LESSONS)) expect(answers.has(wrong), id).toBe(false);
+  });
+});
+
+describe('クリア後の 動く お手本', () => {
+  it('どの ステージも、MISS の ない 道すじで クリアまで たどり着く', () => {
+    for (const s of STAGES) {
+      const path = modelPath(s);
+      expect(path.every(({ option }) => option.grade !== 'risky'), s.id).toBe(true);
+      expect(['clear', 'shot'], s.id).toContain(path.at(-1)!.option.result.type);
+    }
+  });
+
+  it('1手ごとに、一目で 読める 長さの ことばが ある', () => {
+    expect(Object.keys(DEMO_WORDS).sort()).toEqual(STAGES.map((s) => s.id).sort());
+    for (const s of STAGES) {
+      expect(DEMO_WORDS[s.id].length, s.id).toBe(modelPath(s).length);
+      for (const text of DEMO_WORDS[s.id]) expect(text.replaceAll(' ', '').length, `${s.id}「${text}」`).toBeLessThanOrEqual(14);
+    }
+  });
+
+  it('味方の 走りから 始まる ステージだけに、その 走りの ことばが ある', () => {
+    const withRun = STAGES.filter((s) => s.beats[s.start].from).map((s) => s.id);
+    expect(Object.keys(DEMO_INTROS).sort()).toEqual(withRun.sort());
+  });
+
+  it('選手も ボールも、つぎの 場面へ 移るとき とばずに つながる', () => {
+    const jumps: string[] = [];
+    for (const s of STAGES) {
+      const { cuts } = buildDemo(s);
+      cuts.slice(1).forEach((c, i) => {
+        const prev = cuts[i];
+        if (dist(prev.ballTo, c.ballFrom) > 0.01) jumps.push(`${s.id} ${c.step}：ボール`);
+        for (const id of Object.keys(c.from)) if (dist(prev.to[id], c.from[id]) > 0.01) jumps.push(`${s.id} ${c.step}：${id}`);
+      });
+      for (const c of cuts) for (const v of [c.ballTo.x, c.ballTo.y, c.duration]) expect(Number.isFinite(v), s.id).toBe(true);
+    }
+    expect(jumps).toEqual([]);
   });
 });
 

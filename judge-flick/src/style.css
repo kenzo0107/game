@@ -231,9 +231,13 @@ button { font: inherit; cursor: pointer; }
 @keyframes slam { 0% { transform: scale(2.6); opacity: 0; } 55% { transform: scale(0.86); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 @keyframes burst { from { transform: scale(0.6); opacity: 1; } to { transform: scale(1.7); opacity: 0; } }
 @keyframes shake { 0%, 100% { transform: none; } 25% { transform: translate(-4px, 2px); } 50% { transform: translate(4px, -2px); } 75% { transform: translate(-2px, 1px); } }
+#resultHead { display: grid; justify-items: center; gap: 10px; }
 #resultPraise { font-size: 20px; font-weight: 700; line-height: 1.4; text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
 #resultLesson { width: min(440px, 100%); padding: 12px 16px 14px; border: 2px solid #ffd23f; border-radius: 14px; background: rgba(0,0,0,0.35); text-align: center; word-break: keep-all; overflow-wrap: anywhere; }
-#lessonWhen { margin-top: 8px; font-size: 15px; font-weight: 700; color: #9fe3ff; }
+#demo { display: block; width: 100%; height: 230px; border-radius: 10px; }
+#demoSay { display: grid; place-items: center; min-height: 40px; font-size: 21px; font-weight: 900; line-height: 1.3; color: #fff; }
+#demoSay.ending { color: #ffd23f; }
+#lessonWhen { margin-top: 4px; font-size: 15px; font-weight: 700; color: #9fe3ff; }
 #lessonAct { margin-top: 2px; font-size: 21px; font-weight: 900; line-height: 1.4; color: #ffd23f; }
 #lessonAsk { margin-top: 8px; font-size: 15px; font-weight: 900; color: #9fe3ff; }
 #lessonAsk.correct { color: #ffd23f; }
@@ -249,7 +253,7 @@ button { font: inherit; cursor: pointer; }
 #resultScore { font-size: 14px; color: #b9d8c0; }
 #resultMore { width: min(440px, 100%); }
 #resultMore summary { cursor: pointer; padding: 8px; text-align: center; font-size: 14px; color: #b9d8c0; }
-#review { width: min(320px, 90vw); height: 220px; border-radius: 12px; }
+#review { display: block; margin: 0 auto 8px; width: min(320px, 90vw); height: 220px; border-radius: 12px; }
 #resultList { list-style: none; width: min(440px, 100%); display: grid; gap: 8px; text-align: left; }
 #resultList li {
   --c: #fff;
@@ -308,3 +312,12 @@ button { font: inherit; cursor: pointer; }
   color: #0b2410; background: #3ee08f;
 }
 #intro .guide-note { padding: 3px 12px; font-size: 13px; line-height: 1.4; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #result { padding-top: calc(env(safe-area-inset-top) + 10px); gap: 8px; }
+  #resultHead { display: flex; align-items: center; gap: 18px; }
+  #resultStars { min-height: 44px; gap: 6px; }
+  #result .star, #result .star:nth-child(2) { width: 36px; height: 36px; }
+  #resultPraise { font-size: 16px; }
+  #resultLesson { display: grid; grid-template-columns: 1.15fr 1fr; align-items: center; gap: 16px; width: min(780px, 100%); padding: 10px 14px; }
+}

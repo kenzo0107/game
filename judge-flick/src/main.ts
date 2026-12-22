@@ -5,6 +5,7 @@ import { Sfx } from './audio';
 import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
+import { DemoPlayer } from './demo';
 import { Pitch, TAG_COLORS, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
@@ -106,6 +107,7 @@ class Game {
   /** 守りの 走りは ボールから 遠い ところで 起きるので、走り終わるまで 画面に 入れておく 位置 */
   private runFocus: Vec[] = [];
   private starTimers: number[] = [];
+  private readonly demo = new DemoPlayer($<HTMLCanvasElement>('demo'), $('demoSay'));
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
   /** まだ クリアしていない ステージ。説明を 読みながら 進められるよう 時間制限を つけない */
@@ -1120,7 +1122,12 @@ class Game {
     $('resultPraise').textContent = success ? praiseFor(this.stage, this.records) : '';
     $('resultLesson').hidden = !success;
     this.renderLesson(LESSONS[this.stage.id]);
-    $<HTMLDetailsElement>('resultMore').open = !success;
+    const more = $<HTMLDetailsElement>('resultMore');
+    // 閉じている あいだは canvas の 大きさが 0 なので、開いた ときに 描く
+    more.ontoggle = () => {
+      if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records, end);
+    };
+    more.open = !success;
     $('resultScore').textContent = `得点 ${scoreOf(this.records)}`;
     const list = $('resultList');
     list.replaceChildren(
@@ -1143,7 +1150,10 @@ class Game {
     $('guideNotice').hidden = !guideNow;
     $('timedNotice').hidden = !(success && this.practice);
     this.show('result');
-    drawReview($<HTMLCanvasElement>('review'), this.records, end);
+    $('result').scrollTop = 0;
+    if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records, end);
+    if (success) this.demo.play(this.stage, LESSONS[this.stage.id].act);
+    else this.demo.stop();
   }
 
   private renderLesson({ when, act, why, wrong }: Lesson): void {
