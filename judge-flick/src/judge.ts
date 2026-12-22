@@ -79,6 +79,11 @@ export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
   return closest(first, beat, flick.dir) ?? closest(second, beat, flick.dir);
 }
 
+// 走る 選手を 動かす 場面で ずれた ねらいを 失敗に すると、動かして いない ボールの 選手が 変な 方へ パスを 出してしまうため、やり直させる
+export function missesRun(beat: Beat, flick: Flick): boolean {
+  return beat.mover !== undefined && matchOption(beat, flick) === null;
+}
+
 export function aimReach(lengthPx: number, screenPx: number): number {
   return AIM_MIN_M + (lengthPx / screenPx) * AIM_M_PER_SCREEN;
 }

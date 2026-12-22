@@ -9,7 +9,7 @@ import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, missesRun, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -17,6 +17,26 @@ const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[bea
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
 describe('フリックから選択肢を決める', () => {
+  it('走る 選手を 動かす 場面では、どの むきに なぞっても 走りか やり直しに なり、ボールの 選手は パスを 出さない', () => {
+    const beats = STAGES.flatMap((s) => Object.values(s.beats)).filter((b) => b.mover);
+    expect(beats.map((b) => b.id)).toContain('rn-1');
+    for (const b of beats) {
+      for (let deg = 0; deg < 360; deg += 5) {
+        const rad = (deg * Math.PI) / 180;
+        const flick = { dir: { x: Math.cos(rad), y: Math.sin(rad) }, power: 2, dribble: false };
+        expect(missesRun(b, flick) || matchOption(b, flick)?.kind === 'support', `${b.id} ${deg}度`).toBe(true);
+      }
+    }
+  });
+
+  it('裏へ 抜けるの 最初の 場面で、輪の ない むきへ なぞると やり直しに なる', () => {
+    expect(missesRun(beat('run', 'rn-1'), { dir: { x: 1, y: 0 }, power: 2, dribble: false })).toBe(true);
+  });
+
+  it('パスを 出す 場面で ずれた ねらいは、やり直しに しない', () => {
+    expect(missesRun(beat('scan', 's2-1'), { dir: { x: -1, y: -0.2 }, power: 2, dribble: false })).toBe(false);
+  });
+
   it('高さを 決める 場面では、受ける 味方から マーカーへの むきで 選ぶ', () => {
     for (const b of Object.values(stage('rondo').beats).filter((x) => x.mover)) {
       const mover = b.positions[b.mover!];

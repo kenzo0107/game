@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { bubbleAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
@@ -696,8 +696,7 @@ class Game {
     this.trackStill(p, e.clientX, e.clientY);
     const power = flickPower(len, Math.min(innerWidth, innerHeight));
     const flick: Flick = { dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, dribble: this.holding(p) };
-    // 相手が ボールを 持つ 場面で ずれた ねらいを 失敗に すると、相手が パスを ミスした ように 見えるため、やり直させる
-    if (isDefending(this.stage, this.beat) && !matchOption(this.beat, flick)) {
+    if (missesRun(this.beat, flick)) {
       this.tell('ねらいが ずれた', '光る 輪へ なぞろう', false);
       return;
     }
