@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { buildDemo, modelPath } from './demo';
+import { BALL_RADIUS, NET_DEPTH_M, advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } from './prompt';
 import { termsFor } from './glossary';
@@ -1308,5 +1309,50 @@ describe('行き先への 点線', () => {
       const apart = dist(from, o.spot!) - 1.6 - 0.95;
       if (apart >= 1) expect(dashCenters(from, o.spot!, 1.6, 0.95).length, `${s.id} ${b.id}`).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('ゴールに 入った ボール', () => {
+  const GOAL_HEIGHT = 2.44;
+  const shots = [8, 14, 22, 40, 60].flatMap((speed) =>
+    [-50, -20, 0, 20, 50].flatMap((deg) =>
+      [-3.4, 0, 3.4].map((x): GoalBall => {
+        const rad = (deg * Math.PI) / 180;
+        return enterGoal(x, shotHeight(speed / 6), { x: Math.sin(rad), y: Math.cos(rad) }, speed);
+      }),
+    ),
+  );
+  const run = (ball: GoalBall, seconds: number) => {
+    const path = [ball];
+    for (let t = 0; t < seconds; t += 1 / 60) path.push(advanceInGoal(path.at(-1)!, 1 / 60));
+    return path;
+  };
+  const pushed = (b: GoalBall) => Math.hypot(netPush(b).x, netPush(b).depth);
+
+  it('網を のばしてから 落ち、結果が 出る 前に ゴールの 中で 止まる', () => {
+    for (const shot of shots) {
+      const path = run(shot, 2.6);
+      const label = JSON.stringify(shot);
+      expect(Math.max(...path.map(pushed)), label).toBeGreaterThan(0.05);
+      expect(Math.max(...path.map(pushed)), label).toBeLessThan(1);
+      const last = path.at(-1)!;
+      expect(last.height, label).toBe(0);
+      expect(Math.hypot(last.vx, last.vDepth), label).toBeLessThan(0.3);
+      expect(last.depth, label).toBeGreaterThan(BALL_RADIUS);
+      expect(last.depth, label).toBeLessThan(NET_DEPTH_M + BALL_RADIUS);
+    }
+  });
+
+  it('どんなに 強く 蹴っても バーの 下を 通る', () => {
+    for (let power = 0; power <= 10; power++) expect(shotHeight(power) + BALL_RADIUS * 2).toBeLessThan(GOAL_HEIGHT);
+  });
+
+  it('コマの 長さが 変わっても ほぼ 同じ 所で 止まる', () => {
+    const at = (fps: number) => {
+      let ball = shots[8];
+      for (let i = 0; i < fps * 3; i++) ball = advanceInGoal(ball, 1 / fps);
+      return ball;
+    };
+    expect(Math.abs(at(20).depth - at(60).depth)).toBeLessThan(0.1);
   });
 });

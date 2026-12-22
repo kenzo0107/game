@@ -117,6 +117,10 @@ export class Sfx {
     this.noise(0.06, Math.min(0.4, 0.1 + power * 0.06), 1800);
   }
 
+  net(): void {
+    this.noise(0.28, 0.22, 3200, 0.02);
+  }
+
   toss(): void {
     this.noise(0.14, 0.16, 900);
   }

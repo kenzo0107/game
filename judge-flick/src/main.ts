@@ -8,7 +8,8 @@ import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
-import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
+import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
+import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -36,6 +37,8 @@ const SUPPORT_PASS_SPEED = 14;
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
 const TAP_PX = 15;
+const RESULT_DELAY_MS = 1400;
+const GOAL_RESULT_DELAY_MS = 2600;
 const HIGHLIGHT_ROW_MS = 750;
 const STAR_FIRST_MS = 650;
 const STAR_STEP_MS = 420;
@@ -110,6 +113,7 @@ class Game {
   private facing: Record<string, Vec> = {};
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
+  private goalBall: GoalBall | null = null;
   private records: DecisionRecord[] = [];
   private trailFrom: Record<string, Vec> = {};
   /** 守りの 走りは ボールから 遠い ところで 起きるので、走り終わるまで 画面に 入れておく 位置 */
@@ -239,6 +243,7 @@ class Game {
     this.trailFrom = {};
     this.runFocus = [];
     this.motion = null;
+    this.goalBall = null;
     this.looked.clear();
     this.pitch.setStage(stage);
     this.pitch.framing = stage.cones ? 0.72 : 1;
@@ -538,7 +543,7 @@ class Game {
         this.motion = null;
         m.onDone();
       }
-    }
+    } else if (this.goalBall) rolling = this.moveInGoal(this.goalBall, dt);
     if (this.phase === 'decide' && traps(this.beat)) rolling = this.rollToReceiver(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
@@ -558,6 +563,16 @@ class Game {
     this.pitch.render(dt, rolling);
     this.updateBubble();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private moveInGoal(before: GoalBall, dt: number): number {
+    const ball = advanceInGoal(before, dt);
+    const push = netPush(ball);
+    if ((push.x !== 0 || push.depth > 0) && this.pitch.pushNetIsFirstTouch(ball, push)) this.sfx.net();
+    this.goalBall = ball;
+    this.pitch.ballPos = { x: ball.x, y: GOAL.y + ball.depth };
+    this.pitch.ballHeight = ball.height;
+    return Math.hypot(ball.x - before.x, ball.depth - before.depth);
   }
 
   private rollToReceiver(dt: number): number {
@@ -985,7 +1000,7 @@ class Game {
     const lineX = from.x + dir.x * t;
     const to = { ...this.positions };
     let ballTo: Vec;
-    if (outcome === 'goal') ballTo = { x: lineX, y: GOAL.y + 1.6 };
+    if (outcome === 'goal') ballTo = { x: lineX, y: GOAL.y };
     else if (outcome === 'wide') ballTo = { x: from.x + dir.x * (t + 4), y: from.y + dir.y * (t + 4) };
     else if (outcome === 'blocked' && blocker) ballTo = cutPoint(blocker, from, { x: lineX, y: GOAL.y });
     else {
@@ -996,7 +1011,9 @@ class Game {
     const duration = Math.max(0.45, dist(from, ballTo) / speed);
     if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', Math.max(0, duration - KEEPER_DIVE_LEAD_S));
     const shooter = this.beat.holder;
-    this.startMotion(to, from, ballTo, duration, outcome === 'goal' ? 1 : 0.6, undefined, () => {
+    const height = outcome === 'goal' ? shotHeight(flick.power) : 0;
+    // 弧の 高さを 半分に すると、ラインの 上が 頂点に なり、網へ まっすぐ 刺さる
+    this.startMotion(to, from, ballTo, duration, outcome === 'goal' ? height / 2 : 0.6, undefined, () => {
       if (rebound) {
         this.tell('キーパーが はじいた！', option.note, true);
         this.goTo(rebound, ballTo, { speed: MIN_PASS_SPEED });
@@ -1004,10 +1021,12 @@ class Game {
       }
       this.tell(SHOT_EFFECT[outcome], outcome === 'goal' ? option.note : SHOT_ADVICE[outcome], outcome === 'goal');
       if (outcome === 'goal') {
+        const arrival = (dist(from, ballTo) / duration) * ARRIVAL_SPEED_RATIO;
+        this.goalBall = enterGoal(lineX, height, dir, arrival);
         this.pitch.celebrate(shooter);
         this.sfx.cheer();
         this.popup('GOAL!!', '#ffd23f');
-        this.finish(true, 'ゴール！');
+        this.finish(true, 'ゴール！', GOAL_RESULT_DELAY_MS);
         return;
       }
       this.sfx.bad();
@@ -1015,6 +1034,7 @@ class Game {
       this.popup(message, '#ff8a8a');
       this.finish(false, message);
     });
+    if (this.motion) this.motion.heightTo = height;
   }
 
   private loseBall(from: Vec, to: Vec, by: string, headline: string, carrier?: string): void {
@@ -1097,7 +1117,7 @@ class Game {
     this.loseBall(traps(this.beat) ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
   }
 
-  private finish(success: boolean, headline: string): void {
+  private finish(success: boolean, headline: string, delay = RESULT_DELAY_MS): void {
     $('legend').hidden = true;
     this.phase = 'end';
     const failsBefore = this.fails.get(this.stage.id) ?? 0;
@@ -1116,7 +1136,7 @@ class Game {
       const showResult = () => this.showResult(success, headline, stars, guideNow);
       if (success && this.records.length > 0) this.playHighlights(headline, showResult);
       else showResult();
-    }, 1400);
+    }, delay);
   }
 
   /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 積み上げて見せる */

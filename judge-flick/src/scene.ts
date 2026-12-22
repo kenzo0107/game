@@ -2,13 +2,13 @@ import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
+import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
 import { DASH, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
 const PX_PER_M = 12;
 const COLORS = { home: 0x1e63d6, away: 0xf5b400, keeper: 0x2fa84f, skin: 0xf1c7a0, shorts: 0x1b1b2a };
-const BALL_RADIUS = 0.3;
 const BALL_DETAIL = 14;
 const PENTAGON_RADIUS = 0.36;
 const PLAYER_SCALE = 1.35;
@@ -54,6 +54,12 @@ const ARROW_HEAD = 1.6;
 const OPENING_COLOR = 0x8ff7ff;
 const OPENING_OPACITY = 0.42;
 const OPENING_CLOSE_PER_SEC = 2.5;
+const NET_CELLS_PER_M = 4;
+const NET_MESH_M = 0.4;
+const NET_BULGE_M = 0.75;
+/** ポストと バーに 結ばれた 網は 動かないので、ラインから この きょりまでは のびを おさえる */
+const NET_PIN_M = 0.5;
+const NET_SWAY = { rate: 13, damping: 2.6 };
 const WAVE_S = 0.6;
 const BURST_S = 0.7;
 
@@ -129,16 +135,19 @@ function fieldTexture(): THREE.CanvasTexture {
   return texture;
 }
 
-function netTexture(): THREE.CanvasTexture {
+/** 透明な 絵の 上に 線を 引くと、縮小した ときに 透明部分の 黒が まざって 網が 暗く 消えるため、濃さだけを 持たせる */
+function netAlpha(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d')!;
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = 2;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 9;
   ctx.strokeRect(0, 0, 64, 64);
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(14, 5);
+  texture.anisotropy = 8;
   return texture;
 }
 
@@ -186,6 +195,79 @@ function insidePentagon(dir: THREE.Vector3, centers: ReturnType<typeof pentagonC
     const offset = ((phi % sector) + sector) % sector - sector / 2;
     return angle <= (PENTAGON_RADIUS * Math.cos(sector / 2)) / Math.cos(offset);
   });
+}
+
+class Net {
+  readonly group = new THREE.Group();
+  private readonly panels: { mesh: THREE.Mesh; rest: THREE.Vector3[] }[];
+  private readonly center = new THREE.Vector3();
+  private readonly push = new THREE.Vector3();
+  private readonly velocity = new THREE.Vector3();
+  private pressed = false;
+  private touched = false;
+
+  constructor() {
+    const { width, height } = GOAL_SIZE;
+    const material = new THREE.MeshBasicMaterial({ alphaMap: netAlpha(), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    const plane = (w: number, h: number) => {
+      const geometry = new THREE.PlaneGeometry(w, h, Math.ceil(w * NET_CELLS_PER_M), Math.ceil(h * NET_CELLS_PER_M));
+      const uv = geometry.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / NET_MESH_M, (uv.getY(i) * h) / NET_MESH_M);
+      return geometry;
+    };
+    const back = plane(width, height).translate(0, height / 2, -NET_DEPTH_M);
+    const top = plane(width, NET_DEPTH_M).rotateX(Math.PI / 2).translate(0, height, -NET_DEPTH_M / 2);
+    const sides = [-1, 1].map((s) => plane(NET_DEPTH_M, height).rotateY(Math.PI / 2).translate((s * width) / 2, height / 2, -NET_DEPTH_M / 2));
+    this.panels = [back, top, ...sides].map((geometry) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      const position = geometry.getAttribute('position');
+      const rest = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i));
+      this.group.add(mesh);
+      return { mesh, rest };
+    });
+  }
+
+  reset(): void {
+    this.push.setScalar(0);
+    this.velocity.setScalar(0);
+    this.touched = false;
+    this.shape();
+  }
+
+  pressIsFirstTouch(center: THREE.Vector3, push: THREE.Vector3): boolean {
+    const first = !this.touched;
+    // 転がって 軽く ふれただけの ボールで、まだ ゆれている 網を 急に 止めない
+    if (push.length() < this.push.length() * 0.5 && !this.pressed) return first;
+    this.touched = this.pressed = true;
+    this.center.copy(center);
+    this.push.copy(push);
+    this.velocity.setScalar(0);
+    return first;
+  }
+
+  update(dt: number): void {
+    if (this.push.lengthSq() === 0) return;
+    if (!this.pressed) {
+      this.velocity.addScaledVector(this.push, -(NET_SWAY.rate ** 2) * dt).multiplyScalar(Math.exp(-NET_SWAY.damping * dt));
+      this.push.addScaledVector(this.velocity, dt);
+    }
+    this.pressed = false;
+    this.shape();
+  }
+
+  private shape(): void {
+    const p = new THREE.Vector3();
+    for (const { mesh, rest } of this.panels) {
+      const position = mesh.geometry.getAttribute('position');
+      rest.forEach((at, i) => {
+        const spread = Math.exp(-at.distanceToSquared(this.center) / (2 * NET_BULGE_M ** 2));
+        const free = THREE.MathUtils.smoothstep(-at.z, 0, NET_PIN_M);
+        p.copy(at).addScaledVector(this.push, spread * free);
+        position.setXYZ(i, p.x, p.y, p.z);
+      });
+      position.needsUpdate = true;
+    }
+  }
 }
 
 class GroundArrow {
@@ -712,6 +794,7 @@ export class Pitch {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly ball: THREE.Mesh;
+  private readonly net = new Net();
   private readonly aim = new GroundArrow(0xffffff, 0.85);
   private readonly guide = new GroundArrow(0x3ee08f, 0.9);
   private guidePulse = 0;
@@ -841,19 +924,7 @@ export class Pitch {
     bar.rotation.z = Math.PI / 2;
     bar.position.y = GOAL_SIZE.height;
     goal.add(bar);
-    const netMat = new THREE.MeshBasicMaterial({ map: netTexture(), transparent: true, side: THREE.DoubleSide, depthWrite: false });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_SIZE.width, GOAL_SIZE.height), netMat);
-    back.position.set(0, GOAL_SIZE.height / 2, -2);
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(GOAL_SIZE.width, 2), netMat);
-    top.rotation.x = Math.PI / 2;
-    top.position.set(0, GOAL_SIZE.height, -1);
-    goal.add(back, top);
-    for (const x of [-GOAL_SIZE.width / 2, GOAL_SIZE.width / 2]) {
-      const side = new THREE.Mesh(new THREE.PlaneGeometry(2, GOAL_SIZE.height), netMat);
-      side.rotation.y = Math.PI / 2;
-      side.position.set(x, GOAL_SIZE.height / 2, -1);
-      goal.add(side);
-    }
+    goal.add(this.net.group);
     goal.position.z = -FIELD.length / 2;
     return goal;
   }
@@ -862,6 +933,7 @@ export class Pitch {
     for (const view of this.views.values()) view.dispose();
     this.stageObjects.clear();
     this.trail.clear();
+    this.net.reset();
     this.views.clear();
     this.teams.clear();
     this.setMarks({}, []);
@@ -1072,6 +1144,10 @@ export class Pitch {
     this.views.get(id)?.flashAlert();
   }
 
+  pushNetIsFirstTouch(ball: { x: number; depth: number; height: number }, push: { x: number; depth: number }): boolean {
+    return this.net.pressIsFirstTouch(new THREE.Vector3(ball.x, ball.height + BALL_RADIUS, -Math.min(ball.depth, NET_DEPTH_M)), new THREE.Vector3(push.x, 0, -push.depth));
+  }
+
   setHolder(id: string | null): void {
     for (const [pid, view] of this.views) view.setHolder(pid === id);
   }
@@ -1160,6 +1236,7 @@ export class Pitch {
       ring.material.opacity = TAG_RING_OPACITY + 0.2 * Math.sin(this.guidePulse * 6);
     }
     this.renderOpening(dt);
+    this.net.update(dt);
     this.ballSpin += ballRolling;
     this.ball.rotation.x = -this.ballSpin / BALL_RADIUS;
 

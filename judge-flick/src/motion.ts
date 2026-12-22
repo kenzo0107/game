@@ -39,7 +39,9 @@ export function motionDuration(base: number, from: Record<string, Vec>, to: Reco
 
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 
-export const ballProgress = (t: number) => 1 - (1 - t) * (1 - t) * 0.35 - (1 - t) * 0.65;
+export const ARRIVAL_SPEED_RATIO = 0.65;
+
+export const ballProgress = (t: number) => 1 - (1 - t) * (1 - t) * (1 - ARRIVAL_SPEED_RATIO) - (1 - t) * ARRIVAL_SPEED_RATIO;
 
 export function curvePoint(a: Vec, via: Vec, b: Vec, t: number): Vec {
   const u = 1 - t;
