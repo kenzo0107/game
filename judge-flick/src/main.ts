@@ -731,7 +731,7 @@ class Game {
     let tone = '#b9c4bb';
     if (option?.kind === 'pass') {
       const through = this.beat.options.some((o) => o.space && o.to === option.to);
-      label = option.space ? 'スペースへ スルーパス' : through ? '足元へ パス' : 'パス';
+      label = option.space ? (option.space.y > this.positions[this.beat.holder].y ? 'スペースへ スルーパス' : 'スペースへ パス') : through ? '足元へ パス' : 'パス';
       tone = '#ffffff';
       const target = passTarget(option, this.positions);
       note = { ok: '強さ ちょうどいい', weak: '強さ 弱い', strong: '強さ 強すぎ' }[passQuality(dist(this.positions[this.beat.holder], target), flick.power)];

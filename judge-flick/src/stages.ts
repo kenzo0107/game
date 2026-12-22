@@ -1537,7 +1537,7 @@ function behindStage(): Stage {
       positions: at({ h6: [2, 16], h8: [-4, 24], h9: [2, 38], h11: [-11, 38], h7: [12, 36], a8: [-8, 24], a6: [6, 26], a2: [-15, 33], a4: [-6, 41], a5: [3.5, 40], a3: [14, 38], gk: [-3, 48] }),
       timeLimit: 4,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'bh-3' }, note: 'うしろから 走ってきた 味方へ マイナス！ ゴールの 正面で フリー' },
+        { kind: 'pass', to: 'h8', space: { x: -2, y: 34 }, grade: 'cool', result: { type: 'next', beat: 'bh-3' }, note: 'うしろから 走ってきた 味方の 前へ マイナス！ ゴールの 正面で フリー' },
         { kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '自分で 打った。角度が せまいので、うしろの 味方も ねらえた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5' }, note: 'ゴール前の FW には DF が ついていた' },
       ],
@@ -1546,7 +1546,7 @@ function behindStage(): Stage {
       id: 'bh-3',
       caption: 'フリー！ 決めよう',
       holder: 'h8',
-      positions: at({ h6: [2, 20], h8: [-3, 31], h9: [3, 40], h11: [-12, 40], h7: [12, 38], a8: [-7, 26], a6: [5, 28], a2: [-14, 36], a4: [-5, 42], a5: [3, 42], a3: [13, 40], gk: [-2.5, 50] }),
+      positions: at({ h6: [2, 20], h8: [-2, 34], h9: [3, 40], h11: [-12, 40], h7: [12, 38], a8: [-7, 26], a6: [5, 28], a2: [-14, 36], a4: [-5, 42], a5: [3, 42], a3: [13, 40], gk: [-2.5, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '下りる FW と 裏へ 走る 味方、2つの 動きで DF を こわした' }],
     },
   ];

@@ -124,6 +124,14 @@ describe('スルーパス', () => {
     expect(blocked).toEqual([]);
   });
 
+  it('「裏へ 抜け出す」の 折り返しは、走りこむ 先へ 出すと いちばん 良く、足元へ 出すと 走りが 止まる', () => {
+    const x = beat('behind', 'bh-2');
+    const from = x.positions.h11;
+    const pick = (p: Vec) => matchOption(x, { dir: { x: p.x - from.x, y: p.y - from.y }, power: 2, dribble: false });
+    for (const ahead of [{ x: -3, y: 31 }, { x: -2, y: 34 }, { x: 0, y: 35 }]) expect(pick(ahead)).toMatchObject({ to: 'h8', grade: 'cool' });
+    expect(pick(x.positions.h8)).toMatchObject({ to: 'h8', grade: 'ok' });
+  });
+
   it('光る スペースの 中心は、ねらう 輪と 同じ', () => {
     for (const { x, o } of spaces()) if (x.opening) expect(x.opening.at, x.id).toEqual(o.space);
   });
