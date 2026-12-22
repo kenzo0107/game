@@ -351,6 +351,37 @@ describe('ロンドの 得点', () => {
   });
 });
 
+describe('ロンドの 相手の 走り', () => {
+  it('パスを 横切らずに 済むなら、2人の うち 近い ほうが 次の 位置へ 走る', () => {
+    const rondo = stage('rondo');
+    const farther: string[] = [];
+    for (const b of Object.values(rondo.beats)) {
+      for (const o of b.options) {
+        if (o.result.type !== 'next') continue;
+        const next = rondo.beats[o.result.beat];
+        const { d1, d2 } = b.positions;
+        const { d1: n1, d2: n2 } = next.positions;
+        const crosses = [[d1, n2], [d2, n1]].some(([from, to]) => closestApproach(b.positions[b.holder], next.positions[next.holder], from, to) <= PASS_CLEARANCE_M);
+        if (!crosses && Math.max(dist(d1, n1), dist(d2, n2)) > Math.max(dist(d1, n2), dist(d2, n1)) + 1e-6) farther.push(`${b.id} → ${next.id}`);
+      }
+    }
+    expect(farther).toEqual([]);
+  });
+
+  it('コートの 半分ちかく（8m 以上）を 走る 場面の うつりかわりは 4回に 1回より 少ない', () => {
+    const rondo = stage('rondo');
+    const runs = Object.values(rondo.beats).flatMap((b) =>
+      b.options.flatMap((o) => {
+        if (o.result.type !== 'next') return [];
+        const next = rondo.beats[o.result.beat];
+        return [Math.max(...['d1', 'd2'].map((d) => dist(b.positions[d], next.positions[d])))];
+      }),
+    );
+    expect(runs.length).toBeGreaterThan(0);
+    expect(runs.filter((r) => r >= 8).length / runs.length).toBeLessThan(0.25);
+  });
+});
+
 describe('ロンドの サポートの 高さ', () => {
   const supports = () => Object.values(stage('rondo').beats).filter((b) => b.mover);
   const situation = (b: Beat) => {

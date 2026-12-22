@@ -177,24 +177,35 @@ function rondoLayoutScore(holder: Vec, holderIndex: number, defenders: { d1: Vec
   return (open.some((lane) => lane.split) ? 10 : 0) + (open.length === 2 ? 5 : open.length === 3 ? 2 : 0);
 }
 
+type DefenderPair = Record<'d1' | 'd2', Vec>;
+const defenderPair = ({ positions: { d1, d2 } }: Beat): DefenderPair => ({ d1, d2 });
+
+/** 2人の うち 長く 走る ほうの きょり。パスを 横切って しまう ときは Infinity */
+function longestRun(ballFrom: Vec, ballTo: Vec, a: DefenderPair, b: DefenderPair): number {
+  const ids = ['d1', 'd2'] as const;
+  if (ids.some((d) => closestApproach(ballFrom, ballTo, a[d], b[d]) <= PASS_CLEARANCE_M)) return Infinity;
+  return Math.max(...ids.map((d) => Math.hypot(a[d].x - b[d].x, a[d].y - b[d].y)));
+}
+
+const nearestRun = (ballFrom: Vec, ballTo: Vec, a: DefenderPair, b: DefenderPair) =>
+  Math.min(longestRun(ballFrom, ballTo, a, b), longestRun(ballFrom, ballTo, a, { d1: b.d2, d2: b.d1 }));
+
 // 高さを変えて 受けた 位置は 辺の まん中から ずれるため、決まった 型の 守備位置だと 前後の パスの 通り道を 相手が 横切ることがある。横切らない 形だけから 選ぶ
-function rondoPassDefenders(n: number, holder: Vec, holderIndex: number, before?: { from: Vec; defenders: { d1: Vec; d2: Vec } }): { d1: Vec; d2: Vec } {
-  const clear = (ballFrom: Vec, ballTo: Vec, a: { d1: Vec; d2: Vec }, b: { d1: Vec; d2: Vec }) =>
-    (['d1', 'd2'] as const).every((d) => closestApproach(ballFrom, ballTo, a[d], b[d]) > PASS_CLEARANCE_M);
-  let best: { d1: Vec; d2: Vec } | null = null;
-  let bestScore = -1;
+function rondoPassDefenders(n: number, holder: Vec, holderIndex: number, before?: { from: Vec; defenders: DefenderPair }): DefenderPair {
+  let best: { defenders: DefenderPair; score: number; run: number } | null = null;
   for (const defenders of rondoDefenderCandidates(holder)) {
-    if (before && !clear(before.from, holder, before.defenders, defenders)) continue;
     const open = rondoLanes(holder, holderIndex, defenders).filter((lane) => !lane.blocker);
-    if (open.length === 0 || !open.every((lane) => clear(holder, lane.target, defenders, supportSetup(n + 1, lane.index).defenders))) continue;
+    if (open.length === 0) continue;
+    const run = Math.max(
+      before ? nearestRun(before.from, holder, before.defenders, defenders) : 0,
+      ...open.map((lane) => nearestRun(holder, lane.target, defenders, supportSetup(n + 1, lane.index).defenders)),
+    );
+    if (run === Infinity) continue;
     const score = rondoLayoutScore(holder, holderIndex, defenders);
-    if (score > bestScore) {
-      best = defenders;
-      bestScore = score;
-    }
+    if (!best || score > best.score || (score === best.score && run < best.run)) best = { defenders, score, run };
   }
   if (!best) throw new Error(`ロンド：${n}本目 r${holderIndex} に 置ける 相手の 位置が ない`);
-  return best;
+  return best.defenders;
 }
 
 function rondoBeat(n: number, holderIndex: number, from?: { holderIndex: number; height: Height }): Beat {
@@ -249,6 +260,41 @@ function supportBeat(n: number, holderIndex: number): Beat {
   };
 }
 
+function swapDefenders(beat: Beat): Beat {
+  const other = (id: string) => (id === 'd1' ? 'd2' : 'd1');
+  return {
+    ...beat,
+    id: `${beat.id}-swap`,
+    positions: { ...beat.positions, d1: beat.positions.d2, d2: beat.positions.d1 },
+    options: beat.options.map((o) => (o.result.type === 'lost' ? { ...o, result: { ...o.result, by: other(o.result.by) } } : o)),
+  };
+}
+
+// 寄せる 役を いつも d1 に すると、逆サイドへ 振られても 同じ 人が 追い続ける。同じ 場面へ 来る 道が いくつも あり、どちらが 近いかは 道ごとに 違うので、場面を 2通り 用意して つなぎ分ける
+function withNearestDefenders(beats: Record<string, Beat>, start: string): Record<string, Beat> {
+  const linked: Record<string, Beat> = {};
+  const visit = (beat: Beat): string => {
+    if (linked[beat.id]) return beat.id;
+    linked[beat.id] = beat;
+    const before = defenderPair(beat);
+    const options = beat.options.map((o): ActionOption => {
+      if (o.result.type !== 'next') return o;
+      const same = beats[o.result.beat];
+      const swapped = swapDefenders(same);
+      const ballFrom = beat.positions[beat.holder];
+      const ballTo = same.positions[same.holder];
+      const run = (b: Beat) => longestRun(ballFrom, ballTo, before, defenderPair(b));
+      const next = run(swapped) < run(same) ? swapped : same;
+      if (run(next) === Infinity) throw new Error(`ロンド：${beat.id} → ${same.id} で 相手が パスを 横切る`);
+      return { ...o, result: { type: 'next', beat: visit(next) } };
+    });
+    linked[beat.id] = { ...beat, options };
+    return beat.id;
+  };
+  visit(beats[start]);
+  return linked;
+}
+
 const RONDO_MARKERS: Vec[] = [0, 1, 2, 3].flatMap((h) => [orient({ x: 8, y: -SUPPORT_HEIGHT_M }, h, false), orient({ x: 8, y: SUPPORT_HEIGHT_M }, h, false)]);
 
 function rondoStage(): Stage {
@@ -286,7 +332,7 @@ function rondoStage(): Stage {
       { x: -9, y: 9 },
     ],
     markers: RONDO_MARKERS,
-    beats,
+    beats: withNearestDefenders(beats, 'r0-0'),
   };
 }
 
