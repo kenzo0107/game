@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
+import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
 import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
@@ -823,5 +823,32 @@ describe('分野', () => {
 
   it('ロンドの 分野には コートの 線を 引いた ステージだけが 入る', () => {
     expect(AREAS.find((a) => a.id === 'rondo')!.stages.every((s) => s.cones)).toBe(true);
+  });
+});
+
+describe('行き先への 点線', () => {
+  it('動く 選手の 輪と 行き先の 輪の あいだに、どちらにも かさならず 並ぶ', () => {
+    const [from, to] = [{ x: 2, y: 3 }, { x: 8, y: 11 }];
+    const dashes = dashCenters(from, to, 1.6, 0.95);
+    expect(dashes.length).toBeGreaterThan(2);
+    for (const d of dashes) {
+      expect(distanceToSegment(d, from, to)).toBeCloseTo(0);
+      expect(dist(d, from)).toBeGreaterThanOrEqual(1.6 + DASH.length / 2 - 1e-9);
+      expect(dist(d, to)).toBeGreaterThanOrEqual(0.95 + DASH.length / 2 - 1e-9);
+    }
+  });
+
+  it('輪どうしが 近すぎる ときや、行き先に 着いた ときは 出さない', () => {
+    expect(dashCenters({ x: 0, y: 0 }, { x: 2.5, y: 0 }, 1.6, 0.95)).toEqual([]);
+    expect(dashCenters({ x: 1, y: 1 }, { x: 1, y: 1 }, 1.6, 0.95)).toEqual([]);
+  });
+
+  it('動いて 受ける どの 場面でも、輪どうしが 離れて いれば 行き先まで 線が 見える', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
+      if (o.kind !== 'support') continue;
+      const from = b.positions[b.mover!];
+      const apart = dist(from, o.spot!) - 1.6 - 0.95;
+      if (apart >= 1) expect(dashCenters(from, o.spot!, 1.6, 0.95).length, `${s.id} ${b.id}`).toBeGreaterThan(0);
+    }
   });
 });

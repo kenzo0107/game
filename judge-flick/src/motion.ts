@@ -59,3 +59,18 @@ export function closestApproach(ballFrom: Vec, ballTo: Vec, playerFrom: Vec, pla
   }
   return closest;
 }
+
+export const DASH = { length: 0.6, gap: 0.4 };
+
+/** 選手の 足元の 輪の ふちから 行き先の 輪の ふちまでを むすぶ 点線の、それぞれの 中心 */
+export function dashCenters(from: Vec, to: Vec, fromRadius: number, toRadius: number): Vec[] {
+  const total = Math.hypot(to.x - from.x, to.y - from.y);
+  const room = total - fromRadius - toRadius;
+  const count = Math.max(0, Math.floor((room + DASH.gap) / (DASH.length + DASH.gap)));
+  const used = count * DASH.length + (count - 1) * DASH.gap;
+  const start = fromRadius + (room - used) / 2 + DASH.length / 2;
+  return Array.from({ length: count }, (_, i) => {
+    const k = (start + i * (DASH.length + DASH.gap)) / total;
+    return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
+  });
+}

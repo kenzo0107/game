@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
+import { DASH, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -23,6 +24,10 @@ const BASE_WHITEN = 0.5;
 const ACTOR_COLOR = 0x5cc8ff;
 const ACTOR_RING_OPACITY = 0.65;
 const SPOT_COLOR = 0x4fe3ff;
+const ACTOR_RING_RADIUS = 1.6;
+const SPOT_RING_RADIUS = 0.95;
+const PATH_WIDTH = 0.28;
+const MAX_PATH_DASHES = 80;
 const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
@@ -601,9 +606,12 @@ export class Pitch {
   private framingCache: Framing | null = null;
   private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly actorMaterial = new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false });
-  private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.6, 32), this.actorMaterial);
+  private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, ACTOR_RING_RADIUS, 32), this.actorMaterial);
   private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
-  private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, 0.95, 32), this.spotMaterial));
+  private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, SPOT_RING_RADIUS, 32), this.spotMaterial));
+  private readonly pathMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0.75, depthWrite: false });
+  private readonly pathDashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(PATH_WIDTH, DASH.length).rotateX(-Math.PI / 2), this.pathMaterial, MAX_PATH_DASHES);
+  private support: { actor: string; spots: Vec[] } | null = null;
   private readonly actorPointer = pointerMesh();
   private pointed: string | null = null;
   private readonly trail = new THREE.Group();
@@ -659,7 +667,10 @@ export class Pitch {
       ring.visible = false;
       this.scene.add(ring);
     }
-    this.scene.add(this.actorPointer, this.trail);
+    // 位置を 毎フレーム 書きかえるので、最初の 範囲の ままで 画面外と 判定されて 消えないようにする
+    this.pathDashes.frustumCulled = false;
+    this.pathDashes.count = 0;
+    this.scene.add(this.pathDashes, this.actorPointer, this.trail);
     for (const mesh of [this.openingDisc, this.openingWave]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
@@ -853,10 +864,29 @@ export class Pitch {
   }
 
   setSupport(actor: string | null, spots: Vec[] = []): void {
+    this.support = actor === null ? null : { actor, spots };
     this.spotRings.forEach((ring, i) => {
       ring.visible = actor !== null && i < spots.length;
       if (ring.visible) ring.position.copy(toWorld(spots[i], 0.06));
     });
+  }
+
+  private renderPaths(): void {
+    const view = this.support ? this.views.get(this.support.actor) : undefined;
+    let n = 0;
+    if (this.support && view) {
+      const from = { x: view.group.position.x, y: -view.group.position.z };
+      const matrix = new THREE.Matrix4();
+      for (const to of this.support.spots) {
+        matrix.makeRotationY(Math.atan2(from.x - to.x, to.y - from.y));
+        for (const p of dashCenters(from, to, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) {
+          if (n >= MAX_PATH_DASHES) break;
+          this.pathDashes.setMatrixAt(n++, matrix.setPosition(toWorld(p, 0.045)));
+        }
+      }
+    }
+    this.pathDashes.count = n;
+    this.pathDashes.instanceMatrix.needsUpdate = true;
   }
 
   placePlayer(id: string, p: Vec, facing: Vec | null, dt: number): void {
@@ -934,6 +964,7 @@ export class Pitch {
     this.guidePulse += dt;
     this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
     this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
+    this.renderPaths();
     const pointedView = this.pointed ? this.views.get(this.pointed) : undefined;
     if (pointedView) {
       this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
