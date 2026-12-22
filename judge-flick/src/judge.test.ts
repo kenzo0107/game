@@ -1119,6 +1119,19 @@ describe('トラップと 同時の ターン', () => {
     expect(dir.x).toBeCloseTo(1);
   });
 
+  it('トラップから 始まる ステージは、どれも 相手に とられない パスを 受けて 始まる', () => {
+    const starts = STAGES.filter((s) => s.beats[s.start].options.some((o) => o.kind === 'touch'));
+    expect(starts.map((s) => s.id)).toEqual(expect.arrayContaining(['body', 'bd-fake', 'ro-hide', 'ro-control']));
+    for (const s of starts) {
+      const { holder, positions } = s.beats[s.start];
+      expect(s.kickFrom, s.id).toBeDefined();
+      for (const d of s.players.filter((p) => p.team === 'away')) {
+        expect(distanceToSegment(positions[d.id], positions[s.kickFrom!], positions[holder]), `${s.id} ${d.id}`).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+      expect(dist(buildDemo(s).cuts[0].ballFrom, positions[s.kickFrom!]), s.id).toBe(0);
+    }
+  });
+
   it('体の向きの お手本は、うしろからの パスで 始まり、受けながら 前へ 向きを 変える', () => {
     const [pass, touch, next] = buildDemo(stage('body')).cuts;
     expect(pass.ballFrom).toEqual(beat('body', 's3-1').positions.h4);

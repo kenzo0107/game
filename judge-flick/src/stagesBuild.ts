@@ -392,6 +392,7 @@ function fakeOutsideStage(): Stage {
     ],
     players: roster(['h5', 'h4', 'h3', 'h8'], ['a11', 'a8', 'a9', 'a6']),
     start: 'bd7-1',
+    kickFrom: 'h4',
     beats: byId(beats),
   };
 }

@@ -7,7 +7,7 @@ export const GRADE_STYLE: Record<Grade, { color: string; label: string; icon: st
   risky: { color: '#ff5c5c', label: 'MISS', icon: '×' },
 };
 
-export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[], end: Vec | null, focus: number | null = null): void {
+export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[], focus: number | null = null): void {
   const dpr = Math.min(devicePixelRatio || 1, 2);
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
@@ -17,7 +17,6 @@ export function drawReview(canvas: HTMLCanvasElement, records: DecisionRecord[],
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   const points = records.flatMap((r) => [r.from, r.to, ...(r.via ? [r.via] : []), ...(r.runs ?? []).flatMap((run) => [run.from, run.via, run.to])]);
-  if (end) points.push(end);
   const xs = points.map((p) => p.x);
   const ys = points.map((p) => p.y);
   const pad = 6;

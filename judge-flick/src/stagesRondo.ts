@@ -229,6 +229,7 @@ function hiddenPassStage(): Stage {
     book: [{ pages: '166-167', title: '「ペア式」ロンド', text: '体を 外へ 向けて 止め、相手 2人の 間が 広がった ときに 間を 通す（かくしパス）。ボールを とられたら、すぐ 取り返しに いく ことも 大事。' }],
     players: roster(['h1', 'h2', 'h3', 'h4'], ['a1', 'a2']),
     start: 'ro5-1',
+    kickFrom: 'h4',
     cones: grid(11, 11),
     beats: byId(beats),
   };
@@ -530,6 +531,7 @@ function controlStage(): Stage {
     book: [{ pages: '176-177', title: '「2ゾーン」ロンド', text: '遠い ほうの 足で 止める。相手が 出てくる ときは 動く コントロールで プレスを こえ、出てこない ときは 止まる コントロールで 相手を 出させる。ボールを とったり とられたりした しゅん間の すばやい 切り替えも 大事。' }],
     players: roster(['h1', 'h2', 'h3', 'h4'], ['a1']),
     start: 'ro11-1',
+    kickFrom: 'h1',
     cones: grid(12, 7),
     beats: byId(beats),
   };

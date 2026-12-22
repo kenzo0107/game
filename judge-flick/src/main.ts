@@ -1111,17 +1111,16 @@ class Game {
       saved[this.stage.id] = stars;
       localStorage.setItem(STARS_KEY, JSON.stringify(saved));
     }
-    const end = success && this.stage.kickFrom && !this.stage.cones && !isDefending(this.stage, this.stage.beats[this.stage.start]) ? { x: 0, y: GOAL.y } : null;
     setTimeout(() => {
       if (this.phase !== 'end') return;
-      const showResult = () => this.showResult(success, headline, stars, guideNow, end);
-      if (success && this.records.length > 0) this.playHighlights(headline, end, showResult);
+      const showResult = () => this.showResult(success, headline, stars, guideNow);
+      if (success && this.records.length > 0) this.playHighlights(headline, showResult);
       else showResult();
     }, 1400);
   }
 
   /** クリアの手応えが伝わるよう、結果の一覧より先に 判断を 1 つずつ 積み上げて見せる */
-  private playHighlights(headline: string, end: Vec | null, done: () => void): void {
+  private playHighlights(headline: string, done: () => void): void {
     const list = $('hlList');
     const final = $('hlFinal');
     list.replaceChildren();
@@ -1145,7 +1144,7 @@ class Game {
     };
     const addRow = (quiet: boolean) => {
       const index = shown++;
-      list.append(this.highlightRow(index, end));
+      list.append(this.highlightRow(index));
       if (quiet) return;
       this.sfx.swoosh();
       const grade = this.records[index].grade;
@@ -1165,7 +1164,7 @@ class Game {
     this.show('highlight');
   }
 
-  private highlightRow(index: number, end: Vec | null): HTMLLIElement {
+  private highlightRow(index: number): HTMLLIElement {
     const record = this.records[index];
     const style = GRADE_STYLE[record.grade];
     const li = document.createElement('li');
@@ -1178,7 +1177,7 @@ class Game {
     const grade = gradeTag(record.grade);
     grade.classList.add('hl-grade');
     li.append(no, map, grade);
-    requestAnimationFrame(() => drawReview(map, this.records, end, index));
+    requestAnimationFrame(() => drawReview(map, this.records, index));
     return li;
   }
 
@@ -1189,7 +1188,7 @@ class Game {
     else this.sfx.bad();
   }
 
-  private showResult(success: boolean, headline: string, stars: number, guideNow: boolean, end: Vec | null): void {
+  private showResult(success: boolean, headline: string, stars: number, guideNow: boolean): void {
     $('resultTitle').textContent = headline;
     $('resultTitle').className = `slash-title ${success ? 'gold' : 'red'}`;
     this.renderStars(success, stars);
@@ -1200,7 +1199,7 @@ class Game {
     const more = $<HTMLDetailsElement>('resultMore');
     // 閉じている あいだは canvas の 大きさが 0 なので、開いた ときに 描く
     more.ontoggle = () => {
-      if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records, end);
+      if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records);
     };
     more.open = !success;
     $('resultScore').textContent = `得点 ${scoreOf(this.records)}`;
@@ -1226,7 +1225,7 @@ class Game {
     $('timedNotice').hidden = !(success && this.practice);
     this.show('result');
     $('result').scrollTop = 0;
-    if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records, end);
+    if (more.open) drawReview($<HTMLCanvasElement>('review'), this.records);
     if (success) this.demo.play(this.stage, LESSONS[this.stage.id].act);
     else this.demo.stop();
   }
