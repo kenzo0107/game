@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { buildDemo, modelPath } from './demo';
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
-import { bubbleAvoid, placeBubble, promptFor, type BubbleScene } from './prompt';
+import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } from './prompt';
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
@@ -1116,6 +1116,13 @@ describe('動かす 選手の そばの 案内', () => {
   it('ほかの 選手や 行き先が ある 側を さけて 出す', () => {
     expect(placeBubble(scene(), null).side).toBe('below');
     expect(placeBubble(scene({ avoid: [360, 400, 440].map((x) => ({ at: { x, y: 270 }, radius: 10, weight: 1 })) }), null).side).toBe('right');
+  });
+
+  it('選手の 下を なぞって いる ときは、指の 跡に かからない 側へ 出す', () => {
+    const from = { x: 400, y: 340 };
+    const to = { x: 400, y: 250 };
+    const { x, y } = placeBubble(scene({ avoid: fingerAvoid(from, to) }), { side: 'below', shift: 0 });
+    for (const p of [from, to]) expect(p.x > x && p.x < x + 160 && p.y > y && p.y < y + 50).toBe(false);
   });
 
   it('画面の 端や 上の 文字に かからず、動かす 選手を かくさない', () => {

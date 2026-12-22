@@ -120,6 +120,21 @@ export function arrowAvoid(from: Vec, dir: Vec, length: number, project: (p: Vec
   });
 }
 
+const FINGER_RADIUS = 36;
+const FINGER_STEP = 30;
+const FINGER_COST = 60;
+const FINGER_TRAIL_COST = 4;
+
+/** 指の 下に 出すと 読めないので、今の 指を いちばん 強く、なぞった 跡も 軽く さける */
+export function fingerAvoid(from: Vec, to: Vec): Obstacle[] {
+  const count = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / FINGER_STEP));
+  return Array.from({ length: count + 1 }, (_, i) => ({
+    at: { x: from.x + ((to.x - from.x) * i) / count, y: from.y + ((to.y - from.y) * i) / count },
+    radius: FINGER_RADIUS,
+    weight: i === count ? FINGER_COST : FINGER_TRAIL_COST,
+  }));
+}
+
 /** 選ぶ 先が 見えないと 選べないので、ほかの 選手より 重く さける */
 export function bubbleAvoid(beat: Beat, positions: Record<string, Vec>, actor: string, ring: number, project: (p: Vec, height?: number) => Vec): Obstacle[] {
   const targets = new Set(beat.mover ? [] : beat.options.flatMap((o) => (o.to && !o.implicit ? [o.to] : [])));

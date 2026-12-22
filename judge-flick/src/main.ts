@@ -6,7 +6,7 @@ import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
-import { arrowAvoid, bubbleAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
@@ -438,6 +438,7 @@ class Game {
     const bubble = $('bubble');
     const aiming = this.aiming;
     bubble.hidden = aiming !== null || this.prompt === null;
+    const finger = aiming ? this.pointer : null;
     const box = aiming ? $('action') : bubble;
     if (box.hidden) return;
     const actor = actorOf(this.beat);
@@ -453,7 +454,7 @@ class Game {
         tag: this.beat.tags?.[actor] ? TAG_HEIGHT_PX : 0,
         size: { w: box.offsetWidth, h: box.offsetHeight },
         area: { left: 0, top: $('messages').getBoundingClientRect().bottom, right: innerWidth, bottom: innerHeight },
-        avoid: [...bubbleAvoid(this.beat, this.positions, actor, ring, project), ...(aiming ? arrowAvoid(at, aiming.dir, aiming.length, project) : [])],
+        avoid: [...bubbleAvoid(this.beat, this.positions, actor, ring, project), ...(aiming ? arrowAvoid(at, aiming.dir, aiming.length, project) : []), ...(finger ? fingerAvoid({ x: finger.x, y: finger.y }, { x: finger.lastX, y: finger.lastY }) : [])],
       },
       this.bubblePlace,
     );
