@@ -8,6 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, TAG_COLORS, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
+import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
 import { AREAS, STAGES, areaOf, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
@@ -1087,6 +1088,8 @@ class Game {
     this.renderStars(success, stars);
     $('resultPraise').hidden = !success;
     $('resultPraise').textContent = success ? praiseFor(this.stage, this.records) : '';
+    $('resultLesson').hidden = !success;
+    this.renderLesson(LESSONS[this.stage.id]);
     $<HTMLDetailsElement>('resultMore').open = !success;
     $('resultScore').textContent = `得点 ${scoreOf(this.records)}`;
     const list = $('resultList');
@@ -1111,6 +1114,32 @@ class Game {
     $('timedNotice').hidden = !(success && this.practice);
     this.show('result');
     drawReview($<HTMLCanvasElement>('review'), this.records, end);
+  }
+
+  private renderLesson({ when, act, why, wrong }: Lesson): void {
+    $('lessonWhen').textContent = when;
+    $('lessonAct').textContent = act;
+    const ask = $('lessonAsk');
+    ask.className = '';
+    ask.textContent = 'なぜ？ えらんでみよう';
+    const choices = (Math.random() < 0.5 ? [why, wrong] : [wrong, why]).map((text) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = text;
+      button.addEventListener('click', () => {
+        const correct = text === why;
+        for (const choice of choices) {
+          choice.disabled = true;
+          choice.classList.add(choice.textContent === why ? 'right' : 'wrong');
+        }
+        ask.className = correct ? 'correct' : 'missed';
+        ask.textContent = correct ? 'せいかい！' : 'おしい！ 答えは ○の ほう';
+        if (correct) this.sfx.good();
+        else this.sfx.ok();
+      });
+      return button;
+    });
+    $('lessonChoices').replaceChildren(...choices);
   }
 
   private renderStars(success: boolean, stars: number): void {

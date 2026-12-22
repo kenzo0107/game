@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
+import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
 import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
@@ -801,6 +802,26 @@ describe('クリア後の 一言', () => {
     expect(praiseFor(s, [rec('cool', 'A！ B'), rec('good', 'C')])).toBe(PRAISE['df-watch']);
     expect(praiseFor(s, [rec('ok', 'つながった'), rec('good', 'よく 見た。だから'), rec('cool', '間を 通した！ すごい')])).toBe('間を 通した');
     expect(praiseFor(s, [rec('ok', 'つながった。でも')])).toBe('あきらめずに 最後まで つないだ');
+  });
+});
+
+describe('クリア後の 学び', () => {
+  it('どの ステージにも「どんなとき・どうする・なぜ」が、一目で 読める 長さで ある', () => {
+    expect(Object.keys(LESSONS).sort()).toEqual(STAGES.map((s) => s.id).sort());
+    for (const [id, { when, act, why, wrong }] of Object.entries(LESSONS)) {
+      for (const [text, max] of [[when, 18], [act, 20], [why, 26], [wrong, 26]] as const) {
+        const length = text.replaceAll(' ', '').length;
+        expect(length, `${id}：${text}`).toBeGreaterThan(0);
+        expect(length, `${id}：${text}`).toBeLessThanOrEqual(max);
+      }
+      expect(why, id).toMatch(/から$/);
+      expect(wrong, id).toMatch(/から$/);
+    }
+  });
+
+  it('クイズの まちがいの 選択肢は、どの ステージの 正解とも 重ならない', () => {
+    const answers = new Set(Object.values(LESSONS).map((l) => l.why));
+    for (const [id, { wrong }] of Object.entries(LESSONS)) expect(answers.has(wrong), id).toBe(false);
   });
 });
 
