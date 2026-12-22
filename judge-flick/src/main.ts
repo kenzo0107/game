@@ -866,7 +866,8 @@ class Game {
     const moved = isDefending(this.stage, this.beat) || (option.result.type === 'next' && isDefending(this.stage, this.stage.beats[option.result.beat]));
     const escapedTo = option.result.type === 'lost' && option.result.how === 'escaped' ? [option.result.by, option.result.via].flatMap((id) => (id ? [this.positions[id]] : [])) : [];
     if (moved || escapedTo.length > 0) this.runFocus = [{ ...this.positions[mover] }, spot, ...escapedTo];
-    const supportOutcome = option.result.type !== 'lost' ? (moved ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
+    const movesAgain = option.result.type === 'next' && this.stage.beats[option.result.beat].mover === mover;
+    const supportOutcome = option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
     this.tell(supportOutcome, option.note, option.result.type !== 'lost');
     this.sfx.hey(voicePitch(mover));
     const run = Math.max(0.6, dist(this.positions[mover], spot) / SUPPORT_RUN_SPEED);

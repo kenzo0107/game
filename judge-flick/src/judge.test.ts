@@ -471,6 +471,18 @@ describe('本から 足した ステージ', () => {
     expect(b.options.find((o) => o.grade === 'risky')!.result).toEqual({ type: 'lost', by: 'a11' });
   });
 
+  it('動く ふり：走りだして 相手が つられた あとに 行き先を 選び、もどると COOL、そのまま 進むと とられる', () => {
+    const [run, choose, receive] = ['ro7-1', 'ro7-2', 'ro7-3'].map((id) => beat('ro-feint', id));
+    const target = { x: -11, y: 11 };
+    expect(run.options.map((o) => o.result)).toEqual([{ type: 'next', beat: 'ro7-2' }]);
+    expect(dist(choose.positions.a1, target)).toBeLessThan(dist(run.positions.a1, target) - 4);
+    const [back, on] = choose.options;
+    expect([back.grade, on.grade]).toEqual(['cool', 'risky']);
+    expect(on.spot).toEqual(target);
+    expect(canCut(choose.positions.a1, choose.positions.h1, on.spot!)).toBe(true);
+    expect(dist(receive.positions.a1, receive.positions.h2)).toBeGreaterThan(dist(choose.positions.a1, choose.positions.h2) + 2);
+  });
+
   it('エリアで 待つ：FW は ボールから はなれて エリアに 入ると COOL、ボールへ 寄ると MISS', () => {
     const b = beat('box', 'bx-1');
     const ball = b.positions[b.holder];
