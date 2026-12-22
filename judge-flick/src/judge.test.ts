@@ -782,13 +782,13 @@ describe('ガイド', () => {
     }
   });
 
-  it('お手本の シュートの コースに、味方が 立っていない', () => {
+  it('すすめる シュートの コースに、味方が 立っていない', () => {
     const inLane: string[] = [];
     let shots = 0;
     for (const s of STAGES) {
       const mates = s.players.filter((p) => p.team === 'home').map((p) => p.id);
       for (const b of Object.values(s.beats)) {
-        if (!b.options.some((o) => o.kind === 'shoot' && !o.implicit && o.grade !== 'risky')) continue;
+        if (!b.options.some((o) => o.kind === 'shoot' && o.grade !== 'risky')) continue;
         shots++;
         const from = b.positions[b.holder];
         const dir = cornerShot(from, b.positions.gk ?? null, fieldDefenders(s, b));

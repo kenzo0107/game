@@ -1,4 +1,4 @@
-import { angleBetween, GOAL, GRADE_POINTS, cornerShot, isDefending, shotOutcome } from './judge';
+import { angleBetween, GOAL, GRADE_POINTS, SHOT_BLOCK_M, cornerShot, isDefending, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import {
   crossStage,
@@ -2492,6 +2492,38 @@ function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
   }
 }
 
+const LANE_CLEARANCE_M = SHOT_BLOCK_M + 0.4;
+const LANE_STEP_M = 0.25;
+const LANE_MAX_STEPS = 24;
+const PLAYER_GAP_M = 1.2;
+const PITCH_SAFE_X = 33;
+
+function canShootFrom(stage: Stage, beat: Beat): boolean {
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
+  return keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
+}
+
+// コースから 最短で はなれる 向きに 動かすと 前後にも ずれ、オフサイドの 位置に 入りうるため、横にだけ 動かす
+function clearShotLane(stage: Stage, beat: Beat): Beat {
+  if (!canShootFrom(stage, beat)) return beat;
+  const from = beat.positions[beat.holder];
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away')!;
+  const aim = cornerShot(from, beat.positions[keeper.id], fieldDefenders(stage, beat));
+  const goal = { x: from.x + aim.x, y: from.y + aim.y };
+  const positions = { ...beat.positions };
+  for (const { id, team } of stage.players) {
+    if (team !== 'home' || id === beat.holder || distanceToSegment(positions[id], from, goal) > SHOT_BLOCK_M) continue;
+    const others = Object.keys(positions).filter((other) => other !== id).map((other) => positions[other]);
+    const spot = Array.from({ length: LANE_MAX_STEPS }, (_, i) => (i + 1) * LANE_STEP_M)
+      .flatMap((d) => [d, -d])
+      .map((dx) => ({ x: positions[id].x + dx, y: positions[id].y }))
+      .find((p) => Math.abs(p.x) <= PITCH_SAFE_X && distanceToSegment(p, from, goal) >= LANE_CLEARANCE_M && others.every((q) => Math.hypot(p.x - q.x, p.y - q.y) >= PLAYER_GAP_M));
+    if (!spot) throw new Error(`${stage.id}/${beat.id}：${id} を シュートコースの 外へ 動かせない`);
+    positions[id] = spot;
+  }
+  return { ...beat, positions };
+}
+
 function withImplicitPasses(stage: Stage): Stage {
   const beats: Record<string, Beat> = { ...stage.beats };
   const home = stage.players.filter((p) => p.team === 'home').map((p) => p.id);
@@ -2502,7 +2534,6 @@ function withImplicitPasses(stage: Stage): Stage {
     const next = defends ? nextOption(origin, receiver)?.result : undefined;
     return next?.type === 'next' ? next.beat : `${origin.id}~${receiver}`;
   };
-  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   const fill = (beat: Beat, origin: Beat): Beat => {
     // 走りこむ 先と 足元の 向きが 近いと、わずかな ずれで 足元への パスに なって しまうため、はっきり ねらい分けられる ときだけ 足元を 別に する
     const coversFeet = (o: ActionOption) => !o.space || aimGap(beat, o) < FEET_SPLIT_DEG;
@@ -2516,7 +2547,7 @@ function withImplicitPasses(stage: Stage): Stage {
     // 守る ステージで 途中の シュートを ゴールに すると、このあとの 守る 場面を 飛ばして クリアできて しまう。
     // シュートを 出さないと、ゴール前で 打っても「ねらいが ずれた」に なるため、キーパーが はじいて 次の 場面へ 続ける
     const rebound = defends ? nextOption(origin)?.result : undefined;
-    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
+    const canShoot = beat.id !== origin.id && canShootFrom(stage, beat);
     const shotNote = rebound ? 'いい シュート！ キーパーが はじいた ボールを 味方が ひろった' : '味方に つないで、フリーで シュート';
     const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: rebound ?? { type: 'shot' }, note: shotNote, implicit: true }] : [];
     return { ...beat, caption: canShoot ? RESET_SHOT_CAPTION : beat.caption, options: [...beat.options, ...extra, ...shot] };
@@ -2528,7 +2559,7 @@ function withImplicitPasses(stage: Stage): Stage {
       for (const option of queue.pop()!.options) {
         if (!option.implicit || option.result.type !== 'next' || beats[option.result.beat]) continue;
         const reset: Beat = { id: option.result.beat, caption: RESET_CAPTION, holder: option.to!, positions: origin.positions, options: [] };
-        queue.push((beats[reset.id] = fill(reset, origin)));
+        queue.push((beats[reset.id] = fill(clearShotLane(stage, reset), origin)));
       }
     }
   }
