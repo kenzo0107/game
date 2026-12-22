@@ -721,7 +721,7 @@ export class Pitch {
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, SPOT_RING_RADIUS, 32), this.spotMaterial));
   private readonly pathMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0.75, depthWrite: false });
   private readonly pathDashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(PATH_WIDTH, DASH.length).rotateX(-Math.PI / 2), this.pathMaterial, MAX_PATH_DASHES);
-  private support: { actor: string; spots: Vec[] } | null = null;
+  private runs: { id: string; to: Vec }[] = [];
   private readonly sights = [-1, 1].map((yaw) => ({
     yaw,
     mesh: new THREE.Mesh(
@@ -863,12 +863,12 @@ export class Pitch {
       mesh.position.copy(toWorld(marker, 0.03));
       this.stageObjects.add(mesh);
     }
-    this.setSupport(null);
+    this.setRuns([]);
     this.pointAt(null);
     this.showSight(null);
   }
 
-  /** 次に動かす選手の頭上に三角、足元に輪を出す。受ける位置は、動きで受ける場面だけ setSupport で出す */
+  /** 次に動かす選手の頭上に三角、足元に輪を出す。受ける位置は、動きで受ける場面だけ setRuns で出す */
   pointAt(id: string | null): void {
     this.pointed = id;
     this.actorPointer.visible = id !== null;
@@ -984,26 +984,26 @@ export class Pitch {
     }
   }
 
-  setSupport(actor: string | null, spots: Vec[] = []): void {
-    this.support = actor === null ? null : { actor, spots };
+  /** 走る 選手から 行き先への 点線と、行き先の 輪を 出す */
+  setRuns(runs: { id: string; to: Vec }[]): void {
+    this.runs = runs;
     this.spotRings.forEach((ring, i) => {
-      ring.visible = actor !== null && i < spots.length;
-      if (ring.visible) ring.position.copy(toWorld(spots[i], 0.06));
+      ring.visible = i < runs.length;
+      if (ring.visible) ring.position.copy(toWorld(runs[i].to, 0.06));
     });
   }
 
   private renderPaths(): void {
-    const view = this.support ? this.views.get(this.support.actor) : undefined;
+    const matrix = new THREE.Matrix4();
     let n = 0;
-    if (this.support && view) {
+    for (const { id, to } of this.runs) {
+      const view = this.views.get(id);
+      if (!view) continue;
       const from = { x: view.group.position.x, y: -view.group.position.z };
-      const matrix = new THREE.Matrix4();
-      for (const to of this.support.spots) {
-        matrix.makeRotationY(Math.atan2(from.x - to.x, to.y - from.y));
-        for (const p of dashCenters(from, to, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) {
-          if (n >= MAX_PATH_DASHES) break;
-          this.pathDashes.setMatrixAt(n++, matrix.setPosition(toWorld(p, 0.045)));
-        }
+      matrix.makeRotationY(Math.atan2(from.x - to.x, to.y - from.y));
+      for (const p of dashCenters(from, to, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) {
+        if (n >= MAX_PATH_DASHES) break;
+        this.pathDashes.setMatrixAt(n++, matrix.setPosition(toWorld(p, 0.045)));
       }
     }
     this.pathDashes.count = n;

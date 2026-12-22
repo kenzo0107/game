@@ -25,6 +25,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
   const names = ([['pass', 'パス？'], ['dribble', 'ドリブル？'], ['shoot', 'シュート？']] as const).filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
   if (names.length > 1) return { act: names.join(' '), how: kinds.has('dribble') ? 'ドリブルは なぞって 止める' : 'ねらう ほうへ なぞる' };
   if (kinds.has('dribble')) return { act: 'どこへ 運ぶ？', how: 'なぞって 止めて 待つ' };
+  if (authored.length > 0 && authored.every((o) => o.space)) return { act: 'スペースへ パス！', how: '光る 輪へ なぞって はなす' };
   return { act: 'だれに パス？', how: '味方へ なぞって はなす' };
 }
 

@@ -316,9 +316,12 @@ class Game {
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
     this.pitch.setHolder(beat.holder);
     this.pitch.raiseBall(beat.throwIn ? beat.holder : null);
-    const through = beat.options.find((o) => o.space);
-    if (through) this.pitch.setSupport(through.to!, [through.space!]);
-    else this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
+    this.pitch.setRuns(
+      beat.options.flatMap((o) => {
+        const to = o.space ?? o.spot;
+        return to ? [{ id: o.space ? o.to! : actorOf(beat), to }] : [];
+      }),
+    );
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
     this.showLegend(beat);
@@ -401,7 +404,7 @@ class Game {
     const passes = this.beat.options.filter((o) => o.kind === 'pass' && o.to);
     const authored = passes.filter((o) => !o.implicit);
     const shown = authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky');
-    return [...shown.map((o) => this.positions[o.to!]), ...openingPoints(this.beat)];
+    return [...shown.flatMap((o) => (o.space ? [this.positions[o.to!], o.space] : [this.positions[o.to!]])), ...openingPoints(this.beat)];
   }
 
   private beginDecision(): void {
@@ -787,7 +790,7 @@ class Game {
     const option = matchOption(this.beat, flick);
     this.revealAll();
     this.pitch.closeOpening();
-    this.pitch.setSupport(null);
+    this.pitch.setRuns([]);
     this.pitch.pointAt(null);
     if (option?.kind === 'support') {
       this.doSupport(option);
@@ -1038,7 +1041,7 @@ class Game {
     this.revealAll();
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
-    this.pitch.setSupport(null);
+    this.pitch.setRuns([]);
     this.pitch.pointAt(null);
     if (this.beat.throwIn) {
       const late = '投げるのに 時間を かけすぎて、相手の ボールに なった。受ける 味方と 早めに 合わせよう';

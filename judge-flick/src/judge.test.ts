@@ -9,7 +9,7 @@ import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -108,6 +108,29 @@ describe('スルーパス', () => {
     for (const d of ['a5', 'a2']) expect(distanceToSegment(b().positions[d], from, space)).toBeGreaterThan(1.6);
   });
 
+  const spaces = () => STAGES.flatMap((s) => Object.values(s.beats).flatMap((x) => x.options.filter((o) => o.space).map((o) => ({ s, x, o }))));
+
+  it('「スルーパス」と 教える パスは、すべて スペースを ねらう', () => {
+    const feet = STAGES.flatMap((s) => Object.values(s.beats).flatMap((x) => x.options.filter((o) => o.kind === 'pass' && o.note.includes('スルーパス') && !o.space).map((o) => `${x.id} → ${o.to}`)));
+    expect(feet).toEqual([]);
+  });
+
+  it('スペースへの コースは、どの DF にも ふさがれていない', () => {
+    const blocked = spaces().flatMap(({ s, x, o }) =>
+      s.players.filter((p) => p.team === 'away' && !p.keeper && distanceToSegment(x.positions[p.id], x.positions[x.holder], o.space!) <= PASS_CLEARANCE_M).map((p) => `${x.id} → ${o.to}：${p.id}`),
+    );
+    expect(blocked).toEqual([]);
+  });
+
+  it('スペースと 受け手の 足元の、どちらへ なぞっても「ねらいが ずれた」に ならない', () => {
+    for (const { x, o } of spaces()) {
+      const from = x.positions[x.holder];
+      const pick = (p: Vec) => matchOption(x, { dir: { x: p.x - from.x, y: p.y - from.y }, power: 2, dribble: false });
+      expect(pick(o.space!), x.id).toBe(o);
+      expect(pick(x.positions[o.to!]), `${x.id} 足元`).not.toBeNull();
+    }
+  });
+
   it('スペースは、つぎの 場面で 受け手が 走りこんでいる 場所と 同じ', () => {
     for (const s of STAGES) for (const x of Object.values(s.beats)) for (const o of x.options) {
       if (o.space && o.result.type === 'next') expect(s.beats[o.result.beat].positions[o.to!], x.id).toEqual(o.space);
@@ -128,10 +151,10 @@ describe('止めて ドリブルに 変わるまで', () => {
   it('ドリブルしか ない 向きを 止めずに 通ってから 味方へ 向けると、パスに なる', () => {
     const s3 = beat('body', 's3-2');
     const rad = (deg: number) => ({ x: Math.sin((deg * Math.PI) / 180), y: Math.cos((deg * Math.PI) / 180) });
-    expect(holdProgress(s3, rad(-12), 0)).toBe(1);
+    expect(holdProgress(s3, rad(-20), 0)).toBe(1);
     let dribble = false;
-    for (let deg = -12; deg <= 22; deg++) dribble = holdsDribble(s3, rad(deg), 0, dribble);
-    expect(matchOption(s3, { dir: rad(22), power: 2, dribble })?.to).toBe('h9');
+    for (let deg = -20; deg <= 17; deg++) dribble = holdsDribble(s3, rad(deg), 0, dribble);
+    expect(matchOption(s3, { dir: rad(17), power: 2, dribble })?.to).toBe('h9');
   });
   it('ドリブルの ない 向きでは、止めても 変わらない', () => {
     expect(holdProgress(b(), { x: 17, y: -6 }, 900)).toBeNull();
@@ -305,7 +328,7 @@ describe('間を通すパス', () => {
     const b = beat('split', id);
     const option = b.options.find((o) => o.grade === 'cool' && o.to === receiver)!;
     const from = b.positions[b.holder];
-    const to = b.positions[option.to!];
+    const to = passTarget(option, b.positions);
     expect(across(b.positions[left], from, to) * across(b.positions[right], from, to)).toBe(-1);
     for (const d of [left, right]) expect(distanceToSegment(b.positions[d], from, to)).toBeGreaterThan(1.4);
   });
@@ -1083,6 +1106,7 @@ describe('動かす 選手の そばの 案内', () => {
     expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちの 輪へ 走る？');
     expect(promptFor(beat('at-throw-in', 'at13-3'), null).act).toBe('だれに 投げる？');
     expect(promptFor(beat('body', 's3-3'), null).act).toBe('シュート！');
+    expect(promptFor(beat('desmarque', 'ds-5'), null).how).toBe('光る 輪へ なぞって はなす');
   });
 
   it('ほかの 選手や 行き先が ある 側を さけて 出す', () => {

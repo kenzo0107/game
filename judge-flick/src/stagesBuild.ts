@@ -608,7 +608,8 @@ function sbSpaceStage(): Stage {
       holder: 'h4',
       positions: at({ h4: [-10, -24], h2: [-26, -4], h11: [-16, 13], h8: [-6, -3], a11: [-20, -17], a2: [-22, 7], a8: [-4, 1] }),
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'bd12-3' }, note: 'SB の 前の スペースへ。走ったまま 受けて、ウイングを 置きざりに した' }],
+      opening: { at: { x: -25, y: 0 }, radius: 3 },
+      options: [{ kind: 'pass', to: 'h2', space: { x: -25, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd12-3' }, note: 'SB の 前の スペースへ。走ったまま 受けて、ウイングを 置きざりに した' }],
     },
     {
       id: 'bd12-3',

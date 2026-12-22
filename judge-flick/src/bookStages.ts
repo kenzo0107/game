@@ -489,7 +489,8 @@ export function desmarqueStage(): Stage {
       holder: 'h6',
       positions: at({ h6: [0, 7], h9: [-2, 30], h11: [-16, 25], a6: [6, 11], a8: [-5, 12], a4: [2, 22], a5: [-7, 31.5], gk: [0, 51] }),
       timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'ds-6' }, note: 'ぬけた FW へ スルーパス！ 相手が 前に 出た ぶん、うしろは 広い' }],
+      opening: { at: { x: -2, y: 37 }, radius: 3 },
+      options: [{ kind: 'pass', to: 'h9', space: { x: -2, y: 37 }, grade: 'cool', result: { type: 'next', beat: 'ds-6' }, note: 'ぬけた FW へ スルーパス！ 相手が 前に 出た ぶん、うしろは 広い' }],
     },
     {
       id: 'ds-6',
@@ -925,7 +926,8 @@ export function repeatFinishStage(): Stage {
       holder: 'h6',
       positions: at({ h6: [-4, 24], h8: [-13, 31], h9: [-9, 40], h11: [-26, 36], a8: [-1, 32], a2: [-23, 41], a4: [-12, 34], a5: [-3, 42], a3: [6, 41.5], a7: [16, 40.5], gk: [0, 51] }),
       timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'rf-4' }, note: '出てきた DF の 背中へ！ パスの くり返しで 5人の 列に 穴を あけた' }],
+      opening: { at: { x: -8, y: 43 }, radius: 3 },
+      options: [{ kind: 'pass', to: 'h9', space: { x: -8, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'rf-4' }, note: '出てきた DF の 背中へ！ パスの くり返しで 5人の 列に 穴を あけた' }],
     },
     {
       id: 'rf-4',

@@ -212,8 +212,9 @@ function offsideLookStage(): Stage {
       holder: 'h8',
       positions: at({ h8: [-2, 22], h9: [-2, 34.5], h11: [-20, 30], a4: [2, 34], a5: [-7, 35], a6: [5, 24], gk: [0, 50] }),
       timeLimit: 3,
+      opening: { at: { x: -3, y: 43 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'at4-4' }, note: '走り出した FW の 前へ スルーパス！ 見えない → 見える → 見えない で DF を まよわせた' },
+        { kind: 'pass', to: 'h9', space: { x: -3, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'at4-4' }, note: '走り出した FW の 前へ スルーパス！ 見えない → 見える → 見えない で DF を まよわせた' },
       ],
     },
     {
@@ -317,7 +318,7 @@ function secondLineStage(): Stage {
       opening: { at: { x: 11, y: 43 }, radius: 3.5 },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at6-3' }, note: 'CB が いなくなった 背中へ スルーパス！ FW が 連れ出し、WG が 止め、MF が 使った' },
+        { kind: 'pass', to: 'h10', space: { x: 11, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'at6-3' }, note: 'CB が いなくなった 背中へ スルーパス！ FW が 連れ出し、WG が 止め、MF が 使った' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'pressed' }, note: '下りた FW には CB が ぴったり ついてきていた' },
       ],
     },
@@ -352,8 +353,9 @@ function layBackStage(): Stage {
       holder: 'h6',
       positions: at({ h6: [6, 24], h9: [8, 36], h8: [2, 30], a4: [5, 40], a5: [-4, 42], a6: [0, 27], gk: [2, 50] }),
       tags: { h9: { name: 'FW', role: 'いちばん 前' }, h8: { name: 'MF', role: 'うしろから 走る' } },
+      opening: { at: { x: 12, y: 44 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'at7-2' }, note: '深く 走った FW へ。CB が ついてきた' },
+        { kind: 'pass', to: 'h9', space: { x: 12, y: 44 }, grade: 'good', result: { type: 'next', beat: 'at7-2' }, note: '深く 走った FW へ。CB が ついてきた' },
       ],
     },
     {
@@ -415,7 +417,7 @@ function doubleRunStage(): Stage {
       opening: { at: { x: 0, y: 44 }, radius: 3 },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at8-3' }, note: '奥の FW2 へ！ 1人目が 広げた CB の 間を、2人目が 使った' },
+        { kind: 'pass', to: 'h10', space: { x: 0, y: 45 }, grade: 'cool', result: { type: 'next', beat: 'at8-3' }, note: '奥の FW2 へ！ 1人目が 広げた CB の 間を、2人目が 使った' },
       ],
     },
     {

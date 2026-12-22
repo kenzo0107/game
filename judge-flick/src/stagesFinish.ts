@@ -24,8 +24,9 @@ function blindZoneStage(): Stage {
       holder: 'h8',
       positions: at({ h8: [-12, 28.5], h11: [-17, 40.5], h9: [1, 40.5], a2: [-21, 34.5], a6: [-5, 31.5], a4: [-7.5, 41], a5: [4, 41], a3: [13, 39.5], gk: [-1, 50] }),
       timeLimit: 3,
+      opening: { at: { x: -15, y: 45 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'fn1-3' }, note: 'CB と SB の 間へ！ 足元では なく 背中へ 出したから、ラインを 一気に こえた' },
+        { kind: 'pass', to: 'h11', space: { x: -15, y: 45 }, grade: 'cool', result: { type: 'next', beat: 'fn1-3' }, note: 'CB と SB の 間へ！ 足元では なく 背中へ 出したから、ラインを 一気に こえた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5', how: 'pressed' }, note: 'まん中の FW には CB が ついていた' },
         { kind: 'dribble', dir: { x: 0.2, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '持ちすぎて、まん中の 相手に つかまった' },
       ],
@@ -86,8 +87,9 @@ function hideRunStage(): Stage {
       holder: 'h7',
       positions: at({ h7: [26, 37.5], h8: [19.5, 43], h9: [2, 43], h10: [8, 32], a3: [27, 40.5], a8: [18, 39.5], a6: [5.5, 33], a4: [9, 44.5], a5: [0, 45], gk: [3, 50] }),
       timeLimit: 3,
+      opening: { at: { x: 19, y: 47 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'fn2-4' }, note: 'アシストゾーンへ！ 足元と 見せて 裏を とった' },
+        { kind: 'pass', to: 'h8', space: { x: 19, y: 47 }, grade: 'cool', result: { type: 'next', beat: 'fn2-4' }, note: 'アシストゾーンへ！ 足元と 見せて 裏を とった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '目の前の SB に つっこんで 取られた' },
       ],
     },
@@ -325,8 +327,9 @@ function bigWallPassStage(): Stage {
       holder: 'h2',
       positions: at({ h7: [24, 41], h2: [19.5, 29.5], h9: [0, 41.5], h8: [10, 34], a3: [26, 41.5], a8: [16, 34], a4: [11, 42], a5: [2, 42.5], gk: [2, 49] }),
       timeLimit: 3,
+      opening: { at: { x: 22, y: 47 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'fn6-3' }, note: '走った ウイングへ！ 大きな 壁パスで、相手の マークが 間に合わない' },
+        { kind: 'pass', to: 'h7', space: { x: 22, y: 47 }, grade: 'cool', result: { type: 'next', beat: 'fn6-3' }, note: '走った ウイングへ！ 大きな 壁パスで、相手の マークが 間に合わない' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '持ちすぎて、寄せてきた 相手に つかまった' },
       ],
     },

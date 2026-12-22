@@ -1,4 +1,4 @@
-import { GOAL, GRADE_POINTS, cornerShot, isDefending, shotOutcome } from './judge';
+import { angleBetween, GOAL, GRADE_POINTS, cornerShot, isDefending, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import {
   crossStage,
@@ -66,7 +66,7 @@ export function choiceTargets(beat: Beat): Vec[] {
   if (spots.length > 0) return spots;
   const passes = beat.options.filter((o) => o.kind === 'pass' && o.to);
   const authored = passes.filter((o) => !o.implicit);
-  return (authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky')).map((o) => beat.positions[o.to!]);
+  return (authored.length > 0 ? authored : passes.filter((o) => o.grade !== 'risky')).flatMap((o) => (o.space ? [beat.positions[o.to!], o.space] : [beat.positions[o.to!]]));
 }
 
 export function openingPoints(beat: Beat): Vec[] {
@@ -865,8 +865,8 @@ function splitStage(): Stage {
       holder: 'h10',
       positions: at({ h4: [-6, -10], h6: [0, -2], h10: [1, 11], h2: [20, 6], h9: [-7, 24], h7: [5.5, 24], a8: [-3, 6], a6: [4, 7], a4: [-12, 25], a5: [2, 23], a3: [12, 24], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'sp-3b' }, note: '左の FW の 走りに 合わせて、DF の 間へ スルーパス！' },
+        { kind: 'pass', to: 'h7', space: { x: 7, y: 36 }, grade: 'cool', result: { type: 'next', beat: 'sp-3' }, note: '出てきた DF の 間へ スルーパス！ 今度は DF も 追いこした' },
+        { kind: 'pass', to: 'h9', space: { x: -4, y: 36 }, grade: 'cool', result: { type: 'next', beat: 'sp-3b' }, note: '左の FW の 走りに 合わせて、DF の 間へ スルーパス！' },
         { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'sp-1' }, note: '安全に 戻した。でも せっかく 前を向けていた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '出てきた DF に つかまった' },
       ],
@@ -875,7 +875,7 @@ function splitStage(): Stage {
       id: 'sp-3',
       caption: '1対1！ 決めよう',
       holder: 'h7',
-      positions: at({ h4: [-5, -4], h6: [0, 4], h10: [2, 16], h2: [20, 14], h9: [-8, 32], h7: [6, 36], a8: [-2, 12], a6: [5, 12], a4: [-6, 31], a5: [2, 28], a3: [12, 30], gk: [1.5, 50.5] }),
+      positions: at({ h4: [-5, -4], h6: [0, 4], h10: [2, 16], h2: [20, 14], h9: [-8, 32], h7: [7, 36], a8: [-2, 12], a6: [5, 12], a4: [-6, 31], a5: [2, 28], a3: [12, 30], gk: [1.5, 50.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '間を通す パス 2本で、相手 4人を 追いこして ゴール前へ' }],
     },
     {
@@ -1033,8 +1033,9 @@ function bodyStage(): Stage {
       caption: '前を 向けた！ FW が 間へ 走る',
       holder: 'h8',
       positions: at({ h4: [-12, -12], h6: [-2, 0], h8: [-8, 9], h9: [-1, 26], h11: [-26, 20], a8: [-14, 8], a6: [-11, 15], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
+      opening: { at: { x: 0, y: 36 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: 'センターバックの 間へ スルーパス！前を向いていたから 出せた' },
+        { kind: 'pass', to: 'h9', space: { x: 0, y: 36 }, grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: 'センターバックの 間へ スルーパス！前を向いていたから 出せた' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。もっと ゴールに近づけるパスも あった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に運ぶと、寄せてきた相手に つかまった' },
       ],
@@ -1054,8 +1055,9 @@ function bodyStage(): Stage {
       caption: 'スルーパスの チャンス',
       holder: 'h6',
       positions: at({ h4: [-12, -10], h6: [-3, 1], h8: [-9, 6], h9: [-1, 27], h11: [-26, 20], a8: [-11, 5], a6: [3, 10], a4: [-5, 31], a5: [6, 30], a3: [-22, 24], gk: [0, 51] }),
+      opening: { at: { x: 0, y: 36 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: '落として 前を向いた味方から 前進。三人目の動き！' },
+        { kind: 'pass', to: 'h9', space: { x: 0, y: 36 }, grade: 'cool', result: { type: 'next', beat: 's3-3' }, note: '落として 前を向いた味方から 前進。三人目の動き！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's3-3b' }, note: 'サイドへ展開。中のFWも 狙えた' },
       ],
     },
@@ -1137,8 +1139,9 @@ function overloadStage(): Stage {
       holder: 'h7',
       positions: at({ h8: [-3, 22], h7: [12, 21], h6: [-5, 12], a4: [11, 24.5], a5: [-12, 32], gk: [0, 51] }),
       timeLimit: 4,
+      opening: { at: { x: -3, y: 34 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
+        { kind: 'pass', to: 'h8', space: { x: -3, y: 34 }, grade: 'cool', result: { type: 'next', beat: 's4-3b' }, note: 'パスして 走る ワンツーで、もう一度 2対1 を作れた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '寄せてきた相手に つかまった。あいた仲間を 使おう' },
       ],
     },
@@ -1206,9 +1209,10 @@ function thirdManStage(): Stage {
       id: 's5-3',
       caption: '前を 向いた！ FW が 裏へ 走る',
       holder: 'h8',
-      positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-12, 12], a4: [-4, 20], a5: [6, 20], gk: [0, 51] }),
+      positions: at({ h4: [-4, -10], h6: [2, -4], h8: [-9, 4], h9: [1, 12], h11: [-24, 16], a9: [-4, -8], a10: [-8, -2], a6: [-12, 12], a4: [-6, 21], a5: [6, 20], gk: [0, 51] }),
+      opening: { at: { x: 1, y: 34 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
+        { kind: 'pass', to: 'h9', space: { x: 1, y: 34 }, grade: 'cool', result: { type: 'next', beat: 's5-4' }, note: 'A→B→C で 前を向いて、FW の 走りに スルーパス！' },
         { kind: 'pass', to: 'h11', grade: 'ok', result: { type: 'next', beat: 's5-4b' }, note: 'サイドへ 展開。中の FW も ねらえた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '前に 運ぶと 目の前の相手に つかまった' },
       ],
@@ -1481,8 +1485,9 @@ function behindStage(): Stage {
       caption: 'FW が CB を 連れてきた。CB と SB の 間が あいた！',
       holder: 'h8',
       positions: at({ h6: [4, 2], h8: [-6, 10], h9: [-2, 20], h11: [-15, 24], h7: [18, 22], a8: [-11, 13], a6: [3, 13], a2: [-20, 25], a4: [-1, 22.5], a5: [6, 26], a3: [17, 25], gk: [0, 51] }),
+      opening: { at: { x: -11, y: 38 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'bh-2' }, note: 'CB と SB の 間へ スルーパス！ SB の 背中は 見えない 場所（死角）' },
+        { kind: 'pass', to: 'h11', space: { x: -11, y: 38 }, grade: 'cool', result: { type: 'next', beat: 'bh-2' }, note: 'CB と SB の 間へ スルーパス！ SB の 背中は 見えない 場所（死角）' },
         { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'bh-1b' }, note: '下りてきた FW の 足元へ。ここから もう 1本で 裏を ねらえる' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '運ぶと 寄ってきた 相手に つかまった' },
       ],
@@ -1493,8 +1498,9 @@ function behindStage(): Stage {
       holder: 'h9',
       positions: at({ h6: [4, 4], h8: [-5, 12], h9: [-2, 19], h11: [-14, 25], h7: [18, 23], a8: [-10, 14], a6: [4, 15], a2: [-20, 25.5], a4: [-0.5, 21.5], a5: [6, 26], a3: [17, 25.5], gk: [0, 51] }),
       timeLimit: 3,
+      opening: { at: { x: -11, y: 38 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'bh-2' }, note: 'ワンタッチで 裏へ！ CB は FW に ついてきたので、うしろは だれも いない' },
+        { kind: 'pass', to: 'h11', space: { x: -11, y: 38 }, grade: 'cool', result: { type: 'next', beat: 'bh-2' }, note: 'ワンタッチで 裏へ！ CB は FW に ついてきたので、うしろは だれも いない' },
         { kind: 'pass', to: 'h8', grade: 'ok', result: { type: 'next', beat: 'bh-1' }, note: '落として やり直し。でも 裏が あいていた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '背中の CB に 取られた' },
       ],
@@ -1578,10 +1584,11 @@ function heightStage(): Stage {
       id: 'ht-4',
       caption: 'SB が 出てきた！ その 背中へ 走る',
       holder: 'h3',
-      positions: at({ ...rest, h4: [-10, -12], h6: [2, -2], h8: [-8, 8], h9: [2, 20], h3: [-25, 8], h11: [-13, 24], a11: [-20, 0], a9: [0, 2], a8: [-6, 12], a6: [6, 12], a2: [-23, 12], a4: [-5, 27], a5: [5, 27] }),
+      positions: at({ ...rest, h4: [-10, -12], h6: [2, -2], h8: [-8, 8], h9: [2, 20], h3: [-25, 8], h11: [-13, 24], a11: [-20, 0], a9: [0, 2], a8: [-6, 12], a6: [6, 12], a2: [-25.5, 12], a4: [-5, 27], a5: [5, 27] }),
       timeLimit: 3.5,
+      opening: { at: { x: -6, y: 40 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'ht-5' }, note: '出てきた SB の 背中、CB との 間へ！' },
+        { kind: 'pass', to: 'h11', space: { x: -6, y: 40 }, grade: 'cool', result: { type: 'next', beat: 'ht-5' }, note: '出てきた SB の 背中、CB との 間へ！' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '出てきた SB に つかまった。その 背中が あいていた' },
       ],
     },
@@ -1997,8 +2004,9 @@ function pressedStage(): Stage {
       holder: 'h2',
       positions: at({ h6: [8, 4], h2: [24, 16], h7: [15, 25], h9: [0, 26], a3: [25, 20], a6: [10, 14], a4: [-4, 28], a5: [6, 28], gk: [0, 51] }),
       timeLimit: 2.5,
+      opening: { at: { x: 11, y: 38 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'ps-2' }, note: 'ダイレクトで、出てきた SB の 背中へ！ 相手が 戻る 前に 通した' },
+        { kind: 'pass', to: 'h7', space: { x: 11, y: 38 }, grade: 'cool', result: { type: 'next', beat: 'ps-2' }, note: 'ダイレクトで、出てきた SB の 背中へ！ 相手が 戻る 前に 通した' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '持っていると、寄せてきた SB に つかまった' },
       ],
     },
@@ -2041,7 +2049,7 @@ function decoyStage(): Stage {
       tags: { h7: { name: 'ウイング', role: 'サイドで せめる' }, a3: { name: 'SB', role: 'サイドを 守る' } },
       opening: { at: { x: 18, y: 31 }, radius: 5 },
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'dw-2' }, note: 'ウイングが SB を 連れてきて できた すきまへ。走りこむ 味方に 通した' },
+        { kind: 'pass', to: 'h8', space: { x: 19, y: 35 }, grade: 'cool', result: { type: 'next', beat: 'dw-2' }, note: 'ウイングが SB を 連れてきて できた すきまへ。走りこむ 味方に 通した' },
         { kind: 'pass', to: 'h7', grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: 'ウイングには SB が ついてきている。受けても すぐ 寄せられた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: 'まん中は 相手が 多い。持って 進むと つかまった' },
       ],
@@ -2092,8 +2100,9 @@ function innerLapStage(): Stage {
       holder: 'h7',
       positions: at({ h6: [4, 18], h7: [28, 30], h8: [19, 29], h9: [5, 40], h10: [1, 32], a3: [24.5, 31], a4: [2, 42], a5: [12, 41], a6: [14, 30], a8: [-4, 26], gk: [2, 51] }),
       timeLimit: 4,
+      opening: { at: { x: 21, y: 43 }, radius: 3 },
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'il-2' }, note: '出てきた SB の うしろへ、内側から 走りこんだ 味方に 通した（インナーラップ）' },
+        { kind: 'pass', to: 'h8', space: { x: 21, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'il-2' }, note: '出てきた SB の うしろへ、内側から 走りこんだ 味方に 通した（インナーラップ）' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '前は SB が ふさいでいる。持つと つかまった' },
       ],
     },
@@ -2429,6 +2438,15 @@ function implicitPass(stage: Stage, beat: Beat, receiver: string, resetBeat: (re
   return { kind: 'pass', to: receiver, grade: 'ok', result: { type: 'next', beat: resetBeat(receiver) }, note, implicit: true };
 }
 
+const FEET_SPLIT_DEG = 20;
+const FEET_NOTE = '足元に 出すと 走りが 止まる。走りこむ スペースへ 出そう';
+
+function aimGap(beat: Beat, option: ActionOption): number {
+  const from = beat.positions[beat.holder];
+  const aim = (p: Vec) => ({ x: p.x - from.x, y: p.y - from.y });
+  return angleBetween(aim(beat.positions[option.to!]), aim(option.space!));
+}
+
 const DEAD_END_NOTE = '受けた あとに 出す ところが なく、相手に 寄せられた';
 
 function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
@@ -2461,10 +2479,15 @@ function withImplicitPasses(stage: Stage): Stage {
   };
   const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   const fill = (beat: Beat, origin: Beat): Beat => {
-    const listed = new Set(beat.options.map((o) => o.to));
+    // 走りこむ 先と 足元の 向きが 近いと、わずかな ずれで 足元への パスに なって しまうため、はっきり ねらい分けられる ときだけ 足元を 別に する
+    const coversFeet = (o: ActionOption) => !o.space || aimGap(beat, o) < FEET_SPLIT_DEG;
+    const listed = new Set(beat.options.filter(coversFeet).map((o) => o.to));
     const extra = home
       .filter((id) => id !== beat.holder && !listed.has(id))
-      .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
+      .map((id) => {
+        const feet = implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver));
+        return feet.result.type === 'next' && beat.options.some((o) => o.space && o.to === id) ? { ...feet, note: FEET_NOTE } : feet;
+      });
     // 守る ステージで 途中の シュートを ゴールに すると、このあとの 守る 場面を 飛ばして クリアできて しまう。
     // シュートを 出さないと、ゴール前で 打っても「ねらいが ずれた」に なるため、キーパーが はじいて 次の 場面へ 続ける
     const rebound = defends ? nextOption(origin)?.result : undefined;
