@@ -2,6 +2,13 @@ import { GOAL, GRADE_POINTS, cornerShot, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import {
   crossStage,
+  decoyLineStage,
+  fixWidthStage,
+  kickFeintStage,
+  overlapStage,
+  repeatFinishStage,
+  supportTypeStage,
+  voComboStage,
   desmarqueStage,
   diagonalPassStage,
   dribblerStage,
@@ -2428,4 +2435,11 @@ export const STAGES: Stage[] = [
   withImplicitPasses(threeZoneStage()),
   withImplicitPasses(diagonalPassStage()),
   withImplicitPasses(dynamicRondoStage()),
+  withImplicitPasses(supportTypeStage()),
+  withImplicitPasses(voComboStage()),
+  withImplicitPasses(decoyLineStage()),
+  withImplicitPasses(fixWidthStage()),
+  withImplicitPasses(overlapStage()),
+  withImplicitPasses(kickFeintStage()),
+  withImplicitPasses(repeatFinishStage()),
 ];
