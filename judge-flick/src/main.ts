@@ -8,11 +8,12 @@ import { GRADE_STYLE, drawReview } from './review';
 import { Pitch, TAG_COLORS, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
-import { STAGES, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
+import { AREAS, STAGES, areaOf, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
+const AREA_KEY = 'judge-flick-area';
 const SLOWMO = 2.4;
 const SCAN_HOLD_AT = 0.6;
 const DEFAULT_TIME_LIMIT = 8;
@@ -142,13 +143,18 @@ class Game {
     });
     $('retry').addEventListener('click', () => this.startStage(this.stage));
     $('next').addEventListener('click', () => {
-      const next = STAGES[STAGES.indexOf(this.stage) + 1];
+      const next = this.nextStage();
       if (next) this.startStage(next);
     });
     $('menuBtn').addEventListener('click', () => this.showMenu());
     this.startStage(STAGES[0], false);
     this.showMenu();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private nextStage(): Stage | undefined {
+    const { stages } = areaOf(this.stage);
+    return stages[stages.indexOf(this.stage) + 1];
   }
 
   private get guided(): boolean {
@@ -173,9 +179,27 @@ class Game {
     this.motion = null;
     document.body.classList.remove('slowmo');
     const stars = loadStars();
+    const area = AREAS.find((a) => a.id === localStorage.getItem(AREA_KEY)) ?? AREAS[0];
+    $('areaTabs').replaceChildren(
+      ...AREAS.map((a) => {
+        const tab = document.createElement('button');
+        tab.className = 'area-tab';
+        tab.classList.toggle('active', a === area);
+        const cleared = a.stages.filter((stage) => (stars[stage.id] ?? 0) > 0).length;
+        tab.innerHTML = '<strong></strong><small></small>';
+        tab.querySelector('strong')!.textContent = a.name;
+        tab.querySelector('small')!.textContent = `${cleared} / ${a.stages.length}`;
+        tab.addEventListener('click', () => {
+          localStorage.setItem(AREA_KEY, a.id);
+          this.showMenu();
+        });
+        return tab;
+      }),
+    );
+    $('areaNote').textContent = area.note;
     const list = $('stageList');
     list.replaceChildren(
-      ...STAGES.map((stage, i) => {
+      ...area.stages.map((stage, i) => {
         const button = document.createElement('button');
         button.className = 'stage-card';
         const best = stars[stage.id] ?? 0;
@@ -223,7 +247,7 @@ class Game {
     this.updateCount();
     if (!showIntro) return;
     this.phase = 'intro';
-    $('introNo').textContent = `STAGE ${STAGES.indexOf(stage) + 1}`;
+    $('introNo').textContent = `${areaOf(stage).name}  STAGE ${areaOf(stage).stages.indexOf(stage) + 1}`;
     $('introTitle').textContent = stage.title;
     $('missionGoal').textContent = stage.mission.goal;
     $('missionKey').textContent = stage.mission.key;
@@ -1049,7 +1073,7 @@ class Game {
         return li;
       }),
     );
-    const hasNext = success && STAGES.indexOf(this.stage) < STAGES.length - 1;
+    const hasNext = success && this.nextStage() !== undefined;
     $('next').hidden = !hasNext;
     $('guideNotice').hidden = !guideNow;
     $('timedNotice').hidden = !(success && this.practice);

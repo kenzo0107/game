@@ -218,6 +218,16 @@ body.slowmo::after {
 }
 @keyframes rise-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } to { opacity: 1; transform: none; } }
 #introTip { max-width: 420px; line-height: 1.7; background: rgba(0,0,0,0.35); padding: 14px 16px; border-radius: 14px; text-align: left; }
+#areaTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(560px, 100%); }
+.area-tab {
+  display: grid; justify-items: center; padding: 8px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.25);
+  background: rgba(0,0,0,0.25); color: #fff;
+}
+.area-tab strong { font-size: 16px; }
+.area-tab small { font-size: 12px; color: #ffd23f; }
+.area-tab.active { background: #ffd23f; border-color: #ffd23f; color: #222; }
+.area-tab.active small { color: #5a4600; }
+#areaNote { margin: 0; color: #d8f5de; }
 #stageList { display: grid; gap: 12px; width: min(420px, 100%); }
 .stage-card {
   display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'no stars' 'title stars' 'theme stars'; text-align: left;
@@ -229,7 +239,7 @@ body.slowmo::after {
 .stage-card .stars { grid-area: stars; align-self: center; font-size: 22px; color: #ffd23f; }
 button { font: inherit; cursor: pointer; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.panel button:not(.stage-card) { padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.3); color: #fff; font-weight: 700; }
+.panel button:not(.stage-card):not(.area-tab) { padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.3); color: #fff; font-weight: 700; }
 .panel button.primary { background: #ffd23f; color: #222; border-color: #ffd23f; font-size: 18px; }
 #resultStars { display: flex; align-items: flex-end; justify-content: center; gap: 12px; min-height: 76px; }
 #resultStars.retry { font-size: 22px; font-weight: 900; color: #ff8a8a; align-items: center; }

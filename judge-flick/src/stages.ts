@@ -2400,53 +2400,77 @@ function withImplicitPasses(stage: Stage): Stage {
   return { ...stage, beats };
 }
 
-export const STAGES: Stage[] = [
-  rondoStage(),
-  rondo6Stage(),
-  withImplicitPasses(lineBreakStage()),
-  withRunZoneRule(withImplicitPasses(runStage())),
-  withImplicitPasses(shadowStage()),
-  withImplicitPasses(splitStage()),
-  withImplicitPasses(scanStage()),
-  withImplicitPasses(bodyStage()),
-  withImplicitPasses(overloadStage()),
-  withImplicitPasses(thirdManStage()),
-  withImplicitPasses(buildUpStage()),
-  withImplicitPasses(pausaStage()),
-  withImplicitPasses(switchStage()),
-  withImplicitPasses(behindStage()),
-  withImplicitPasses(heightStage()),
-  withImplicitPasses(boxStage()),
-  withImplicitPasses(wideStage()),
-  withImplicitPasses(squareStage()),
-  withImplicitPasses(zoneStage()),
-  withImplicitPasses(earlyStage()),
-  withImplicitPasses(pressedStage()),
-  withImplicitPasses(decoyStage()),
-  withImplicitPasses(innerLapStage()),
-  withImplicitPasses(curveStage()),
-  withImplicitPasses(diagonalStage()),
-  withImplicitPasses(diamondStage()),
-  withImplicitPasses(hexagonStage()),
-  withImplicitPasses(repeatStage()),
-  withImplicitPasses(passAndGoStage()),
-  withImplicitPasses(newLineStage()),
-  withImplicitPasses(shortComboStage()),
-  withImplicitPasses(outsideBlockStage()),
-  withImplicitPasses(dribblerStage()),
-  withImplicitPasses(roleChangeStage()),
-  withImplicitPasses(crossStage()),
-  withImplicitPasses(desmarqueStage()),
-  withImplicitPasses(threeZoneStage()),
-  withImplicitPasses(diagonalPassStage()),
-  withImplicitPasses(dynamicRondoStage()),
-  withImplicitPasses(supportTypeStage()),
-  withImplicitPasses(voComboStage()),
-  withImplicitPasses(decoyLineStage()),
-  withImplicitPasses(fixWidthStage()),
-  withImplicitPasses(overlapStage()),
-  withImplicitPasses(kickFeintStage()),
-  withImplicitPasses(repeatFinishStage()),
-  withImplicitPasses(keeperResetStage()),
-  ...[...buildStages, ...attackStages, ...finishStages, ...rondoStages].map(withImplicitPasses),
+export interface Area {
+  id: string;
+  name: string;
+  note: string;
+  stages: Stage[];
+}
+
+const bookOrder = (stages: Stage[]) => [...stages].sort((a, b) => parseInt(a.book[0].pages) - parseInt(b.book[0].pages));
+
+export const AREAS: Area[] = [
+  {
+    id: 'basic',
+    name: 'きほん',
+    note: 'まずは ここから',
+    stages: [
+      rondoStage(),
+      rondo6Stage(),
+      withImplicitPasses(lineBreakStage()),
+      withRunZoneRule(withImplicitPasses(runStage())),
+      withImplicitPasses(shadowStage()),
+      withImplicitPasses(splitStage()),
+      withImplicitPasses(scanStage()),
+      withImplicitPasses(bodyStage()),
+      withImplicitPasses(overloadStage()),
+      withImplicitPasses(thirdManStage()),
+      withImplicitPasses(buildUpStage()),
+      withImplicitPasses(pausaStage()),
+      withImplicitPasses(switchStage()),
+      withImplicitPasses(behindStage()),
+    ],
+  },
+  {
+    id: 'build',
+    name: 'ビルドアップ',
+    note: 'うしろから つないで 前へ',
+    stages: bookOrder(
+      [
+        heightStage(), squareStage(), repeatStage(), passAndGoStage(), newLineStage(), shortComboStage(), desmarqueStage(),
+        supportTypeStage(), voComboStage(), decoyLineStage(), fixWidthStage(), repeatFinishStage(), keeperResetStage(), ...buildStages,
+      ].map(withImplicitPasses),
+    ),
+  },
+  {
+    id: 'attack',
+    name: 'くずし',
+    note: '相手の 守りを 動かして あける',
+    stages: bookOrder(
+      [
+        wideStage(), pressedStage(), decoyStage(), curveStage(), outsideBlockStage(), dribblerStage(), crossStage(), overlapStage(),
+        kickFeintStage(), ...attackStages,
+      ].map(withImplicitPasses),
+    ),
+  },
+  {
+    id: 'finish',
+    name: 'フィニッシュ',
+    note: 'ゴール前で 点を とる',
+    stages: bookOrder([boxStage(), earlyStage(), innerLapStage(), roleChangeStage(), ...finishStages].map(withImplicitPasses)),
+  },
+  {
+    id: 'rondo',
+    name: 'ロンド',
+    note: 'せまい 場所で パスを 回す',
+    stages: bookOrder(
+      [zoneStage(), diagonalStage(), diamondStage(), hexagonStage(), threeZoneStage(), diagonalPassStage(), dynamicRondoStage(), ...rondoStages].map(
+        withImplicitPasses,
+      ),
+    ),
+  },
 ];
+
+export const STAGES: Stage[] = AREAS.flatMap((area) => area.stages);
+
+export const areaOf = (stage: Stage): Area => AREAS.find((area) => area.stages.includes(stage))!;

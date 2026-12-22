@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
-import { STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
+import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
@@ -705,5 +705,17 @@ describe('ことばの 説明', () => {
     expect(words('run')).toEqual(expect.arrayContaining(['フリーマン', 'ワンツー']));
     expect(words('rondo')).toContain('サポートの 高さ');
     expect(words('rondo')).not.toContain('オフサイド');
+  });
+});
+
+describe('分野', () => {
+  it('どの ステージも、ちょうど 1つの 分野に 入っている', () => {
+    const ids = AREAS.flatMap((area) => area.stages.map((s) => s.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBe(STAGES.length);
+  });
+
+  it('ロンドの 分野には コートの 線を 引いた ステージだけが 入る', () => {
+    expect(AREAS.find((a) => a.id === 'rondo')!.stages.every((s) => s.cones)).toBe(true);
   });
 });
