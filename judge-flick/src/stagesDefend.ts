@@ -28,15 +28,15 @@ function watchStage(): Stage {
     },
     {
       id: 'wt-3',
-      caption: 'もう一度 攻撃。今度は どこで そなえる？',
+      caption: 'また 攻撃！ 前には もう 4人。自分は どこへ？',
       holder: 'h7',
       mover: 'h6',
       positions: at({ h5: [10, 14], h6: [2, 26], h7: [16, 30], h9: [2, 43], h10: [6, 32], h11: [-9, 41], gk: [1, 51], a2: [-9, 44.5], a3: [20, 38], a4: [4, 45.5], a6: [10, 39], a9: [-6, 16], a11: [11, 17] }),
-      tags: { a9: { name: 'FW', role: 'また 残っている' } },
+      tags: { a9: { name: 'FW', role: 'だれも 見て いない' }, h5: { name: 'CB', role: 'もう 1人の 相手を 見ている' } },
       timeLimit: 5,
       options: [
-        { kind: 'support', to: 'h6', spot: { x: -3, y: 16 }, grade: 'cool', result: { type: 'next', beat: 'wt-4' }, note: '先に FW の そばへ！ パスが つながっても とられても 大丈夫。これが「監視する」' },
-        { kind: 'support', to: 'h6', spot: { x: 3, y: 38 }, grade: 'risky', result: { type: 'lost', by: 'a9', how: 'escaped', via: 'a4' }, note: 'また FW が フリーに なって、とられた あとに 出された' },
+        { kind: 'support', to: 'h6', spot: { x: -3, y: 16 }, grade: 'cool', result: { type: 'next', beat: 'wt-4' }, note: '攻めは 前の 4人に まかせて、FW の そばへ！ つながっても とられても 大丈夫。これが「監視する」' },
+        { kind: 'support', to: 'h6', spot: { x: 3, y: 38 }, grade: 'risky', result: { type: 'lost', by: 'a9', how: 'escaped', via: 'a4' }, note: '攻めたい 気持ちは いい！ でも 前は 4人で 足りて いた。うしろが 1人に なり、フリーの FW へ 出された' },
       ],
     },
     {
@@ -65,7 +65,7 @@ function watchStage(): Stage {
     id: 'df-watch',
     title: '攻めながら 見はる',
     theme: '奪われる 前の そなえ',
-    tip: 'とられてから 走ると、ぎりぎりに なる。攻めている ときも、ボールは いつ とられるか わからない。うしろの 選手は、残っている 相手の そばに いて「監視」しよう。パスが つながれば そのまま 攻め、とられても すぐ とり返せる。',
+    tip: 'とられてから 走ると、ぎりぎりに なる。攻めている ときも、とられた ときに そなえて「監視」する 人が いる。この 場面では、前に 味方が 4人 いて、うしろの FW が フリー。だから 自分は FW の そばに 残ろう。パスが つながれば そのまま 攻め、とられても すぐ とり返せる。',
     mission: { goal: 'カウンターを ふせいで、もう一度 攻めろ！', key: '攻めている ときから、残った 相手を 見はる' },
     clearHeadline: 'そなえ バッチリ！',
     book: [{ pages: '22-23', title: '6つの 攻撃的 戦術意図 ⑤ 監視する', text: '「監視する」は、チームが 攻撃している ときに、相手の 切り替え（ボールを とって すぐの 攻め）に そなえて 立つこと。' }],

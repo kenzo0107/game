@@ -743,6 +743,14 @@ describe('まもる', () => {
     expect(closer(react, react.positions.a1)).toBe(true);
   });
 
+  it('見はる 場面では、前に 味方が 4人 いて、うしろの 相手が 1人 フリーに なって いる', () => {
+    const { positions: p, holder, mover } = beat('df-watch', 'wt-3');
+    const home = Object.keys(p).filter((id) => id.startsWith('h') && id !== mover);
+    expect(home.filter((id) => p[id].y >= p[holder].y)).toHaveLength(4);
+    const left = ['a9', 'a11'].filter((id) => home.every((h) => dist(p[h], p[id]) > 5));
+    expect(left).toEqual(['a9']);
+  });
+
   it('先に 見はって いた 2回目は、1回目の 半分より 短い 走りで とり返せる', () => {
     const run = (b: Beat) => dist(b.options.find((o) => o.result.type === 'next')!.spot!, b.positions[b.mover!]);
     expect(run(beat('df-watch', 'wt-4'))).toBeLessThan(run(beat('df-watch', 'wt-1')) / 2);
