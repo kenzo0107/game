@@ -729,6 +729,15 @@ describe('GKと 組み立て', () => {
       expect(b.options.find((o) => o.grade === 'cool')?.to).toBe('h5');
     }
   });
+
+  it('キーパーへ 寄せるのは 中央の FW で、最初の FW は CB の そばに 残る', () => {
+    for (const id of ['bu-2', 'bu-2s']) {
+      const { h1, h4, a9, a11 } = s.beats[id].positions;
+      expect(dist(a11, h1), id).toBeLessThan(5);
+      expect(dist(a9, h4), id).toBeLessThan(5);
+      expect(dist(a9, h1), id).toBeGreaterThan(dist(a11, h1) + 5);
+    }
+  });
 });
 
 describe('本との 対応', () => {

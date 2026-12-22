@@ -1285,7 +1285,7 @@ function buildUpStage(): Stage {
       holder: 'h4',
       positions: at({ h1: [-5, -48], h4: [-21, -37], h5: [10, -40], h6: [-1, -23], h9: [-2, 4], a9: [-18.2, -35.3], a11: [-4, -38.5], a6: [-1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h1', grade: 'good', result: { type: 'next', beat: 'bu-2s' }, note: '外へ 引っぱってから キーパーへ。相手は 2人とも 左に 寄った' },
+        { kind: 'pass', to: 'h1', grade: 'good', result: { type: 'next', beat: 'bu-2s' }, note: '外へ 引っぱってから キーパーへ。中央の FW が 寄せてくる' },
         { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a11' }, note: 'もう 1人の FW が CB の 間で 待っていた' },
         { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '中から 追ってきた FW に コースを 消されていた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a9' }, note: 'タッチラインぎわで 逃げ場が なくなり、つかまった' },
@@ -1293,23 +1293,23 @@ function buildUpStage(): Stage {
     },
     {
       id: 'bu-2s',
-      caption: '2人とも 左へ 寄った。あいているのは？',
+      caption: '中央の FW が 寄せてきた！ あいているのは？',
       holder: 'h1',
-      positions: at({ h1: [-4, -48], h4: [-18, -39], h5: [12, -40], h6: [2, -24], h9: [-2, 4], a9: [-10.5, -43.5], a11: [-6, -39.5], a6: [1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      positions: at({ h1: [-4, -48], h4: [-18, -39], h5: [12, -40], h6: [2, -24], h9: [-2, 4], a9: [-15.5, -39.5], a11: [-4.5, -43.5], a6: [1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'next', beat: 'bu-3' }, note: 'サイドへ 運んで 相手を 引きつけたから、反対の CB が フリー！ キーパーを 使った 組み立ての お手本' },
-        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '追ってきた FW が、まだ パスの 通り道に いた' },
+        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '追ってきた FW が、まだ CB の そばに 残っていた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '遠くへ 大きく 蹴ると、相手の DF に はね返された' },
       ],
     },
     {
       id: 'bu-2',
-      caption: '2人とも 左へ 寄った。あいているのは？',
+      caption: '中央の FW が 寄せてきた！ あいているのは？',
       holder: 'h1',
-      positions: at({ h1: [0, -49], h4: [-13, -40], h5: [14, -40], h6: [3, -24], h9: [-2, 4], a9: [-4, -44], a11: [-8, -38], a6: [1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      positions: at({ h1: [0, -49], h4: [-13, -40], h5: [14, -40], h6: [3, -24], h9: [-2, 4], a9: [-10, -39.5], a11: [-0.5, -44.5], a6: [1, -19], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
-        { kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'next', beat: 'bu-3' }, note: '相手 FW を 2人とも 引きつけたから、反対の CB が フリー！ キーパーを 使った 組み立ての お手本' },
-        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a11' }, note: '戻ってきた CB には、もう FW が 寄せていた' },
+        { kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'next', beat: 'bu-3' }, note: '1人は CB、もう 1人は キーパーに 引きつけたから、反対の CB が フリー！ キーパーを 使った 組み立ての お手本' },
+        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '最初の FW が、まだ CB の そばに 残っていた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '遠くへ 大きく 蹴ると、相手の DF に はね返された' },
       ],
     },
@@ -1317,7 +1317,7 @@ function buildUpStage(): Stage {
       id: 'bu-3',
       caption: '前が あいている',
       holder: 'h5',
-      positions: at({ h1: [2, -47], h4: [-14, -38], h5: [14, -40], h6: [3, -24], h9: [-2, 4], a9: [-2, -42], a11: [-6, -36], a6: [2, -20], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      positions: at({ h1: [2, -47], h4: [-14, -38], h5: [14, -40], h6: [3, -24], h9: [-2, 4], a9: [-8, -37], a11: [2, -42], a6: [2, -20], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'good', result: { type: 'next', beat: 'bu-4' }, note: 'あいている スペースへ 運んだ。相手の 中盤が 出てくるのを 待てる' },
         { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'bu-4b' }, note: 'つながった。でも 中盤の 味方の うしろには まだ 相手が いた' },
@@ -1328,7 +1328,7 @@ function buildUpStage(): Stage {
       id: 'bu-4',
       caption: '中盤が 出てきた！ その まわりが あいた',
       holder: 'h5',
-      positions: at({ h1: [2, -44], h4: [-12, -32], h5: [14, -28], h6: [2, -18], h9: [-2, 6], a9: [-1, -38], a11: [-6, -32], a6: [10, -22], a4: [-3, 8], a5: [6, 8], gk: [0, 51] }),
+      positions: at({ h1: [2, -44], h4: [-12, -32], h5: [14, -28], h6: [2, -18], h9: [-2, 6], a9: [-7, -33], a11: [2, -37], a6: [10, -22], a4: [-3, 8], a5: [6, 8], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'clear' }, note: '運んで 相手を 引き出してから 縦パス！ 相手の FW も 中盤も こえた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '出てきた 相手に つかまった。引きつけたら はなそう' },
@@ -1338,7 +1338,7 @@ function buildUpStage(): Stage {
       id: 'bu-4b',
       caption: 'うしろから 来た！ 前を 向けないなら？',
       holder: 'h6',
-      positions: at({ h1: [2, -45], h4: [-12, -34], h5: [14, -34], h6: [3, -23], h9: [-2, 4], a9: [-2, -40], a11: [-6, -34], a6: [2.5, -20.5], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
+      positions: at({ h1: [2, -45], h4: [-12, -34], h5: [14, -34], h6: [3, -23], h9: [-2, 4], a9: [-7, -35], a11: [2, -39], a6: [2.5, -20.5], a4: [-3, 7], a5: [6, 7], gk: [0, 51] }),
       options: [
         { kind: 'pass', to: 'h5', grade: 'good', result: { type: 'next', beat: 'bu-4' }, note: '前を 向いている CB に 落とした。やり直しも 立派な 判断' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '背中の 相手に 取られた' },
