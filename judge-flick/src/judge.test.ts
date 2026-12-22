@@ -3,11 +3,12 @@ import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { buildDemo, modelPath } from './demo';
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
+import { bubbleAvoid, placeBubble, promptFor, type BubbleScene } from './prompt';
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
-import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
+import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
@@ -902,6 +903,82 @@ describe('クリア後の 動く お手本', () => {
       for (const c of cuts) for (const v of [c.ballTo.x, c.ballTo.y, c.duration]) expect(Number.isFinite(v), s.id).toBe(true);
     }
     expect(jumps).toEqual([]);
+  });
+});
+
+describe('動かす 選手の そばの 案内', () => {
+  const scene = (over: Partial<BubbleScene> = {}): BubbleScene => ({
+    feet: { x: 400, y: 200 }, head: { x: 400, y: 140 }, ring: 30, tag: 0, size: { w: 160, h: 50 },
+    area: { left: 0, top: 80, right: 844, bottom: 390 }, avoid: [], ...over,
+  });
+
+  it('どの 場面でも、短い ことばで つぎに する ことと 指の 動かし方を 出す', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        const { act, how } = promptFor(b, null);
+        expect(act.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(13);
+        expect(how.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(15);
+      }
+    }
+  });
+
+  it('走る 場面、投げる 場面、シュートの 場面で ことばが 変わる', () => {
+    expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちの 輪へ 走る？');
+    expect(promptFor(beat('at-throw-in', 'at13-3'), null).act).toBe('だれに 投げる？');
+    expect(promptFor(beat('body', 's3-3'), null).act).toBe('シュート！');
+  });
+
+  it('ほかの 選手や 行き先が ある 側を さけて 出す', () => {
+    expect(placeBubble(scene(), null).side).toBe('below');
+    expect(placeBubble(scene({ avoid: [360, 400, 440].map((x) => ({ at: { x, y: 270 }, radius: 10, weight: 1 })) }), null).side).toBe('right');
+  });
+
+  it('画面の 端や 上の 文字に かからず、動かす 選手を かくさない', () => {
+    for (const feet of [{ x: 20, y: 370 }, { x: 830, y: 370 }, { x: 400, y: 380 }, { x: 400, y: 150 }, { x: 20, y: 150 }]) {
+      const head = { x: feet.x, y: feet.y - 60 };
+      const { x, y } = placeBubble(scene({ feet, head }), null);
+      expect(x).toBeGreaterThanOrEqual(0);
+      expect(x + 160).toBeLessThanOrEqual(844);
+      expect(y).toBeGreaterThanOrEqual(80);
+      expect(y + 50).toBeLessThanOrEqual(390);
+      const hidesFeet = feet.x > x && feet.x < x + 160 && feet.y > y && feet.y < y + 50;
+      expect(hidesFeet, JSON.stringify(feet)).toBe(false);
+    }
+  });
+
+  it('わずかな 差では 反対側へ うつらない', () => {
+    expect(placeBubble(scene(), { side: 'right', shift: 0 }).side).toBe('right');
+  });
+
+  it('どの 場面でも、選ぶ 輪や パスの 受け手を かくさない', () => {
+    const hidden: string[] = [];
+    for (const [w, h, fov, top] of [[390, 844, 58, 130], [844, 390, 45, 66], [667, 375, 45, 66]]) {
+      const view = { fov, aspect: w / h };
+      const camera = new THREE.PerspectiveCamera(fov, w / h, 0.5, 400);
+      const project = (p: Vec, height = 0): Vec => {
+        const ndc = toWorld(p, height).project(camera);
+        return { x: ((ndc.x + 1) / 2) * w, y: ((1 - ndc.y) / 2) * h };
+      };
+      for (const s of STAGES) {
+        const scale = s.cones ? 0.72 : 1;
+        for (const b of Object.values(s.beats)) {
+          const ball = b.positions[b.holder];
+          const actor = actorOf(b);
+          const at = b.positions[actor];
+          const overview = overviewFor(ball, at, lessonPoints(s, b, () => true), scale, view);
+          const f = overview.fits ? overview : framingFor(ball, shotOnly(b) ? shotPoints(s, b) : choiceTargets(b), scale, view);
+          placeCamera(camera, f.x, ball.y + f.lead, scale * f.zoom);
+          const feet = project(at);
+          const ring = Math.abs(project({ x: at.x + 1.6, y: at.y }).x - feet.x);
+          const avoid = bubbleAvoid(b, b.positions, actor, ring, project);
+          const size = { w: 175, h: 52 };
+          const { x, y } = placeBubble({ feet, head: project(at, 5), ring, tag: b.tags?.[actor] ? 26 : 0, size, area: { left: 0, top, right: w, bottom: h }, avoid }, null);
+          const covers = (p: Vec) => p.x > x && p.x < x + size.w && p.y > y && p.y < y + size.h;
+          if (avoid.some((a) => a.weight > 1 && covers(a.at))) hidden.push(`${w}x${h} ${b.id}`);
+        }
+      }
+    }
+    expect(hidden).toEqual([]);
   });
 });
 

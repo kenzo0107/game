@@ -6,7 +6,8 @@ import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
-import { Pitch, TAG_COLORS, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
+import { bubbleAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
@@ -21,6 +22,8 @@ const SLOWMO = 2.4;
 const SCAN_HOLD_AT = 0.6;
 const DEFAULT_TIME_LIMIT = 8;
 const CARRY_SPEED = 7;
+/** 動かす 選手の 頭の 上に 浮く 三角の 高さ */
+const POINTER_TOP_M = 5;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
@@ -107,6 +110,8 @@ class Game {
   /** 守りの 走りは ボールから 遠い ところで 起きるので、走り終わるまで 画面に 入れておく 位置 */
   private runFocus: Vec[] = [];
   private starTimers: number[] = [];
+  private prompt: Prompt | null = null;
+  private bubblePlace: BubblePlace | null = null;
   private readonly demo = new DemoPlayer($<HTMLCanvasElement>('demo'), $('demoSay'));
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
@@ -179,6 +184,7 @@ class Game {
 
   private showMenu(): void {
     this.phase = 'menu';
+    this.setPrompt(null);
     this.motion = null;
     document.body.classList.remove('slowmo');
     const stars = loadStars();
@@ -243,7 +249,7 @@ class Game {
     document.body.classList.remove('slowmo');
     $('stageTitle').textContent = stage.title;
     $('caption').textContent = '';
-    $('hint').textContent = '';
+    this.setPrompt(null);
     $('legend').hidden = true;
     this.setTimer(null);
     this.updateCount();
@@ -354,7 +360,7 @@ class Game {
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
     document.body.classList.toggle('slowmo', scan);
-    $('hint').textContent = scan ? this.scanHint(beat) : '';
+    this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
     this.phase = 'moving';
     this.startMotion(
       beat.positions,
@@ -370,12 +376,6 @@ class Game {
       beat.curves,
     );
     if (scan && this.practice && this.motion) this.motion.holdAt = SCAN_HOLD_AT;
-  }
-
-  private scanHint(beat: Beat): string {
-    const sides = guideFor(beat, null)?.lookSides ?? [];
-    if (!this.guided || sides.length === 0) return this.practice ? '👀 左右に スワイプ（見るまで 待つよ）' : '👀 ボールが 来る 前に 左右に スワイプ';
-    return `ガイド：${sides.map((side) => (side === 'left' ? '◀ 左' : '右 ▶')).join('と')}を 見よう！`;
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
@@ -410,25 +410,47 @@ class Game {
     }
     this.timeLeft = this.timeLimit();
     this.lastTickSecond = -1;
-    const touch = this.beat.options.some((o) => o.kind === 'touch');
-    const support = this.beat.mover !== undefined;
-    $('hint').textContent = support ? '光る 輪へ なぞる' : touch ? 'トラップの むきへ フリック！' : this.choiceHint();
     const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
-    if (guide) {
-      this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
-      const how = { pass: 'なぞろう', shoot: 'なぞろう', dribble: 'なぞって 止めよう', touch: 'フリックしよう', support: 'なぞろう' }[guide.kind];
-      $('hint').textContent = `ガイド：緑の矢印の むきへ ${how}`;
-    }
+    if (guide) this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
+    this.setPrompt(promptFor(this.beat, guide));
   }
 
-  private choiceHint(): string {
-    const kinds = new Set(this.beat.options.map((o) => o.kind));
-    const parts = [
-      kinds.has('pass') && 'パス：なぞって はなす',
-      kinds.has('dribble') && 'ドリブル：止めて 待つ',
-      kinds.has('shoot') && 'シュート：ゴールへ',
-    ].filter(Boolean);
-    return parts.join(' ／ ');
+  private setPrompt(prompt: Prompt | null): void {
+    this.prompt = prompt;
+    this.bubblePlace = null;
+    const bubble = $('bubble');
+    bubble.hidden = true;
+    if (!prompt) return;
+    bubble.querySelector('strong')!.textContent = prompt.act;
+    bubble.querySelector('small')!.textContent = prompt.how;
+  }
+
+  /** なぞっている あいだは 矢印と 行き先を 見せたいので 出さない */
+  private updateBubble(): void {
+    const bubble = $('bubble');
+    const p = this.pointer;
+    const dragging = this.phase === 'decide' && p !== null && Math.hypot(p.lastX - p.x, p.lastY - p.y) >= TAP_PX;
+    bubble.hidden = this.prompt === null || dragging;
+    if (bubble.hidden) return;
+    const actor = actorOf(this.beat);
+    const at = this.positions[actor];
+    const feet = this.pitch.toScreen(at);
+    const project = (p: Vec, height = 0) => this.pitch.toScreen(p, height);
+    const ring = Math.abs(project({ x: at.x + ACTOR_RING_RADIUS, y: at.y }).x - feet.x);
+    const place = placeBubble(
+      {
+        feet,
+        head: project(at, POINTER_TOP_M),
+        ring,
+        tag: this.beat.tags?.[actor] ? TAG_HEIGHT_PX : 0,
+        size: { w: bubble.offsetWidth, h: bubble.offsetHeight },
+        area: { left: 0, top: $('messages').getBoundingClientRect().bottom, right: innerWidth, bottom: innerHeight },
+        avoid: bubbleAvoid(this.beat, this.positions, actor, ring, project),
+      },
+      this.bubblePlace,
+    );
+    this.bubblePlace = place;
+    bubble.style.transform = `translate(${place.x}px, ${place.y}px)`;
   }
 
   private leaveTrail(id: string, at: Vec): void {
@@ -511,6 +533,7 @@ class Game {
       this.pitch.setFocus(null);
     }
     this.pitch.render(dt, rolling);
+    this.updateBubble();
     requestAnimationFrame((t) => this.frame(t));
   }
 
@@ -739,7 +762,7 @@ class Game {
     this.phase = 'moving';
     this.pitch.showGuide(null, null);
     this.setTimer(null);
-    $('hint').textContent = '';
+    this.setPrompt(null);
     const holder = this.beat.holder;
     const from = this.positions[holder];
     const dir = norm(flick.dir);
@@ -992,7 +1015,7 @@ class Game {
     this.phase = 'moving';
     this.pitch.showGuide(null, null);
     this.setTimer(null);
-    $('hint').textContent = '';
+    this.setPrompt(null);
     this.revealAll();
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
@@ -1029,7 +1052,7 @@ class Game {
     this.fails.set(this.stage.id, success ? 0 : failsBefore + 1);
     const guideNow = !success && failsBefore + 1 === GUIDE_AFTER_FAILS;
     this.setTimer(null);
-    $('hint').textContent = '';
+    this.setPrompt(null);
     const stars = starsFor(this.records, success);
     const saved = loadStars();
     if (stars > (saved[this.stage.id] ?? 0)) {

@@ -29,13 +29,19 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 #action strong { color: var(--tone, #fff); }
 #effect strong { color: #3ee08f; }
 #effect.bad strong { color: #ff8a8a; }
-#hint { color: #cfe3d3; }
-#action:not([hidden]) ~ #hint { display: none; }
 #legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; list-style: none; font-size: 12px; color: #cfe3d3; }
 #legend li { padding-left: 7px; border-left: 3px solid var(--tag); }
 #legend b { margin-right: 5px; font-weight: 700; color: #fff; }
 #messages small { font-size: 13px; }
-#caption:empty, #hint:empty, #messages small:empty { display: none; }
+#caption:empty, #messages small:empty { display: none; }
+
+#bubble {
+  position: fixed; left: 0; top: 0; display: grid; justify-items: center; width: max-content; max-width: 230px;
+  color: #ffffff; text-align: center; line-height: 1.3; word-break: keep-all;
+  text-shadow: 0 0 2px rgba(0,0,0,0.9), 0 1px 3px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.6);
+}
+#bubble strong { font-size: 18px; font-weight: 900; }
+#bubble small { font-size: 13px; font-weight: 700; }
 
 @media (orientation: landscape) and (max-height: 500px) {
   #messages { margin-top: -46px; gap: 1px; }

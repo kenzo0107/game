@@ -24,7 +24,7 @@ const BASE_WHITEN = 0.5;
 const ACTOR_COLOR = 0x5cc8ff;
 const ACTOR_RING_OPACITY = 0.65;
 const SPOT_COLOR = 0x4fe3ff;
-const ACTOR_RING_RADIUS = 1.6;
+export const ACTOR_RING_RADIUS = 1.6;
 const SPOT_RING_RADIUS = 0.95;
 const PATH_WIDTH = 0.28;
 const MAX_PATH_DASHES = 80;
@@ -37,7 +37,7 @@ const TAG_BELOW = 1.25;
 const TAG_ABOVE = -0.15;
 const HEAD_HEIGHT = 2.5;
 /** 画面の 高さに 対する 割合だと 縦画面で 大きく 横画面で 小さく なりすぎるため、px で 決める */
-const TAG_HEIGHT_PX = 26;
+export const TAG_HEIGHT_PX = 26;
 const TAG_RING_OPACITY = 0.75;
 export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const RUN_COLOR = 0xffd23f;
@@ -1042,6 +1042,12 @@ export class Pitch {
     this.camera.aspect = w / h;
     this.camera.fov = w < h ? 58 : 45;
     this.camera.updateProjectionMatrix();
+  }
+
+  toScreen(p: Vec, height = 0): Vec {
+    const canvas = this.renderer.domElement;
+    const ndc = toWorld(p, height).project(this.camera);
+    return { x: ((ndc.x + 1) / 2) * canvas.clientWidth, y: ((1 - ndc.y) / 2) * canvas.clientHeight };
   }
 
   private hover(pointer: THREE.Mesh, view: PlayerView): void {
