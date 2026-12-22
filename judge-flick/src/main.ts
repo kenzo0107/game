@@ -877,7 +877,9 @@ class Game {
     const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const defenders = fieldDefenders(this.stage, this.beat);
-    const outcome = shotOutcome(from, flick.dir, flick.power, keeperPos, defenders);
+    const shot = shotOutcome(from, flick.dir, flick.power, keeperPos, defenders);
+    const rebound = option.result.type === 'next' && (shot === 'goal' || shot === 'saved') ? this.stage.beats[option.result.beat] : null;
+    const outcome = rebound ? 'saved' : shot;
     const blocker = shotBlocker(from, flick.dir, defenders);
     const dir = norm(flick.dir);
     const t = dir.y > 0 ? (GOAL.y - from.y) / dir.y : 20;
@@ -896,6 +898,11 @@ class Game {
     if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', Math.max(0, duration - KEEPER_DIVE_LEAD_S));
     const shooter = this.beat.holder;
     this.startMotion(to, from, ballTo, duration, outcome === 'goal' ? 1 : 0.6, undefined, () => {
+      if (rebound) {
+        this.tell('キーパーが はじいた！', option.note, true);
+        this.goTo(rebound, ballTo, { speed: MIN_PASS_SPEED });
+        return;
+      }
       this.tell(SHOT_EFFECT[outcome], outcome === 'goal' ? option.note : SHOT_ADVICE[outcome], outcome === 'goal');
       if (outcome === 'goal') {
         this.pitch.celebrate(shooter);

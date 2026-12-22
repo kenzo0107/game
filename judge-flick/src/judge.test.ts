@@ -763,6 +763,15 @@ describe('まもる', () => {
     expect([...seen].some((id) => id.includes('~'))).toBe(true);
   });
 
+  it('1回目に とり返して ゴール前へ つないだ あとも シュートでき、こぼれ球から 見はる 場面へ 続く', () => {
+    const s = stage('df-watch');
+    const b = beat('df-watch', 'wt-2~h9');
+    const dir = cornerShot(b.positions.h9, b.positions.gk, fieldDefenders(s, b));
+    const option = matchOption(b, { dir, power: 2.5, dribble: false });
+    expect(option?.kind).toBe('shoot');
+    expect(option?.result).toEqual({ type: 'next', beat: 'wt-3' });
+  });
+
   it('つながれる 失敗では、ボールを 持つ 選手とは 別の 相手へ 渡り、味方の ボールなら 先に 相手が うばう', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {

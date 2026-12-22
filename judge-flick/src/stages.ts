@@ -2388,10 +2388,12 @@ function withImplicitPasses(stage: Stage): Stage {
     const extra = home
       .filter((id) => id !== beat.holder && !listed.has(id))
       .map((id) => implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver)));
-    // 守る ステージで 途中の シュートを 許すと、このあとの 守る 場面を 飛ばして クリアできて しまう
-    const skipsDefending = defends && nextOption(origin) !== undefined;
-    const canShoot = !skipsDefending && beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
-    const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '味方に つないで、フリーで シュート', implicit: true }] : [];
+    // 守る ステージで 途中の シュートを ゴールに すると、このあとの 守る 場面を 飛ばして クリアできて しまう。
+    // シュートを 出さないと、ゴール前で 打っても「ねらいが ずれた」に なるため、キーパーが はじいて 次の 場面へ 続ける
+    const rebound = defends ? nextOption(origin)?.result : undefined;
+    const canShoot = beat.id !== origin.id && keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
+    const shotNote = rebound ? 'いい シュート！ キーパーが はじいた ボールを 味方が ひろった' : '味方に つないで、フリーで シュート';
+    const shot: ActionOption[] = canShoot ? [{ kind: 'shoot', grade: 'good', result: rebound ?? { type: 'shot' }, note: shotNote, implicit: true }] : [];
     return { ...beat, caption: canShoot ? RESET_SHOT_CAPTION : beat.caption, options: [...beat.options, ...extra, ...shot] };
   };
   for (const origin of Object.values(stage.beats)) {
