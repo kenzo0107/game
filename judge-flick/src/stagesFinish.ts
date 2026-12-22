@@ -229,7 +229,7 @@ function carryInnerLapStage(): Stage {
       id: 'fn4-4',
       caption: 'フリー！ 決めよう',
       holder: 'h10',
-      positions: at({ h7: [18, 38], h8: [27, 46], h9: [4, 46], h10: [14, 37], a3: [28, 43], a8: [10, 34.5], a4: [10, 45.5], a5: [-1, 46.5], gk: [3, 50] }),
+      positions: at({ h7: [18, 38], h8: [27, 46], h9: [1, 46], h10: [14, 37], a3: [28, 43], a8: [10, 34.5], a4: [10, 45.5], a5: [-1, 46.5], gk: [3, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '横へ 運んで SB を 動かし、内側から 追い越した。サイドを こわした' }],
     },
   ];

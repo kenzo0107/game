@@ -10,7 +10,7 @@ import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -780,6 +780,28 @@ describe('ガイド', () => {
         expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk, fieldDefenders(s, b)), `${s.id}/${b.id}`).toBe('goal');
       }
     }
+  });
+
+  it('お手本の シュートの コースに、味方が 立っていない', () => {
+    const inLane: string[] = [];
+    let shots = 0;
+    for (const s of STAGES) {
+      const mates = s.players.filter((p) => p.team === 'home').map((p) => p.id);
+      for (const b of Object.values(s.beats)) {
+        if (!b.options.some((o) => o.kind === 'shoot' && !o.implicit && o.grade !== 'risky')) continue;
+        shots++;
+        const from = b.positions[b.holder];
+        const dir = cornerShot(from, b.positions.gk ?? null, fieldDefenders(s, b));
+        const goal = { x: from.x + dir.x, y: from.y + dir.y };
+        for (const id of mates) {
+          if (id === b.holder) continue;
+          const d = distanceToSegment(b.positions[id], from, goal);
+          if (d <= SHOT_BLOCK_M) inLane.push(`${s.id}/${b.id}：${id} ${d.toFixed(2)}m`);
+        }
+      }
+    }
+    expect(shots).toBeGreaterThan(0);
+    expect(inLane).toEqual([]);
   });
 
   it('見えない相手がいる場面では 見るべき側を 教える', () => {
