@@ -170,7 +170,7 @@ function waitStage(): Stage {
       holder: 'h1',
       positions: at({ h1: [0, -7], h2: [-11, 3], h3: [11, -6], h4: [0, 11], a1: [-2, -2], a2: [2, -2] }),
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '相手を こえた 高さの 味方へ！ 待ったから 間に合った' }],
+      options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '相手を こえた 高さの 味方へ！ ちょっと 待つ あいだに、味方が 上がって きた' }],
     },
   ];
   return {
@@ -436,7 +436,7 @@ function cancelThirdStage(): Stage {
       timeLimit: 3,
       options: [
         { kind: 'dribble', dir: { x: 1, y: -0.3 }, grade: 'cool', result: { type: 'next', beat: 'ro10-3' }, note: '3人目への パスは やめて、1タッチ 運んだ！ 味方が 上がる 時間が できた' },
-        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '間に合っていない 3人目へ 出して、カットされた' },
+        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'まだ 着いて いない 3人目へ 出して、カットされた' },
       ],
     },
     {
@@ -459,9 +459,9 @@ function cancelThirdStage(): Stage {
   return {
     id: 'ro-cancel',
     title: '3人目を やめる',
-    theme: '間に合わなければ 運ぶ',
-    tip: '縦パスを 受けた とき、3人目の 味方が まだ 間に合っていなければ、むりに 出さない。1タッチ 運んで 時間を 作ろう。味方が 前に 出てきたら、そこで つなぐ。',
-    mission: { goal: 'あわてずに 奥へ とどけろ！', key: '3人目が 間に合わなければ、パスを やめる' },
+    theme: '味方が まだなら 運ぶ',
+    tip: '縦パスを 受けた とき、3人目の 味方が まだ 着いて いなければ、むりに 出さない。1タッチ 運んで 時間を 作ろう。味方が 前に 出てきたら、そこで つなぐ。',
+    mission: { goal: 'あわてずに 奥へ とどけろ！', key: '3人目が まだなら、パスを やめる' },
     clearHeadline: CLEAR,
     book: [{ pages: '174-175', title: '「3人目の動き誘発」ロンド', text: '縦パスを 受けた 人は、味方の サポートが 間に合っていなければ 1タッチ 入れて 時間を あげるか、3人目への パスを やめる。' }],
     players: roster(['h1', 'h2', 'h3', 'h4'], ['a1', 'a2']),

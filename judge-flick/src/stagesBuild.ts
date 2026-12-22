@@ -599,7 +599,7 @@ function sbSpaceStage(): Stage {
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: -26, y: -4 }, grade: 'cool', result: { type: 'next', beat: 'bd12-2' }, note: '前の スペースへ 走りながら 受ける。パスは 足もとでは なく、その 先へ' },
-        { kind: 'support', to: 'h2', spot: { x: -23, y: -16 }, grade: 'risky', result: { type: 'lost', by: 'a11', how: 'pressed' }, note: '止まって 足もとで 待つと、戻ってきた ウイングに 間に合われた' },
+        { kind: 'support', to: 'h2', spot: { x: -23, y: -16 }, grade: 'risky', result: { type: 'lost', by: 'a11', how: 'pressed' }, note: '止まって 足もとで 待つと、戻ってきた ウイングに 寄せられた' },
       ],
     },
     {
