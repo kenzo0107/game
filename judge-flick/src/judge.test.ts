@@ -7,7 +7,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
+import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
@@ -1087,6 +1087,46 @@ describe('クリア後の 動く お手本', () => {
       for (const c of cuts) for (const v of [c.ballTo.x, c.ballTo.y, c.duration]) expect(Number.isFinite(v), s.id).toBe(true);
     }
     expect(jumps).toEqual([]);
+  });
+});
+
+describe('トラップと 同時の ターン', () => {
+  const at = { x: 0, y: 0 };
+
+  it('ボールの 来る ほうを 向いて 受け、終わると 進む ほうを 向く', () => {
+    const trap = trapFor({ x: 0, y: -10 }, at, { x: 2, y: 5 });
+    expect(trapPose(trap, 0).dir.y).toBeCloseTo(-1);
+    const end = trapPose(trap, TRAP_S).dir;
+    expect(Math.atan2(end.y, end.x)).toBeCloseTo(Math.atan2(5, 2));
+  });
+
+  it('ボールが 足元に 収まる ときには、もう 回りはじめて いて まだ 回りきって いない', () => {
+    const trap = trapFor({ x: 0, y: -10 }, at, { x: 2, y: 5 });
+    let s = 0;
+    while (trapPose(trap, s).caught < 1) s += 0.01;
+    const { dir } = trapPose(trap, s);
+    expect(dir.y).toBeGreaterThan(-0.95);
+    expect(dir.y).toBeLessThan(0.5);
+  });
+
+  it('その場で ピタッと 止める ときは、ボールの ほうを 向いた まま', () => {
+    const trap = trapFor({ x: -7, y: 0 }, at, { x: 0, y: -0.5 });
+    expect(trapPose(trap, TRAP_S).dir).toEqual(trapPose(trap, 0).dir);
+  });
+
+  it('ボールが 足元に ある ところから 始まっても、向きが 決まる', () => {
+    const { dir } = trapPose(trapFor(at, at, { x: 1, y: 0 }), 0);
+    expect(dir.x).toBeCloseTo(1);
+  });
+
+  it('体の向きの お手本は、うしろからの パスで 始まり、受けながら 前へ 向きを 変える', () => {
+    const [pass, touch, next] = buildDemo(stage('body')).cuts;
+    expect(pass.ballFrom).toEqual(beat('body', 's3-1').positions.h4);
+    expect(pass.body!.trap.to.y).toBeLessThan(0);
+    expect(touch.body!.trap.from).toEqual(pass.body!.trap.to);
+    expect(touch.body!.trap.to.y).toBeGreaterThan(0);
+    expect(next.body!.trap.from).toEqual(touch.body!.trap.to);
+    expect(touch.duration).toBeGreaterThanOrEqual(TRAP_S);
   });
 });
 

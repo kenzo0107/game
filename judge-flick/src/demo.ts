@@ -1,6 +1,6 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
-import { ballProgress, curvePoint, lerpVec, motionDuration, smooth } from './motion';
+import { ballProgress, curvePoint, lerpVec, motionDuration, smooth, trapFor, trapPose, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -17,6 +17,8 @@ export interface DemoCut {
   /** ボールを 足元に つけて 運ぶ 選手 */
   carrier?: string;
   hero: string;
+  /** トラップの 前後だけ、id の 選手に 体の 向きを 出す */
+  body?: { id: string; trap: Trap };
   opening?: Beat['opening'];
   duration: number;
 }
@@ -58,6 +60,14 @@ export function buildDemo(stage: Stage): Demo {
     cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(base, c.from, c.to) });
   };
 
+  const showTrap = (id: string, at: Vec, next: Vec) => {
+    const pass = cuts.at(-1);
+    const received = pass && !pass.carrier && dist(pass.ballFrom, pass.ballTo) > 1;
+    const trap = trapFor(received ? pass.ballFrom : at, at, next);
+    if (received) pass.body = { id, trap: { from: trap.from, to: trap.from } };
+    return { id, trap };
+  };
+
   path.forEach(({ beat, option }, step) => {
     const now = beat.positions;
     const ball = now[beat.holder];
@@ -66,6 +76,9 @@ export function buildDemo(stage: Stage): Demo {
     const shared = { step, say: DEMO_WORDS[stage.id][step], hero, opening: beat.opening };
     if (step === 0 && beat.from) {
       cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball });
+    }
+    if (step === 0 && option.kind === 'touch' && stage.kickFrom) {
+      cut({ ...shared, from: now, to: now, ballFrom: now[stage.kickFrom], ballTo: ball });
     }
     if (option.kind === 'support') {
       if (next?.holder === beat.holder) {
@@ -88,7 +101,14 @@ export function buildDemo(stage: Stage): Demo {
     }
     const to = next?.positions ?? now;
     const carrier = option.kind === 'pass' ? undefined : beat.holder;
-    cut({ ...shared, from: now, to, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier });
+    const turned = cuts.at(-1);
+    const body =
+      option.kind === 'touch'
+        ? showTrap(beat.holder, ball, to[beat.holder])
+        : turned?.carrier === beat.holder && turned.body
+          ? { id: beat.holder, trap: { from: turned.body.trap.to, to: turned.body.trap.to } }
+          : undefined;
+    cut({ ...shared, from: now, to, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body });
   });
 
   const focus = [...path.flatMap(({ beat }) => lessonPoints(stage, beat, () => true)), ...cuts.flatMap((c) => [c.ballFrom, c.ballTo, c.from[c.hero], c.to[c.hero]])];
@@ -181,6 +201,9 @@ export class DemoPlayer {
     if (runs) this.drawRoute(ctx, at(cut.from[cut.hero]), at(cut.curves[cut.hero] ?? lerpVec(cut.from[cut.hero], cut.to[cut.hero], 0.5)), at(cut.to[cut.hero]), '#ffffff');
     if (!cut.carrier && dist(cut.ballFrom, cut.ballTo) > 1) this.drawRoute(ctx, at(cut.ballFrom), at(lerpVec(cut.ballFrom, cut.ballTo, 0.5)), at(cut.ballTo), '#ffd23f');
 
+    const facing = cut.body && trapPose(cut.body.trap, t * cut.duration).dir;
+    if (cut.body && facing) this.drawNose(ctx, at(place(cut.body.id)), facing, radius);
+
     for (const player of [...stage.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {
       const p = at(place(player.id));
       circle(p, radius);
@@ -192,13 +215,29 @@ export class DemoPlayer {
     }
 
     const ball = at(cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t)));
-    // 持っている 選手の 丸に かくれないよう、右下へ ずらす
-    circle({ x: ball.x + radius * 0.75, y: ball.y + radius * 0.75 }, radius * 0.5);
+    // 持っている 選手の 丸に かくれないよう、体の 向きが わかる ときは その 前へ、ほかは 右下へ ずらす
+    const beside: Vec = { x: 0.75, y: 0.75 };
+    const front = facing ? { x: facing.x * 1.7, y: -facing.y * 1.7 } : beside;
+    const holds = (p: Vec, spots: Positions) => cut.body !== undefined && dist(p, spots[cut.body.id]) < 0.01;
+    const offset = cut.carrier ? front : lerpVec(holds(cut.ballFrom, cut.from) ? front : beside, holds(cut.ballTo, cut.to) ? front : beside, t);
+    circle({ x: ball.x + radius * offset.x, y: ball.y + radius * offset.y }, radius * 0.5);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#111111';
     ctx.stroke();
+  }
+
+  private drawNose(ctx: CanvasRenderingContext2D, p: Vec, facing: Vec, radius: number): void {
+    const angle = Math.atan2(-facing.y, facing.x);
+    const point = (r: number, turn: number) => [p.x + Math.cos(angle + turn) * r, p.y + Math.sin(angle + turn) * r] as const;
+    ctx.beginPath();
+    ctx.moveTo(...point(radius * 1.75, 0));
+    ctx.lineTo(...point(radius, 0.8));
+    ctx.lineTo(...point(radius, -0.8));
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
   }
 
   private drawPitch(ctx: CanvasRenderingContext2D, w: number, h: number, at: (p: Vec) => Vec, scale: number, stage: Stage): void {

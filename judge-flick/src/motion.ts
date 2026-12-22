@@ -63,6 +63,42 @@ export function closestApproach(ballFrom: Vec, ballTo: Vec, playerFrom: Vec, pla
   return closest;
 }
 
+/** 受ける 足が ボールに ふれてから、体が 行く ほうへ 向ききるまで */
+export const TRAP_S = 0.6;
+const TRAP_CATCH = 0.35;
+/** これより 動かない トラップは、その場で 止める コントロールなので 体を 回さない */
+const TRAP_TURN_MIN_M = 0.8;
+
+export interface Trap {
+  /** 受ける 前に 向いている、ボールが 来る ほう */
+  from: Vec;
+  /** ふれた あとに 向く、つぎへ 進む ほう */
+  to: Vec;
+}
+
+const unit = (v: Vec): Vec => {
+  const l = Math.hypot(v.x, v.y);
+  return { x: v.x / l, y: v.y / l };
+};
+
+export function trapFor(ballFrom: Vec, at: Vec, next: Vec): Trap {
+  const move = { x: next.x - at.x, y: next.y - at.y };
+  const come = { x: ballFrom.x - at.x, y: ballFrom.y - at.y };
+  const moves = Math.hypot(move.x, move.y) >= TRAP_TURN_MIN_M;
+  const incoming = Math.hypot(come.x, come.y) > 0.1;
+  const to = moves ? unit(move) : incoming ? unit(come) : { x: 0, y: 1 };
+  return { from: incoming ? unit(come) : to, to };
+}
+
+/** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
+export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number } {
+  const t = Math.min(1, Math.max(0, elapsed / TRAP_S));
+  const start = Math.atan2(trap.from.y, trap.from.x);
+  const turn = Math.atan2(trap.from.x * trap.to.y - trap.from.y * trap.to.x, trap.from.x * trap.to.x + trap.from.y * trap.to.y);
+  const angle = start + turn * smooth(t);
+  return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH) };
+}
+
 export const DASH = { length: 0.6, gap: 0.4 };
 
 /** 選手の 足元の 輪の ふちから 行き先の 輪の ふちまでを むすぶ 点線の、それぞれの 中心 */

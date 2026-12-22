@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
-import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
+import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -27,6 +27,9 @@ const POINTER_TOP_M = 5;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
+/** トラップの 向きは ボールが 足元に 着く 前に 決めるので、届く 手前から ゆっくり 転がして 待つ */
+const TRAP_WAIT_M = { from: 3, to: 1.2 };
+const TRAP_WAIT_SPEED = 1.2;
 const SUPPORT_RUN_SPEED = 6;
 const SUPPORT_PASS_SPEED = 14;
 /** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
@@ -63,6 +66,8 @@ interface Motion {
   heightFrom: number;
   heightTo: number;
   carrier?: string;
+  /** carrier が ボールを 止めながら 体の 向きを 変える */
+  trap?: Trap;
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 練習中は ボールが 届く 前に ここで 止め、首ふりが 終わるまで 待つ */
@@ -76,6 +81,7 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+const traps = (beat: Beat) => beat.options.some((o) => o.kind === 'touch');
 const norm = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y) || 1;
   return { x: v.x / l, y: v.y / l };
@@ -362,7 +368,8 @@ class Game {
 
   private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
     this.enterBeat(beat);
-    const ballTo = beat.positions[beat.holder];
+    const receiveAt = beat.positions[beat.holder];
+    const ballTo = traps(beat) ? lerp(receiveAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(receiveAt, ballFrom))) : receiveAt;
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
@@ -512,9 +519,15 @@ class Game {
       }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       if (m.carrier) {
+        const pose = m.trap ? trapPose(m.trap, m.elapsed) : null;
+        if (pose) {
+          this.facing[m.carrier] = pose.dir;
+          moving.add(m.carrier);
+        }
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
-        this.pitch.ballPos = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
+        const atFeet = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
+        this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
       } else {
         this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
@@ -526,6 +539,7 @@ class Game {
         m.onDone();
       }
     }
+    if (this.phase === 'decide' && traps(this.beat)) rolling = this.rollToReceiver(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
       this.tickDecision(dt);
@@ -544,6 +558,16 @@ class Game {
     this.pitch.render(dt, rolling);
     this.updateBubble();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private rollToReceiver(dt: number): number {
+    const ball = this.pitch.ballPos;
+    const receiver = this.positions[this.beat.holder];
+    const gap = dist(ball, receiver);
+    const step = Math.min(TRAP_WAIT_SPEED * dt, gap - TRAP_WAIT_M.to);
+    if (step <= 0) return 0;
+    this.pitch.ballPos = lerp(ball, receiver, step / gap);
+    return step;
   }
 
   /** ボールは 投げる 選手の 真上に あり、ボールの ほうを 向かせると 向きが 決まらない */
@@ -930,14 +954,19 @@ class Game {
       this.enterBeat(next);
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED);
-      this.startMotion(next.positions, from, next.positions[holder], duration, 0, holder, () => this.beginDecision(), next.curves);
+      const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder]) : undefined;
+      this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
+      if (trap && this.motion) {
+        this.motion.trap = trap;
+        this.pitch.trap(holder);
+      }
       return;
     }
     const d = norm(option.dir ?? { x: 0, y: 1 });
     const to = { x: from.x + d.x * 3, y: from.y + d.y * 3 };
     this.record(option, to, option.note);
     this.tell('とられた', option.note, false);
-    if (result.type === 'lost') this.loseBall(from, to, result.by, '取られた！', holder);
+    if (result.type === 'lost') this.loseBall(option.kind === 'touch' ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
   }
 
   private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
@@ -1065,7 +1094,7 @@ class Game {
     const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 高さを 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
     this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.tell('相手に つめられた', note, false);
-    this.loseBall(holder, holder, by, '時間切れ！', this.beat.holder);
+    this.loseBall(traps(this.beat) ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
   }
 
   private finish(success: boolean, headline: string): void {

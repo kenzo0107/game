@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
-import { DASH, dashCenters } from './motion';
+import { DASH, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -372,6 +372,12 @@ function kickCurve(t: number): { thigh: number; calf: number } {
   return { thigh: ease(-1.0, 0, k), calf: ease(0.1, 0, k) };
 }
 
+/** 受ける 足を 前へ 出して むかえ、ボールと 一緒に 引く */
+function trapCurve(t: number): { thigh: number; calf: number } {
+  const lift = Math.sin(Math.PI * Math.sqrt(t));
+  return { thigh: -0.7 * lift, calf: 0.45 * lift };
+}
+
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
@@ -392,6 +398,7 @@ class PlayerView {
   private last: Vec | null = null;
   private yaw = 0;
   private kickTime = -1;
+  private trapTime = -1;
   private readonly arms: Arm[] = [];
   private raised = false;
   private throwTime = -1;
@@ -514,6 +521,10 @@ class PlayerView {
 
   kick(): void {
     this.kickTime = 0;
+  }
+
+  trap(): void {
+    this.trapTime = 0;
   }
 
   raiseBall(on: boolean): void {
@@ -647,6 +658,16 @@ class PlayerView {
         return;
       }
       const { thigh, calf } = kickCurve(t);
+      this.thigh.rotateX(thigh);
+      this.calf.rotateX(calf);
+    } else if (this.trapTime >= 0 && this.thigh && this.calf) {
+      this.trapTime += dt;
+      const t = this.trapTime / TRAP_S;
+      if (t >= 1) {
+        this.trapTime = -1;
+        return;
+      }
+      const { thigh, calf } = trapCurve(t);
       this.thigh.rotateX(thigh);
       this.calf.rotateX(calf);
     }
@@ -1016,6 +1037,10 @@ export class Pitch {
 
   kick(id: string): void {
     this.views.get(id)?.kick();
+  }
+
+  trap(id: string): void {
+    this.views.get(id)?.trap();
   }
 
   /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */
