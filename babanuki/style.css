@@ -1,0 +1,100 @@
+:root {
+    --bg: #3a1630;
+    --panel: #552246;
+    --edge: #8c3d74;
+    --muted: #e0b3d0;
+}
+
+.message { min-height: 3em; }
+
+.rivals {
+    display: grid;
+    gap: 8px;
+    width: 100%;
+}
+
+.rival {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    background: var(--panel);
+    border: 2px solid transparent;
+    border-radius: 12px;
+}
+
+.rival.turn { border-color: var(--muted); }
+.rival.pickable { border-color: var(--accent); }
+
+.who {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 6px;
+    font-size: 0.8rem;
+}
+
+.who span {
+    grid-row: span 2;
+    font-size: 1.5rem;
+}
+
+.fan {
+    display: flex;
+    gap: 4px;
+    min-height: 56px;
+}
+
+.fan .card {
+    flex: 0 1 40px;
+    min-width: 0;
+    height: 56px;
+    aspect-ratio: auto;
+}
+
+.pickable .card { border-color: var(--accent); }
+
+@media (hover: hover) {
+    .pickable .card:hover { transform: translateY(-6px); }
+}
+
+.drawn {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    height: 84px;
+}
+
+.drawn .card {
+    width: 60px;
+    font-size: 1.3rem;
+    animation: pop 0.3s ease-out;
+}
+
+.hand {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 74px;
+}
+
+.hand .card {
+    width: 50px;
+    font-size: 1.1rem;
+}
+
+.hand .card.new {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent);
+    animation: pop 0.3s ease-out;
+}
+
+.out {
+    align-self: center;
+    font-size: 1.2rem;
+    font-weight: bold;
+    color: var(--accent);
+}

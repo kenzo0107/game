@@ -1,0 +1,29 @@
+.card {
+    position: relative;
+    padding: 0;
+    overflow: hidden;
+    aspect-ratio: 5 / 7;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    background: repeating-linear-gradient(45deg, #c8385a 0 6px, #a92a49 6px 12px);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+}
+
+.face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.1;
+    color: #1c1c28;
+    background: #fffdf6;
+    border-radius: 5px;
+}
+
+.face.red { color: #d3203c; }
+.face.joker { color: #6a2fb5; }
+.face b { font-size: 1.25em; }
+.face i { font-size: 1.35em; font-style: normal; }
+.face.joker b { font-size: 0.7em; }

@@ -1,0 +1,74 @@
+.disc {
+    display: inline-block;
+    width: 1.1em;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+.disc.a { background: radial-gradient(circle at 35% 30%, #5a6266, #14181a 70%); }
+.disc.b { background: radial-gradient(circle at 35% 30%, #fff, #cfd6d3 80%); }
+
+.counts {
+    display: flex;
+    gap: 28px;
+    font-size: 1.2rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.counts span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+    gap: 2px;
+    width: min(100%, 62dvh);
+    aspect-ratio: 1;
+    padding: 6px;
+    background: #0b1d17;
+    border-radius: 10px;
+    box-shadow: 5px 5px 0 #000;
+}
+
+.cell {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: #2c9a62;
+    border: 0;
+    border-radius: 3px;
+}
+
+.cell .disc {
+    width: 84%;
+    box-shadow: 0 2px 2px rgba(0, 0, 0, 0.45);
+}
+
+.cell.last { background: #45b97d; }
+
+.cell.playable::before {
+    content: "";
+    width: 34%;
+    aspect-ratio: 1;
+    border: 3px solid var(--accent);
+    border-radius: 50%;
+}
+
+.disc.drop { animation: drop 0.2s ease-out; }
+.disc.flip { animation: flip 0.4s ease-in-out; }
+
+@keyframes drop {
+    from { transform: scale(1.4); }
+}
+
+@keyframes flip {
+    from { transform: rotateY(180deg); filter: invert(1); }
+    50% { transform: rotateY(90deg); filter: invert(1); }
+    51% { filter: none; }
+    to { transform: rotateY(0); }
+}

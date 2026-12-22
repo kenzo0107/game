@@ -1,0 +1,56 @@
+:root {
+    --bg: #14264a;
+    --panel: #1f3768;
+    --edge: #3c5fa6;
+    --muted: #a9bfe6;
+    --a: #ffd23f;
+    --b: #ff5a5f;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    width: min(100%, 68dvh);
+    padding: 8px;
+    background: #2f6fe0;
+    border-radius: 14px;
+    box-shadow: 5px 5px 0 #000;
+}
+
+.column {
+    display: grid;
+    gap: 6px;
+    padding: 3px;
+    background: none;
+    border: 0;
+    border-radius: 8px;
+}
+
+@media (hover: hover) {
+    .column:not(:disabled):hover { background: rgba(255, 255, 255, 0.25); }
+}
+
+.hole {
+    display: block;
+    aspect-ratio: 1;
+    background: #12234a;
+    border-radius: 50%;
+}
+
+.coin {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 4px solid rgba(0, 0, 0, 0.18);
+    border-radius: 50%;
+}
+
+.coin.a { background: var(--a); }
+.coin.b { background: var(--b); }
+.coin.fall { animation: fall calc(0.12s + var(--row) * 0.05s) ease-in; }
+.over .coin:not(.line) { opacity: 0.35; }
+.coin.line { border-color: #fff; }
+
+@keyframes fall {
+    from { transform: translateY(calc(var(--row) * -112%)); }
+}

@@ -1,0 +1,110 @@
+:root {
+    --bg: #171238;
+    --panel: #2a2359;
+    --edge: #5548a3;
+    --muted: #b7afe0;
+    --a: #74c0fc;
+    --b: #ffa8c5;
+}
+
+.board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    width: min(100%, max(230px, (100dvh - 360px) * 0.8), 340px);
+    padding: 6px;
+    background: #0c0922;
+    border-radius: 12px;
+    box-shadow: 5px 5px 0 #000;
+}
+
+.cell {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    padding: 5%;
+    background: #3a3178;
+    border: 0;
+    border-radius: 6px;
+}
+
+.cell.last { background: #5a4eb0; }
+.cell.selected, .held.selected { background: var(--accent); }
+
+.cell.target::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 4px solid var(--accent);
+    border-radius: 6px;
+}
+
+.piece {
+    display: block;
+    width: 100%;
+    border: 3px solid var(--a);
+    border-radius: 24% 24% 12% 12%;
+    background: #fffaf0;
+}
+
+.piece.b {
+    border-color: var(--b);
+    transform: rotate(180deg);
+}
+
+.piece svg { display: block; }
+
+.hand {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: min(100%, 340px);
+    min-height: 56px;
+    padding: 4px 10px;
+    background: var(--panel);
+    border-radius: 10px;
+}
+
+.hand-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.held {
+    position: relative;
+    width: 48px;
+    padding: 3px;
+    border: 0;
+}
+
+.held b {
+    position: absolute;
+    right: -2px;
+    bottom: -2px;
+    min-width: 1.4em;
+    font-size: 0.8rem;
+    color: #000;
+    background: var(--accent);
+    border-radius: 1em;
+}
+
+.guide {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.guide span {
+    font-size: 0.8rem;
+    text-align: center;
+}
+
+.guide svg {
+    display: block;
+    width: 64px;
+    margin: 0 auto;
+    background: #fffaf0;
+    border-radius: 10px;
+}

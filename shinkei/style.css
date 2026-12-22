@@ -1,0 +1,35 @@
+:root {
+    --bg: #123243;
+    --panel: #1c4a61;
+    --edge: #37708e;
+    --muted: #a9cbdc;
+}
+
+.taken {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 0.85rem;
+}
+
+.taken b { font-size: 1.3rem; }
+.taken .a { color: var(--a); }
+.taken .b { color: var(--b); }
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    width: min(100%, 46dvh);
+    min-width: 270px;
+}
+
+.grid .card { font-size: 1.3rem; }
+.card.up { animation: turn 0.25s ease-out; }
+.card.got { opacity: 0.45; }
+.card.got.a { border-color: var(--a); }
+.card.got.b { border-color: var(--b); }
+
+@keyframes turn {
+    from { transform: rotateY(90deg); }
+}
