@@ -970,6 +970,10 @@ describe('クリア後の 学び', () => {
     const answers = new Set(Object.values(LESSONS).map((l) => l.why));
     for (const [id, { wrong }] of Object.entries(LESSONS)) expect(answers.has(wrong), id).toBe(false);
   });
+
+  it('クイズの まちがいの 選択肢は、考えなくても 消せる 極端な 理由に しない', () => {
+    for (const [id, { wrong }] of Object.entries(LESSONS)) expect(wrong, id).not.toMatch(/反則|禁止|取り消し|必ず|いつも|点が (入る|ふえる|2倍)/);
+  });
 });
 
 describe('クリア後の 動く お手本', () => {
