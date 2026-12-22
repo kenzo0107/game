@@ -25,6 +25,7 @@ import {
 import { type Spots, at, roster } from './stageKit';
 import { attackStages } from './stagesAttack';
 import { buildStages } from './stagesBuild';
+import { defendStages } from './stagesDefend';
 import { finishStages } from './stagesFinish';
 import { rondoStages } from './stagesRondo';
 import type { ActionOption, Beat, Grade, Stage, Vec } from './types';
@@ -2468,6 +2469,12 @@ export const AREAS: Area[] = [
         withImplicitPasses,
       ),
     ),
+  },
+  {
+    id: 'defend',
+    name: 'まもる',
+    note: 'とられる 前の そなえと、とられた しゅん間',
+    stages: bookOrder(defendStages.map(withImplicitPasses)),
   },
 ];
 

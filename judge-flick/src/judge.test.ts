@@ -4,7 +4,7 @@ import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toW
 import { termsFor } from './glossary';
 import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
 import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
-import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, matchOption, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -258,6 +258,7 @@ describe('パスの間の 相手の動き', () => {
           if ((o.kind !== 'pass' && o.kind !== 'support') || (o.result.type !== 'next' && o.result.type !== 'clear')) continue;
           const next = o.result.type === 'next' ? s.beats[o.result.beat] : b;
           if (o.result.type === 'next' && next.holder === b.holder) continue;
+          if (isDefending(s, b) || isDefending(s, next)) continue;
           const to = o.result.type === 'clear' && o.spot ? o.spot : next.positions[o.to!];
           for (const id of away) {
             const closest = closestApproach(b.positions[b.holder], to, b.positions[id], next.positions[id]);
@@ -423,6 +424,7 @@ describe('ロンドの サポートの 高さ', () => {
       for (const o of b.options) {
         if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
         if (o.result.type === 'lost' && o.result.how) continue;
+        if (isDefending(b.stage, b) || (o.result.type === 'next' && isDefending(b.stage, b.stage.beats[o.result.beat]))) continue;
         const gaps = away.map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
         if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
         else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
@@ -705,6 +707,53 @@ describe('ことばの 説明', () => {
     expect(words('run')).toEqual(expect.arrayContaining(['フリーマン', 'ワンツー']));
     expect(words('rondo')).toContain('サポートの 高さ');
     expect(words('rondo')).not.toContain('オフサイド');
+  });
+});
+
+describe('まもる', () => {
+  const defending = AREAS.find((a) => a.id === 'defend')!.stages.flatMap((s) => Object.values(s.beats).filter((b) => isDefending(s, b)).map((b) => ({ s, b })));
+
+  it('相手が ボールを 持つ 場面では、守る 味方を 動かして 選ぶ', () => {
+    expect(defending.length).toBeGreaterThan(0);
+    for (const { s, b } of defending) {
+      expect(s.players.find((p) => p.id === b.mover)?.team, b.id).toBe('home');
+      expect(b.options.every((o) => o.kind === 'support'), b.id).toBe(true);
+    }
+  });
+
+  it('とり返す 動きは、ボールから フリーの 相手への 通り道に 入る', () => {
+    const steals = defending.flatMap(({ s, b }) => b.options.filter((o) => o.result.type === 'next' && s.beats[o.result.beat].holder === o.to).map((o) => ({ b, o })));
+    expect(steals.length).toBe(2);
+    for (const { b, o } of steals) {
+      const free = b.options.map((x) => x.result).find((r) => r.type === 'lost' && r.how === 'escaped') as { by: string };
+      expect(distanceToSegment(o.spot!, b.positions[b.holder], b.positions[free.by]), b.id).toBeLessThan(PASS_CLEARANCE_M);
+    }
+  });
+
+  it('見はる ときは 残った 相手の そばへ 寄り、とられた ときは ボールへ 寄ると COOL', () => {
+    const closer = (b: Beat, target: Vec) => {
+      const spot = b.options.find((o) => o.grade === 'cool')!.spot!;
+      return dist(spot, target) < 4 && dist(spot, target) < dist(b.positions[b.mover!], target);
+    };
+    const watch = beat('df-watch', 'wt-1');
+    const react = beat('df-react', 'rc-1');
+    expect(closer(watch, watch.positions.a9)).toBe(true);
+    expect(closer(react, react.positions.a1)).toBe(true);
+  });
+
+  it('つながれる 失敗では、ボールを 持つ 選手とは 別の 相手へ 渡り、味方の ボールなら 先に 相手が うばう', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.result.type !== 'lost' || o.result.how !== 'escaped') continue;
+          expect(o.result.by, b.id).not.toBe(b.holder);
+          const passer = o.result.via ?? b.holder;
+          expect(s.players.find((p) => p.id === passer)?.team, b.id).toBe('away');
+          expect(passer, b.id).not.toBe(o.result.by);
+          expect(s.players.find((p) => p.id === (o.result as { by: string }).by)?.team, b.id).toBe('away');
+        }
+      }
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import { distanceToSegment } from './motion';
-import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Vec } from './types';
+import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Stage, Vec } from './types';
 
 export const GOAL = { y: 52.5, halfWidth: 3.66 };
 export const MAX_AIM_ERROR_DEG = 30;
@@ -28,6 +28,10 @@ export function goalLineX(from: Vec, dir: Vec): number | null {
 
 export function actorOf(beat: Beat): string {
   return beat.mover ?? beat.holder;
+}
+
+export function isDefending(stage: Stage, beat: Beat): boolean {
+  return stage.players.some((p) => p.id === beat.holder && p.team === 'away');
 }
 
 function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
