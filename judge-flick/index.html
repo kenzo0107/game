@@ -16,13 +16,15 @@
       <button id="mute" type="button" aria-label="音のオンオフ"></button>
     </div>
     <div id="timer" hidden><i></i></div>
-    <p id="caption"></p>
-    <div id="action" hidden><strong></strong><small></small></div>
-    <div id="effect" hidden><strong></strong><small></small></div>
-    <p id="hint"></p>
-    <ul id="legend" hidden></ul>
+    <div id="messages">
+      <p id="caption"></p>
+      <div id="action" hidden><strong></strong><small></small></div>
+      <div id="effect" hidden><strong></strong><small></small></div>
+      <p id="hint"></p>
+      <ul id="legend" hidden></ul>
+      <div id="popup" aria-live="polite"></div>
+    </div>
   </div>
-  <div id="popup" aria-live="polite"></div>
 
   <section id="menu" class="panel" hidden>
     <h1 id="logo" aria-label="フリック ジャッジ">
@@ -91,11 +93,15 @@
   <section id="result" class="panel" hidden>
     <h2 id="resultTitle" class="slash-title"></h2>
     <p id="resultStars"></p>
+    <p id="resultPraise" hidden></p>
     <p id="resultScore"></p>
     <canvas id="review"></canvas>
     <p id="guideNotice" class="guide-note" hidden>むずかしかったかな？ 次からは ガイドを出すよ</p>
     <p id="timedNotice" class="guide-note" hidden>クリア！ 次からは 時間制限 ありで チャレンジ</p>
-    <ol id="resultList"></ol>
+    <details id="resultMore">
+      <summary>1つずつ ふりかえる</summary>
+      <ol id="resultList"></ol>
+    </details>
     <div class="buttons">
       <button id="retry" type="button">リトライ</button>
       <button id="next" type="button" class="primary">NEXT</button>

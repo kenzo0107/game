@@ -31,8 +31,8 @@ const POINTER_SPIN = 3;
 const TAG_BELOW = 1.25;
 const TAG_ABOVE = -0.15;
 const HEAD_HEIGHT = 2.5;
-/** カメラが 引いても 読めるように、画面の 高さに 対する 一定の 大きさで 出す */
-const TAG_SCREEN_SCALE = 0.07;
+/** 画面の 高さに 対する 割合だと 縦画面で 大きく 横画面で 小さく なりすぎるため、px で 決める */
+const TAG_HEIGHT_PX = 26;
 const TAG_RING_OPACITY = 0.75;
 export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const RUN_COLOR = 0xffd23f;
@@ -45,26 +45,26 @@ const OPENING_CLOSE_PER_SEC = 2.5;
 const WAVE_S = 0.6;
 const BURST_S = 0.7;
 
-function tagSprite(text: string, color: number, above: boolean): THREE.Sprite {
+function tagSprite(text: string, above: boolean): THREE.Sprite {
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d')!;
-  const font = 'bold 56px sans-serif';
+  const font = '600 56px system-ui, "Hiragino Sans", sans-serif';
   ctx.font = font;
-  canvas.width = Math.ceil(ctx.measureText(text).width) + 44;
+  canvas.width = Math.ceil(ctx.measureText(text).width) + 24;
   canvas.height = 84;
-  ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, canvas.width, canvas.height, 24);
-  ctx.fill();
   ctx.font = font;
-  ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+  ctx.strokeText(text, canvas.width / 2, canvas.height / 2 + 2);
+  ctx.fillStyle = '#ffffff';
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }));
-  sprite.scale.set((TAG_SCREEN_SCALE * canvas.width) / canvas.height, TAG_SCREEN_SCALE, 1);
+  sprite.userData.aspect = canvas.width / canvas.height;
   sprite.center.set(0.5, above ? TAG_ABOVE : TAG_BELOW);
   sprite.renderOrder = 10;
   return sprite;
@@ -675,12 +675,6 @@ export class Pitch {
     this.trail.add(dot);
   }
 
-  screenOf(p: Vec): Vec {
-    const v = toWorld(p).project(this.camera);
-    const rect = this.renderer.domElement.getBoundingClientRect();
-    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
-  }
-
   private buildGoal(): THREE.Group {
     const goal = new THREE.Group();
     const post = new THREE.MeshStandardMaterial({ color: 0xffffff });
@@ -765,7 +759,7 @@ export class Pitch {
     this.tags = Object.entries(tags).map(([id, text]) => {
       const above = this.teams.get(id) === 'away';
       const color = above ? TAG_COLORS.away : TAG_COLORS.home;
-      const sprite = tagSprite(text, color, above);
+      const sprite = tagSprite(text, above);
       const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.45, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: TAG_RING_OPACITY, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
       this.scene.add(sprite, ring);
@@ -949,6 +943,8 @@ export class Pitch {
     for (const { id, above, sprite, ring } of this.tags) {
       const view = this.views.get(id);
       if (!view) continue;
+      const scale = (TAG_HEIGHT_PX * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.renderer.domElement.clientHeight;
+      sprite.scale.set(scale * sprite.userData.aspect, scale, 1);
       sprite.position.set(view.group.position.x, above ? HEAD_HEIGHT : 0, view.group.position.z);
       ring.position.set(view.group.position.x, 0.05, view.group.position.z);
       ring.material.opacity = TAG_RING_OPACITY + 0.2 * Math.sin(this.guidePulse * 6);

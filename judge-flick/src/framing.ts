@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import type { Vec } from './types';
 
-/** 画面の端・上の説明文・下の操作表示に かからない範囲（NDC） */
-export const FOCUS_EDGE = { x: 0.82, top: 0.55, bottom: -0.6 };
-export const MAX_ZOOM_OUT = 2.6;
+/** 画面の端と、上に まとめた 文字に かからない範囲（NDC） */
+export const FOCUS_EDGE = { x: 0.82, top: 0.45, bottom: -0.85 };
+export const MAX_ZOOM_OUT = 2.9;
 export const CAMERA_HEIGHT = 19;
 export const CAMERA_LEAD = 7;
 const ZOOM_STEP = 0.05;
@@ -32,7 +32,7 @@ export interface Framing {
   fits: boolean;
 }
 
-// 注視点を ボールの前に固定したまま 引くだけだと、後ろへの パスの 受け手が 下の 操作表示に 隠れ続けるため、注視点の 前後も 動かして 探す。
+// 注視点を ボールの前に固定したまま 引くだけだと、後ろへの パスの 受け手が 画面の 下に はみ出し続けるため、注視点の 前後も 動かして 探す。
 // 最初に 収まった 構図で 止めると、縦長の 画面では 横幅を かせぐために 後ろから 遠く 写して 上に 固まるため、選手の 中心に いちばん 近い 構図を 選ぶ
 export function framingFor(
   ball: Vec,

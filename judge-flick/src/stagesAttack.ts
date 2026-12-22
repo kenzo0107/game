@@ -7,17 +7,17 @@ function threeLaneStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at1-1',
-      caption: 'ボールを うばった！ 3人で 3つの レーンに 分かれて 走る',
+      caption: '奪った！ 3つの レーンに 分かれて 走る',
       holder: 'h8',
       positions: at({ h8: [0, 12], h7: [14, 15], h11: [-14, 15], h6: [-3, 3], a4: [-5, 30], a5: [5, 30], gk: [0, 50] }),
-      tags: { h8: { name: 'IH', role: 'まん中の レーンで ボールを 運ぶ 味方' }, h7: { name: 'WG', role: '右の レーンを 走る 味方' }, h11: { name: 'WG', role: '左の レーンを 走る 味方' } },
+      tags: { h8: { name: 'MF', role: 'まん中の レーンで ボールを 運ぶ' }, h7: { name: 'WG', role: '右の レーンを 走る' }, h11: { name: 'WG', role: '左の レーンを 走る' } },
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'at1-2' }, note: 'まん中の レーンで 運んだ！ 右にも 左にも 出せるから、DF は どちらを 守るか 決められない' },
       ],
     },
     {
       id: 'at1-2',
-      caption: 'DF が 1人 ボールに 出てきた。もう 1人は 左の WG に ついた',
+      caption: '1人 出てきた。もう 1人は 左に ついた',
       holder: 'h8',
       positions: at({ h8: [0, 22], h7: [13, 26], h11: [-12, 27], h6: [-2, 12], a4: [-10.5, 29], a5: [1.5, 26.5], gk: [0, 50] }),
       timeLimit: 3.5,
@@ -29,7 +29,7 @@ function threeLaneStage(): Stage {
     },
     {
       id: 'at1-3',
-      caption: 'エリアの 近くまで 来た。うしろから 味方が いっしょに 走ってきた',
+      caption: 'エリアの 近くだ。うしろからも 走ってきた',
       holder: 'h7',
       positions: at({ h8: [3, 30], h7: [14, 36], h11: [-10, 36], h6: [3, 24], a4: [-4, 39], a5: [5, 33], gk: [4, 49.5] }),
       timeLimit: 3.5,
@@ -40,7 +40,7 @@ function threeLaneStage(): Stage {
     },
     {
       id: 'at1-4',
-      caption: 'フリーで 受けた！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h6',
       positions: at({ h8: [3, 36], h7: [15, 38], h11: [-10, 40], h6: [3, 26], a4: [-6, 41], a5: [6, 35], gk: [3, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '3つの レーンに 分かれて、うしろの 味方も いっしょに 走ったから 生まれた ゴール' }],
@@ -65,17 +65,17 @@ function sameSideStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at2-1',
-      caption: '右の 外の レーンで WG が 持った。1つ とばした まん中に IH が いる',
+      caption: 'WG が 持った。1つ とばした まん中に MF',
       holder: 'h7',
       positions: at({ h7: [28, 22], h10: [6, 24], h9: [-2, 34], a2: [22, 33], a3: [13, 34], a4: [4, 36], a5: [-5, 36], gk: [0, 50] }),
-      tags: { h7: { name: 'WG', role: '右の 外の レーンの 味方' }, h10: { name: 'IH', role: 'まん中に いる 味方' }, a2: { name: 'SB', role: 'サイドを 守る 相手' } },
+      tags: { h7: { name: 'WG', role: '右の 外の レーン' }, h10: { name: 'MF', role: 'まん中に いる' }, a2: { name: 'SB', role: 'サイドを 守る' } },
       options: [
         { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at2-2' }, note: '1つ レーンを とばした 横パス！ 相手の DF は 大きく 横へ ずれないと いけない' },
       ],
     },
     {
       id: 'at2-2',
-      caption: 'DF が みんな ボールの ほうへ 横に ずれてきた。ボールばかり 見ている！',
+      caption: 'みんな ずれてきた。ボールばかり 見ている！',
       holder: 'h10',
       positions: at({ h7: [28, 30], h10: [6, 25], h9: [-2, 34], a2: [17, 32], a3: [10, 33], a4: [2, 35], a5: [-6, 36], gk: [0, 50] }),
       timeLimit: 3.5,
@@ -86,7 +86,7 @@ function sameSideStage(): Stage {
     },
     {
       id: 'at2-3',
-      caption: 'SB の うしろを ぬけて 深くまで 来た！ 中から IH が 走ってくる',
+      caption: '深くまで 来た！ 中から MF が 走る',
       holder: 'h7',
       positions: at({ h7: [27, 44], h10: [12, 38], h9: [-2, 44], a2: [25, 39.5], a3: [9, 44], a4: [1, 46], a5: [-5, 46], gk: [4, 49] }),
       timeLimit: 3.5,
@@ -97,7 +97,7 @@ function sameSideStage(): Stage {
     },
     {
       id: 'at2-4',
-      caption: 'フリーで 受けた！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h10',
       positions: at({ h7: [27, 45], h10: [12, 38], h9: [-2, 45], a2: [24, 41], a3: [9, 44.5], a4: [1, 46], a5: [-5, 46], gk: [4, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'まん中へ 振って、ずれた ところで 同じ 外へ。ボールばかり 見る DF の うらを かいた' }],
@@ -122,10 +122,10 @@ function offsideDropStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at3-1',
-      caption: 'FW が わざと DF より 前（オフサイドの 位置）に 立っている',
+      caption: 'FW が わざと オフサイドの 位置に いる',
       holder: 'h6',
       positions: at({ h6: [0, 8], h9: [2, 37], h10: [-6, 21], h8: [10, 18], a6: [2, 16], a4: [-4, 33], a5: [6, 33], gk: [0, 50] }),
-      tags: { h9: { name: 'FW', role: 'いちばん 前の 味方' }, h10: { name: 'IH', role: 'まん中の 味方' } },
+      tags: { h9: { name: 'FW', role: 'いちばん 前' }, h10: { name: 'MF', role: 'まん中' } },
       options: [
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'offside' }, note: 'オフサイド！ FW は DF より 前に いた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'at3-2' }, note: 'あわてず 運んだ。FW が うしろに いるので、DF は こわくて 下がっていく' },
@@ -133,19 +133,19 @@ function offsideDropStage(): Stage {
     },
     {
       id: 'at3-2',
-      caption: 'DF が FW を 気にして 下がった！ DF の 前に 広い すきまが できた',
+      caption: 'DF が 下がった！ その 前が あいた',
       holder: 'h6',
       positions: at({ h6: [0, 13], h9: [2, 40], h10: [-5, 27], h8: [11, 22], a6: [3, 19], a4: [-4, 37], a5: [6, 37], gk: [0, 50] }),
       timeLimit: 3.5,
       opening: { at: { x: -4, y: 28 }, radius: 4 },
       options: [
-        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at3-3' }, note: 'DF が 下がって できた すきまの IH へ！ FW は ボールに さわらずに 場所を 作った' },
+        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at3-3' }, note: 'DF が 下がって できた すきまの MF へ！ FW は ボールに さわらずに 場所を 作った' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'offside' }, note: 'まだ オフサイドの 位置。FW の 仕事は DF を 下げる こと' },
       ],
     },
     {
       id: 'at3-3',
-      caption: 'IH が 前を 向いた！ FW が DF の 間へ 戻ってきた',
+      caption: '前を 向いた！ FW が 間へ 戻ってきた',
       holder: 'h10',
       positions: at({ h6: [0, 15], h9: [1, 35], h10: [-5, 28], h8: [12, 26], a6: [4, 22], a4: [-4, 37], a5: [6, 37], gk: [0, 50] }),
       timeLimit: 3.5,
@@ -173,11 +173,11 @@ function offsideLookStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at4-1',
-      caption: 'FW は DF の うしろ。DF からは 見えていない。光る FW は どう 動く？',
+      caption: 'DF から 見えていない。FW は どう 動く？',
       holder: 'h8',
       mover: 'h9',
       positions: at({ h8: [-2, 20], h9: [3, 38], h11: [-20, 28], a4: [2, 35], a5: [-7, 35], a6: [5, 22], gk: [0, 50] }),
-      tags: { h9: { name: 'FW', role: 'いちばん 前の 味方' }, a4: { name: 'CB', role: 'まん中を 守る 相手' } },
+      tags: { h9: { name: 'FW', role: 'いちばん 前' }, a4: { name: 'CB', role: 'まん中を 守る' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h9', spot: { x: 2, y: 31 }, grade: 'cool', result: { type: 'next', beat: 'at4-2' }, note: 'DF の うしろから、いきなり 前に 出てきた！ DF は あわてて 前へ 反応する' },
@@ -186,7 +186,7 @@ function offsideLookStage(): Stage {
     },
     {
       id: 'at4-2',
-      caption: 'FW が 見えた！ CB が 前に つめてきた',
+      caption: 'CB が つめてきた',
       holder: 'h8',
       mover: 'h9',
       positions: at({ h8: [-2, 21], h9: [2, 31], h11: [-20, 29], a4: [2, 33.5], a5: [-7, 34.5], a6: [5, 23], gk: [0, 50] }),
@@ -198,7 +198,7 @@ function offsideLookStage(): Stage {
     },
     {
       id: 'at4-2b',
-      caption: 'FW が 寄ってきた。CB も ついてきた',
+      caption: 'CB も ついてきた',
       holder: 'h8',
       positions: at({ h8: [-2, 21], h9: [1, 26], h11: [-20, 29], a4: [1, 28.5], a5: [-7, 34], a6: [5, 23], gk: [0, 50] }),
       timeLimit: 3.5,
@@ -208,7 +208,7 @@ function offsideLookStage(): Stage {
     },
     {
       id: 'at4-3',
-      caption: 'FW が CB の 背中から 走り出した！',
+      caption: '背中から 走り出した！',
       holder: 'h8',
       positions: at({ h8: [-2, 22], h9: [-2, 34.5], h11: [-20, 30], a4: [2, 34], a5: [-7, 35], a6: [5, 24], gk: [0, 50] }),
       timeLimit: 3,
@@ -218,7 +218,7 @@ function offsideLookStage(): Stage {
     },
     {
       id: 'at4-4',
-      caption: 'DF の うしろへ ぬけた！ 決めよう',
+      caption: 'ぬけた！ 決めよう',
       holder: 'h9',
       positions: at({ h8: [-2, 26], h9: [-3, 43], h11: [-20, 34], a4: [0, 40], a5: [-6, 40], a6: [4, 27], gk: [1, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'オフサイドの 位置を 使って DF を まよわせ、ぬけ出して ゴール' }],
@@ -243,10 +243,10 @@ function offsideEarlyStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at5-1',
-      caption: 'WG が サイドを 運ぶ。FW は DF より 前に 先に 入っている',
+      caption: 'WG が 運ぶ。FW は 先に 入っている',
       holder: 'h7',
       positions: at({ h7: [26, 30], h9: [3, 42], h8: [10, 28], a2: [22, 33], a4: [2, 38], a5: [-6, 38], gk: [1, 50] }),
-      tags: { h7: { name: 'WG', role: 'サイドを 運ぶ 味方' }, h9: { name: 'FW', role: 'いちばん 前の 味方' } },
+      tags: { h7: { name: 'WG', role: 'サイドを 運ぶ' }, h9: { name: 'FW', role: 'いちばん 前' } },
       options: [
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'offside' }, note: 'オフサイド！ FW は DF より 前で、ボールより 前に いた' },
         { kind: 'dribble', dir: { x: 0.15, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'at5-2' }, note: 'ゴールラインまで 運んだ！ ボールが FW より 深く 行けば、FW は オフサイドじゃ なくなる' },
@@ -254,7 +254,7 @@ function offsideEarlyStage(): Stage {
     },
     {
       id: 'at5-2',
-      caption: 'DF は ゴールへ 走って 戻っている。FW は もう エリアの 中に いる！',
+      caption: 'DF は 戻っている とちゅう。FW は もう エリア！',
       holder: 'h7',
       positions: at({ h7: [27, 45], h9: [3, 43], h8: [12, 36], a2: [25, 41.5], a4: [6, 40.5], a5: [-3, 41], gk: [4, 50] }),
       timeLimit: 3.5,
@@ -265,14 +265,14 @@ function offsideEarlyStage(): Stage {
     },
     {
       id: 'at5-3',
-      caption: 'ゴール前で フリー！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h9',
       positions: at({ h7: [27, 46], h9: [3, 44], h8: [12, 38], a2: [24, 43], a4: [6, 42.5], a5: [-3, 42.5], gk: [5, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'オフサイドの 位置に いたから、戻る DF より 先に ゴール前に 着けた' }],
     },
     {
       id: 'at5-3b',
-      caption: 'マイナスで 受けた！ 決めよう',
+      caption: 'マイナスだ！ 決めよう',
       holder: 'h8',
       positions: at({ h7: [27, 46], h9: [2, 45], h8: [12, 37], a2: [24, 43], a4: [5, 44], a5: [-3, 44], gk: [6, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が ゴール前で DF を 引きつけたから、うしろが あいた' }],
@@ -297,12 +297,12 @@ function secondLineStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at6-1',
-      caption: 'FW が 下りて CB を 連れてきた。WG は 外で SB を 止めている。光る IH は？',
+      caption: 'CB は FW に、SB は WG に ついた。MF は？',
       holder: 'h6',
       mover: 'h10',
       positions: at({ h6: [2, 18], h10: [10, 25], h9: [3, 31], h11: [24, 34], a4: [3, 33.5], a5: [-5, 38], a2: [18, 37], gk: [0, 50] }),
       from: at({ h9: [4, 39], a4: [4, 41] }),
-      tags: { h10: { name: 'IH', role: '2列目から 走る 味方' }, h9: { name: 'FW', role: '下りて 相手を 連れてくる 味方' }, h11: { name: 'WG', role: '外で 幅を 取る 味方' } },
+      tags: { h10: { name: 'MF', role: '2列目から 走る' }, h9: { name: 'FW', role: '下りて 相手を 連れてくる' }, h11: { name: 'WG', role: '外で 幅を 取る' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h10', spot: { x: 11, y: 36 }, grade: 'cool', result: { type: 'next', beat: 'at6-2' }, note: 'ボールの 味方が 前を 向いているのを 見て、CB が いなくなった 背中へ 走り出した！' },
@@ -311,19 +311,19 @@ function secondLineStage(): Stage {
     },
     {
       id: 'at6-2',
-      caption: 'IH が 2列目から 走りこむ！',
+      caption: 'MF が 走りこむ！',
       holder: 'h6',
       positions: at({ h6: [2, 19], h10: [11, 36], h9: [3, 30], h11: [24, 35], a4: [3, 32.5], a5: [-4, 39], a2: [18, 38], gk: [0, 50] }),
       opening: { at: { x: 11, y: 43 }, radius: 3.5 },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at6-3' }, note: 'CB が いなくなった 背中へ スルーパス！ FW が 連れ出し、WG が 止め、IH が 使った' },
+        { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'at6-3' }, note: 'CB が いなくなった 背中へ スルーパス！ FW が 連れ出し、WG が 止め、MF が 使った' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'pressed' }, note: '下りた FW には CB が ぴったり ついてきていた' },
       ],
     },
     {
       id: 'at6-3',
-      caption: 'ゴール前へ 入った！ 決めよう',
+      caption: 'ゴール前だ！ 決めよう',
       holder: 'h10',
       positions: at({ h6: [2, 22], h10: [11, 43], h9: [3, 32], h11: [24, 37], a4: [5, 38], a5: [-2, 43], a2: [16, 41], gk: [6, 48.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '前の 選手が 動いて 作った 場所に、うしろの 選手が 飛び出して ゴール' }],
@@ -333,10 +333,10 @@ function secondLineStage(): Stage {
     id: 'at-second-line',
     title: '2列目から 飛び出す',
     theme: 'FW が 連れ出した 場所を 使う',
-    tip: 'FW が 下りると、CB が ついてくる。その 背中が あく。そこへ 2列目の IH が 走りこもう。WG は 外で がまんして 止まると、SB が 中へ 来られない。走り出すのは、ボールを 持つ 味方が 前を 向いて 出せる ときだ。',
+    tip: 'FW が 下りると、CB が ついてくる。その 背中が あく。そこへ 2列目の MF が 走りこもう。WG は 外で がまんして 止まると、SB が 中へ 来られない。走り出すのは、ボールを 持つ 味方が 前を 向いて 出せる ときだ。',
     mission: { goal: '2列目から ゴール前へ！', key: 'FW が 連れ出したら、背中へ' },
     book: [
-      { pages: '88-89', title: '最終ラインにおける 固定／動員役＋2列目からの 抜け出し', text: 'FW が 高さを 落として 相手を 前へ 連れ出す（動員役）。できた 背中の スペースへ、2列目の IH が ぬけ出す。WG は 外で がまんして 幅を 取る（固定役）。IH は ボールの 味方が 出せる ようすかを 見て 走り出す。' },
+      { pages: '88-89', title: '最終ラインにおける 固定／動員役＋2列目からの 抜け出し', text: 'FW が 高さを 落として 相手を 前へ 連れ出す（動員役）。できた 背中の スペースへ、2列目の MF が ぬけ出す。WG は 外で がまんして 幅を 取る（固定役）。MF は ボールの 味方が 出せる ようすかを 見て 走り出す。' },
     ],
     players: roster(['h6', 'h10', 'h9', 'h11'], ['a4', 'a5', 'a2', 'gk'], 'gk'),
     start: 'at6-1',
@@ -348,17 +348,17 @@ function layBackStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at7-1',
-      caption: 'FW が エリアの 深い ところへ 走り出した',
+      caption: 'FW が 深くへ 走り出した',
       holder: 'h6',
       positions: at({ h6: [6, 24], h9: [8, 36], h8: [2, 30], a4: [5, 40], a5: [-4, 42], a6: [0, 27], gk: [2, 50] }),
-      tags: { h9: { name: 'FW', role: 'いちばん 前の 味方' }, h8: { name: 'IH', role: 'うしろから 走る 味方' } },
+      tags: { h9: { name: 'FW', role: 'いちばん 前' }, h8: { name: 'MF', role: 'うしろから 走る' } },
       options: [
         { kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'at7-2' }, note: '深く 走った FW へ。CB が ついてきた' },
       ],
     },
     {
       id: 'at7-2',
-      caption: 'FW が 受けた。でも ゴールへの 角度が ない。CB も 内側に いる',
+      caption: '角度が ない。CB も 内側に いる',
       holder: 'h9',
       positions: at({ h6: [6, 26], h9: [12, 44], h8: [5, 37], a4: [10, 45.5], a5: [-3, 45], a6: [2, 32], gk: [8, 49.5] }),
       opening: { at: { x: 5, y: 38 }, radius: 3 },
@@ -370,7 +370,7 @@ function layBackStage(): Stage {
     },
     {
       id: 'at7-3',
-      caption: 'IH が フリーで 受けた！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h8',
       positions: at({ h6: [6, 27], h9: [12, 45], h8: [5, 38], a4: [10, 45], a5: [-3, 45], a6: [3, 34], gk: [7, 49] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '裏へ 走った 味方に 合わせて、うしろから 走りこんで ゴール' }],
@@ -395,12 +395,12 @@ function doubleRunStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at8-1',
-      caption: '1人目の FW が 外へ 走って、CB を 連れていった。光る 2人目の FW は？',
+      caption: '1人目が CB を 連れていった。2人目は？',
       holder: 'h7',
       mover: 'h10',
       positions: at({ h7: [22, 22], h9: [13, 37.5], h10: [-1, 33], a2: [18, 38], a4: [10, 39.5], a5: [-6, 38], gk: [0, 50] }),
       from: at({ h9: [5, 35], a4: [4, 39] }),
-      tags: { h7: { name: 'WG', role: 'ボールを 持つ 味方' }, h9: { name: 'FW1', role: '1人目に 走った 味方' }, h10: { name: 'FW2', role: '2人目に 走る 味方' } },
+      tags: { h7: { name: 'WG', role: 'ボールを 持つ' }, h9: { name: 'FW1', role: '1人目に 走った' }, h10: { name: 'FW2', role: '2人目に 走る' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h10', spot: { x: 1, y: 37.5 }, grade: 'cool', result: { type: 'next', beat: 'at8-2' }, note: 'CB と CB の 間が 広がった ところへ 走った！ 2つ目の ルプトゥーラ' },
@@ -409,7 +409,7 @@ function doubleRunStage(): Stage {
     },
     {
       id: 'at8-2',
-      caption: 'CB の 間に 2人目が 入った！ WG は 奥の FW2 が 見えるか？',
+      caption: '間に 入った！ 奥の FW2 が 見えるか？',
       holder: 'h7',
       positions: at({ h7: [22, 22], h9: [13, 37.5], h10: [1, 37.5], a2: [18, 38], a4: [10, 39.5], a5: [-6, 38], gk: [0, 50] }),
       opening: { at: { x: 0, y: 44 }, radius: 3 },
@@ -420,7 +420,7 @@ function doubleRunStage(): Stage {
     },
     {
       id: 'at8-3',
-      caption: 'CB の 間を ぬけた！ 決めよう',
+      caption: 'ぬけた！ 決めよう',
       holder: 'h10',
       positions: at({ h7: [22, 25], h9: [14, 40], h10: [0, 45], a2: [18, 40], a4: [7, 42], a5: [-3, 42], gk: [-1.5, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '2人で 続けて 走る ダブル・ルプトゥーラで ゴール' }],
@@ -445,11 +445,11 @@ function arriveSquareStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at9-1',
-      caption: 'WG は 外に いる。相手の 間に 四角形の すきまが ある。光る WG は どう 入る？',
+      caption: '四角形の すきまが ある。WG は どう 入る？',
       holder: 'h6',
       mover: 'h7',
       positions: at({ h6: [4, 4], h7: [24, 20], h2: [24, 6], h9: [4, 34], a8: [6, 13], a3: [19, 26], a4: [8, 29] }),
-      tags: { h7: { name: 'WG', role: 'サイドの 前の 味方' }, h2: { name: 'SB', role: 'サイドの うしろの 味方' }, a3: { name: 'SB', role: 'サイドを 守る 相手' } },
+      tags: { h7: { name: 'WG', role: 'サイドの 前' }, h2: { name: 'SB', role: 'サイドの うしろ' }, a3: { name: 'SB', role: 'サイドを 守る' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h7', spot: { x: 14, y: 20 }, grade: 'cool', result: { type: 'next', beat: 'at9-2' }, note: '外から 中へ 走って、四角形に たどり着いた！ 相手は 急に 入ってきた WG に まよう' },
@@ -458,7 +458,7 @@ function arriveSquareStage(): Stage {
     },
     {
       id: 'at9-2',
-      caption: 'WG が 走りながら 四角形に 入ってきた！ 相手は 出るのが おくれた',
+      caption: '走りながら 入ってきた！ 出るのが おくれた',
       holder: 'h6',
       positions: at({ h6: [4, 4], h7: [14, 20], h2: [26, 10], h9: [4, 34], a8: [6, 13], a3: [18, 25], a4: [8, 29] }),
       opening: { at: { x: 14, y: 21 }, radius: 2.5 },
@@ -469,7 +469,7 @@ function arriveSquareStage(): Stage {
     },
     {
       id: 'at9-3',
-      caption: 'WG が 前を 向いた。SB が あわてて 寄せてくる。外では うちの SB が 上がってきた',
+      caption: 'SB が 寄せてくる。外から SB が 上がってきた',
       holder: 'h7',
       positions: at({ h6: [4, 7], h7: [14, 21], h2: [27, 26], h9: [4, 35], a8: [7, 15], a3: [15.5, 24.5], a4: [8, 30] }),
       timeLimit: 3.5,
@@ -499,17 +499,17 @@ function goYourselfStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at10-1',
-      caption: 'IH が ボールを 持った。外には WG。相手の SB と CB の 間が あいている',
+      caption: '外には WG。SB と CB の 間が あいている',
       holder: 'h8',
       positions: at({ h8: [14, 28], h7: [28, 36], h6: [6, 20], a2: [22, 37], a4: [8, 40], a5: [-2, 41], gk: [1, 50] }),
-      tags: { h8: { name: 'IH', role: 'うしろから 2番目の 幅に いる 味方' }, h7: { name: 'WG', role: 'いちばん 外の 幅に いる 味方' }, a2: { name: 'SB', role: 'サイドを 守る 相手' } },
+      tags: { h8: { name: 'MF', role: 'うしろから 2番目の 幅に いる' }, h7: { name: 'WG', role: 'いちばん 外の 幅に いる' }, a2: { name: 'SB', role: 'サイドを 守る' } },
       options: [
         { kind: 'dribble', dir: { x: 0.25, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'at10-2' }, note: 'SB と CB の 間へ 運んだ！ SB は 中へ 来るか、外の WG を 見るか 決めないと いけない' },
       ],
     },
     {
       id: 'at10-2',
-      caption: 'SB は 中へ 来ない！ 外の WG に ついたままだ',
+      caption: 'SB は 中へ 来ない！',
       holder: 'h8',
       positions: at({ h8: [16, 35], h7: [27, 39.5], h6: [6, 24], a2: [25, 38.5], a4: [7, 41], a5: [-2, 42], gk: [2, 50] }),
       timeLimit: 3,
@@ -533,7 +533,7 @@ function goYourselfStage(): Stage {
     tip: 'SB と CB の 間へ 運ぶと、SB は 中へ 来るか、外の WG を 守るか 決めないと いけない。中へ 来たら 外の WG へ。でも SB が 外に 残ったら、間の 道は あいたまま。自分で ゴールへ 向かおう。',
     mission: { goal: 'あいた 間から 自分で ゴール！', key: '来たら 外、来なければ 自分で' },
     book: [
-      { pages: '108-109', title: '後ろから 2番目の 幅の 運ぶドリブル（固定）＋ 最終幅に 利益を 与える', text: 'IH が CB と SB の 間へ 運んで SB を 中に 固定し、外の WG へ。もし SB が 中へ 来ないで 外の マークを 優先したら、自分で ゴールへ 向かって シュートを ねらえる。' },
+      { pages: '108-109', title: '後ろから 2番目の 幅の 運ぶドリブル（固定）＋ 最終幅に 利益を 与える', text: 'MF が CB と SB の 間へ 運んで SB を 中に 固定し、外の WG へ。もし SB が 中へ 来ないで 外の マークを 優先したら、自分で ゴールへ 向かって シュートを ねらえる。' },
     ],
     players: roster(['h8', 'h7', 'h6'], ['a2', 'a4', 'a5', 'gk'], 'gk'),
     start: 'at10-1',
@@ -545,10 +545,10 @@ function directWideStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at11-1',
-      caption: 'ボールを うばった！ 相手の 守りは まだ 並べていない。外の WG は フリー',
+      caption: '奪った！ 外の WG は フリー',
       holder: 'h8',
       positions: at({ h8: [-2, 18], h11: [-26, 30], h10: [-8, 30], a2: [-17, 22], a6: [-3, 27], a4: [-4, 38], a5: [6, 34], gk: [-1, 50] }),
-      tags: { h11: { name: 'WG', role: 'いちばん 外の 味方' }, h10: { name: 'IH', role: '中の 味方' }, a2: { name: 'SB', role: '前に 出たままの 相手' } },
+      tags: { h11: { name: 'WG', role: 'いちばん 外' }, h10: { name: 'MF', role: '中' }, a2: { name: 'SB', role: '前に 出たまま' } },
       options: [
         { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'at11-2' }, note: '相手が くずれている うちに、一気に 外へ！ 戻りながら 守るのは むずかしい' },
         { kind: 'pass', to: 'h10', grade: 'ok', result: { type: 'clear' }, note: '中を 通すのは、相手が 並んでいる ときの 方法。今は その 間に 相手が 戻ってしまう' },
@@ -556,7 +556,7 @@ function directWideStage(): Stage {
     },
     {
       id: 'at11-2',
-      caption: 'WG が 受けた！ SB は うしろから 追いかけてくる',
+      caption: 'SB が うしろから 追ってくる',
       holder: 'h11',
       positions: at({ h8: [-2, 22], h11: [-24, 34], h10: [-8, 33], a2: [-19, 27], a6: [-3, 29], a4: [-5, 40], a5: [4, 37], gk: [-2, 50] }),
       timeLimit: 3.5,
@@ -592,11 +592,11 @@ function diagonalRunStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at12-1',
-      caption: 'VO が 前を 向いて 顔を 上げた！ 光る WG は どう 走る？',
+      caption: 'ボランチが 顔を 上げた！ WG は どう 走る？',
       holder: 'h6',
       mover: 'h11',
       positions: at({ h6: [-6, 18], h11: [-24, 30], h3: [-28, 20], a2: [-22, 33], a4: [-9, 38], a5: [2, 38], a7: [-17, 16] }),
-      tags: { h6: { name: 'VO', role: 'ボールを 持つ まん中の 味方' }, h11: { name: 'WG', role: 'サイドの 前の 味方' }, h3: { name: 'SB', role: 'サイドの うしろの 味方' }, a2: { name: 'SB', role: 'サイドを 守る 相手' } },
+      tags: { h6: { name: 'ボランチ', role: 'ボールを 持つ まん中' }, h11: { name: 'WG', role: 'サイドの 前' }, h3: { name: 'SB', role: 'サイドの うしろ' }, a2: { name: 'SB', role: 'サイドを 守る' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -14, y: 37 }, grade: 'cool', result: { type: 'next', beat: 'at12-2' }, note: 'CB と SB の 間へ ななめに 走った！ SB は 中へ ついていくか 迷う' },
@@ -605,7 +605,7 @@ function diagonalRunStage(): Stage {
     },
     {
       id: 'at12-2',
-      caption: 'SB が WG に ついて 中へ 入った！ 外が あいた',
+      caption: 'SB が 中へ ついた！ 外が あいた',
       holder: 'h6',
       positions: at({ h6: [-6, 18], h11: [-14, 36], h3: [-28, 28], a2: [-17, 35.5], a4: [-9, 38.5], a5: [1, 38], a7: [-18, 18] }),
       timeLimit: 3.5,
@@ -634,11 +634,11 @@ function throwInStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'at13-1',
-      caption: 'スローインだ。WG の うしろに SB が ついている。光る WG は どう 動く？',
+      caption: 'スローイン。WG は どう 動く？',
       holder: 'h3',
       mover: 'h11',
       positions: at({ h3: [-33.5, 20], h11: [-27, 27], h8: [-24, 15], a2: [-26, 29.5], a8: [-20, 19] }),
-      tags: { h3: { name: 'SB', role: 'スローインを 投げる 味方' }, h11: { name: 'WG', role: 'サイドの 前の 味方' }, a2: { name: 'SB', role: 'WG に ついている 相手' } },
+      tags: { h3: { name: 'SB', role: 'スローインを 投げる' }, h11: { name: 'WG', role: 'サイドの 前' }, a2: { name: 'SB', role: 'マークしている' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -29, y: 23 }, grade: 'cool', result: { type: 'next', beat: 'at13-2' }, note: 'まず 投げる 人の ほうを 向いて 寄った！ 相手は「受けるぞ」と 思って ついてくる' },
@@ -647,7 +647,7 @@ function throwInStage(): Stage {
     },
     {
       id: 'at13-2',
-      caption: 'SB が 寄ってきた！ 光る WG は つぎに どこへ？',
+      caption: 'SB が 寄ってきた！ WG は つぎに どこへ？',
       holder: 'h3',
       mover: 'h11',
       positions: at({ h3: [-33.5, 20], h11: [-29, 23], h8: [-24, 15], a2: [-27.5, 25.5], a8: [-21, 19] }),
@@ -659,17 +659,17 @@ function throwInStage(): Stage {
     },
     {
       id: 'at13-2b',
-      caption: 'WG に SB が ついてきた。中の IH は フリー',
+      caption: 'SB が ついてきた。中の MF は フリー',
       holder: 'h3',
       positions: at({ h3: [-33.5, 20], h11: [-30, 20], h8: [-24, 15], a2: [-28.5, 22], a8: [-21, 19] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'clear' }, note: 'フリーの IH へ 投げた。次は 寄ってから くるっと 背中へ まわって みよう' },
+        { kind: 'pass', to: 'h8', grade: 'good', result: { type: 'clear' }, note: 'フリーの MF へ 投げた。次は 寄ってから くるっと 背中へ まわって みよう' },
       ],
     },
     {
       id: 'at13-3',
-      caption: 'SB の 背中へ まわった！ 前へ 走っている',
+      caption: 'SB の 背中へ まわった！',
       holder: 'h3',
       positions: at({ h3: [-33.5, 20], h11: [-31, 30], h8: [-23, 17], a2: [-28, 26], a8: [-21, 20] }),
       curves: { h11: { x: -33, y: 26 } },
@@ -680,7 +680,7 @@ function throwInStage(): Stage {
     },
     {
       id: 'at13-4',
-      caption: 'SB を 置き去りに した！ 中の IH へ つなごう',
+      caption: '置き去りに した！ 中の MF へ',
       holder: 'h11',
       positions: at({ h3: [-32, 22], h11: [-30, 36], h8: [-20, 24], a2: [-28.5, 30], a8: [-20, 21] }),
       timeLimit: 3.5,

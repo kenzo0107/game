@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { termsFor } from './glossary';
+import { PRAISE, firstSentence, praiseFor } from './praise';
 import { PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, motionDuration, smooth } from './motion';
 import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
@@ -754,6 +755,41 @@ describe('まもる', () => {
         }
       }
     }
+  });
+});
+
+describe('クリア後の 一言', () => {
+  const rec = (grade: Grade, note: string): DecisionRecord => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note, scanned: null });
+
+  it('どの ステージにも、一息で 読める 長さの 一言が ある', () => {
+    expect(Object.keys(PRAISE).sort()).toEqual(STAGES.map((s) => s.id).sort());
+    for (const [id, text] of Object.entries(PRAISE)) expect(text.replaceAll(' ', '').length, id).toBeLessThanOrEqual(20);
+  });
+
+  it('良い 判断だけなら ステージの 一言、そうで なければ 実際に いちばん 良かった 判断を ほめる', () => {
+    const s = stage('df-watch');
+    expect(praiseFor(s, [rec('cool', 'A！ B'), rec('good', 'C')])).toBe(PRAISE['df-watch']);
+    expect(praiseFor(s, [rec('ok', 'つながった'), rec('good', 'よく 見た。だから'), rec('cool', '間を 通した！ すごい')])).toBe('間を 通した');
+    expect(praiseFor(s, [rec('ok', 'つながった。でも')])).toBe('あきらめずに 最後まで つないだ');
+  });
+});
+
+describe('ことばづかい', () => {
+  it('問題文は 一目で 読める 長さに する', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) expect(b.caption.replaceAll(' ', '').length, `${b.id}：${b.caption}`).toBeLessThanOrEqual(30);
+  });
+
+  it('名札と その 説明に、ユニフォームの 色で わかる「味方」「相手」を 書かない', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const t of Object.values(b.tags ?? {})) expect(`${t.name}${t.role}`, b.id).not.toMatch(/(味方|相手)$|^相手/);
+  });
+
+  it('プレー中の 結果には 最初の 一文だけを 出す', () => {
+    expect(firstSentence('間を 通した！ すごい')).toBe('間を 通した！');
+    expect(firstSentence('つながった。でも')).toBe('つながった');
+  });
+
+  it('なじみの ない 略語（IH・VO）を、遊ぶ 画面に 出さない', () => {
+    for (const s of STAGES) expect(JSON.stringify(s), s.id).not.toMatch(/(?<![A-Za-z])(IH|VO)(?![A-Za-z])/);
   });
 });
 

@@ -7,11 +7,11 @@ function watchStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'wt-1',
-      caption: '味方の 攻撃中。でも 相手の FW が 前に 残っている。うしろの 光る 味方は？',
+      caption: '攻撃中。FW が 1人 残っている。どうする？',
       holder: 'h7',
       mover: 'h6',
       positions: at({ h5: [10, 14], h6: [2, 24], h7: [22, 38], h9: [2, 43], h10: [6, 32], h11: [-9, 41], gk: [1, 51], a2: [-9, 44.5], a3: [20, 41], a4: [4, 45.5], a6: [9, 35], a9: [-6, 16], a11: [11, 17] }),
-      tags: { a9: { name: '相手FW', role: 'ボールを とったら 攻めてくる 相手' } },
+      tags: { a9: { name: 'FW', role: 'ボールを とったら 攻めてくる' } },
       timeLimit: 5,
       options: [
         { kind: 'support', to: 'h6', spot: { x: -3, y: 16 }, grade: 'cool', result: { type: 'next', beat: 'wt-2' }, note: '攻めている あいだに、残った 相手の そばへ。これが「監視する」' },
@@ -20,11 +20,11 @@ function watchStage(): Stage {
     },
     {
       id: 'wt-2',
-      caption: 'クロスを とられた！ 相手は FW へ 長い パスを ねらっている。光る 味方は？',
+      caption: 'とられた！ FW へ 長い パス。どうする？',
       holder: 'a4',
       mover: 'h6',
       positions: at({ h5: [10, 14], h6: [-3, 16], h7: [22, 38], h9: [1, 41], h10: [6, 32], h11: [-10, 40], gk: [1, 51], a2: [-9, 44.5], a3: [20, 41], a4: [4, 45], a6: [10, 35], a9: [-6, 16.5], a11: [11, 17] }),
-      tags: { a9: { name: '相手FW', role: 'パスを 待っている 相手' } },
+      tags: { a9: { name: 'FW', role: 'パスを 待っている' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h6', spot: { x: -4.5, y: 20.8 }, grade: 'cool', result: { type: 'next', beat: 'wt-3' }, note: 'そばで 見はっていたから、パスの 通り道に 先に 入って とり返せた！' },
@@ -33,7 +33,7 @@ function watchStage(): Stage {
     },
     {
       id: 'wt-3',
-      caption: 'とり返した！ 相手が 整う 前に、もう一度 前へ',
+      caption: 'とり返した！ すぐ 前へ',
       holder: 'h6',
       positions: at({ h5: [10, 14], h6: [-4.5, 20.8], h7: [22, 36], h9: [1, 40], h10: [4, 31], h11: [-12, 38], gk: [1, 51], a2: [-10, 42], a3: [20, 41], a4: [3, 44], a6: [10, 34], a9: [-6, 17.5], a11: [11, 17] }),
       timeLimit: 4,
@@ -58,11 +58,10 @@ function reactStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'rc-1',
-      caption: 'パスを とられた！ 出した 光る 味方は、つぎに どうする？',
+      caption: 'とられた！ どうする？',
       holder: 'a1',
       mover: 'h1',
       positions: at({ h1: [-10, -3], h2: [-3, 10], h3: [10, 2], h4: [2, -10], a1: [-3, 0], a2: [4, 4] }),
-      tags: { a1: { name: 'とった 相手', role: 'ボールを とったばかりの 相手' } },
       timeLimit: 3.5,
       options: [
         { kind: 'support', to: 'h1', spot: { x: -4.8, y: -0.6 }, grade: 'cool', result: { type: 'next', beat: 'rc-2' }, note: 'とられた しゅん間に 足を 止めず、すぐ ボールへ！ 相手は あわてて いる' },
@@ -71,11 +70,10 @@ function reactStage(): Stage {
     },
     {
       id: 'rc-2',
-      caption: 'つめられた 相手は、もう 1人の 相手へ 出したい。光る 味方は？',
+      caption: 'もう 1人へ 出したい みたい。どうする？',
       holder: 'a1',
       mover: 'h2',
       positions: at({ h1: [-4.8, -0.6], h2: [-1, 7], h3: [10, 2], h4: [2, -10], a1: [-3, 0], a2: [4, 4] }),
-      tags: { a2: { name: '相手', role: 'パスを 待っている 相手' } },
       timeLimit: 3.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: 0.8, y: 2.2 }, grade: 'cool', result: { type: 'next', beat: 'rc-3' }, note: '2人目も すぐに 動いて、パスの 通り道で とり返した！' },
@@ -84,7 +82,7 @@ function reactStage(): Stage {
     },
     {
       id: 'rc-3',
-      caption: 'とり返した！ こんどは 攻め。光る 味方は どこで もらう？',
+      caption: 'とり返した！ どこで もらう？',
       holder: 'h2',
       mover: 'h4',
       positions: at({ h1: [-10, 1], h2: [0.8, 2.2], h3: [10, 3], h4: [2, -10], a1: [-2.2, 0.6], a2: [3.6, 4.6] }),

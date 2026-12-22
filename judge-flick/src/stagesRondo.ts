@@ -14,15 +14,15 @@ function layOffStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro1-1',
-      caption: '4対2 の ロンド。上の 味方へ パス',
+      caption: '4対2 の ロンド。上へ パス',
       holder: 'h1',
       positions: at({ h1: [-10, -2], h2: [-3, 10], h3: [10, 1], h4: [1, -10], a1: [-2, 3], a2: [3, -3] }),
-      tags: { h2: { name: '受け手', role: 'つぎに ボールを もらう 味方' } },
+      tags: { h2: { name: '受け手', role: 'つぎに ボールを もらう' } },
       options: [{ kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro1-2' }, note: '上の 味方へ。相手が すぐ 寄せてくる' }],
     },
     {
       id: 'ro1-2',
-      caption: '受けたけど、体が 前を 向いていない！ 相手が 背中に 来た',
+      caption: '前を 向けていない！ 背中に 来た',
       holder: 'h2',
       positions: at({ h1: [-10, -2], h2: [-3, 10], h3: [10, 1], h4: [1, -10], a1: [-1.5, 7.5], a2: [3, 4] }),
       timeLimit: 3,
@@ -34,7 +34,7 @@ function layOffStage(): Stage {
     },
     {
       id: 'ro1-3',
-      caption: 'ボールが もどった。上の 味方は 角度を つけて 立ち直した',
+      caption: 'もどった。上が 立ち直した',
       holder: 'h1',
       positions: at({ h1: [-10, -2], h2: [-1, 11], h3: [10, 2], h4: [1, -10], a1: [-3, 4], a2: [3, -4] }),
       timeLimit: 3.5,
@@ -60,11 +60,11 @@ function dropDownStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro2-1',
-      caption: '上の 光る 味方の そばに 相手が いる。光る 味方は どう 動く？',
+      caption: 'そばに 1人 いる。どう 動く？',
       holder: 'h1',
       mover: 'h2',
       positions: at({ h1: [-11, 0], h2: [-4, 11], h3: [11, 1], h4: [-3, -11], a1: [-3, 5], a2: [-2, -3] }),
-      tags: { h2: { name: 'サイド', role: 'ボールの 近くの 味方' }, h3: { name: '遠く', role: 'こえる サポートの 味方' } },
+      tags: { h2: { name: 'サイド', role: 'ボールの 近く' }, h3: { name: '遠く', role: 'こえる サポート' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: -8, y: 6 }, grade: 'cool', result: { type: 'next', beat: 'ro2-2' }, note: '高さを 下げた！ 相手が ついてくれば、相手 2人の 間が 広がる' },
@@ -73,7 +73,7 @@ function dropDownStage(): Stage {
     },
     {
       id: 'ro2-2',
-      caption: '相手が ついてきた！ 相手 2人の 間が 広がった',
+      caption: 'ついてきた！ 2人の 間が 広がった',
       holder: 'h1',
       positions: at({ h1: [-11, 0], h2: [-8, 6], h3: [11, 1], h4: [-3, -11], a1: [-5.5, 4.5], a2: [-2, -3] }),
       timeLimit: 3.5,
@@ -102,10 +102,10 @@ function escapeStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro3-1',
-      caption: 'ボールの 味方が つめられた！ 左の 味方が 手前に 下がって くれた',
+      caption: 'つめられた！ 左が 下がって くれた',
       holder: 'h1',
       positions: at({ h1: [0, -10], h2: [-8, -7], h3: [10, 2], h4: [-2, 11], a1: [0.5, -7.8], a2: [-1, 2] }),
-      tags: { h2: { name: '逃げ道', role: '手前に 下がった 味方' } },
+      tags: { h2: { name: '逃げ道', role: '手前に 下がった' } },
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'ro3-2' }, note: '下がった 味方へ。相手から 遠い ほうの 足に 出した' },
@@ -114,7 +114,7 @@ function escapeStage(): Stage {
     },
     {
       id: 'ro3-2',
-      caption: '受ける しゅん間、右から 相手が 追ってくる。どっちへ 止める？',
+      caption: '右から 追ってくる。どっちへ 止める？',
       holder: 'h2',
       positions: at({ h1: [0, -10], h2: [-8, -7], h3: [10, 2], h4: [-2, 11], a1: [-4.5, -6], a2: [-1, 2] }),
       timeLimit: 3,
@@ -125,7 +125,7 @@ function escapeStage(): Stage {
     },
     {
       id: 'ro3-3',
-      caption: 'にげて 前を 向けた！ 相手 2人の 間が 見える',
+      caption: '前を 向けた！ 2人の 間が 見える',
       holder: 'h2',
       positions: at({ h1: [0, -10], h2: [-8.5, -3], h3: [10, 2], h4: [-2, 11], a1: [-5, -5], a2: [-2, 3] }),
       timeLimit: 3.5,
@@ -154,10 +154,10 @@ function waitStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro4-1',
-      caption: '前が あいている。でも 左の 味方は まだ 手前に いる',
+      caption: '前は あいている。でも 左は まだ 手前',
       holder: 'h1',
       positions: at({ h1: [0, -11], h2: [-11, -4], h3: [11, -6], h4: [0, 11], a1: [-1, 1], a2: [3, -1] }),
-      tags: { h2: { name: '左', role: 'これから 上がる 味方' } },
+      tags: { h2: { name: '左', role: 'これから 上がる' } },
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro4-2' }, note: '1タッチ 前へ 運んで ちょっと 待った！ 味方が 上がる 時間が できた' },
@@ -166,7 +166,7 @@ function waitStage(): Stage {
     },
     {
       id: 'ro4-2',
-      caption: '左の 味方が 奥まで 上がった！',
+      caption: '左が 奥まで 上がった！',
       holder: 'h1',
       positions: at({ h1: [0, -7], h2: [-11, 3], h3: [11, -6], h4: [0, 11], a1: [-2, -2], a2: [2, -2] }),
       timeLimit: 3.5,
@@ -192,10 +192,10 @@ function hiddenPassStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro5-1',
-      caption: '相手 2人が まん中で くっついている。間は せまい。どっちへ 止める？',
+      caption: '間は せまい。どっちへ 止める？',
       holder: 'h1',
       positions: at({ h1: [0, -11], h2: [0, 11], h3: [11, -1], h4: [-11, 0], a1: [-1.5, -2], a2: [1.5, -2] }),
-      tags: { h2: { name: '奥', role: '間の 向こうの 味方' }, h3: { name: '外', role: '右の 味方' } },
+      tags: { h2: { name: '奥', role: '間の 向こう' }, h3: { name: '外', role: '右' } },
       timeLimit: 3.5,
       options: [
         { kind: 'touch', dir: { x: 1, y: 0.3 }, grade: 'cool', result: { type: 'next', beat: 'ro5-2' }, note: '体を 外へ 向けて 止めた！ 相手は 外への パスを 読んで 広がる' },
@@ -204,7 +204,7 @@ function hiddenPassStage(): Stage {
     },
     {
       id: 'ro5-2',
-      caption: '右の 相手が 外を 消しに 広がった！ 間が あいた',
+      caption: '外へ 広がった！ 間が あいた',
       holder: 'h1',
       positions: at({ h1: [1, -11], h2: [0, 11], h3: [11, -1], h4: [-11, 0], a1: [-2, -2.5], a2: [4.5, -4] }),
       timeLimit: 3,
@@ -238,11 +238,11 @@ function openSpotStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro6-1',
-      caption: 'マーカーは 8つ、味方は 6人。だれも いない マーカーが ある。光る 味方は どこへ？',
+      caption: 'だれも いない マーカーは どこ？',
       holder: 'h3',
       mover: 'h6',
       positions: at({ h1: [0, 11], h2: [11, 11], h3: [11, 0], h4: [11, -11], h5: [0, -11], h6: [-11, 11], a1: [-1, 4], a2: [2, -3] }),
-      tags: { h6: { name: '左上', role: 'あいている 場所を さがす 味方' } },
+      tags: { h6: { name: '左上', role: 'あいている 場所を さがす' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h6', spot: { x: -11, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro6-2' }, note: 'だれも いない マーカーへ！ ボールから まっすぐ 見える 場所' },
@@ -251,7 +251,7 @@ function openSpotStage(): Stage {
     },
     {
       id: 'ro6-2',
-      caption: 'あいている マーカーに 着いた！',
+      caption: 'マーカーに 着いた！',
       holder: 'h3',
       positions: at({ h1: [0, 11], h2: [11, 11], h3: [11, 0], h4: [11, -11], h5: [0, -11], h6: [-11, 0], a1: [-1, 3], a2: [2, -2.5] }),
       timeLimit: 3.5,
@@ -277,11 +277,11 @@ function feintStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro7-1',
-      caption: '左上の マーカーが あいている。でも 相手も そこを 見ている。光る 味方は？',
+      caption: '左上は 見られている。どう 動く？',
       holder: 'h1',
       mover: 'h2',
       positions: at({ h1: [0, -11], h2: [-11, 0], h3: [11, 0], h4: [0, 11], a1: [-4, 2], a2: [3, -2] }),
-      tags: { h2: { name: '左', role: 'うごく ふりを する 味方' } },
+      tags: { h2: { name: '左', role: 'うごく ふりを する' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: -9, y: 2.5 }, grade: 'cool', result: { type: 'next', beat: 'ro7-2' }, note: 'ななめ上へ 動く ふり！ 相手が つられて 上へ ずれた。自分は その場に もどる' },
@@ -290,7 +290,7 @@ function feintStage(): Stage {
     },
     {
       id: 'ro7-2',
-      caption: '相手が 上へ つられた！ 足元が あいた',
+      caption: '上へ つられた！ 足元が あいた',
       holder: 'h1',
       positions: at({ h1: [0, -11], h2: [-11, 0.5], h3: [11, 0], h4: [0, 11], a1: [-6, 5], a2: [3, -2] }),
       timeLimit: 3,
@@ -322,11 +322,11 @@ function notYetStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro8-1',
-      caption: 'まん中の 相手が プレスに 出た！ 影が あいた。でも ボールの 味方は 背中から つめられている。光る 味方は？',
+      caption: '影が あいた。でも ボールは つめられている。どうする？',
       holder: 'h1',
       mover: 'h4',
       positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-2, 10], h5: [10, 6], a1: [11.5, -3], a2: [-3, -3], a3: [-4, 4] }),
-      tags: { h4: { name: '上', role: '影を ねらう 味方' } },
+      tags: { h4: { name: '上', role: '影を ねらう' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h4', spot: { x: -4, y: 10.5 }, grade: 'good', result: { type: 'next', beat: 'ro8-2' }, note: 'いまは 待った！ ボールの 味方は 前を 向けず、出せない' },
@@ -335,7 +335,7 @@ function notYetStage(): Stage {
     },
     {
       id: 'ro8-2',
-      caption: 'つめられた 味方は、前を 向いている 下の 味方へ',
+      caption: '前を 向いている 下へ',
       holder: 'h1',
       positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [10, 6], a1: [11, -2.5], a2: [-3, -3], a3: [-4, 4] }),
       timeLimit: 3,
@@ -343,7 +343,7 @@ function notYetStage(): Stage {
     },
     {
       id: 'ro8-3',
-      caption: '下の 味方は 前を 向いて 出せる！ 光る 味方は？',
+      caption: '下は 前を 向いて 出せる！ どこへ？',
       holder: 'h2',
       mover: 'h4',
       positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [10, 6], a1: [11, -1], a2: [-3, -3], a3: [-4, 4] }),
@@ -382,10 +382,10 @@ function whichThirdStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro9-1',
-      caption: '相手が 上の コースを 切りながら 寄せてきた。どっちの 3人目を 使う？',
+      caption: '上を 切りながら 寄せてきた。どっちの 3人目？',
       holder: 'h1',
       positions: at({ h1: [-11, 0], h2: [-5, -7], h3: [-2, 7], h4: [11, 0], a1: [-8, 1.5], a2: [3, 0] }),
-      tags: { h2: { name: '下', role: 'サイドの 味方' }, h3: { name: '上', role: 'サイドの 味方' }, h4: { name: '奥', role: '3人目に なる 味方' } },
+      tags: { h2: { name: '下', role: 'サイド' }, h3: { name: '上', role: 'サイド' }, h4: { name: '奥', role: '3人目に なる' } },
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'ro9-2' }, note: '相手が 切っていない 下へ！' },
@@ -394,7 +394,7 @@ function whichThirdStage(): Stage {
     },
     {
       id: 'ro9-2',
-      caption: '下の 味方が 受けた。奥の 味方が 見える',
+      caption: '下が 受けた。奥が 見える',
       holder: 'h2',
       positions: at({ h1: [-11, 0], h2: [-5, -7], h3: [-2, 7], h4: [11, 0], a1: [-8.5, 1], a2: [3, 0] }),
       timeLimit: 3.5,
@@ -420,16 +420,16 @@ function cancelThirdStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro10-1',
-      caption: 'まん中の 味方へ 縦パス。下の 味方が 3人目に なる はず',
+      caption: 'まん中へ 縦パス。つぎは 下が 3人目の はず',
       holder: 'h1',
       positions: at({ h1: [-11, 0], h2: [0, -1.5], h3: [-7, -7], h4: [11, 3], a1: [-5, 3], a2: [4, -2.5] }),
-      tags: { h2: { name: 'まん中', role: '縦パスを 受ける 味方' }, h3: { name: '下', role: '3人目に なる 味方' } },
+      tags: { h2: { name: 'まん中', role: '縦パスを 受ける' }, h3: { name: '下', role: '3人目に なる' } },
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro10-2' }, note: 'まん中へ 縦パス' }],
     },
     {
       id: 'ro10-2',
-      caption: '受けた！ でも 下の 味方は まだ うしろ。相手が コースに いる',
+      caption: '下は まだ うしろ。コースも ふさがれた',
       holder: 'h2',
       positions: at({ h1: [-11, 0], h2: [0, -1.5], h3: [-6, -7], h4: [11, 3], a1: [5, 1.2], a2: [-3, -3] }),
       timeLimit: 3,
@@ -440,7 +440,7 @@ function cancelThirdStage(): Stage {
     },
     {
       id: 'ro10-3',
-      caption: '下の 味方が 前に 出てきた！',
+      caption: '下が 前に 出てきた！',
       holder: 'h2',
       positions: at({ h1: [-11, 0], h2: [2, -1], h3: [4, -7], h4: [11, 3], a1: [5, 1.5], a2: [-3, -3] }),
       timeLimit: 3.5,
@@ -448,7 +448,7 @@ function cancelThirdStage(): Stage {
     },
     {
       id: 'ro10-4',
-      caption: '前を 向いて 受けた。奥の 味方は？',
+      caption: '前を 向いた。奥は？',
       holder: 'h3',
       positions: at({ h1: [-11, 0], h2: [2, -1], h3: [4, -7], h4: [11, 3], a1: [5, 2], a2: [-2, -3.5] }),
       timeLimit: 3.5,
@@ -474,10 +474,9 @@ function controlStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro11-1',
-      caption: 'ボールが 来た！ 相手が いきおいよく 出てくる。どう 止める？',
+      caption: 'いきおいよく 出てくる。どう 止める？',
       holder: 'h2',
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [1, -6], h4: [6, 6.5], a1: [-8.5, -4] }),
-      tags: { a1: { name: '相手', role: 'プレスに 来る 相手' } },
       timeLimit: 3,
       options: [
         { kind: 'touch', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro11-2' }, note: '動きながら 止めた！ 出てきた 相手の 横を ぬけた（動く コントロール）' },
@@ -486,7 +485,7 @@ function controlStage(): Stage {
     },
     {
       id: 'ro11-2',
-      caption: '相手を こえた！ 右の 味方へ',
+      caption: 'こえた！ 右へ',
       holder: 'h2',
       positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6], h4: [6, 6.5], a1: [-9, -4.5] }),
       timeLimit: 3.5,
@@ -494,7 +493,7 @@ function controlStage(): Stage {
     },
     {
       id: 'ro11-3',
-      caption: '今度の 相手は 出てこない。上への コースに 立って 待っている',
+      caption: '今度は 出てこない。どう 止める？',
       holder: 'h3',
       positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6], h4: [6, 6.5], a1: [3.5, 0] }),
       timeLimit: 3,
@@ -505,7 +504,7 @@ function controlStage(): Stage {
     },
     {
       id: 'ro11-4',
-      caption: '相手が 出てきた！ うしろの コースが あいた',
+      caption: '出てきた！ うしろが あいた',
       holder: 'h3',
       positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6.5], h4: [6, 6.5], a1: [4, -5.5] }),
       timeLimit: 3,
@@ -531,16 +530,16 @@ function rhythmStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro12-1',
-      caption: '左の ゾーンで 4本 つないだ。反対の ゾーンへ チェンジ！',
+      caption: '左で 4本 つないだ。反対の ゾーンへ！',
       holder: 'h1',
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 6], h4: [6, -2], a1: [-6, 1], a2: [-4, -3] }),
-      tags: { h3: { name: '右上', role: '反対の ゾーンの 味方' }, h4: { name: '右下', role: 'まだ 動いている 味方' } },
+      tags: { h3: { name: '右上', role: '反対の ゾーン' }, h4: { name: '右下', role: 'まだ 動いている' } },
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro12-2' }, note: '反対の ゾーンへ。相手 2人も 走ってくる' }],
     },
     {
       id: 'ro12-2',
-      caption: '受けた！ でも 右下の 味方は まだ 着いていない',
+      caption: '受けた！ でも 右下は まだ 着いていない',
       holder: 'h3',
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 6], h4: [8, -3], a1: [4, 4], a2: [7, 1] }),
       timeLimit: 3,
@@ -551,7 +550,7 @@ function rhythmStage(): Stage {
     },
     {
       id: 'ro12-3',
-      caption: '右下の 味方が 着いた！ 相手は ゆっくりの リズムに なれている',
+      caption: '右下が 着いた！ すぐ 出そう',
       holder: 'h3',
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 4], h4: [11, -6], a1: [5, 4.5], a2: [7, 1.5] }),
       timeLimit: 3,
@@ -577,16 +576,16 @@ function wallPassStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro13-1',
-      caption: '前の 相手を こえたい。まん中の フリーマン（F）が 近くに いる',
+      caption: '前を こえたい。まん中の F が 近い',
       holder: 'h1',
       positions: at({ h1: [-9, -4], h2: [1, -2], h3: [0, 11], h4: [0, -11], h5: [9, 1], a1: [-5, 0], a2: [4, 3] }),
-      tags: { h2: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側の 味方' }, h3: { name: 'F', role: '向こうの フリーマン' } },
+      tags: { h2: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側' }, h3: { name: 'F', role: '向こうの フリーマン' } },
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro13-2' }, note: 'フリーマンに 当てて、すぐ 前へ 走る' }],
     },
     {
       id: 'ro13-2',
-      caption: '出した 味方が 相手の 背中の スペースへ 走った！',
+      caption: '背中へ 走った！',
       holder: 'h2',
       positions: at({ h1: [-6, 6], h2: [1, -2], h3: [0, 11], h4: [0, -11], h5: [9, 1], a1: [-4, -0.5], a2: [1.5, 3] }),
       timeLimit: 3,
@@ -597,7 +596,7 @@ function wallPassStage(): Stage {
     },
     {
       id: 'ro13-3',
-      caption: '相手を こえた！ 向こうの フリーマンが 見える',
+      caption: 'こえた！ 向こうの フリーマンが 見える',
       holder: 'h1',
       positions: at({ h1: [-6, 6], h2: [1, -2], h3: [0, 11], h4: [0, -11], h5: [9, 1], a1: [-4, -0.5], a2: [1, 4] }),
       timeLimit: 3.5,
@@ -629,16 +628,16 @@ function againStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro14-1',
-      caption: 'まん中の フリーマン（F）へ 縦パスを 入れよう',
+      caption: 'まん中の F へ 縦パス',
       holder: 'h1',
       positions: at({ h1: [2, -9], h2: [-5, -6], h3: [0, 0], h4: [-6, 5], h5: [6, 5], a1: [-2, -4], a2: [-1, 5] }),
-      tags: { h3: { name: 'F', role: 'フリーマン：まん中で つなぐ 味方' }, h2: { name: '3人目', role: '落としを もらう はずの 味方' } },
+      tags: { h3: { name: 'F', role: 'フリーマン：まん中で つなぐ' }, h2: { name: '3人目', role: '落としを もらう はず' } },
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro14-2' }, note: 'フリーマンへ 縦パス' }],
     },
     {
       id: 'ro14-2',
-      caption: '相手が 3人目への コースを 切ってきた！ 背中にも 相手',
+      caption: '3人目への コースを 切られた！ 背中にも 1人',
       holder: 'h3',
       positions: at({ h1: [2, -9], h2: [-5, -6], h3: [0, 0], h4: [-6, 5], h5: [6, 5], a1: [-2.5, -3], a2: [0, 2] }),
       timeLimit: 3,
@@ -649,7 +648,7 @@ function againStage(): Stage {
     },
     {
       id: 'ro14-3',
-      caption: 'もう一度 もらった！ 相手は 2人とも 下の ほうに いる',
+      caption: 'もう一度 もらった！ 2人とも 下に いる',
       holder: 'h1',
       positions: at({ h1: [2, -9], h2: [-5, -6], h3: [0, 0], h4: [-6, 5], h5: [6, 5], a1: [-2.5, -3], a2: [0, 2] }),
       timeLimit: 3.5,
@@ -675,10 +674,10 @@ function drawDropStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro15-1',
-      caption: 'ビルドアップの ロンド。下の MF から 上の MF へ',
+      caption: '下の MF から 上の MF へ',
       holder: 'h2',
       positions: at({ h1: [2, -11], h2: [-5, -6], h3: [-2, 3], h4: [-11, 2], h5: [11, -3], h6: [7, 11], a1: [-1, -6], a2: [-5, 7], a3: [5, 0] }),
-      tags: { h3: { name: 'MF', role: '上の 中盤の 味方' }, h4: { name: 'SB', role: '左の 味方' }, h6: { name: 'FW', role: 'いちばん 遠い 味方' } },
+      tags: { h3: { name: 'MF', role: '上の 中盤' }, h4: { name: 'SB', role: '左' }, h6: { name: 'FW', role: 'いちばん 遠い' } },
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro15-2' }, note: 'ちがう 高さの MF へ' }],
     },
@@ -695,7 +694,7 @@ function drawDropStage(): Stage {
     },
     {
       id: 'ro15-3',
-      caption: '相手が 寄ってきた！ まわりを 見よう',
+      caption: '寄ってきた！ まわりを 見よう',
       holder: 'h3',
       positions: at({ h1: [2, -11], h2: [-5, -6], h3: [-3, 4.5], h4: [-11, 2], h5: [11, -3], h6: [7, 11], a1: [-1, -6], a2: [-3.5, 6.8], a3: [5, 0] }),
       timeLimit: 3,
@@ -724,10 +723,10 @@ function carryInsideStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro16-1',
-      caption: 'CB が ボールを 持った。まん中の MF への コースは 相手が ふさいでいる',
+      caption: 'まん中への コースが ふさがれている',
       holder: 'h1',
       positions: at({ h1: [-3, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-2, -4], a2: [3, -4], a3: [-3, 5] }),
-      tags: { h1: { name: 'CB', role: 'うしろの 味方' }, h2: { name: 'MF', role: 'まん中の 味方' } },
+      tags: { h1: { name: 'CB', role: 'うしろ' }, h2: { name: 'MF', role: 'まん中' } },
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro16-2' }, note: '横へ 運んだ！ 相手 2人が 自分を 見て、その場に くぎづけ' },
@@ -736,7 +735,7 @@ function carryInsideStage(): Stage {
     },
     {
       id: 'ro16-2',
-      caption: '右の 相手が 寄ってきた！ 相手 2人の 間が あいた',
+      caption: '右が 寄ってきた！ 間が あいた',
       holder: 'h1',
       positions: at({ h1: [1, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-3, -4], a2: [5, -5.5], a3: [-3, 5] }),
       timeLimit: 3,
@@ -744,7 +743,7 @@ function carryInsideStage(): Stage {
     },
     {
       id: 'ro16-3',
-      caption: 'MF が 前を 向いた！',
+      caption: '前を 向いた！',
       holder: 'h2',
       positions: at({ h1: [1, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-3, -3], a2: [4, -4], a3: [-3, 5] }),
       timeLimit: 3.5,
@@ -770,11 +769,11 @@ function headUpStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro17-1',
-      caption: '左で ボールを 止めた 味方は、まだ 下を 見ている。右の 光る 味方は？',
+      caption: 'ボールの ほうは まだ 下を 見ている。どうする？',
       holder: 'h1',
       mover: 'h4',
       positions: at({ h1: [-8, -4], h2: [-11, 1], h3: [-5, -9], h4: [10, -6], a1: [-6, -0.5], a2: [-9, -6.5], a3: [6, 0] }),
-      tags: { h4: { name: '右', role: 'サイドチェンジを 待つ 味方' } },
+      tags: { h4: { name: '右', role: 'サイドチェンジを 待つ' } },
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h4', spot: { x: 11, y: -5.5 }, grade: 'good', result: { type: 'next', beat: 'ro17-2' }, note: 'まだ 走らない！ ボールの 味方が 顔を 上げるのを 待った' },
@@ -783,7 +782,7 @@ function headUpStage(): Stage {
     },
     {
       id: 'ro17-2',
-      caption: 'ボールの 味方が 顔を 上げた！ 光る 味方は？',
+      caption: '顔が 上がった！ どうする？',
       holder: 'h1',
       mover: 'h4',
       positions: at({ h1: [-8, -4], h2: [-11, 1], h3: [-5, -9], h4: [11, -5.5], a1: [-6, -0.5], a2: [-9, -6.5], a3: [6, 0] }),
@@ -795,7 +794,7 @@ function headUpStage(): Stage {
     },
     {
       id: 'ro17-3',
-      caption: 'スペースへ 走りこんだ！',
+      caption: '走りこんだ！',
       holder: 'h1',
       positions: at({ h1: [-8, -4], h2: [-11, 1], h3: [-5, -9], h4: [9, 5], a1: [-6, -0.5], a2: [-9, -6.5], a3: [6.5, 1] }),
       timeLimit: 3,

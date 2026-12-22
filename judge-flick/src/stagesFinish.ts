@@ -7,11 +7,11 @@ function blindZoneStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn1-1',
-      caption: '反対の サイドから ボールが 来た。相手の SB は ボールばかり 見ている。光る ウイングは どこへ 走る？',
+      caption: 'SB は ボールばかり 見ている。ウイングは どこへ？',
       holder: 'h8',
       mover: 'h11',
       positions: at({ h8: [-12, 28], h11: [-29, 33], h9: [1, 40], a2: [-20, 34], a6: [-5, 31], a4: [-8, 40.5], a5: [4, 41], a3: [14, 39], gk: [0, 50] }),
-      tags: { h8: { name: 'IH', role: 'ボールを 持つ 味方' }, h11: { name: 'WG', role: 'いちばん 外の 幅に いる 味方' }, a2: { name: 'SB', role: 'ボールを 見ている 相手' } },
+      tags: { h8: { name: 'MF', role: 'ボールを 持つ' }, h11: { name: 'WG', role: 'いちばん 外の 幅に いる' }, a2: { name: 'SB', role: 'ボールを 見ている' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -17, y: 41 }, grade: 'cool', result: { type: 'next', beat: 'fn1-2' }, note: 'SB の 背中へ！ ボールを 見ている SB には 見えない 場所（死角）' },
@@ -20,7 +20,7 @@ function blindZoneStage(): Stage {
     },
     {
       id: 'fn1-2',
-      caption: 'ウイングが SB の 背中に 入った！ CB と SB の 間を 通そう',
+      caption: '背中に 入った！ CB と SB の 間へ',
       holder: 'h8',
       positions: at({ h8: [-12, 28.5], h11: [-17, 40.5], h9: [1, 40.5], a2: [-21, 34.5], a6: [-5, 31.5], a4: [-7.5, 41], a5: [4, 41], a3: [13, 39.5], gk: [-1, 50] }),
       timeLimit: 3,
@@ -32,7 +32,7 @@ function blindZoneStage(): Stage {
     },
     {
       id: 'fn1-3',
-      caption: 'SB の 背中で 受けた！ 決めよう',
+      caption: '背中で 受けた！ 決めよう',
       holder: 'h11',
       positions: at({ h8: [-11, 31], h11: [-15, 45], h9: [1, 43], a2: [-19, 38], a6: [-6, 33], a4: [-10, 43], a5: [3, 44], a3: [12, 41], gk: [-4, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '幅が あったから、深さ（背中）を つけた' }],
@@ -57,11 +57,11 @@ function hideRunStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn2-1',
-      caption: 'ウイングが ボールを 持った。光る IH の うしろには DF が ついている。どう 動く？',
+      caption: 'MF の うしろに DF。どう 動く？',
       holder: 'h7',
       mover: 'h8',
       positions: at({ h7: [26, 37], h8: [15, 35], h9: [2, 42], h10: [6, 28], a3: [27.5, 40], a8: [14, 38.5], a6: [5, 32], a4: [8, 44], a5: [-1, 44.5], gk: [2, 50] }),
-      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h8: { name: 'IH', role: '裏を ねらう 味方' }, a8: { name: 'DF', role: 'IH に ついている 相手' } },
+      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h8: { name: 'MF', role: '裏を ねらう' }, a8: { name: 'DF', role: 'マークしている' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h8', spot: { x: 20, y: 36 }, grade: 'cool', result: { type: 'next', beat: 'fn2-2' }, note: '足元で もらう ふり！ DF は 前へ ついてきた' },
@@ -82,7 +82,7 @@ function hideRunStage(): Stage {
     },
     {
       id: 'fn2-3',
-      caption: 'DF の 背中へ 抜けた！ 出そう',
+      caption: '背中へ 抜けた！ 出そう',
       holder: 'h7',
       positions: at({ h7: [26, 37.5], h8: [19.5, 43], h9: [2, 43], h10: [8, 32], a3: [27, 40.5], a8: [18, 39.5], a6: [5.5, 33], a4: [9, 44.5], a5: [0, 45], gk: [3, 50] }),
       timeLimit: 3,
@@ -93,7 +93,7 @@ function hideRunStage(): Stage {
     },
     {
       id: 'fn2-4',
-      caption: 'アシストゾーンに 入った！ DF は ゴール前へ 下がっていく',
+      caption: 'アシストゾーン！ DF は 下がっていく',
       holder: 'h8',
       positions: at({ h7: [25, 39], h8: [19, 47], h9: [6, 47.5], h10: [12.5, 37], a3: [25, 44], a8: [14, 45.5], a6: [7, 36.5], a4: [7.5, 48.8], a5: [-2, 48], gk: [5, 49.5] }),
       timeLimit: 3.5,
@@ -104,7 +104,7 @@ function hideRunStage(): Stage {
     },
     {
       id: 'fn2-5',
-      caption: 'マイナスで フリー！ 決めよう',
+      caption: 'マイナスだ！ 決めよう',
       holder: 'h10',
       positions: at({ h7: [25, 39.5], h8: [19, 47.5], h9: [6, 48], h10: [12.5, 37.5], a3: [24.5, 44.5], a8: [14.5, 46], a6: [7.5, 36.5], a4: [7.5, 49], a5: [-2, 48.3], gk: [5, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '足元と 見せて 裏へ。DF を だまして 深くまで 行けた' }],
@@ -130,11 +130,11 @@ function arcRunStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn3-1',
-      caption: 'ウイングが 持った。光る IH は アシストゾーンへ どう 走る？',
+      caption: 'MF は アシストゾーンへ どう 走る？',
       holder: 'h7',
       mover: 'h8',
       positions: at({ h7: [25, 31], h8: [12, 33], h9: [1, 42], h10: [4, 28], a3: [26.5, 34.5], a8: [13, 36.5], a6: [4, 31.5], a4: [9, 43], a5: [0, 43.5], gk: [2, 50] }),
-      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h8: { name: 'IH', role: 'アシストゾーンへ 走る 味方' } },
+      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h8: { name: 'MF', role: 'アシストゾーンへ 走る' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h8', spot: { x: 17, y: 43.5 }, grade: 'cool', result: { type: 'next', beat: 'fn3-2' }, note: '外へ ふくらんでから 中へ 曲がる 走り！ 体が ゴールを 向いたまま 受けられる' },
@@ -143,7 +143,7 @@ function arcRunStage(): Stage {
     },
     {
       id: 'fn3-2',
-      caption: '弧を 描いて アシストゾーンへ！ 出そう',
+      caption: '弧を 描いて 入った！ 出そう',
       holder: 'h7',
       curves: { h8: { x: 21, y: 36 } },
       positions: at({ h7: [25, 31.5], h8: [17, 43.5], h9: [1, 43], h10: [5, 30], a3: [26.5, 35], a8: [13, 38], a6: [4.5, 32], a4: [9, 44], a5: [0, 44.5], gk: [3, 50] }),
@@ -155,7 +155,7 @@ function arcRunStage(): Stage {
     },
     {
       id: 'fn3-3',
-      caption: 'CB が 外へ 出てきた！ マイナスは DF が ふさいでいる',
+      caption: 'CB が 出てきた！ マイナスは ふさがれている',
       holder: 'h8',
       positions: at({ h7: [24, 34], h8: [17.5, 46.5], h9: [5, 46.3], h10: [10, 37], a3: [25.5, 38], a8: [12, 40.5], a6: [6, 34], a4: [12.5, 44], a5: [3, 44.5], gk: [5, 49.5] }),
       timeLimit: 3.5,
@@ -166,7 +166,7 @@ function arcRunStage(): Stage {
     },
     {
       id: 'fn3-4',
-      caption: 'DF と GK の 間で 受けた！ 決めよう',
+      caption: 'DF と GK の 間だ！ 決めよう',
       holder: 'h9',
       positions: at({ h7: [23, 36], h8: [17.5, 47], h9: [4, 47.5], h10: [10, 38], a3: [25, 41], a8: [11.5, 41.5], a6: [6.5, 35], a4: [11.5, 44.5], a5: [3.5, 45], gk: [6.5, 49.8] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '曲がって 走って、CB を 外へ 引き出した。ゴール前が あいた' }],
@@ -191,10 +191,10 @@ function carryInnerLapStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn4-1',
-      caption: 'いちばん 外の ウイングが 持った。前には SB。うしろから 2番目の 幅の 味方が いる',
+      caption: '前に SB。ウイングは どう 動かす？',
       holder: 'h7',
       positions: at({ h7: [28, 34], h8: [16, 26], h9: [1, 42], h10: [8, 30], a3: [26, 38], a8: [13, 31], a4: [10, 42], a5: [1, 43], gk: [1, 50] }),
-      tags: { h7: { name: 'WG', role: 'いちばん 外の 幅（最終幅）の 味方' }, h8: { name: 'IH', role: 'うしろから 2番目の 幅の 味方' } },
+      tags: { h7: { name: 'WG', role: 'いちばん 外の 幅（最終幅）' }, h8: { name: 'MF', role: 'うしろから 2番目の 幅' } },
       timeLimit: 4,
       options: [
         { kind: 'dribble', dir: { x: -1, y: 0.1 }, grade: 'cool', result: { type: 'next', beat: 'fn4-2' }, note: '横へ 運ぶ！ SB は ついてきて、CB も ボールへ 寄ってきた' },
@@ -203,7 +203,7 @@ function carryInnerLapStage(): Stage {
     },
     {
       id: 'fn4-2',
-      caption: 'SB が 中へ ついてきた！ うしろから 味方が 内側を 追い越していく',
+      caption: 'SB が ついてきた！ 内側を 追い越していく',
       holder: 'h7',
       positions: at({ h7: [22.5, 34.5], h8: [25, 37], h9: [-0.5, 42], h10: [9, 31], a3: [20.5, 37], a8: [13, 32], a4: [11, 41.5], a5: [1.5, 43], gk: [2, 50] }),
       timeLimit: 3,
@@ -214,7 +214,7 @@ function carryInnerLapStage(): Stage {
     },
     {
       id: 'fn4-3',
-      caption: 'アシストゾーンで 受けた！ うしろから 味方が 走ってくる',
+      caption: 'アシストゾーン！ うしろから 走ってくる',
       holder: 'h8',
       positions: at({ h7: [19, 37], h8: [27, 45], h9: [4, 45.5], h10: [13.5, 36], a3: [28.5, 41], a8: [9, 33], a4: [10, 45], a5: [-1, 46], gk: [3, 50] }),
       timeLimit: 3.5,
@@ -225,7 +225,7 @@ function carryInnerLapStage(): Stage {
     },
     {
       id: 'fn4-4',
-      caption: 'フリーで 受けた！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h10',
       positions: at({ h7: [18, 38], h8: [27, 46], h9: [4, 46], h10: [14, 37], a3: [28, 43], a8: [10, 34.5], a4: [10, 45.5], a5: [-1, 46.5], gk: [3, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '横へ 運んで SB を 動かし、内側から 追い越した。サイドを こわした' }],
@@ -250,10 +250,10 @@ function wallPassStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn5-1',
-      caption: 'いちばん 外で 持った。前には SB。中の 味方に 当てよう',
+      caption: '前に SB。中へ 当てよう',
       holder: 'h11',
       positions: at({ h11: [-28, 33], h10: [-19, 30], h9: [-2, 42], h8: [2, 34], a2: [-25, 36], a8: [-16, 27], a4: [-10, 42], a5: [0, 43], gk: [-2, 50] }),
-      tags: { h11: { name: 'WG', role: 'いちばん 外の 味方' }, h10: { name: 'IH', role: '壁に なる 味方' } },
+      tags: { h11: { name: 'WG', role: 'いちばん 外' }, h10: { name: 'MF', role: '壁に なる' } },
       timeLimit: 4,
       options: [
         { kind: 'pass', to: 'h10', grade: 'cool', result: { type: 'next', beat: 'fn5-2' }, note: '中の 味方に 当てて、すぐ 走る！ 壁パスの 1本目' },
@@ -262,7 +262,7 @@ function wallPassStage(): Stage {
     },
     {
       id: 'fn5-2',
-      caption: 'SB は ボールを 見た！ 走った 味方は SB の 背中だ',
+      caption: 'SB は ボールを 見た！ 走ったのは その 背中',
       holder: 'h10',
       positions: at({ h11: [-24, 40], h10: [-19, 30.5], h9: [-2, 42.5], h8: [2, 35], a2: [-25.5, 36.5], a8: [-16.5, 28], a4: [-10, 42], a5: [0, 43], gk: [-2, 50] }),
       timeLimit: 3,
@@ -273,7 +273,7 @@ function wallPassStage(): Stage {
     },
     {
       id: 'fn5-3',
-      caption: 'アシストゾーンに 入った！ CB が 外へ 出てきた',
+      caption: 'アシストゾーン！ CB が 出てきた',
       holder: 'h11',
       positions: at({ h11: [-23, 45], h10: [-17, 33], h9: [-6, 46], h8: [-12, 37], a2: [-25, 41.5], a8: [-16, 30], a4: [-13, 44.5], a5: [-1.5, 46], gk: [-4, 49.5] }),
       timeLimit: 3.5,
@@ -284,7 +284,7 @@ function wallPassStage(): Stage {
     },
     {
       id: 'fn5-4',
-      caption: 'フリーで 受けた！ 決めよう',
+      caption: 'フリー！ 決めよう',
       holder: 'h8',
       positions: at({ h11: [-23, 46], h10: [-17, 34], h9: [-6, 47], h8: [-12, 37.5], a2: [-24.5, 43], a8: [-16, 31], a4: [-12.5, 45], a5: [-1, 46.5], gk: [-5, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '壁パスで SB を こえ、アシストゾーンから マイナス' }],
@@ -309,10 +309,10 @@ function bigWallPassStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn6-1',
-      caption: 'ウイングが 深くで 持った。前は SB に ふさがれている',
+      caption: '前は SB に ふさがれている',
       holder: 'h7',
       positions: at({ h7: [27, 39], h2: [19, 29], h9: [2, 43], h8: [10, 35], a3: [26.5, 42.5], a8: [17, 35], a4: [10, 44], a5: [1, 44.5], gk: [2, 50] }),
-      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h2: { name: 'SB', role: 'うしろの 味方' } },
+      tags: { h7: { name: 'WG', role: 'ボールを 持つ ウイング' }, h2: { name: 'SB', role: 'うしろ' } },
       timeLimit: 4,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'fn6-2' }, note: 'うしろへ 戻す！ 相手は「やり直すのか」と ほっと する' },
@@ -321,7 +321,7 @@ function bigWallPassStage(): Stage {
     },
     {
       id: 'fn6-2',
-      caption: '相手は ほっとして 前へ 出た。その しゅん間、ウイングが 裏へ 走り出す',
+      caption: 'ほっとして 出てきた。ウイングが 裏へ！',
       holder: 'h2',
       positions: at({ h7: [24, 41], h2: [19.5, 29.5], h9: [0, 41.5], h8: [10, 34], a3: [26, 41.5], a8: [16, 34], a4: [11, 42], a5: [2, 42.5], gk: [2, 49] }),
       timeLimit: 3,
@@ -332,7 +332,7 @@ function bigWallPassStage(): Stage {
     },
     {
       id: 'fn6-3',
-      caption: 'ゴールラインの 近くで 受けた！ ゴール前に FW が 走りこむ',
+      caption: '深くで 受けた！ FW が 走りこむ',
       holder: 'h7',
       positions: at({ h7: [22, 47], h2: [20, 32], h9: [3, 46.5], h8: [12, 38], a3: [25, 44], a8: [13, 36], a4: [15, 44.5], a5: [5, 44], gk: [4, 49.5] }),
       timeLimit: 3.5,
@@ -342,7 +342,7 @@ function bigWallPassStage(): Stage {
     },
     {
       id: 'fn6-4',
-      caption: 'ゴール前で 合わせた！ 決めよう',
+      caption: '合わせた！ 決めよう',
       holder: 'h9',
       positions: at({ h7: [22, 47.5], h2: [20, 33], h9: [2, 47.5], h8: [12, 39], a3: [24.5, 45], a8: [13, 37], a4: [14.5, 45], a5: [4.5, 44.5], gk: [4.5, 50] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'うしろへ 戻して 相手を ほっと させ、その すきに 裏を とった' }],
@@ -367,10 +367,10 @@ function brokenLineCrossStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn7-1',
-      caption: 'ボールを 奪った！ 相手の 最終ラインは ななめに ずれて、くずれている',
+      caption: '奪った！ 最終ラインは くずれている',
       holder: 'h11',
       positions: at({ h11: [-22, 26], h9: [-3, 36], h8: [-8, 22], a2: [-20, 32], a4: [-7, 33.5], a5: [3, 38], a3: [12, 33], gk: [0, 48] }),
-      tags: { h11: { name: 'WG', role: 'ボールを 奪った 味方' }, h9: { name: 'FW', role: 'ラインの 背中へ 走る 味方' } },
+      tags: { h11: { name: 'WG', role: 'ボールを 奪った' }, h9: { name: 'FW', role: 'ラインの 背中へ 走る' } },
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'fn7-2' }, note: 'くずれている うちに すぐ クロス！ 戻りながら 守るのは むずかしい' },
@@ -379,7 +379,7 @@ function brokenLineCrossStage(): Stage {
     },
     {
       id: 'fn7-2',
-      caption: 'ラインの 背中で 受けた！ 決めよう',
+      caption: '背中で 受けた！ 決めよう',
       holder: 'h9',
       positions: at({ h11: [-21, 28], h9: [-3, 44], h8: [-7, 25], a2: [-19, 34], a4: [-6, 37], a5: [1, 42], a3: [10, 36], gk: [-1, 48.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '相手が 整う 前に、早めの クロスで 背中を ついた' }],
@@ -404,10 +404,10 @@ function cutInSignalStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn8-1',
-      caption: 'ウイングが 深くまで 運んだ。前には SB が いる',
+      caption: '深くまで 運んだ。前に SB',
       holder: 'h7',
       positions: at({ h7: [24, 40], h11: [-17, 35], h9: [4, 41], a3: [25, 43.5], a2: [-12, 41], a4: [1, 46.5], a5: [6, 46], gk: [3, 50] }),
-      tags: { h7: { name: 'WG', role: 'ききあしと 反対の サイドの ウイング' }, h11: { name: 'WG', role: '反対の サイドの 味方' } },
+      tags: { h7: { name: 'WG', role: 'ききあしと 反対の サイドの ウイング' }, h11: { name: 'WG', role: '反対の サイド' } },
       timeLimit: 4,
       options: [
         { kind: 'dribble', dir: { x: -1, y: -0.4 }, grade: 'cool', result: { type: 'next', beat: 'fn8-2' }, note: '中へ 切り返して、ききあしに 持ちかえた！ これが 中の 味方への 合図' },
@@ -416,7 +416,7 @@ function cutInSignalStage(): Stage {
     },
     {
       id: 'fn8-2',
-      caption: '切り返した！ 合図だ。光る 反対の ウイングは どこへ 走る？',
+      caption: '切り返した！ 反対の ウイングは どこへ？',
       holder: 'h7',
       mover: 'h11',
       positions: at({ h7: [21, 38], h11: [-16, 36], h9: [4, 42], a3: [23.5, 41.5], a2: [-12, 41.5], a4: [1, 47.5], a5: [6, 47], gk: [3, 50] }),
@@ -428,7 +428,7 @@ function cutInSignalStage(): Stage {
     },
     {
       id: 'fn8-3',
-      caption: 'SB の 背中に 入った！ ファーへ 上げよう',
+      caption: 'SB の 背中だ！ ファーへ 上げよう',
       holder: 'h7',
       positions: at({ h7: [21, 38.5], h11: [-8, 45.5], h9: [4, 42.5], a3: [23.5, 41.5], a2: [-12, 42], a4: [1.5, 48], a5: [6, 47.5], gk: [3, 50] }),
       timeLimit: 3,
@@ -439,7 +439,7 @@ function cutInSignalStage(): Stage {
     },
     {
       id: 'fn8-4',
-      caption: 'ファーで 合わせた！ 決めよう',
+      caption: 'ファーだ！ 決めよう',
       holder: 'h11',
       positions: at({ h7: [21, 39], h11: [-5, 47.5], h9: [4, 43.5], a3: [23, 42], a2: [-11, 44], a4: [1.5, 48.3], a5: [5.5, 48], gk: [1, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '切り返しが 合図。ボールを 見ていた SB の 背中から ゴール' }],
@@ -464,11 +464,11 @@ function backThenFrontStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn9-1',
-      caption: 'ウイングが 寄せられながら クロスを ねらう。光る FW の すぐ うしろに DF',
+      caption: '寄せられながら クロス。FW は どう 動く？',
       holder: 'h7',
       mover: 'h9',
       positions: at({ h7: [22, 43], h9: [2, 41], h8: [-6, 34], a3: [21, 45.5], a8: [10, 38], a5: [2, 44], a4: [-5, 45], gk: [2, 50] }),
-      tags: { h7: { name: 'WG', role: 'クロスを 上げる 味方' }, h9: { name: 'FW', role: 'ゴール前で 動く 味方' }, a5: { name: 'DF', role: 'FW に ついている 相手' } },
+      tags: { h7: { name: 'WG', role: 'クロスを 上げる' }, h9: { name: 'FW', role: 'ゴール前で 動く' }, a5: { name: 'DF', role: 'マークしている' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h9', spot: { x: 0, y: 47 }, grade: 'cool', result: { type: 'next', beat: 'fn9-2' }, note: 'まず DF の 背中へ。DF は うしろを 気にして いっしょに 下がった' },
@@ -489,7 +489,7 @@ function backThenFrontStage(): Stage {
     },
     {
       id: 'fn9-3',
-      caption: 'ニアで フリー！ クロスを 上げよう',
+      caption: 'ニアで フリー！ 上げよう',
       holder: 'h7',
       positions: at({ h7: [22, 43], h9: [7, 44], h8: [-4, 38], a3: [21, 45.5], a8: [11, 39], a5: [0, 48.5], a4: [-5, 47], gk: [2.5, 50] }),
       timeLimit: 3,
@@ -500,7 +500,7 @@ function backThenFrontStage(): Stage {
     },
     {
       id: 'fn9-4',
-      caption: 'ニアで 合わせた！ ダイレクトで 決めよう',
+      caption: 'ニアだ！ ダイレクトで 決めよう',
       holder: 'h9',
       positions: at({ h7: [22, 43.5], h9: [7, 44.3], h8: [-4, 39], a3: [20.5, 45.5], a8: [10, 40], a5: [-1, 48], a4: [-5, 47], gk: [3, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '背中へ 行って DF を 下げ、前へ 戻って マークを はずした' }],
@@ -525,11 +525,11 @@ function farWingerStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn10-1',
-      caption: '右から クロスが 来る。光る 反対の ウイングは どう 動く？',
+      caption: 'クロスが 来る。反対の ウイングは？',
       holder: 'h7',
       mover: 'h11',
       positions: at({ h7: [24, 44.5], h9: [6, 43.5], h11: [-21, 35], a3: [24, 41], a2: [-12.5, 42], a4: [4.5, 48], a5: [-3.5, 48], gk: [3, 50] }),
-      tags: { h11: { name: 'WG', role: '大外に いる 反対の ウイング' }, a2: { name: 'SB', role: 'ボールを 見ている 相手' } },
+      tags: { h11: { name: 'WG', role: '大外に いる 反対の ウイング' }, a2: { name: 'SB', role: 'ボールを 見ている' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -11, y: 45.5 }, grade: 'cool', result: { type: 'next', beat: 'fn10-2' }, note: 'サボらずに 走った！ ボールを 見ている SB の 背中が あいていた' },
@@ -538,7 +538,7 @@ function farWingerStage(): Stage {
     },
     {
       id: 'fn10-2',
-      caption: '大外から SB の 背中へ 入った！',
+      caption: 'SB の 背中へ 入った！',
       holder: 'h7',
       positions: at({ h7: [24, 44.5], h9: [6, 43.5], h11: [-11, 45.5], a3: [24, 41.5], a2: [-12.5, 42.5], a4: [4.5, 48], a5: [-3.5, 48], gk: [3, 50] }),
       timeLimit: 3,
@@ -574,10 +574,10 @@ function secondWaveStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn11-1',
-      caption: 'ウイングが 持った。FW は DF を 連れて ゴールへ。うしろの 味方は まだ 遠い',
+      caption: 'FW が DF を 連れていく。うしろは まだ 遠い',
       holder: 'h7',
       positions: at({ h7: [24, 38], h9: [3, 41], h8: [-2, 27], a3: [24, 41.5], a5: [3.5, 43.5], a4: [-4, 43], a6: [6, 33], gk: [1, 50] }),
-      tags: { h9: { name: 'FW', role: 'DF を 下げる 動員役' }, h8: { name: 'IH', role: 'うしろから 着く 2段目の 味方' } },
+      tags: { h9: { name: 'FW', role: 'DF を 下げる 動員役' }, h8: { name: 'MF', role: 'うしろから 着く 2段目' } },
       timeLimit: 4,
       options: [
         { kind: 'dribble', dir: { x: 0.6, y: -0.3 }, grade: 'cool', result: { type: 'next', beat: 'fn11-2' }, note: 'あわてず 1回 持ち直した（パウサ）。うしろの 味方が 着く 時間が できた' },
@@ -586,7 +586,7 @@ function secondWaveStage(): Stage {
     },
     {
       id: 'fn11-2',
-      caption: 'DF は 下がった！ その 手前に 2段目の 味方が 着いた',
+      caption: 'DF は 下がった！ 2段目に 着いた',
       holder: 'h7',
       positions: at({ h7: [25.5, 37], h9: [2, 46], h8: [-1, 38], a3: [24, 41], a5: [2.5, 47.5], a4: [-4, 46.5], a6: [6, 34], gk: [2, 49.5] }),
       timeLimit: 3,
@@ -622,11 +622,11 @@ function oneVsOneStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'fn12-1',
-      caption: 'ウイングが SB と 1対1。光る FW は どう 動く？',
+      caption: 'ウイングが 1対1。FW は どう 動く？',
       holder: 'h11',
       mover: 'h9',
       positions: at({ h11: [-24, 32], h9: [-8, 36], a2: [-22, 35.5], a4: [-7, 39.5], a5: [3, 44], gk: [0, 50] }),
-      tags: { h11: { name: 'WG', role: 'SB と 1対1 の 味方' }, h9: { name: 'FW', role: 'ゴール前の 味方' } },
+      tags: { h11: { name: 'WG', role: 'SB と 1対1' }, h9: { name: 'FW', role: 'ゴール前' } },
       timeLimit: 4,
       options: [
         { kind: 'support', to: 'h9', spot: { x: -2, y: 43 }, grade: 'cool', result: { type: 'next', beat: 'fn12-2' }, note: 'ボールから はなれて エリアへ！ CB も 連れていき、1対1 を そのまま 残した' },
@@ -635,7 +635,7 @@ function oneVsOneStage(): Stage {
     },
     {
       id: 'fn12-2',
-      caption: 'FW は エリアへ。サイドは 1対1 の ままだ',
+      caption: 'サイドは 1対1 の まま',
       holder: 'h11',
       positions: at({ h11: [-24, 32.5], h9: [-2, 43], a2: [-22, 36], a4: [-5, 44], a5: [3, 45], gk: [0, 50] }),
       timeLimit: 3.5,
@@ -645,7 +645,7 @@ function oneVsOneStage(): Stage {
     },
     {
       id: 'fn12-3',
-      caption: 'SB を ぬいた！ FW は ゴール前で 待っている',
+      caption: 'ぬいた！ FW が 待っている',
       holder: 'h11',
       positions: at({ h11: [-20, 44.5], h9: [-1, 45], a2: [-21.5, 40], a4: [-7, 47.8], a5: [3.5, 46.5], gk: [-1, 49.5] }),
       timeLimit: 3,
@@ -655,7 +655,7 @@ function oneVsOneStage(): Stage {
     },
     {
       id: 'fn12-4',
-      caption: 'ゴール前で 合わせた！ 決めよう',
+      caption: '合わせた！ 決めよう',
       holder: 'h9',
       positions: at({ h11: [-20, 45], h9: [-0.5, 46], a2: [-21, 42], a4: [-7, 48], a5: [3.5, 47], gk: [-2, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が 寄らなかったから、サイドの 1対1 が 生きた' }],
