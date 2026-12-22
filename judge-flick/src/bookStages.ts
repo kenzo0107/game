@@ -638,17 +638,20 @@ export function dynamicRondoStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'dy-1',
-      caption: '左の ゾーンで 回そう',
+      caption: '上は 見られている。どっちへ つなぐ？',
       holder: 'l1',
-      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-10, -3], d2: [-6, 2], d3: [-3, -4] }),
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, -5], d1: [-9, -2], d2: [-10, 2], d3: [-3, -3.5] }),
       tags: { c: { name: 'F', role: 'フリーマン：2つの ゾーンを つなぐ' } },
-      options: [{ kind: 'pass', to: 'l2', grade: 'good', result: { type: 'next', beat: 'dy-2' }, note: 'まず 同じ ゾーンで つなぐ。相手が みんな 左に 集まってくる' }],
+      options: [
+        { kind: 'pass', to: 'l2', grade: 'good', result: { type: 'next', beat: 'dy-2' }, note: 'まず 同じ ゾーンで つなぐ。相手が みんな 左に 集まってくる' },
+        { kind: 'pass', to: 'l3', grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '上への 通り道には 相手が いた。あいている 下の 味方へ つなごう' },
+      ],
     },
     {
       id: 'dy-2',
       caption: '3人とも 左に 集まった！ 反対へ 運ぶには？',
       holder: 'l2',
-      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-9, -4], d2: [-6, -1], d3: [-2, -5] }),
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, -5], d1: [-10.5, -5], d2: [-8, -1.5], d3: [-2.5, -5.6] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'c', grade: 'cool', result: { type: 'next', beat: 'dy-3' }, note: 'まん中の フリーマンへ。ここから 反対へ ひらける' },
@@ -659,9 +662,12 @@ export function dynamicRondoStage(): Stage {
       id: 'dy-3',
       caption: '右の ゾーンは がら空き！',
       holder: 'c',
-      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, 6], d1: [-6, -4], d2: [-3, 0.5], d3: [-1.5, -3] }),
+      positions: at({ l1: [-14, -3], l2: [-8, -7], l3: [-8, 7], c: [0, 0], r1: [14, 2], r2: [10, -5], d1: [-7, -2], d2: [-4, 2.5], d3: [-2, -3] }),
       timeLimit: 3,
-      options: [{ kind: 'pass', to: 'r1', grade: 'cool', result: { type: 'clear' }, note: '相手を 左に 集めてから サイドチェンジ！ 遠くに いた 味方が 主役に なった' }],
+      options: [
+        { kind: 'pass', to: 'r1', grade: 'cool', result: { type: 'clear' }, note: '相手を 左に 集めてから サイドチェンジ！ 遠くに いた 味方が 主役に なった' },
+        { kind: 'pass', to: 'r2', grade: 'cool', result: { type: 'clear' }, note: '相手を 左に 集めてから サイドチェンジ！ 反対の ゾーンは がら空きだった' },
+      ],
     },
   ];
   return {

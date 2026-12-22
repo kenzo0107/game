@@ -483,6 +483,17 @@ describe('本から 足した ステージ', () => {
     expect(dist(receive.positions.a1, receive.positions.h2)).toBeGreaterThan(dist(choose.positions.a1, choose.positions.h2) + 2);
   });
 
+  it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
+    const connected = ['dy-1', 'dy-2', 'dy-3'].map((id) => beat('dynamic-rondo', id).options.filter((o) => o.grade !== 'risky').map((o) => o.to));
+    expect(connected).toEqual([['l2'], ['c'], ['r1', 'r2']]);
+    expect(Object.keys(stage('dynamic-rondo').beats)).toEqual(['dy-1', 'dy-2', 'dy-3']);
+    const toBall = (id: string) => {
+      const b = beat('dynamic-rondo', id);
+      return ['d1', 'd2', 'd3'].reduce((sum, d) => sum + dist(b.positions[d], b.positions.l2), 0);
+    };
+    expect(toBall('dy-2')).toBeLessThan(toBall('dy-1'));
+  });
+
   it('エリアで 待つ：FW は ボールから はなれて エリアに 入ると COOL、ボールへ 寄ると MISS', () => {
     const b = beat('box', 'bx-1');
     const ball = b.positions[b.holder];
