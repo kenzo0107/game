@@ -1051,3 +1051,49 @@ export function supportTypeStage(): Stage {
     beats: byId(beats),
   };
 }
+
+export function keeperResetStage(): Stage {
+  const beats: Beat[] = [
+    {
+      id: 'kr-1',
+      caption: 'パス＆ゴーで 前へ 走った CB に、相手の FW が ついてきた！',
+      holder: 'h2',
+      positions: at({ h1: [-4, -46], h4: [-15, -16], h5: [10, -32], h2: [-24, -22], h8: [2, -8], a9: [-14, -18], a11: [-22, -18.5], a8: [4, -14] }),
+      tags: { h1: { name: 'GK', role: 'ゴールキーパー：いちばん うしろの 味方' }, h4: { name: 'CB', role: 'うしろの まん中の 味方' }, h2: { name: 'SB', role: 'サイドの 味方' } },
+      timeLimit: 3.5,
+      options: [
+        { kind: 'pass', to: 'h1', grade: 'cool', result: { type: 'next', beat: 'kr-2' }, note: 'GK へ 戻して やり直し！ FW が CB に ついていったので、うしろは 人が 足りない' },
+        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a9', how: 'pressed' }, note: 'CB には FW が ぴったり ついていた。ついてきたら、うしろが あいている' },
+      ],
+    },
+    {
+      id: 'kr-2',
+      caption: 'GK が 受けた。相手の FW は 前に 出たまま 戻れない',
+      holder: 'h1',
+      positions: at({ h1: [-4, -46], h4: [-15, -17], h5: [10, -32], h2: [-24, -23], h8: [2, -8], a9: [-12, -20], a11: [-21, -21], a8: [5, -15] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h5', grade: 'good', result: { type: 'next', beat: 'kr-3' }, note: 'フリーの 反対の CB へ。ボールの 場所を 変えて 組み立て直した' }],
+    },
+    {
+      id: 'kr-3',
+      caption: '反対の CB が 前を 向いた。前の 選手は？',
+      holder: 'h5',
+      positions: at({ h1: [-4, -46], h4: [-14, -18], h5: [10, -30], h2: [-24, -23], h8: [4, -10], a9: [-8, -24], a11: [-20, -22], a8: [11, -17] }),
+      timeLimit: 3.5,
+      options: [{ kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'CB が 動いて 相手を 連れていき、GK を 使って 反対から 前へ。うしろへの パスは にげじゃない' }],
+    },
+  ];
+  return {
+    id: 'keeper-reset',
+    title: 'GK で 組み立て直す',
+    theme: 'ついてきたら、うしろを 使う',
+    tip: '前へ 走った CB に 相手が ついてきたら、ムリに 出さない。相手が 前へ 出た ぶん、うしろは 人が 少ない。GK へ 戻して、反対から 組み立て直そう。',
+    mission: { goal: 'GK を 使って 反対から 前へ！', key: '相手が ついてきたら、うしろへ' },
+    book: [
+      { pages: '58-59', title: 'CB が SB に 与える サポート ② 高さの 確保', text: '前へ 走った CB に 相手が ついてこなければ 自分が 受ける。ついてきたら、GK への バックパスで 攻撃を 組み立て直す。' },
+    ],
+    players: roster(['h1', 'h4', 'h5', 'h2', 'h8'], ['a9', 'a11', 'a8']),
+    start: 'kr-1',
+    beats: byId(beats),
+  };
+}

@@ -4,6 +4,7 @@ import {
   crossStage,
   decoyLineStage,
   fixWidthStage,
+  keeperResetStage,
   kickFeintStage,
   overlapStage,
   repeatFinishStage,
@@ -22,6 +23,10 @@ import {
   threeZoneStage,
 } from './bookStages';
 import { type Spots, at, roster } from './stageKit';
+import { attackStages } from './stagesAttack';
+import { buildStages } from './stagesBuild';
+import { finishStages } from './stagesFinish';
+import { rondoStages } from './stagesRondo';
 import type { ActionOption, Beat, Grade, Stage, Vec } from './types';
 
 export const RONDO_PASSES = 6;
@@ -2442,4 +2447,6 @@ export const STAGES: Stage[] = [
   withImplicitPasses(overlapStage()),
   withImplicitPasses(kickFeintStage()),
   withImplicitPasses(repeatFinishStage()),
+  withImplicitPasses(keeperResetStage()),
+  ...[...buildStages, ...attackStages, ...finishStages, ...rondoStages].map(withImplicitPasses),
 ];
