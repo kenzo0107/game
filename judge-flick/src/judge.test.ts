@@ -8,7 +8,7 @@ import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
-import { AREAS, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
+import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
@@ -379,6 +379,35 @@ describe('ロンドの 相手の 走り', () => {
     );
     expect(runs.length).toBeGreaterThan(0);
     expect(runs.filter((r) => r >= 8).length / runs.length).toBeLessThan(0.25);
+  });
+});
+
+describe('ロンド 6対2の パスコース', () => {
+  const passes = () => Object.values(stage('rondo6').beats).flatMap((b) => b.options.map((o) => ({ b, o })));
+
+  it('走って 届く 相手が いる パスは 通らず、だれも 届かない パスは 通る', () => {
+    const wrong = passes().filter(({ b, o }) => {
+      const reached = ['d1', 'd2'].some((d) => canCut(b.positions[d], b.positions[b.holder], b.positions[o.to!], CUT_REACTION_S));
+      return reached !== (o.result.type === 'lost');
+    });
+    expect(wrong.map(({ b, o }) => `${b.id} → ${o.to}`)).toEqual([]);
+  });
+
+  it('もらった 味方へ すぐ 返す パスは カットされる', () => {
+    const { beats } = stage('rondo6');
+    const returned = passes().flatMap(({ b, o }) => {
+      if (o.result.type !== 'next') return [];
+      const back = beats[o.result.beat].options.find((x) => x.to === b.holder);
+      return [back?.result.type];
+    });
+    expect(returned.length).toBeGreaterThan(0);
+    expect(new Set(returned)).toEqual(new Set(['lost']));
+  });
+
+  it('どの 場面でも 通る 味方が 2人 以上 いる', () => {
+    for (const b of Object.values(stage('rondo6').beats)) {
+      expect(b.options.filter((o) => o.result.type !== 'lost').length, b.id).toBeGreaterThanOrEqual(2);
+    }
   });
 });
 

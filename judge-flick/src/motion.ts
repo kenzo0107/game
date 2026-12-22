@@ -26,9 +26,9 @@ export function cutPoint(p: Vec, a: Vec, b: Vec): Vec {
   return lerpVec(a, b, t);
 }
 
-export function canCut(defender: Vec, from: Vec, to: Vec): boolean {
+export function canCut(defender: Vec, from: Vec, to: Vec, reactionS = 0): boolean {
   const at = cutPoint(defender, from, to);
-  const ballTime = Math.hypot(at.x - from.x, at.y - from.y) / FASTEST_PASS_MPS;
+  const ballTime = Math.max(0, Math.hypot(at.x - from.x, at.y - from.y) / FASTEST_PASS_MPS - reactionS);
   return Math.hypot(at.x - defender.x, at.y - defender.y) <= PASS_CLEARANCE_M + PLAYER_MAX_SPEED_MPS * ballTime;
 }
 

@@ -346,30 +346,36 @@ const RONDO6_SPOTS: Vec[] = [
 ];
 const RONDO6_START = 1;
 const TEAMMATE_IN_LANE_M = 1.4;
-const COVER_GRID_STEP = 0.5;
-const COVER_CLEARANCE_M = 2.5;
+const RONDO6_PRESS_OFFSETS = [0, 0.8, 1.6, 2, 2.4];
+const RONDO6_MAX_RUN_M = 9;
+const COVER_GRID_STEP = 1;
+const COVER_CLEARANCE_M = 2;
+/** 蹴るのを 見てから 走りだすまでの おくれ。0 に すると 相手 2人で ほとんどの コースに 届いて しまい、6本 つなげる 置き方が なくなる */
+export const CUT_REACTION_S = 0.1;
+
+type Defenders = [Vec, Vec];
 
 interface Rondo6Lane {
   index: number;
-  blocker?: 'd1' | 'd2';
+  blocker?: Vec;
   split: boolean;
   neighbor: boolean;
 }
 
 interface Rondo6Shape {
-  d1: Vec;
-  d2: Vec;
+  defenders: Defenders;
   lanes: Rondo6Lane[];
 }
 
-function rondo6Lanes(holderIndex: number, d1: Vec, d2: Vec): Rondo6Lane[] {
+function rondo6Lanes(holderIndex: number, defenders: Defenders): Rondo6Lane[] {
   const holder = RONDO6_SPOTS[holderIndex];
   return RONDO6_SPOTS.flatMap((target, index) => {
     if (index === holderIndex) return [];
     if (RONDO6_SPOTS.some((p, i) => i !== index && i !== holderIndex && distanceToSegment(p, holder, target) < TEAMMATE_IN_LANE_M)) return [];
-    const defenders = { d1, d2 };
-    const blocker = (['d1', 'd2'] as const).find((d) => distanceToSegment(defenders[d], holder, target) < LANE_BLOCK_RADIUS);
-    const split = sideOfLine(d1, holder, target) * sideOfLine(d2, holder, target) < 0;
+    const [blocker] = defenders
+      .filter((d) => canCut(d, holder, target, CUT_REACTION_S))
+      .sort((a, b) => distanceToSegment(a, holder, target) - distanceToSegment(b, holder, target));
+    const split = sideOfLine(defenders[0], holder, target) * sideOfLine(defenders[1], holder, target) < 0;
     const gap = Math.abs(index - holderIndex);
     return [{ index, blocker, split, neighbor: gap === 1 || gap === RONDO6_SPOTS.length - 1 }];
   });
@@ -383,16 +389,16 @@ function rondo6Shapes(holderIndex: number): Rondo6Shape[] {
   const perp = { x: -toCenter.y, y: toCenter.x };
   const shapes: Rondo6Shape[] = [];
   for (const side of [1, -1]) {
-    for (const offset of PRESS_SIDE_OFFSETS) {
-      const d1 = { x: holder.x + toCenter.x * 2.4 + perp.x * side * offset, y: holder.y + toCenter.y * 2.4 + perp.y * side * offset };
-      for (let x = -5; x <= 5; x += COVER_GRID_STEP) {
-        for (let y = -4; y <= 4; y += COVER_GRID_STEP) {
-          const d2 = { x, y };
-          if ([d1, ...RONDO6_SPOTS].some((p) => Math.hypot(p.x - x, p.y - y) < COVER_CLEARANCE_M)) continue;
-          const lanes = rondo6Lanes(holderIndex, d1, d2);
+    for (const offset of RONDO6_PRESS_OFFSETS) {
+      const press = { x: holder.x + toCenter.x * 2.4 + perp.x * side * offset, y: holder.y + toCenter.y * 2.4 + perp.y * side * offset };
+      for (let x = -7; x <= 7; x += COVER_GRID_STEP) {
+        for (let y = -5; y <= 5; y += COVER_GRID_STEP) {
+          const cover = { x, y };
+          if ([press, ...RONDO6_SPOTS].some((p) => Math.hypot(p.x - x, p.y - y) < COVER_CLEARANCE_M)) continue;
+          const lanes = rondo6Lanes(holderIndex, [press, cover]);
           const open = lanes.filter((l) => !l.blocker);
-          if (open.length === lanes.length || !open.some((l) => !l.neighbor || l.split)) continue;
-          shapes.push({ d1, d2, lanes });
+          if (open.length < 2 || !open.some((l) => !l.neighbor || l.split)) continue;
+          shapes.push({ defenders: [press, cover], lanes });
         }
       }
     }
@@ -400,41 +406,63 @@ function rondo6Shapes(holderIndex: number): Rondo6Shape[] {
   return shapes;
 }
 
+/** 2人の うち 近い ほうが それぞれの 位置へ 走る 割り当て。パスを 横切るか、遠すぎて 間に合わない ときは null */
+function rondo6Run(ballFrom: Vec, ballTo: Vec, from: Defenders, [a, b]: Defenders): Defenders | null {
+  const distance = (p: Vec, q: Vec) => Math.hypot(p.x - q.x, p.y - q.y);
+  const reachable = ([[a, b], [b, a]] as Defenders[])
+    .map((to) => ({ to, run: Math.max(distance(from[0], to[0]), distance(from[1], to[1])) }))
+    .filter(({ run }) => run <= RONDO6_MAX_RUN_M)
+    .sort((p, q) => p.run - q.run);
+  return reachable.find(({ to }) => from.every((d, i) => closestApproach(ballFrom, ballTo, d, to[i]) > PASS_CLEARANCE_M))?.to ?? null;
+}
+
 // 場面を「何本目に だれが 持つか」だけで 共有すると、どこから パスが来ても 同じ 相手の位置に なり、
 // 相手が ボールの 通り道を 横切る パスが 必ず 出てしまうため、パスの 流れごとに 場面を 分けて 前の 位置から 無理なく 動ける 置き方を 選ぶ
 function rondo6Tree(): Record<string, Beat> {
   const shapes = RONDO6_SPOTS.map((_, i) => rondo6Shapes(i));
   const beats: Record<string, Beat> = {};
-  const follows = (fromIndex: number, from: Rondo6Shape, toIndex: number, to: Rondo6Shape): boolean => {
-    const a = RONDO6_SPOTS[fromIndex];
-    const b = RONDO6_SPOTS[toIndex];
-    return closestApproach(a, b, from.d1, to.d1) > PASS_CLEARANCE_M && closestApproach(a, b, from.d2, to.d2) > PASS_CLEARANCE_M;
+  // もらった 味方へ すぐ 返せると、同じ 2人の 往復だけで クリアできて、とばす 味方を 探さなくて よくなる
+  const follow = (fromIndex: number, from: Defenders, toIndex: number, to: Rondo6Shape): Defenders | null =>
+    to.lanes.some((l) => l.index === fromIndex && l.blocker) ? rondo6Run(RONDO6_SPOTS[fromIndex], RONDO6_SPOTS[toIndex], from, to.defenders) : null;
+  const memo = new Map<Rondo6Shape, boolean[]>();
+  // 1手先だけ 見て 選ぶと、その先で 置ける 位置が なくなる ことが あるため、最後の パスまで つながる 形だけを 使う
+  const canFinish = (n: number, holderIndex: number, shape: Rondo6Shape): boolean => {
+    if (n + 1 >= RONDO_PASSES) return true;
+    const known = memo.get(shape) ?? [];
+    memo.set(shape, known);
+    return (known[n] ??= shape.lanes.every(
+      (l) => l.blocker || shapes[l.index].some((next) => follow(holderIndex, shape.defenders, l.index, next) && canFinish(n + 1, l.index, next)),
+    ));
   };
-  const clearsLastPass = (holderIndex: number, shape: Rondo6Shape): boolean =>
-    shape.lanes.every((l) => l.blocker || follows(holderIndex, shape, l.index, shape));
-  const canContinue = (n: number, holderIndex: number, shape: Rondo6Shape): boolean =>
-    n + 1 >= RONDO_PASSES ? clearsLastPass(holderIndex, shape) : shape.lanes.every((l) => l.blocker || shapes[l.index].some((next) => follows(holderIndex, shape, l.index, next)));
-  const pickShape = (n: number, holderIndex: number, seed: number, from?: { index: number; shape: Rondo6Shape }): Rondo6Shape => {
+  const pickShape = (n: number, holderIndex: number, seed: number, from?: { index: number; defenders: Defenders }): Rondo6Shape => {
     const list = shapes[holderIndex];
     const wantSplit = n % 3 === 1;
-    for (let k = 0; k < list.length; k++) {
-      const shape = list[(seed * 7919 + k * 104729) % list.length];
-      if (k < list.length / 2 && wantSplit !== shape.lanes.some((l) => !l.blocker && l.split)) continue;
-      if (from && !follows(from.index, from.shape, holderIndex, shape)) continue;
-      if (canContinue(n, holderIndex, shape)) return shape;
+    const order = list.map((_, k) => list[(seed * 7919 + k * 104729) % list.length]);
+    const hasSplit = (shape: Rondo6Shape) => shape.lanes.some((l) => !l.blocker && l.split);
+    for (const shape of [...order.filter((s) => hasSplit(s) === wantSplit), ...order.filter((s) => hasSplit(s) !== wantSplit)]) {
+      const defenders = from ? follow(from.index, from.defenders, holderIndex, shape) : shape.defenders;
+      if (defenders && canFinish(n, holderIndex, shape)) return { ...shape, defenders };
     }
     throw new Error(`ロンド 6対2：${n}本目 ${holderIndex} に 置ける 相手の 位置が ない`);
   };
-  const build = (id: string, n: number, holderIndex: number, shape: Rondo6Shape, seed: number): void => {
+  const build = (id: string, n: number, holderIndex: number, shape: Rondo6Shape, seed: number, fromIndex?: number): void => {
     const hasSkip = shape.lanes.some((l) => !l.blocker && !l.neighbor);
     const options = shape.lanes.map(({ index, blocker, split, neighbor }, k): ActionOption => {
       const to = `r${index}`;
-      if (blocker) return { kind: 'pass', to, grade: 'risky', result: { type: 'lost', by: blocker }, note: 'コースに 相手が いた。あいている 味方を 探そう' };
+      if (blocker) {
+        const note =
+          index === fromIndex
+            ? 'もらった 味方へ すぐ 返す パスは 読まれていた。ちがう 味方を 探そう'
+            : distanceToSegment(blocker, RONDO6_SPOTS[holderIndex], RONDO6_SPOTS[index]) < LANE_BLOCK_RADIUS
+              ? 'コースに 相手が いた。あいている 味方を 探そう'
+              : 'コースの 近くの 相手が 走って 届いた。長い パスほど、相手から はなれた コースを 選ぼう';
+        return { kind: 'pass', to, grade: 'risky', result: { type: 'lost', by: blocker === shape.defenders[0] ? 'd1' : 'd2' }, note };
+      }
       let result: ActionOption['result'] = { type: 'clear' };
       if (n + 1 < RONDO_PASSES) {
         const childId = `${id}.${index}`;
         const childSeed = seed * 31 + k + 1;
-        build(childId, n + 1, index, pickShape(n + 1, index, childSeed, { index: holderIndex, shape }), childSeed);
+        build(childId, n + 1, index, pickShape(n + 1, index, childSeed, { index: holderIndex, defenders: shape.defenders }), childSeed, holderIndex);
         result = { type: 'next', beat: childId };
       }
       if (split) return { kind: 'pass', to, grade: 'cool', result, note: '2人の 間を 通した！ 相手は 2人とも 向きを 変えて 追い直し' };
@@ -443,7 +471,8 @@ function rondo6Tree(): Record<string, Beat> {
         ? { kind: 'pass', to, grade: 'ok', result, note: 'となりへの パスは 相手も 1歩で 寄せられる。1人 とばす パスも あった' }
         : { kind: 'pass', to, grade: 'good', result, note: 'となりしか あいていなかった。あわてず つないだ' };
     });
-    const positions: Record<string, Vec> = { d1: shape.d1, d2: shape.d2 };
+    const [d1, d2] = shape.defenders;
+    const positions: Record<string, Vec> = { d1, d2 };
     RONDO6_SPOTS.forEach((spot, i) => (positions[`r${i}`] = spot));
     beats[id] = {
       id,
@@ -464,7 +493,7 @@ function rondo6Stage(): Stage {
     id: 'rondo6',
     title: 'ロンド 6対2',
     theme: '1人 とばして 斜めに 通す',
-    tip: 'となりへの パスは 安全だけど、相手も すぐ 寄せられる。1人 とばした 遠くの 味方へ 通せば NICE、2人の 間を 通せば COOL！',
+    tip: 'となりへの パスは 安全だけど、相手も すぐ 寄せられる。1人 とばした 遠くの 味方へ 通せば NICE、2人の 間を 通せば COOL！ もらった 味方へ すぐ 返す パスは 読まれるよ。',
     mission: { goal: 'パスを 6本 つなげ！', key: 'となりより、1人 とばした 味方へ' },
     clearHeadline: 'ロンド クリア！',
     book: [
