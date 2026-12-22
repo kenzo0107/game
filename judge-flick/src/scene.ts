@@ -14,6 +14,12 @@ const PENTAGON_RADIUS = 0.36;
 const PLAYER_SCALE = 1.35;
 const LOOK_YAW = 0.5;
 const LOOK_SHIFT = 9;
+const SIGHT_RADIUS = 13;
+const SIGHT_HALF_RAD = 0.95;
+/** 首を ふる 選手を 画面の 外へ 出さずに、向きだけ 変わって 見える 量 */
+const SIGHT_SHIFT = 3;
+const SIGHT_ZOOM = { portrait: 1.8, landscape: 1.1 };
+const SIGHT_OPACITY = { idle: 0.16, looking: 0.5 };
 const GHOST_OPACITY = 0.14;
 const FADE_PER_SEC = 2.5;
 const HOLDER_COLOR = 0xffffff;
@@ -42,6 +48,7 @@ const TAG_RING_OPACITY = 0.75;
 export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const RUN_COLOR = 0xffd23f;
 const RUN_STOP_SHORT = 1.2;
+const CARRY_DASH_M = 1.3;
 const ARROW_TAIL = 1;
 const ARROW_HEAD = 1.6;
 const OPENING_COLOR = 0x8ff7ff;
@@ -185,6 +192,7 @@ class GroundArrow {
   readonly group = new THREE.Group();
   private readonly shaft: THREE.Mesh;
   private readonly head: THREE.Mesh;
+  private readonly dashes = new THREE.Group();
   private readonly material: THREE.MeshBasicMaterial;
 
   constructor(color: number, opacity: number) {
@@ -194,7 +202,8 @@ class GroundArrow {
     const tip = new THREE.Shape([new THREE.Vector2(-1, 0), new THREE.Vector2(1, 0), new THREE.Vector2(0, 1.6)]);
     this.head = new THREE.Mesh(new THREE.ShapeGeometry(tip), this.material);
     this.head.rotation.x = -Math.PI / 2;
-    this.group.add(this.shaft, this.head);
+    this.dashes.visible = false;
+    this.group.add(this.shaft, this.dashes, this.head);
     this.group.visible = false;
   }
 
@@ -210,6 +219,25 @@ class GroundArrow {
     this.shaft.scale.y = len;
     this.shaft.position.set(0, 0, -len / 2 - 1);
     this.head.position.set(0, 0, -len - 1);
+  }
+
+  /** 運ぶ 道は とぎれた 線、蹴る 道は つながった 線に して、色だけに たよらず 見分けられるように する */
+  setDashed(on: boolean): void {
+    this.shaft.visible = !on;
+    this.dashes.visible = on;
+    if (!on) return;
+    const count = Math.max(1, Math.round(this.shaft.scale.y / CARRY_DASH_M));
+    const step = this.shaft.scale.y / count;
+    while (this.dashes.children.length < count) {
+      const dash = new THREE.Mesh(this.shaft.geometry, this.material);
+      dash.rotation.x = -Math.PI / 2;
+      this.dashes.add(dash);
+    }
+    this.dashes.children.forEach((dash, i) => {
+      dash.visible = i < count;
+      dash.scale.set(1.8, step * 0.55, 1);
+      dash.position.z = -1 - step * (i + 0.5);
+    });
   }
 
   setColor(color: number): void {
@@ -674,6 +702,7 @@ export class Pitch {
   private yaw = 0;
   private yawTarget = 0;
   private lookTimer = 0;
+  private lookShift = LOOK_SHIFT;
   private ballSpin = 0;
   ballPos: Vec = { x: 0, y: 0 };
   ballHeight = 0;
@@ -693,6 +722,15 @@ export class Pitch {
   private readonly pathMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0.75, depthWrite: false });
   private readonly pathDashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(PATH_WIDTH, DASH.length).rotateX(-Math.PI / 2), this.pathMaterial, MAX_PATH_DASHES);
   private support: { actor: string; spots: Vec[] } | null = null;
+  private readonly sights = [-1, 1].map((yaw) => ({
+    yaw,
+    mesh: new THREE.Mesh(
+      new THREE.CircleGeometry(SIGHT_RADIUS, 32, (yaw < 0 ? Math.PI : 0) - SIGHT_HALF_RAD, SIGHT_HALF_RAD * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false }),
+    ),
+  }));
+  private sightOf: string | null = null;
+  private sightAt: Vec | null = null;
   private readonly actorPointer = pointerMesh();
   private pointed: string | null = null;
   private readonly trail = new THREE.Group();
@@ -751,7 +789,8 @@ export class Pitch {
     // 位置を 毎フレーム 書きかえるので、最初の 範囲の ままで 画面外と 判定されて 消えないようにする
     this.pathDashes.frustumCulled = false;
     this.pathDashes.count = 0;
-    this.scene.add(this.pathDashes, this.actorPointer, this.trail);
+    this.showSight(null);
+    this.scene.add(this.pathDashes, this.actorPointer, this.trail, ...this.sights.map(({ mesh }) => mesh));
     for (const mesh of [this.openingDisc, this.openingWave]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
@@ -826,6 +865,7 @@ export class Pitch {
     }
     this.setSupport(null);
     this.pointAt(null);
+    this.showSight(null);
   }
 
   /** 次に動かす選手の頭上に三角、足元に輪を出す。受ける位置は、動きで受ける場面だけ setSupport で出す */
@@ -1016,9 +1056,26 @@ export class Pitch {
     this.lookTimer = 0.8;
   }
 
-  showAim(from: Vec | null, dir: Vec | null, length = 8, color = 0xffffff): void {
+  showAim(from: Vec | null, dir: Vec | null, length = 8, color = 0xffffff, dashed = false): void {
     this.aim.show(from, dir, length, 0.06);
+    this.aim.setDashed(dashed);
     this.aim.setColor(color);
+  }
+
+  /** 首を ふる 選手の 足元から、左右の 見える 範囲を 扇形で 出す */
+  showSight(id: string | null, at: Vec | null = null): void {
+    this.sightOf = id;
+    this.sightAt = at;
+    for (const { mesh } of this.sights) mesh.visible = id !== null;
+  }
+
+  private renderSight(): void {
+    const view = this.sightOf ? this.views.get(this.sightOf) : undefined;
+    if (!view) return;
+    for (const { mesh, yaw } of this.sights) {
+      mesh.position.set(view.group.position.x, 0.035, view.group.position.z);
+      mesh.material.opacity = this.yawTarget === yaw ? SIGHT_OPACITY.looking : SIGHT_OPACITY.idle + 0.06 * Math.sin(this.guidePulse * 5);
+    }
   }
 
   showGuide(from: Vec | null, dir: Vec | null, length = 8): void {
@@ -1061,6 +1118,7 @@ export class Pitch {
     this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
     this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
     this.renderPaths();
+    this.renderSight();
     const pointedView = this.pointed ? this.views.get(this.pointed) : undefined;
     if (pointedView) {
       this.actorRing.position.set(pointedView.group.position.x, 0.05, pointedView.group.position.z);
@@ -1092,7 +1150,8 @@ export class Pitch {
     const scale = this.framing * this.zoom;
     const focus = toWorld({ x: this.focusX, y: this.ballPos.y + this.lead });
     this.camTarget.lerp(focus, Math.min(1, dt * 4));
-    const look = this.camTarget.clone().add(new THREE.Vector3(this.yaw * LOOK_SHIFT, 0, 0));
+    this.lookShift += ((this.sightAt ? SIGHT_SHIFT : LOOK_SHIFT) - this.lookShift) * Math.min(1, dt * 4);
+    const look = this.camTarget.clone().add(new THREE.Vector3(this.yaw * this.lookShift, 0, 0));
     const angle = this.yaw * LOOK_YAW;
     const dist = 19 * scale;
     const height = 19 * scale;
@@ -1102,6 +1161,8 @@ export class Pitch {
   }
 
   private cachedFraming(): Framing {
+    // ボールを 追うと、だれの 左右を 見るのか わからないため、首を ふる あいだは その 選手を 中央に 置く
+    if (this.sightAt) return { x: this.sightAt.x, lead: this.sightAt.y - this.ballPos.y, zoom: this.camera.aspect < 1 ? SIGHT_ZOOM.portrait : SIGHT_ZOOM.landscape, fits: true };
     const key = JSON.stringify([this.ballPos.x, this.ballPos.y, this.focusPoints, this.overview, this.framing, this.camera.aspect]);
     if (key !== this.framingKey) {
       this.framingKey = key;

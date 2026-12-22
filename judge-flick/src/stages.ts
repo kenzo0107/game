@@ -945,12 +945,14 @@ function scanStage(): Stage {
     },
     {
       id: 's2-3',
-      caption: 'ウイングで 受ける。中を 見てから 決めよう',
+      caption: 'つぎは 右の ウイングが 受ける。中を 見よう',
       holder: 'h7',
       positions: at({ h4: [-4, -8], h2: [19, 2], h8: [9, 8], h9: [4, 26], h7: [24, 14], h11: [-16, 28], a10: [4, 2], a6: [3, 12], a4: [-3, 32], a5: [15, 19], a2: [23.5, 19.5], gk: [0, 51] }),
       hidden: { left: ['a5'] },
+      opening: { at: { x: 9, y: 34 }, radius: 3.5 },
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 's2-4' }, note: '中の相手が 出てきた背中のスペースへ。見ていたから 通せた' },
+        { kind: 'pass', to: 'h9', space: { x: 9, y: 34 }, grade: 'cool', result: { type: 'next', beat: 's2-4' }, note: 'DF の 間から スペースへ スルーパス！ 中の 相手が 出てきたのを 見ていたから 通せた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '足元への コースには 相手がいた。走りこむ スペースへ 出そう' },
         { kind: 'dribble', dir: { x: -1, y: 0.5 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '中から寄せてきた相手に つかまった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 's2-3b' }, note: 'たて突破。でも 中を使えば もっと簡単だった' },
       ],

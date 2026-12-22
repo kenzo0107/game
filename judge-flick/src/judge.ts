@@ -11,6 +11,7 @@ export const AIM_M_PER_SCREEN = 40;
 export const SHOT_MIN_POWER = 1.3;
 /** 足を 伸ばせば 届く きょり。シュートが これより 近くを 通ると DF に 当たる */
 export const SHOT_BLOCK_M = 1.2;
+export const HOLD_MS = 450;
 export const GRADE_POINTS: Record<Grade, number> = { cool: 5, good: 3, ok: 1, risky: 0 };
 
 export function angleBetween(a: Vec, b: Vec): number {
@@ -34,6 +35,10 @@ export function isDefending(stage: Stage, beat: Beat): boolean {
   return stage.players.some((p) => p.id === beat.holder && p.team === 'away');
 }
 
+export function passTarget(option: ActionOption, positions: Record<string, Vec>): Vec {
+  return option.space ?? positions[option.to!];
+}
+
 function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
   const holder = beat.positions[beat.holder];
   if (option.kind === 'support' && option.spot) {
@@ -48,7 +53,7 @@ function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
     return angleBetween(dir, post);
   }
   if (option.kind === 'pass' && option.to) {
-    const target = beat.positions[option.to];
+    const target = passTarget(option, beat.positions);
     return angleBetween(dir, { x: target.x - holder.x, y: target.y - holder.y });
   }
   return option.dir ? angleBetween(dir, option.dir) : 180;
@@ -77,6 +82,20 @@ export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
   const kicks = beat.options.filter((o) => o.kind === 'pass' || o.kind === 'shoot');
   const [first, second] = flick.dribble ? [carries, kicks] : [kicks, carries];
   return closest(first, beat, flick.dir) ?? closest(second, beat, flick.dir);
+}
+
+/** 指を 止めている 長さ（0〜1）。1 で ドリブルに 変わる。止めても ドリブルに ならない 向きでは null */
+export function holdProgress(beat: Beat, dir: Vec, stillMs: number): number | null {
+  const flick = { dir, power: 1 };
+  if (matchOption(beat, { ...flick, dribble: true })?.kind !== 'dribble') return null;
+  if (matchOption(beat, { ...flick, dribble: false })?.kind === 'dribble') return 1;
+  return Math.min(1, Math.max(0, stillMs / HOLD_MS));
+}
+
+// 止めた あとの 指の ふるえや ねらいの 微調整で パスへ 戻ると、どちらに なるか 読めないため、ドリブルできる 向きの あいだは 続ける。
+// ドリブルしか ない 向きを 通っただけで 続けると、止めていないのに パスを 出せなくなるため、実際に 止めた ときだけ 始める
+export function holdsDribble(beat: Beat, dir: Vec, stillMs: number, holding: boolean): boolean {
+  return holdProgress(beat, dir, stillMs) !== null && (holding || stillMs >= HOLD_MS);
 }
 
 // 走る 選手を 動かす 場面で ずれた ねらいを 失敗に すると、動かして いない ボールの 選手が 変な 方へ パスを 出してしまうため、やり直させる
@@ -169,7 +188,7 @@ export function guideFor(beat: Beat, keeper: Vec | null, defenders: Vec[] = []):
     return { kind: option.kind, dir, length: Math.max(1.5, Math.hypot(dir.x, dir.y) - 1), lookSides };
   }
   if (option.kind === 'pass' && option.to) {
-    const target = beat.positions[option.to];
+    const target = passTarget(option, beat.positions);
     const dir = { x: target.x - holder.x, y: target.y - holder.y };
     return { kind: option.kind, dir, length: Math.min(30, Math.hypot(dir.x, dir.y) - 1.5), lookSides };
   }

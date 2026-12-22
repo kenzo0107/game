@@ -24,9 +24,8 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: none; }
 }
-#action, #effect { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; }
-#action strong, #effect strong { font-size: 16px; font-weight: 700; }
-#action strong { color: var(--tone, #fff); }
+#effect { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 10px; }
+#effect strong { font-size: 16px; font-weight: 700; }
 #effect strong { color: #3ee08f; }
 #effect.bad strong { color: #ff8a8a; }
 #legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; list-style: none; font-size: 12px; color: #cfe3d3; }
@@ -42,6 +41,18 @@ html, body { height: 100%; overflow: hidden; background: #0b2410; color: #fff; f
 }
 #bubble strong { font-size: 18px; font-weight: 900; }
 #bubble small { font-size: 13px; font-weight: 700; }
+#action {
+  position: fixed; left: 0; top: 0; display: grid; justify-items: center; gap: 2px; width: max-content; max-width: 230px; padding: 6px 12px;
+  border-radius: 12px; background: var(--tone, #fff); color: #10210f; text-align: center; line-height: 1.25; word-break: keep-all;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+}
+#action strong { font-size: 20px; font-weight: 900; }
+#action small { font-size: 13px; font-weight: 700; }
+#action small:empty { display: none; }
+#action .hold {
+  padding: 1px 10px; border-radius: 8px; font-size: 13px; font-weight: 700;
+  background: linear-gradient(90deg, #ffd23f calc(var(--hold, 0) * 100%), #d5dcd5 0);
+}
 
 @media (orientation: landscape) and (max-height: 500px) {
   #messages { margin-top: -46px; gap: 1px; }

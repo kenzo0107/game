@@ -24,6 +24,8 @@ export interface ActionOption {
   to?: string;
   dir?: Vec;
   spot?: Vec;
+  /** スルーパスで、受け手の 足元ではなく 走りこむ 先として ねらう 場所 */
+  space?: Vec;
   grade: Grade;
   result: OptionResult;
   note: string;

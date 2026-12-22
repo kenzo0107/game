@@ -9,7 +9,7 @@ import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth } from './motion';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, isDefending, matchOption, missesRun, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -85,6 +85,56 @@ describe('フリックから選択肢を決める', () => {
   it('ゴールの方向へ なぞると シュートになる', () => {
     const option = matchOption(beat('scan', 's2-4'), { dir: { x: -11, y: 18 }, power: 3, dribble: false });
     expect(option?.kind).toBe('shoot');
+  });
+});
+
+describe('スルーパス', () => {
+  const b = () => beat('scan', 's2-3');
+  const through = () => b().options.find((o) => o.space)!;
+  const aimAt = (p: Vec) => ({ x: p.x - b().positions.h7.x, y: p.y - b().positions.h7.y });
+
+  it('スペースを ねらうと 通り、受け手の 今の 足元を ねらうと カットされる', () => {
+    expect(matchOption(b(), { dir: aimAt(through().space!), power: 2.5, dribble: false })).toBe(through());
+    expect(matchOption(b(), { dir: aimAt(b().positions.h9), power: 2.5, dribble: false })?.result).toEqual({ type: 'lost', by: 'a5' });
+  });
+
+  it('お手本の 矢印は 2人の DF の 間を 通って スペースへ 向く', () => {
+    const from = b().positions.h7;
+    const space = through().space!;
+    const { dir } = guideFor(b(), null)!;
+    expect(dir).toEqual(aimAt(space));
+    const side = (p: Vec) => Math.sign(dir.x * (p.y - from.y) - dir.y * (p.x - from.x));
+    expect(side(b().positions.a5) * side(b().positions.a2)).toBe(-1);
+    for (const d of ['a5', 'a2']) expect(distanceToSegment(b().positions[d], from, space)).toBeGreaterThan(1.6);
+  });
+
+  it('スペースは、つぎの 場面で 受け手が 走りこんでいる 場所と 同じ', () => {
+    for (const s of STAGES) for (const x of Object.values(s.beats)) for (const o of x.options) {
+      if (o.space && o.result.type === 'next') expect(s.beats[o.result.beat].positions[o.to!], x.id).toEqual(o.space);
+    }
+  });
+});
+
+describe('止めて ドリブルに 変わるまで', () => {
+  const b = () => beat('scan', 's2-1');
+  it('ドリブルできる 向きで 止めている あいだ 進み、450ミリ秒で 変わる', () => {
+    expect([0, 225, 450, 900].map((ms) => holdProgress(b(), { x: 0.7, y: 1 }, ms))).toEqual([0, 0.5, 1, 1]);
+  });
+  it('止めて ドリブルに なったら、ねらいを 少し 動かしても 続き、ドリブルの ない 向きへ 動かすと 終わる', () => {
+    expect(holdsDribble(b(), { x: 0.7, y: 1 }, 450, false)).toBe(true);
+    expect(holdsDribble(b(), { x: 0.6, y: 1 }, 0, true)).toBe(true);
+    expect(holdsDribble(b(), { x: 17, y: -6 }, 0, true)).toBe(false);
+  });
+  it('ドリブルしか ない 向きを 止めずに 通ってから 味方へ 向けると、パスに なる', () => {
+    const s3 = beat('body', 's3-2');
+    const rad = (deg: number) => ({ x: Math.sin((deg * Math.PI) / 180), y: Math.cos((deg * Math.PI) / 180) });
+    expect(holdProgress(s3, rad(-12), 0)).toBe(1);
+    let dribble = false;
+    for (let deg = -12; deg <= 22; deg++) dribble = holdsDribble(s3, rad(deg), 0, dribble);
+    expect(matchOption(s3, { dir: rad(22), power: 2, dribble })?.to).toBe('h9');
+  });
+  it('ドリブルの ない 向きでは、止めても 変わらない', () => {
+    expect(holdProgress(b(), { x: 17, y: -6 }, 900)).toBeNull();
   });
 });
 

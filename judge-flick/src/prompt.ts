@@ -30,7 +30,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
 
 export function scanPrompt(sides: ('left' | 'right')[], guided: boolean, practice: boolean): Prompt {
   if (guided && sides.length > 0) return { act: `${sides.map((s) => (s === 'left' ? '◀ 左' : '右 ▶')).join('と ')}を 見よう！`, how: '見る ほうへ スワイプ' };
-  return { act: '左右を 見よう！', how: practice ? '左右に スワイプ（待ってるよ）' : 'ボールが 来る 前に スワイプ' };
+  return { act: 'この 選手の 左右を 見よう！', how: practice ? '左右に スワイプ（待ってるよ）' : 'ボールが 来る 前に スワイプ' };
 }
 
 export type Side = 'below' | 'left' | 'right' | 'above';
@@ -107,6 +107,18 @@ export function placeBubble(s: BubbleScene, current: Pick<BubblePlace, 'side' | 
   return best!;
 }
 
+const ARROW_COST = 8;
+
+/** なぞっている 矢印を かくすと ねらいが 見えないので、矢印に そって さける 点を 並べる */
+export function arrowAvoid(from: Vec, dir: Vec, length: number, project: (p: Vec) => Vec): Obstacle[] {
+  const l = Math.hypot(dir.x, dir.y) || 1;
+  const count = Math.max(1, Math.ceil(length));
+  return Array.from({ length: count }, (_, i) => {
+    const d = (length * (i + 1)) / count;
+    return { at: project({ x: from.x + (dir.x / l) * d, y: from.y + (dir.y / l) * d }), radius: CLEAR, weight: ARROW_COST };
+  });
+}
+
 /** 選ぶ 先が 見えないと 選べないので、ほかの 選手より 重く さける */
 export function bubbleAvoid(beat: Beat, positions: Record<string, Vec>, actor: string, ring: number, project: (p: Vec, height?: number) => Vec): Obstacle[] {
   const targets = new Set(beat.mover ? [] : beat.options.flatMap((o) => (o.to && !o.implicit ? [o.to] : [])));
@@ -114,5 +126,6 @@ export function bubbleAvoid(beat: Beat, positions: Record<string, Vec>, actor: s
     [0, PLAYER_TOP_M].map((height) => ({ at: project(positions[id], height), radius: CLEAR, weight: targets.has(id) ? TARGET_COST : 1 })),
   );
   const spots = beat.options.flatMap((o) => (o.spot ? [{ at: project(o.spot), radius: ring * SPOT_RATIO, weight: TARGET_COST }] : []));
-  return [...players, ...spots];
+  const spaces = beat.options.flatMap((o) => (o.space ? [{ at: project(o.space), radius: ring * SPOT_RATIO, weight: TARGET_COST }] : []));
+  return [...players, ...spots, ...spaces];
 }

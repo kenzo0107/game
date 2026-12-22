@@ -3,10 +3,10 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, actorOf, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
-import { bubbleAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { arrowAvoid, bubbleAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth } from './motion';
 import { termsFor } from './glossary';
@@ -39,7 +39,6 @@ const STAR_STEP_MS = 420;
 const STAR_POINTS = '50,5 62,37 96,38 69,59 79,93 50,73 21,93 31,59 4,38 38,37';
 const HIGHLIGHT_STAMP_MS = 320;
 const HIGHLIGHT_FINAL_MS = 2800;
-const HOLD_MS = 450;
 /** 指は止めたつもりでも少し震えるため、この幅までの動きは止まっているとみなす */
 const HOLD_SLOP_PX = 8;
 /** 矢印の根元から先端までの長さ。ここを引いて、先端がボールの届く所に来るようにする */
@@ -112,13 +111,15 @@ class Game {
   private starTimers: number[] = [];
   private prompt: Prompt | null = null;
   private bubblePlace: BubblePlace | null = null;
+  /** なぞっている 矢印。null の あいだは なぞっていない */
+  private aiming: { dir: Vec; length: number } | null = null;
   private readonly demo = new DemoPlayer($<HTMLCanvasElement>('demo'), $('demoSay'));
   private looked = new Set<'left' | 'right'>();
   private timeLeft = 0;
   /** まだ クリアしていない ステージ。説明を 読みながら 進められるよう 時間制限を つけない */
   private practice = false;
   private lastTickSecond = -1;
-  private pointer: { x: number; y: number; id: number; lastX: number; lastY: number; stillSince: number } | null = null;
+  private pointer: { x: number; y: number; id: number; lastX: number; lastY: number; stillSince: number; dribble: boolean } | null = null;
   private lastFrame = performance.now();
   private readonly fails = new Map<string, number>();
 
@@ -184,6 +185,7 @@ class Game {
 
   private showMenu(): void {
     this.phase = 'menu';
+    this.pitch.showSight(null);
     this.setPrompt(null);
     this.motion = null;
     document.body.classList.remove('slowmo');
@@ -314,7 +316,9 @@ class Game {
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
     this.pitch.setHolder(beat.holder);
     this.pitch.raiseBall(beat.throwIn ? beat.holder : null);
-    this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
+    const through = beat.options.find((o) => o.space);
+    if (through) this.pitch.setSupport(through.to!, [through.space!]);
+    else this.pitch.setSupport(beat.mover ?? null, beat.options.flatMap((o) => (o.spot ? [o.spot] : [])));
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
     this.showLegend(beat);
@@ -360,6 +364,7 @@ class Game {
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
     document.body.classList.toggle('slowmo', scan);
+    if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
     this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
     this.phase = 'moving';
     this.startMotion(
@@ -400,6 +405,7 @@ class Game {
   }
 
   private beginDecision(): void {
+    this.pitch.showSight(null);
     this.phase = 'decide';
     this.runFocus = [];
     if (this.beat.opening) {
@@ -425,13 +431,12 @@ class Game {
     bubble.querySelector('small')!.textContent = prompt.how;
   }
 
-  /** なぞっている あいだは 矢印と 行き先を 見せたいので 出さない */
   private updateBubble(): void {
     const bubble = $('bubble');
-    const p = this.pointer;
-    const dragging = this.phase === 'decide' && p !== null && Math.hypot(p.lastX - p.x, p.lastY - p.y) >= TAP_PX;
-    bubble.hidden = this.prompt === null || dragging;
-    if (bubble.hidden) return;
+    const aiming = this.aiming;
+    bubble.hidden = aiming !== null || this.prompt === null;
+    const box = aiming ? $('action') : bubble;
+    if (box.hidden) return;
     const actor = actorOf(this.beat);
     const at = this.positions[actor];
     const feet = this.pitch.toScreen(at);
@@ -443,14 +448,14 @@ class Game {
         head: project(at, POINTER_TOP_M),
         ring,
         tag: this.beat.tags?.[actor] ? TAG_HEIGHT_PX : 0,
-        size: { w: bubble.offsetWidth, h: bubble.offsetHeight },
+        size: { w: box.offsetWidth, h: box.offsetHeight },
         area: { left: 0, top: $('messages').getBoundingClientRect().bottom, right: innerWidth, bottom: innerHeight },
-        avoid: bubbleAvoid(this.beat, this.positions, actor, ring, project),
+        avoid: [...bubbleAvoid(this.beat, this.positions, actor, ring, project), ...(aiming ? arrowAvoid(at, aiming.dir, aiming.length, project) : [])],
       },
       this.bubblePlace,
     );
     this.bubblePlace = place;
-    bubble.style.transform = `translate(${place.x}px, ${place.y}px)`;
+    box.style.transform = `translate(${place.x}px, ${place.y}px)`;
   }
 
   private leaveTrail(id: string, at: Vec): void {
@@ -583,7 +588,7 @@ class Game {
 
   private onDown(e: PointerEvent): void {
     if (this.phase !== 'decide' && this.phase !== 'moving') return;
-    this.pointer = { x: e.clientX, y: e.clientY, id: e.pointerId, lastX: e.clientX, lastY: e.clientY, stillSince: performance.now() };
+    this.pointer = { x: e.clientX, y: e.clientY, id: e.pointerId, lastX: e.clientX, lastY: e.clientY, stillSince: performance.now(), dribble: false };
     try {
       (e.target as HTMLElement).setPointerCapture(e.pointerId);
     } catch {
@@ -612,8 +617,11 @@ class Game {
     p.stillSince = performance.now();
   }
 
-  private holding(p: NonNullable<Game['pointer']>): boolean {
-    return performance.now() - p.stillSince >= HOLD_MS;
+  private holding(p: NonNullable<Game['pointer']>, dir: Vec): boolean {
+    const dribble = holdsDribble(this.beat, dir, performance.now() - p.stillSince, p.dribble);
+    if (dribble && !p.dribble) this.sfx.tick();
+    p.dribble = dribble;
+    return dribble;
   }
 
   // 指を止めているあいだは pointermove が来ないため、ドリブルへの切り替わり（矢印の色）は毎フレーム描き直して見せる
@@ -625,22 +633,29 @@ class Game {
     }
     const len = Math.hypot(p.lastX - p.x, p.lastY - p.y);
     if (len < TAP_PX) {
+      p.dribble = false;
       this.pitch.showAim(null, null);
       this.showAction(null);
       return;
     }
     const size = Math.min(innerWidth, innerHeight);
     const dir = this.flickDir(p.x, p.y, p.lastX, p.lastY);
-    const flick: Flick = { dir, power: flickPower(len, size), dribble: this.holding(p) };
+    const flick: Flick = { dir, power: flickPower(len, size), dribble: this.holding(p, dir) };
     const option = matchOption(this.beat, flick);
-    this.pitch.showAim(this.positions[actorOf(this.beat)], dir, aimReach(len, size) - ARROW_TIP_EXTRA_M, option?.kind === 'dribble' ? 0xffd23f : 0xffffff);
-    this.showAction(flick, option);
+    const carry = option?.kind === 'dribble';
+    const length = aimReach(len, size);
+    this.pitch.showAim(this.positions[actorOf(this.beat)], dir, length - ARROW_TIP_EXTRA_M, carry ? 0xffd23f : 0xffffff, carry);
+    this.showAction(flick, option, carry ? null : holdProgress(this.beat, dir, performance.now() - p.stillSince));
+    this.aiming = { dir, length };
   }
 
-  private showAction(flick: Flick | null, option: ActionOption | null = null): void {
+  private showAction(flick: Flick | null, option: ActionOption | null = null, hold: number | null = null): void {
     const box = $('action');
     box.hidden = flick === null;
-    if (!flick) return;
+    if (!flick) {
+      this.aiming = null;
+      return;
+    }
     if (!$('effect').hidden) {
       $('effect').hidden = true;
       this.showLegend(this.beat);
@@ -649,9 +664,10 @@ class Game {
     let note = '';
     let tone = '#b9c4bb';
     if (option?.kind === 'pass') {
-      label = 'パス';
+      const through = this.beat.options.some((o) => o.space && o.to === option.to);
+      label = option.space ? 'スペースへ スルーパス' : through ? '足元へ パス' : 'パス';
       tone = '#ffffff';
-      const target = this.positions[option.to!];
+      const target = passTarget(option, this.positions);
       note = { ok: '強さ ちょうどいい', weak: '強さ 弱い', strong: '強さ 強すぎ' }[passQuality(dist(this.positions[this.beat.holder], target), flick.power)];
     } else if (option?.kind === 'shoot') {
       label = 'シュート';
@@ -668,8 +684,10 @@ class Game {
       label = isDefending(this.stage, this.beat) ? 'ここへ 動く' : closer ? '手前で 受ける' : '奥で 受ける';
       tone = '#3ee08f';
     }
-    if (option?.kind === 'dribble') note = 'はなすと ドリブル';
-    else if (!flick.dribble && matchOption(this.beat, { ...flick, dribble: true })?.kind === 'dribble') note = [note, '止めて待つと ドリブル'].filter(Boolean).join(' ／ ');
+    if (option?.kind === 'dribble') note = 'このまま はなす';
+    const gauge = box.querySelector<HTMLElement>('.hold')!;
+    gauge.hidden = hold === null;
+    gauge.style.setProperty('--hold', String(hold ?? 0));
     box.style.setProperty('--tone', tone);
     box.querySelector('strong')!.textContent = label;
     box.querySelector('small')!.textContent = note;
@@ -695,7 +713,8 @@ class Game {
     if (this.phase !== 'decide' || len < TAP_PX) return;
     this.trackStill(p, e.clientX, e.clientY);
     const power = flickPower(len, Math.min(innerWidth, innerHeight));
-    const flick: Flick = { dir: this.flickDir(p.x, p.y, e.clientX, e.clientY), power, dribble: this.holding(p) };
+    const dir = this.flickDir(p.x, p.y, e.clientX, e.clientY);
+    const flick: Flick = { dir, power, dribble: this.holding(p, dir) };
     if (missesRun(this.beat, flick)) {
       this.tell('ねらいが ずれた', '光る 輪へ なぞろう', false);
       return;
