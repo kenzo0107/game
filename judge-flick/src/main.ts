@@ -7,11 +7,11 @@ import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GU
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
-import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnOpening, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -24,6 +24,9 @@ const MUTED_KEY = 'judge-flick-muted';
 const AREA_KEY = 'judge-flick-area';
 const SLOWMO = 2.4;
 const SCAN_HOLD_AT = 0.6;
+const GLANCE_HOLD_AT = 0.7;
+const GLANCE_TURN_RATE = 9;
+const GLANCE_KEEP_S = 0.6;
 const DEFAULT_TIME_LIMIT = 8;
 const CARRY_SPEED = 7;
 /** 動かす 選手の 頭の 上に 浮く 三角の 高さ */
@@ -69,6 +72,8 @@ const SHOT_EFFECT = { goal: 'ゴール！', saved: 'キーパーに 止められ
 const SHOT_ADVICE = { saved: 'キーパーの いない ほうの すみを ねらおう', wide: 'ゴールの 中へ なぞろう', weak: 'もう少し 長く なぞって 強く 蹴ろう', blocked: 'DF の いない コースを ねらおう' } as const;
 const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！' } as const;
 
+type LookSide = 'left' | 'right';
+
 type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'duel' | 'end';
 
 interface Motion {
@@ -96,8 +101,6 @@ interface Motion {
   passing?: boolean;
   shoulderChecks?: string[];
   runOn?: RunOn;
-  /** ボールへ 半身で 立つ 選手と、進みぐあい t の ときに 体を 開いて いる 割合 */
-  sideOn?: { id: string; opened: (t: number) => number };
   /** 走りを 止めずに パスを 出せるよう、この 動きの 終わりに 足が ボールへ 当たるように 蹴り始める */
   windsUp?: { id: string; style: KickStyle; dir: Vec | null; started: boolean };
 }
@@ -105,6 +108,22 @@ interface Motion {
 interface Shot {
   points: Vec[];
   overview: { actor: Vec; points: Vec[] };
+}
+
+/** ボールを 見たまま、フリックした 側へ 体を 開いて 下がる 選手 */
+interface SideOn {
+  id: string;
+  /** 左右の それぞれで、目の はしに 入れる 相手 */
+  watched: Record<LookSide, string[]>;
+  seen: Set<LookSide>;
+  turn: number;
+  turnTo: number;
+  sight: number;
+  sightTo: number;
+  /** 両側を 見終えて から、ボールへ まっすぐ 向き直るまでの 残り */
+  squareIn: number;
+  closing: boolean;
+  waits: boolean;
 }
 
 interface Duel {
@@ -174,7 +193,8 @@ class Game {
   /** なぞっている 矢印。null の あいだは なぞっていない */
   private aiming: { dir: Vec; length: number } | null = null;
   private readonly demo = new DemoPlayer($<HTMLCanvasElement>('demo'), $('demoSay'));
-  private looked = new Set<'left' | 'right'>();
+  private sideOn: SideOn | null = null;
+  private looked = new Set<LookSide>();
   private timeLeft = 0;
   /** まだ クリアしていない ステージ。説明を 読みながら 進められるよう 時間制限を つけない */
   private practice = false;
@@ -269,6 +289,7 @@ class Game {
     this.pitch.showSight(null);
     this.setPrompt(null);
     this.motion = null;
+    this.sideOn = null;
     this.endDuel();
     const stars = loadStars();
     const area = AREAS.find((a) => a.id === localStorage.getItem(AREA_KEY)) ?? AREAS[0];
@@ -315,6 +336,7 @@ class Game {
     this.runFocus = [];
     this.cameraShot = null;
     this.motion = null;
+    this.sideOn = null;
     this.endDuel();
     this.goalBall = null;
     this.looked.clear();
@@ -653,14 +675,6 @@ class Game {
         const me = this.positions[m.runOn.id];
         this.pitch.turnHead(m.runOn.id, lookBackYaw(m.runOn, t, this.facing[m.runOn.id], { x: prevBall.x - me.x, y: prevBall.y - me.y }));
       }
-      if (m.sideOn) {
-        const { id } = m.sideOn;
-        const opened = m.sideOn.opened(t);
-        const pose = sideOnPose(this.positions[id], prevBall, opened);
-        this.facing[id] = pose.body;
-        moving.add(id);
-        this.pitch.standSideOn(id, pose.look, opened);
-      }
       if (m.carrier) {
         const pose = m.trap ? trapPose(m.trap, m.elapsed) : null;
         if (pose) {
@@ -688,6 +702,7 @@ class Game {
       }
     } else if (this.goalBall) rolling = this.moveInGoal(this.goalBall, dt);
     if (this.duel) this.tickDuel(this.duel);
+    if (this.sideOn) this.tickSideOn(this.sideOn, dt, moving);
     if (this.phase === 'decide' && (traps(this.beat) || this.beat.header)) rolling = this.rollToReceiver(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
@@ -707,6 +722,36 @@ class Game {
     this.pitch.render(dt, rolling);
     this.updateBubble();
     requestAnimationFrame((t) => this.frame(t));
+  }
+
+  private tickSideOn(s: SideOn, dt: number, moving: Set<string>): void {
+    if (s.squareIn > 0 && (s.squareIn -= dt) <= 0) s.turnTo = 0;
+    const k = Math.min(1, GLANCE_TURN_RATE * dt);
+    s.turn += (s.turnTo - s.turn) * k;
+    s.sight += (s.sightTo - s.sight) * k;
+    const closed = s.closing && s.sight < 0.02 && Math.abs(s.turn) < 0.02;
+    const pose = sideOnPose(this.positions[s.id], this.pitch.ballPos, closed ? 0 : s.turn);
+    this.facing[s.id] = pose.body;
+    moving.add(s.id);
+    this.pitch.standSideOn(s.id, pose.look, closed ? 0 : s.sight, !closed);
+    if (closed) this.sideOn = null;
+  }
+
+  private glance(s: SideOn, side: LookSide): void {
+    this.sfx.look();
+    s.seen.add(side);
+    s.turnTo = side === 'left' ? -1 : 1;
+    s.sightTo = 1;
+    const unseen = this.unseenSides(s);
+    s.squareIn = unseen.length === 0 ? GLANCE_KEEP_S : 0;
+    const names = Object.entries(this.beat.tags ?? {}).map(([id, tag]) => [id, tag.name]);
+    const found = [...s.seen].flatMap((seen) => s.watched[seen]).map((id) => [id, '見えた！']);
+    this.pitch.setMarks(Object.fromEntries([...names, ...found]), []);
+    this.setPrompt(unseen.length > 0 ? glancePrompt(unseen, s.waits) : null);
+  }
+
+  private unseenSides(s: SideOn): LookSide[] {
+    return (['left', 'right'] as const).filter((side) => s.watched[side].length > 0 && !s.seen.has(side));
   }
 
   private moveInGoal(before: GoalBall, dt: number): number {
@@ -914,7 +959,11 @@ class Game {
     this.act(flick);
   }
 
-  private look(side: 'left' | 'right'): void {
+  private look(side: LookSide): void {
+    if (this.sideOn) {
+      if (this.unseenSides(this.sideOn).length > 0) this.glance(this.sideOn, side);
+      return;
+    }
     this.pitch.look(side);
     this.sfx.look();
     this.looked.add(side);
@@ -1076,7 +1125,8 @@ class Game {
     const spot = option.spot!;
     const holder = this.beat.holder;
     const ballAt = { ...this.positions[holder] };
-    this.record(option, spot, option.note);
+    // 左右を 見終わるまで うまく いったか 決まらないので、sideOn の 記録は 着いてから 付ける
+    if (!option.draws?.sideOn) this.record(option, spot, option.note);
     const moved = isDefending(this.stage, this.beat) || (option.result.type === 'next' && isDefending(this.stage, this.stage.beats[option.result.beat]));
     const escapedTo = option.result.type === 'lost' && option.result.how === 'escaped' ? [option.result.by, option.result.via].flatMap((id) => (id ? [this.positions[id]] : [])) : [];
     if (moved || escapedTo.length > 0) this.runFocus = [{ ...this.positions[mover] }, spot, ...escapedTo];
@@ -1160,27 +1210,57 @@ class Game {
     const drawnCenter = { x: pulls.reduce((sum, { to }) => sum + to.x, 0) / pulls.length, y: pulls.reduce((sum, { to }) => sum + to.y, 0) / pulls.length };
     this.cameraShot = { points, overview: { actor: lerp(spot, drawnCenter, 0.5), points } };
     const ball = next.positions[next.holder];
-    const open = (opened: (t: number) => number) => {
-      if (sideOn && this.motion) this.motion.sideOn = { id: mover, opened };
-    };
-    const wait = (seconds: number, opened: (t: number) => number, onDone: () => void) => {
-      this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
-      open(opened);
-    };
-    if (sideOn) this.showCaption(sideOn);
-    this.startMotion(next.positions, this.positions[next.holder], ball, sideOn ? Math.max(run, SIDE_ON.runS) : run, 0, undefined, () => {
+    const origin = { ...this.positions };
+    const watching = sideOn ? this.watchBothSides(mover, spot, ids, sideOn) : null;
+    const wait = (seconds: number, onDone: () => void) => this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
+    this.startMotion(next.positions, this.positions[next.holder], ball, watching ? Math.max(run, SIDE_ON.runS) : run, 0, undefined, () => {
+      const missed = watching ? this.unseenSides(watching) : [];
+      if (watching && missed.length > 0) {
+        this.loseUnseen(watching, watching.watched[missed[0]][0], spot, origin);
+        return;
+      }
+      if (watching) this.record(option, spot, option.note, origin);
       this.showCaption('');
       this.pitch.setMarks(Object.fromEntries(ids.map((id) => [id, 'ひきつけた！'])), pulls);
       for (const id of ids) this.pitch.alert(id);
       this.sfx.opened();
       this.tell(headline, option.note, true);
-      wait(DRAWN_SHOW_S, () => 1, () => {
+      wait(DRAWN_SHOW_S, () => {
         this.enterBeat(next);
         this.cameraShot = this.decisionShot();
-        wait(DRAWN_RETURN_S, (t) => 1 - smooth(t), () => this.beginDecision());
+        if (watching) this.lowerSight(watching);
+        wait(DRAWN_RETURN_S, () => this.beginDecision());
       });
     }, next.curves);
-    open(sideOnOpening);
+    if (watching?.waits && this.motion) this.motion.hold = { at: GLANCE_HOLD_AT, done: () => this.unseenSides(watching).length === 0 };
+  }
+
+  private watchBothSides(id: string, spot: Vec, ids: string[], caption: string): SideOn {
+    const isLeft = (rival: string) => this.positions[rival].x < spot.x;
+    const watched = { left: ids.filter(isLeft), right: ids.filter((rival) => !isLeft(rival)) };
+    const sideOn: SideOn = { id, watched, seen: new Set(), turn: 0, turnTo: 0, sight: 0, sightTo: 0, squareIn: 0, closing: false, waits: this.practice || this.guided };
+    this.sideOn = sideOn;
+    this.showCaption(caption);
+    this.setPrompt(glancePrompt(this.unseenSides(sideOn), sideOn.waits));
+    return sideOn;
+  }
+
+  private lowerSight(s: SideOn): void {
+    s.squareIn = 0;
+    s.turnTo = 0;
+    s.sightTo = 0;
+    s.closing = true;
+  }
+
+  private loseUnseen(s: SideOn, by: string, spot: Vec, origin: Record<string, Vec>): void {
+    const note = '左右を たしかめないで 下がったので、見えていない FW に 寄せられた。着く 前に 左右へ フリックしよう';
+    this.setPrompt(null);
+    this.lowerSight(s);
+    this.record(null, spot, note, origin);
+    this.tell('見えていない 相手に 寄せられた', note, false);
+    const ballAt = { ...this.positions[this.beat.holder] };
+    this.sendBall(1.5, dist(ballAt, spot));
+    this.loseBall(ballAt, spot, by, '見えていなかった！', s.id);
   }
 
   private defendersAt(positions: Record<string, Vec>): Vec[] {

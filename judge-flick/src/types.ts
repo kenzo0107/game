@@ -37,7 +37,7 @@ export interface ActionOption {
   /** support で、走った あと 自動で パスが 出る とき、走りの あいだの ほかの 選手の 行き先と 首を 振る 選手。via が あれば、ふくらんで spot を 通り、止まらずに パスを 受ける 所まで 走る */
   onRun?: { positions: Record<string, Vec>; shoulderChecks?: string[]; via?: Vec };
   /** support で、走った 選手に ひきつけられる 相手。つぎの 場面へ 移る 前に 大きく 写し、headline で 知らせる */
-  draws?: { ids: string[]; headline: string; /** 走る 選手は ボールへ 半身で 下がり、そのあいだ この 言葉を 出す */ sideOn?: string };
+  draws?: { ids: string[]; headline: string; /** 走る 選手は ボールを 見たまま 下がり、そのあいだ この 言葉を 出す。左右へ フリックして ids を 全員 目の はしに 入れないと、つぎへ 進めない */ sideOn?: string };
 }
 
 export interface Beat {

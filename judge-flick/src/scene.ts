@@ -746,11 +746,11 @@ class PlayerView {
     this.gaze.material.opacity = GAZE.opacity * Math.min(1, Math.abs(yaw) / SHOULDER_CHECK.maxRad);
   }
 
-  standSideOn(look: number, opened: number): void {
+  standSideOn(look: number, sight: number, backward: boolean): void {
     this.lookYaw = look;
-    this.backward = opened > 0;
-    this.periphery.visible = opened > 0;
-    this.periphery.material.opacity = PERIPHERY.opacity * opened;
+    this.backward = backward;
+    this.periphery.visible = sight > 0;
+    this.periphery.material.opacity = PERIPHERY.opacity * sight;
   }
 
   // mixer は 前の コマと 値が 同じ 骨を 書き直さないので、戻さずに 重ねると ひねりが たまって 回り続ける
@@ -1372,9 +1372,9 @@ export class Pitch {
     this.views.get(id)?.turnHead(yaw);
   }
 
-  /** 半身で 下がる id の 選手の 顔を 体の 向きから look だけ そらし、目の はしで 見えている 範囲を opened の 割合の 濃さで 出す */
-  standSideOn(id: string, look: number, opened: number): void {
-    this.views.get(id)?.standSideOn(look, opened);
+  /** id の 選手の 顔を 体の 向きから look だけ そらし、目の はしで 見えている 範囲を sight の 割合の 濃さで 出す */
+  standSideOn(id: string, look: number, sight: number, backward: boolean): void {
+    this.views.get(id)?.standSideOn(look, sight, backward);
   }
 
   /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */

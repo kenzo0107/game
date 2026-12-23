@@ -36,6 +36,11 @@ export function scanPrompt(sides: ('left' | 'right')[], guided: boolean, practic
   return { act: 'この 選手の 左右を 見よう！', how: practice ? '左右に スワイプ（待ってるよ）' : 'ボールが 来る 前に スワイプ' };
 }
 
+export function glancePrompt(unseen: ('left' | 'right')[], waits: boolean): Prompt {
+  const act = unseen.length > 1 ? '◀ 左と 右 ▶を たしかめて！' : unseen[0] === 'left' ? '◀ 左も たしかめて！' : '右 ▶も たしかめて！';
+  return { act, how: waits ? '左右に フリック（待ってるよ）' : '着く 前に 左右に フリック' };
+}
+
 export function duelPrompt(now: boolean): Prompt {
   return now ? { act: '今だ！ タップ！', how: '' } : { act: 'ひきつけて…', how: '相手が 足を 出したら タップ' };
 }

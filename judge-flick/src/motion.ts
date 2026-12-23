@@ -222,23 +222,31 @@ export function lookBackYaw(run: RunOn, t: number, facing: Vec, toBall: Vec): nu
 export const turnVec = (v: Vec, rad: number): Vec => ({ x: v.x * Math.cos(rad) - v.y * Math.sin(rad), y: v.x * Math.sin(rad) + v.y * Math.cos(rad) });
 
 export const SIDE_ON = {
-  /** 下がり歩きに 見える 速さに おさまる 長さ */
-  runS: 2.6,
-  /** ボールへ まっすぐ 向いた ところから 体を 開く 角度 */
-  openRad: Math.PI / 4,
-  /** 体の 正面から 片側に 見えている 角度。目は ボールに 置いたまま、うしろの 相手まで 入る */
-  sightRad: 1.8,
+  /** 左右へ 1回ずつ フリックできる 長さ */
+  runS: 3.4,
+  /** ボールへ まっすぐ 向いた ところから、左右へ 体を 開く 角度 */
+  openRad: Math.PI / 3,
+  /** 体の 正面から 片側に 見えている 角度。目は ボールに 置いたまま、開いた 側の うしろの 相手まで 入る */
+  sightRad: 2,
 };
-const OPEN_PHASE = 0.2;
 
-/** 半身に なって いく 走りの 進みぐあい t の ときの、体を 開いて いる 割合 */
-export const sideOnOpening = (t: number): number => smooth(Math.min(1, t / OPEN_PHASE));
+/** 手前の ボールを 見たまま、体を turn だけ 開いた 向きと、そこから 顔が それている 角度（左が プラス）。turn は -1 で 画面の 左、1 で 右へ 開ききる */
+export function sideOnPose(at: Vec, ball: Vec, turn: number): { body: Vec; look: number } {
+  const opened = turn * SIDE_ON.openRad;
+  return { body: turnVec({ x: ball.x - at.x, y: ball.y - at.y }, opened), look: -opened };
+}
 
-/** ボールを 見たまま、近い ほうの 回りで ゴールへ 体を 開いた 向きと、そこから 顔が それている 角度（左が プラス） */
-export function sideOnPose(at: Vec, ball: Vec, opened: number): { body: Vec; look: number } {
-  const toBall = { x: ball.x - at.x, y: ball.y - at.y };
-  const turn = (toBall.x < 0 ? -1 : 1) * SIDE_ON.openRad * opened;
-  return { body: turnVec(toBall, turn), look: -turn };
+const DEMO_GLANCES = [
+  { from: 0.12, to: 0.48, side: -1 },
+  { from: 0.48, to: 0.84, side: 1 },
+];
+
+/** お手本で、進みぐあい t の ときに 体を 開いて いる 向き */
+export function demoGlance(t: number): number {
+  const glance = DEMO_GLANCES.find(({ from, to }) => t > from && t < to);
+  if (!glance) return 0;
+  const k = (t - glance.from) / (glance.to - glance.from);
+  return glance.side * smooth(Math.min(1, Math.min(k, 1 - k) / LOOK_TURN_PHASE));
 }
 
 export const DASH = { length: 0.6, gap: 0.4 };

@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, sideOnOpening, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -23,7 +23,7 @@ export interface DemoCut {
   opening?: Beat['opening'];
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
-  /** ボールを 見ながら 半身で 下がる 選手 */
+  /** ボールを 見ながら 左右へ 体を 開いて 下がる 選手 */
   sideOn?: string;
   runOn?: RunOn;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
@@ -234,7 +234,7 @@ export class DemoPlayer {
 
     if (cut.sideOn) {
       const p = place(cut.sideOn);
-      const { body, look } = sideOnPose(p, cut.ballFrom, sideOnOpening(t));
+      const { body, look } = sideOnPose(p, cut.ballFrom, demoGlance(t));
       const center = Math.atan2(-body.y, body.x);
       ctx.beginPath();
       ctx.moveTo(at(p).x, at(p).y);
@@ -268,14 +268,11 @@ export class DemoPlayer {
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#ffd23f';
       ctx.stroke();
-      ctx.font = '900 16px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = '#111111';
-      ctx.strokeText('タップ！', p.x, p.y - radius * 2.4);
-      ctx.fillStyle = '#ffd23f';
-      ctx.fillText('タップ！', p.x, p.y - radius * 2.4);
+      this.drawSign(ctx, 'タップ！', p, radius);
     }
+
+    const glance = cut.sideOn ? demoGlance(t) : 0;
+    if (glance !== 0) this.drawSign(ctx, glance < 0 ? '◀ フリック' : 'フリック ▶', at(place(cut.sideOn!)), radius);
 
     const ball = at(cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t)));
     // 持っている 選手の 丸に かくれないよう、体の 向きが わかる ときは その 前へ、ほかは 右下へ ずらす
@@ -289,6 +286,16 @@ export class DemoPlayer {
     ctx.lineWidth = 1.5;
     ctx.strokeStyle = '#111111';
     ctx.stroke();
+  }
+
+  private drawSign(ctx: CanvasRenderingContext2D, text: string, p: Vec, radius: number): void {
+    ctx.font = '900 16px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#111111';
+    ctx.strokeText(text, p.x, p.y - radius * 2.4);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillText(text, p.x, p.y - radius * 2.4);
   }
 
   private drawNose(ctx: CanvasRenderingContext2D, p: Vec, facing: Vec, radius: number): void {
