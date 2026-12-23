@@ -1143,15 +1143,15 @@ describe('うしろで つないで 反対へ', () => {
     const s = stage('bd-continue');
     for (const id of ['bd5-1', 'bd5-2', 'bd5-3']) {
       const { a7, h3 } = s.beats[id].positions;
-      expect(a7.x, id).toBeLessThan(10);
-      expect(h3.x - a7.x, id).toBeGreaterThan(15);
+      expect(a7.x, id).toBeLessThan(5);
+      expect(h3.x - a7.x, id).toBeGreaterThan(20);
     }
   });
 
   it('反対の CB へ わたると、しぼっていた 相手は 外へ 動くが、SB には 間に合わない', () => {
     const [before, after] = ['bd5-3', 'bd5-4'].map((id) => stage('bd-continue').beats[id].positions);
     expect(after.a7.x).toBeGreaterThan(before.a7.x);
-    expect(dist(after.a7, after.h3)).toBeGreaterThan(10);
+    expect(dist(after.a7, after.h3)).toBeGreaterThan(18);
   });
 });
 
