@@ -1138,6 +1138,23 @@ describe('シュートだけの 場面', () => {
   });
 });
 
+describe('うしろで つないで 反対へ', () => {
+  it('ボールが 左に ある あいだ、反対側の 相手は 中央へ しぼり、反対の SB が 大きく あく', () => {
+    const s = stage('bd-continue');
+    for (const id of ['bd5-1', 'bd5-2', 'bd5-3']) {
+      const { a7, h3 } = s.beats[id].positions;
+      expect(a7.x, id).toBeLessThan(10);
+      expect(h3.x - a7.x, id).toBeGreaterThan(15);
+    }
+  });
+
+  it('反対の CB へ わたると、しぼっていた 相手は 外へ 動くが、SB には 間に合わない', () => {
+    const [before, after] = ['bd5-3', 'bd5-4'].map((id) => stage('bd-continue').beats[id].positions);
+    expect(after.a7.x).toBeGreaterThan(before.a7.x);
+    expect(dist(after.a7, after.h3)).toBeGreaterThan(10);
+  });
+});
+
 describe('用意した 選択肢に ない プレー', () => {
   it('シュートの 場面でも、フリーの 味方へ 出すと つながり、自分で 打てたことを 教える', () => {
     const pass = beat('pausa', 'pa-3').options.find((o) => o.to === 'h11')!;
