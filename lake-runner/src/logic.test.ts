@@ -68,6 +68,16 @@ test('ジャンプが 早すぎると 届かず 落ちる', () => {
     expect(w.status).toBe('down');
 });
 
+test('助走ジャンプは 押すボタンを 先に知らせ、B が ひかった とたんに 押せば 届く', () => {
+    const w = at('leap');
+    expect(promptOf(w)?.button).toBeNull();
+    expect(promptOf(w)?.text).toContain('B');
+    run(w, () => none, () => promptOf(w)?.button === 'B', 5);
+    expect(promptOf(w)?.button).toBe('B');
+    step(w, { ...none, pressed: ['B'] }, DT);
+    expect(w.arc?.then).toBe('leave');
+});
+
 test('ロープを 後ろで はなすと 落ちる', () => {
     const w = at('swing');
     run(w, () => (w.phase === 'hang' && swingAngle(w) < 0 && w.pt > 0.2 ? { ...none, pressed: ['B'] } : none), lost, 10);

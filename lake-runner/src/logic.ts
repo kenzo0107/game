@@ -942,7 +942,9 @@ export function promptOf(w: World): Prompt | null {
         case 'leap': {
             if (w.phase === 'air') return null;
             const at = (d: number) => 1 - d / 7;
-            return { text: 'はしの てまえで ジャンプ！', button: 'B', gauge: { at: at(sec.start - x), from: at(LEAP.good), to: 1, just: at(LEAP.just) } };
+            const left = sec.start - x;
+            const ready = left <= LEAP.good;
+            return { text: ready ? 'いまだ！ B で ジャンプ！' : 'みどりで B！ ジャンプ', button: ready ? 'B' : null, gauge: { at: at(left), from: at(LEAP.good), to: 1, just: at(LEAP.just) } };
         }
         case 'steps': {
             if (w.phase === 'approach') return { text: 'いたに ついた しゅんかん いたの いろを おせ！', button: null };

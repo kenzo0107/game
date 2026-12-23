@@ -187,6 +187,18 @@ function react(scene: Scene, event: GameEvent) {
     }
 }
 
+function drawGuide(text: string) {
+    const guide = $('text');
+    if (guide.textContent === text) return;
+    guide.replaceChildren(...text.split(/([AB])/).map((part) => {
+        if (part !== 'A' && part !== 'B') return part;
+        const key = document.createElement('b');
+        key.className = part.toLowerCase();
+        key.textContent = part;
+        return key;
+    }));
+}
+
 function drawHud() {
     const prompt = promptOf(world);
     $('time').textContent = world.practice ? '∞' : world.time.toFixed(1);
@@ -198,7 +210,7 @@ function drawHud() {
     $('grip').hidden = !usesGrip(world);
     $('grip').classList.toggle('low', world.grip < 0.35);
     $('grip').querySelector('b')!.style.transform = `scaleX(${Math.max(0, world.grip)})`;
-    $('text').textContent = prompt?.text ?? '';
+    drawGuide(prompt?.text ?? '');
     for (const button of ['A', 'B'] as const) {
         const next = prompt?.button === button || prompt?.button === 'AB';
         pads[button].classList.toggle('next', next);
