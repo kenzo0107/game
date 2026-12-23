@@ -643,7 +643,7 @@ function oneVsOneStage(): Stage {
       positions: at({ h11: [-24, 32.5], h9: [-2, 43], a2: [-22, 36], a4: [-5, 44], a5: [3, 45], gk: [0, 50] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'dribble', dir: { x: -0.35, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: 'あいている 外から ぬいた！ まわりに 相手が いないから 勝負できた' },
+        { kind: 'dribble', dir: { x: -0.35, y: 1 }, duel: 'a2', grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: 'あいている 外から ぬいた！ まわりに 相手が いないから 勝負できた' },
         { kind: 'dribble', dir: { x: 0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '相手の いる ほうへ つっこんで 取られた。あいている 外から ぬこう' },
       ],
     },
@@ -670,7 +670,7 @@ function oneVsOneStage(): Stage {
     id: 'fn-one-v-one',
     title: '1対1 には 寄らない',
     theme: 'エリアに 集中する FW',
-    tip: 'サイドで ウイングが 1対1 なら、FW は ボールに 寄らない。寄ると CB も ついてきて、ウイングの ドリブルの 道を ふさぐ。FW は エリアへ はなれて、クロスを 待つ 準備を しよう。',
+    tip: 'サイドで ウイングが 1対1 なら、FW は ボールに 寄らない。寄ると CB も ついてきて、ウイングの ドリブルの 道を ふさぐ。FW は エリアへ はなれて、クロスを 待つ 準備を しよう。1対1 は、相手が 足を 出した しゅん間に タップで ぬく！',
     mission: { goal: '1対1 を 生かして ゴール！', key: 'FW は はなれて、エリアで 待つ' },
     book: [
       { pages: '138-139', title: 'サイドの 状況を 固定し エリア内に 専念する', text: 'サイドが 2対2・2対1・1対1 の とき、FW が 寄ると ウイングの ドリブルの 道を ふさぎ、相手も 連れてきて 有利が 消える。FW は エリアへ はなれて、クロスに そなえる。' },

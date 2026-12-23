@@ -38,6 +38,8 @@ const ACTOR_COLOR = 0x5cc8ff;
 const ACTOR_RING_OPACITY = 0.65;
 const SPOT_COLOR = 0x4fe3ff;
 export const ACTOR_RING_RADIUS = 1.6;
+const TIMING_RADIUS = { goal: 1.3, start: 4.2 };
+const TIMING_COLOR = { wait: 0xffffff, now: 0xffd23f };
 const SPOT_RING_RADIUS = 0.95;
 const PATH_WIDTH = 0.28;
 const MAX_PATH_DASHES = 80;
@@ -855,6 +857,9 @@ export class Pitch {
   private framingCache: Framing | null = null;
   private readonly probeCamera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly actorMaterial = new THREE.MeshBasicMaterial({ color: ACTOR_COLOR, transparent: true, opacity: 0, depthWrite: false });
+  private readonly timingMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95, depthWrite: false });
+  private readonly timingRing = new THREE.Mesh(new THREE.RingGeometry(0.88, 1, 48), this.timingMaterial);
+  private readonly timingGoal = new THREE.Mesh(new THREE.RingGeometry(TIMING_RADIUS.goal - 0.12, TIMING_RADIUS.goal + 0.12, 48), this.timingMaterial);
   private readonly actorRing = new THREE.Mesh(new THREE.RingGeometry(1.1, ACTOR_RING_RADIUS, 32), this.actorMaterial);
   private readonly spotMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0, depthWrite: false });
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, SPOT_RING_RADIUS, 32), this.spotMaterial));
@@ -920,7 +925,7 @@ export class Pitch {
     this.scene.add(this.ball);
 
     this.scene.add(this.aim.group, this.guide.group);
-    for (const ring of [this.actorRing, ...this.spotRings]) {
+    for (const ring of [this.actorRing, this.timingRing, this.timingGoal, ...this.spotRings]) {
       ring.rotation.x = -Math.PI / 2;
       ring.visible = false;
       this.scene.add(ring);
@@ -994,6 +999,17 @@ export class Pitch {
     this.setRuns([]);
     this.pointAt(null);
     this.showSight(null);
+    this.showTiming(null);
+  }
+
+  /** タップする しゅん間を、at の 足元の 円へ 外から 縮んで 重なる 円で 見せる。left は 1 から 0 へ 減る */
+  showTiming(at: Vec | null, left = 0, now = false): void {
+    this.timingRing.visible = this.timingGoal.visible = at !== null;
+    if (!at) return;
+    this.timingRing.position.copy(toWorld(at, 0.07));
+    this.timingGoal.position.copy(toWorld(at, 0.07));
+    this.timingRing.scale.setScalar(TIMING_RADIUS.goal + (TIMING_RADIUS.start - TIMING_RADIUS.goal) * left);
+    this.timingMaterial.color.setHex(now ? TIMING_COLOR.now : TIMING_COLOR.wait);
   }
 
   /** 次に動かす選手の頭上に三角、足元に輪を出す。受ける位置は、動きで受ける場面だけ setRuns で出す */

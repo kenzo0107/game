@@ -6,7 +6,8 @@ import { Bgm } from './bgm';
 import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
-import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
+import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { KICKS, kickDirection, passStyleFor, type KickStyle } from './kick';
@@ -58,7 +59,7 @@ const SHOT_EFFECT = { goal: 'ゴール！', saved: 'キーパーに 止められ
 const SHOT_ADVICE = { saved: 'キーパーの いない ほうの すみを ねらおう', wide: 'ゴールの 中へ なぞろう', weak: 'もう少し 長く なぞって 強く 蹴ろう', blocked: 'DF の いない コースを ねらおう' } as const;
 const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！' } as const;
 
-type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'end';
+type Phase = 'menu' | 'intro' | 'moving' | 'decide' | 'duel' | 'end';
 
 interface Motion {
   duration: number;
@@ -77,8 +78,21 @@ interface Motion {
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
   strike?: { windup: number; /** 前の 場面で ボールが 止まった 所。ここから ballFrom へ 寄せる */ ballRest: Vec; onHit: () => void };
-  /** 練習中は ボールが 届く 前に ここで 止め、首ふりが 終わるまで 待つ */
-  holdAt?: number;
+  /** 練習中は、する ことが 終わるまで この 進みぐあいで 止めて 待つ */
+  hold?: { at: number; done: () => boolean };
+}
+
+interface Duel {
+  option: ActionOption;
+  rival: string;
+  next: Beat;
+  /** 仕かけた ときの 位置。動いた あとに 記録するので とっておく */
+  origin: Record<string, Vec>;
+  /** ねらう しゅん間の Motion.elapsed */
+  strikeS: number;
+  forgiving: boolean;
+  lunged: boolean;
+  called: boolean;
 }
 
 /** 通り道の 点の 間かく。足あとの ように 1歩ずつ 並ぶ */
@@ -117,6 +131,7 @@ class Game {
   private facing: Record<string, Vec> = {};
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
+  private duel: Duel | null = null;
   private nextKick: { id: string; style: KickStyle; power: number } | null = null;
   private goalBall: GoalBall | null = null;
   private records: DecisionRecord[] = [];
@@ -225,7 +240,7 @@ class Game {
     this.pitch.showSight(null);
     this.setPrompt(null);
     this.motion = null;
-    document.body.classList.remove('slowmo');
+    this.endDuel();
     const stars = loadStars();
     const area = AREAS.find((a) => a.id === localStorage.getItem(AREA_KEY)) ?? AREAS[0];
     $('areaTabs').replaceChildren(
@@ -270,6 +285,7 @@ class Game {
     this.trailFrom = {};
     this.runFocus = [];
     this.motion = null;
+    this.endDuel();
     this.goalBall = null;
     this.looked.clear();
     this.pitch.setStage(stage);
@@ -286,7 +302,6 @@ class Game {
     this.pitch.snapCamera();
     this.pitch.showAim(null, null);
     this.pitch.showGuide(null, null);
-    document.body.classList.remove('slowmo');
     $('stageTitle').textContent = stage.title;
     $('caption').textContent = '';
     this.setPrompt(null);
@@ -421,7 +436,7 @@ class Game {
       },
       beat.curves,
     );
-    if (scan && this.practice && this.motion) this.motion.holdAt = SCAN_HOLD_AT;
+    if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
@@ -548,9 +563,9 @@ class Game {
     if (this.motion) {
       const m = this.motion;
       const windingUp = m.elapsed < 0;
-      m.elapsed += dt;
+      m.elapsed += dt * (this.duel ? duelRate(this.duel.strikeS - m.elapsed) : 1);
       if (windingUp && m.elapsed >= 0) m.strike?.onHit();
-      if (m.holdAt !== undefined && !this.scannedEnough()) m.elapsed = Math.min(m.elapsed, m.holdAt * m.duration);
+      if (m.hold && !m.hold.done()) m.elapsed = Math.min(m.elapsed, m.hold.at * m.duration);
       const t = Math.min(1, Math.max(0, m.elapsed / m.duration));
       const prevBall = { ...this.pitch.ballPos };
       for (const id of Object.keys(m.to)) {
@@ -588,6 +603,7 @@ class Game {
         m.onDone();
       }
     } else if (this.goalBall) rolling = this.moveInGoal(this.goalBall, dt);
+    if (this.duel) this.tickDuel(this.duel);
     if (this.phase === 'decide' && traps(this.beat)) rolling = this.rollToReceiver(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
@@ -674,6 +690,11 @@ class Game {
   }
 
   private onDown(e: PointerEvent): void {
+    // 指を はなすまでの 時間が タイミングの ずれに ならないよう、ふれた しゅん間で 判定する
+    if (this.duel) {
+      this.tapDuel(this.duel);
+      return;
+    }
     if (this.phase !== 'decide' && this.phase !== 'moving') return;
     this.pointer = { x: e.clientX, y: e.clientY, id: e.pointerId, lastX: e.clientX, lastY: e.clientY, stillSince: performance.now(), dribble: false };
     try {
@@ -839,12 +860,12 @@ class Game {
     el.classList.add('show');
   }
 
-  private record(option: ActionOption | null, to: Vec, note: string): DecisionRecord {
+  private record(option: ActionOption | null, to: Vec, note: string, origin = this.positions): DecisionRecord {
     const scanned = hasHidden(this.beat) ? this.scannedEnough() : null;
     const base = option?.grade ?? 'risky';
     const grade = option ? gradeWithScan(base, this.beat, scanned ?? true) : 'risky';
     const fullNote = grade !== base ? `${note}（でも 見ないで 選んだね。受ける前に 首を振ろう）` : note;
-    const record: DecisionRecord = { beat: this.beat.id, from: { ...this.positions[actorOf(this.beat)] }, to, grade, note: fullNote, scanned, ...this.curvedRuns(option) };
+    const record: DecisionRecord = { beat: this.beat.id, from: { ...origin[actorOf(this.beat)] }, to, grade, note: fullNote, scanned, ...this.curvedRuns(option, origin) };
     this.records.push(record);
     this.updateCount();
     const style = GRADE_STYLE[grade];
@@ -853,11 +874,11 @@ class Game {
     return record;
   }
 
-  private curvedRuns(option: ActionOption | null): Pick<DecisionRecord, 'via' | 'runs'> {
+  private curvedRuns(option: ActionOption | null, origin: Record<string, Vec>): Pick<DecisionRecord, 'via' | 'runs'> {
     if (option?.result.type !== 'next') return {};
     const next = this.stage.beats[option.result.beat];
     const actor = actorOf(this.beat);
-    const runs = Object.entries(next.curves ?? {}).filter(([id]) => this.isHome(id)).map(([id, via]) => ({ id, from: { ...this.positions[id] }, via, to: next.positions[id] }));
+    const runs = Object.entries(next.curves ?? {}).filter(([id]) => this.isHome(id)).map(([id, via]) => ({ id, from: { ...origin[id] }, via, to: next.positions[id] }));
     const own = runs.find((r) => r.id === actor);
     const others = runs.filter((r) => r !== own).map(({ from, via, to }) => ({ from, via, to }));
     return { ...(own ? { via: own.via } : {}), ...(others.length > 0 ? { runs: others } : {}) };
@@ -1008,6 +1029,10 @@ class Game {
     const holder = this.beat.holder;
     if (result.type === 'next') {
       const next = this.stage.beats[result.beat];
+      if (option.duel) {
+        this.startDuel(option, option.duel, next);
+        return;
+      }
       this.record(option, next.positions[holder], option.note);
       this.tell(option.kind === 'touch' ? 'うまく 止めた！' : '運べた！', option.note, true);
       this.enterBeat(next);
@@ -1026,6 +1051,81 @@ class Game {
     this.record(option, to, option.note);
     this.tell('とられた', option.note, false);
     if (result.type === 'lost') this.loseBall(option.kind === 'touch' ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
+  }
+
+  private startDuel(option: ActionOption, rival: string, next: Beat): void {
+    const holder = this.beat.holder;
+    const origin = { ...this.positions };
+    const path = (id: string) => ({ from: origin[id], via: next.curves?.[id], to: next.positions[id] });
+    const at = strikeAt(path(holder), path(rival));
+    const forgiving = this.practice || this.guided;
+    this.startMotion(next.positions, origin[holder], next.positions[holder], Math.max(0.9, dist(origin[holder], next.positions[holder]) / CARRY_SPEED), 0, holder, () => this.beginDecision(), next.curves);
+    if (!this.motion) return;
+    if (forgiving) this.motion.hold = { at, done: () => this.duel === null };
+    this.duel = { option, rival, next, origin, strikeS: at * this.motion.duration, forgiving, lunged: false, called: false };
+    this.phase = 'duel';
+    document.body.classList.add('slowmo');
+    this.setPrompt(duelPrompt(false));
+  }
+
+  private duelOffset(duel: Duel): number {
+    return tapOffset(duel.strikeS - (this.motion?.elapsed ?? 0));
+  }
+
+  private tickDuel(duel: Duel): void {
+    const offset = this.duelOffset(duel);
+    const timing = judgeTap(offset);
+    if (timing === 'late') {
+      this.loseDuel(duel, 'タップが おそかった。相手が 足を 出した しゅん間を ねらおう');
+      return;
+    }
+    const at = this.positions[duel.rival];
+    if (offset >= -DUEL_LEAD_S) this.pitch.showTiming(at, Math.max(0, -offset / DUEL_LEAD_S), timing === 'just');
+    if (!duel.lunged && offset >= -KICKS.short.impact) {
+      duel.lunged = true;
+      const ball = this.pitch.ballPos;
+      this.pitch.kick(duel.rival, 'short', { x: ball.x - at.x, y: ball.y - at.y });
+    }
+    if (!duel.called && timing === 'just') {
+      duel.called = true;
+      this.sfx.tick();
+      this.setPrompt(duelPrompt(true));
+    }
+  }
+
+  private tapDuel(duel: Duel): void {
+    const timing = judgeTap(this.duelOffset(duel));
+    if (timing === 'just') this.winDuel(duel);
+    else if (duel.forgiving) this.popup('まだ まだ…', '#ffffff');
+    else this.loseDuel(duel, timing === 'early' ? 'タップが 早かった。相手が 足を 出すまで ひきつけよう' : 'タップが おそかった。相手が 足を 出した しゅん間を ねらおう');
+  }
+
+  private winDuel({ option, next, origin }: Duel): void {
+    this.endDuel();
+    this.sfx.swoosh();
+    this.record(option, next.positions[this.beat.holder], option.note, origin);
+    this.tell('ぬいた！', option.note, true);
+    this.enterBeat(next);
+    this.phase = 'moving';
+  }
+
+  private loseDuel({ rival, origin }: Duel, note: string): void {
+    this.endDuel();
+    this.phase = 'moving';
+    const holder = this.beat.holder;
+    const at = this.positions[holder];
+    const ahead = norm(this.facing[holder] ?? { x: 0, y: 1 });
+    const to = { x: at.x + ahead.x, y: at.y + ahead.y };
+    this.record(null, to, note, origin);
+    this.tell('とられた', note, false);
+    this.loseBall({ ...this.pitch.ballPos }, to, rival, '取られた！', holder);
+  }
+
+  private endDuel(): void {
+    this.duel = null;
+    this.setPrompt(null);
+    this.pitch.showTiming(null);
+    document.body.classList.remove('slowmo');
   }
 
   private doShoot(option: ActionOption, flick: Flick, from: Vec): void {

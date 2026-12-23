@@ -1,5 +1,6 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
+import { strikeAt } from './duel';
 import { ballProgress, curvePoint, lerpVec, motionDuration, smooth, trapFor, trapPose, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
@@ -20,6 +21,8 @@ export interface DemoCut {
   /** トラップの 前後だけ、id の 選手に 体の 向きを 出す */
   body?: { id: string; trap: Trap };
   opening?: Beat['opening'];
+  /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
+  duel?: { id: string; at: number };
   duration: number;
 }
 
@@ -33,6 +36,8 @@ const RUN_MPS = 6;
 const MIN_CUT_S = 0.8;
 const READ_S = 0.7;
 const END_S = 2;
+/** 「タップ！」を 出しておく 長さ。動きの 進みぐあいで 数える */
+const TAP_SIGN_SPAN = 0.4;
 
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -108,7 +113,9 @@ export function buildDemo(stage: Stage): Demo {
         : turned?.carrier === beat.holder && turned.body
           ? { id: beat.holder, trap: { from: turned.body.trap.to, to: turned.body.trap.to } }
           : undefined;
-    cut({ ...shared, from: now, to, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body });
+    const path = (id: string) => ({ from: now[id], via: next?.curves?.[id], to: to[id] });
+    const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
+    cut({ ...shared, from: now, to, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel });
   });
 
   const focus = [...path.flatMap(({ beat }) => lessonPoints(stage, beat, () => true)), ...cuts.flatMap((c) => [c.ballFrom, c.ballTo, c.from[c.hero], c.to[c.hero]])];
@@ -212,6 +219,21 @@ export class DemoPlayer {
       ctx.lineWidth = player.id === cut.hero ? 3 : 1.5;
       ctx.strokeStyle = player.id === cut.hero ? '#ffffff' : 'rgba(0,0,0,0.45)';
       ctx.stroke();
+    }
+
+    if (cut.duel && t >= cut.duel.at && t < cut.duel.at + TAP_SIGN_SPAN) {
+      const p = at(place(cut.duel.id));
+      circle(p, radius * 1.9);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#ffd23f';
+      ctx.stroke();
+      ctx.font = '900 16px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#111111';
+      ctx.strokeText('タップ！', p.x, p.y - radius * 2.4);
+      ctx.fillStyle = '#ffd23f';
+      ctx.fillText('タップ！', p.x, p.y - radius * 2.4);
     }
 
     const ball = at(cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t)));

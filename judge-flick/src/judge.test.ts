@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { ACTOR_CENTER_BOX, FOCUS_EDGE, framingFor, overviewFor, placeCamera, toWorld } from './framing';
 import { buildDemo, modelPath } from './demo';
 import { BALL_RADIUS, NET_DEPTH_M, advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
+import { DUEL_LEAD_S, DUEL_SLOW, TAP_WINDOW_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } from './prompt';
 import { termsFor } from './glossary';
@@ -519,6 +520,39 @@ describe('ドリブルで 相手を かわす', () => {
       expect(matchOption(b, { dir: { x: -toward.x * 0.6, y: toward.y }, power: 1, dribble: true })?.result.type, beatId).toBe('next');
     }
   });
+});
+
+describe('タップで ぬく', () => {
+  it('ぴったりの 前後 だけ 成功に なる', () => {
+    expect([-1, -TAP_WINDOW_S - 0.01, -TAP_WINDOW_S, 0, TAP_WINDOW_S, TAP_WINDOW_S + 0.01].map(judgeTap)).toEqual(['early', 'early', 'just', 'just', 'just', 'late']);
+  });
+
+  it('相手に 近づかない 動きは 設定の まちがいとして 知らせる', () => {
+    const still = (x: number) => ({ from: { x, y: 0 }, to: { x, y: 0 } });
+    expect(() => strikeAt(still(0), still(10))).toThrow();
+  });
+
+  const duels = STAGES.flatMap((s) => Object.values(s.beats).flatMap((b) => b.options.filter((o) => o.duel).map((o) => ({ s, b, o }))));
+
+  it('1対1 の 2つの ステージに ある', () => {
+    expect(duels.map(({ s }) => s.id).sort()).toEqual(['bd-solo', 'fn-one-v-one']);
+  });
+
+  for (const { s, b, o } of duels) {
+    it(`${s.title}：円が 縮むのを 見てから タップできる`, () => {
+      expect(s.players.find((p) => p.id === o.duel)?.team).toBe('away');
+      if (o.result.type !== 'next') throw new Error('ぬいた 先の 場面が ない');
+      const next = s.beats[o.result.beat];
+      const path = (id: string) => ({ from: b.positions[id], via: next.curves?.[id], to: next.positions[id] });
+      const at = strikeAt(path(b.holder), path(o.duel!));
+      expect(at).toBeLessThan(0.7);
+      const strikeS = at * motionDuration(Math.max(0.9, dist(b.positions[b.holder], next.positions[b.holder]) / 7), b.positions, next.positions);
+      let seen = 0;
+      for (let elapsed = 0; elapsed < strikeS; elapsed += duelRate(strikeS - elapsed) / 60) if (tapOffset(strikeS - elapsed) >= -DUEL_LEAD_S) seen += 1 / 60;
+      expect(seen).toBeGreaterThan(0.6);
+      expect(DUEL_SLOW).toBeLessThan(1);
+    });
+  }
 });
 
 describe('選手の 位置', () => {

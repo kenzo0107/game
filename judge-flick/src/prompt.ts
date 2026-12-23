@@ -35,6 +35,10 @@ export function scanPrompt(sides: ('left' | 'right')[], guided: boolean, practic
   return { act: 'この 選手の 左右を 見よう！', how: practice ? '左右に スワイプ（待ってるよ）' : 'ボールが 来る 前に スワイプ' };
 }
 
+export function duelPrompt(now: boolean): Prompt {
+  return now ? { act: '今だ！ タップ！', how: '' } : { act: 'ひきつけて…', how: '相手が 足を 出したら タップ' };
+}
+
 export type Side = 'below' | 'left' | 'right' | 'above';
 
 export interface Obstacle {

@@ -30,6 +30,8 @@ export interface ActionOption {
   result: OptionResult;
   note: string;
   implicit?: boolean;
+  /** ドリブルで、タイミングよく タップして ぬく 相手 */
+  duel?: string;
 }
 
 export interface Beat {
