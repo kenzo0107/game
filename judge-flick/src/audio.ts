@@ -5,9 +5,13 @@ const CHEER_S = 3.6;
 const CHEER_VOICES = 28;
 const SWOOSH_VOLUME = 0.22;
 const SWOOSH_S = 0.28;
-const SHAKIN_VOLUME = 0.25;
-const SHAKIN_BASE_HZ = 1320;
-const SHAKIN_RING_S = 1.1;
+const SHAKIN_DRAW_VOLUME = 0.5;
+const SHAKIN_DRAW_S = 0.2;
+const SHAKIN_RING_VOLUME = 0.075;
+const SHAKIN_RING_S = 0.85;
+/** 低い 部分音や 整数倍の 倍音を 入れると、刃では なく 鐘や りんの「チーン」に 聞こえる */
+const SHAKIN_RING_HZ = [3170, 4290, 5530, 6910, 8630];
+const SHAKIN_SHIMMER = 1.004;
 const SLAM_RING_HZ = [784, 988, 1319];
 
 export class Sfx {
@@ -150,22 +154,31 @@ export class Sfx {
     const ctx = this.ctx();
     if (!ctx) return;
     const t = ctx.currentTime;
-    const slash = ctx.createBufferSource();
-    slash.buffer = this.noiseBuffer(ctx, 0.18, () => Math.random() * 2 - 1);
-    const high = ctx.createBiquadFilter();
-    high.type = 'highpass';
-    high.frequency.setValueAtTime(1500, t);
-    high.frequency.exponentialRampToValueAtTime(7000, t + 0.16);
-    const slashGain = ctx.createGain();
-    slashGain.gain.setValueAtTime(0.0001, t);
-    slashGain.gain.exponentialRampToValueAtTime(SHAKIN_VOLUME, t + 0.1);
-    slashGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    slash.connect(high).connect(slashGain).connect(ctx.destination);
-    slash.start(t);
-    // 整数倍の倍音だと 楽器の音に聞こえるため、金属が鳴るような 非整数比の 部分音を重ねる
-    for (const [ratio, level] of [[1, 1], [2.76, 0.6], [5.4, 0.35], [8.93, 0.2]]) {
-      this.tone(SHAKIN_BASE_HZ * ratio, 0.1, SHAKIN_RING_S / ratio ** 0.3, 'sine', SHAKIN_VOLUME * 0.5 * level);
-    }
+    const struck = t + SHAKIN_DRAW_S;
+    this.bladeNoise(ctx, t, struck, SHAKIN_DRAW_S + 0.06, [2000, 9000], SHAKIN_DRAW_VOLUME);
+    this.bladeNoise(ctx, struck, struck + 0.004, 0.4, [9000, 6500], SHAKIN_DRAW_VOLUME * 0.45);
+    SHAKIN_RING_HZ.forEach((freq, i) => {
+      const length = SHAKIN_RING_S * 0.86 ** i;
+      const volume = SHAKIN_RING_VOLUME * 0.82 ** i;
+      for (const ring of [freq, freq * SHAKIN_SHIMMER]) this.tone(ring, SHAKIN_DRAW_S, length, 'sine', volume, ring * 1.012);
+    });
+  }
+
+  private bladeNoise(ctx: AudioContext, start: number, peak: number, length: number, [from, to]: [number, number], volume: number): void {
+    const end = start + length;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer(ctx, length, () => Math.random() * 2 - 1);
+    const band = ctx.createBiquadFilter();
+    band.type = 'bandpass';
+    band.Q.value = 2;
+    band.frequency.setValueAtTime(from, start);
+    band.frequency.exponentialRampToValueAtTime(to, end);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(volume * 0.08, start);
+    gain.gain.exponentialRampToValueAtTime(volume, peak);
+    gain.gain.exponentialRampToValueAtTime(0.0001, end);
+    src.connect(band).connect(gain).connect(ctx.destination);
+    src.start(start);
   }
 
   slam(step: number): void {
