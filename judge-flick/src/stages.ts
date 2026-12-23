@@ -1198,6 +1198,7 @@ function thirdManStage(): Stage {
       id: 's5-2',
       caption: 'FW の 背中に DF！ 走ってくる 三人目は？',
       holder: 'h9',
+      oneTouch: true,
       positions: at({ h4: [-5, -16], h6: [3, -10], h8: [-10, -2], h9: [-3, 1], h11: [-24, 10], a9: [-4, -12], a10: [-8, -6], a6: [-2, 4], a4: [-4, 18], a5: [6, 18], gk: [0, 51] }),
       timeLimit: 3,
       options: [
@@ -1522,6 +1523,7 @@ function behindStage(): Stage {
       id: 'bh-1b',
       caption: '背中に CB。左が 裏へ 走る',
       holder: 'h9',
+      oneTouch: true,
       positions: at({ h6: [4, 4], h8: [-5, 12], h9: [-2, 19], h11: [-14, 25], h7: [18, 23], a8: [-10, 14], a6: [4, 15], a2: [-20, 25.5], a4: [-0.5, 21.5], a5: [6, 26], a3: [17, 25.5], gk: [0, 51] }),
       timeLimit: 3,
       opening: { at: { x: -11, y: 38 }, radius: 3 },
@@ -2028,6 +2030,7 @@ function pressedStage(): Stage {
       id: 'ps-1',
       caption: 'SB が 寄せてくる！',
       holder: 'h2',
+      oneTouch: true,
       positions: at({ h6: [8, 4], h2: [24, 16], h7: [15, 25], h9: [0, 26], a3: [25, 20], a6: [10, 14], a4: [-4, 28], a5: [6, 28], gk: [0, 51] }),
       timeLimit: 2.5,
       opening: { at: { x: 11, y: 38 }, radius: 3 },

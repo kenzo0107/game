@@ -76,7 +76,7 @@ const TRAP_CATCH = 0.35;
 /** 足が ボールに ふれる 時刻 */
 export const TRAP_CATCH_S = TRAP_S * TRAP_CATCH;
 /** ふれてから、足を 引いて 勢いを 吸収し終える まで */
-const TRAP_CUSHION_S = 0.14;
+export const TRAP_CUSHION_S = 0.14;
 /** 体から ボールまでの きょり（m）。ふれる ときは 前で むかえ、引いた 足と 一緒に 足元へ 寄せる */
 export const TRAP_BALL_M = { catch: 0.85, feet: 0.7 };
 /** これより 動かない トラップは、その場で 止める コントロールなので 体を 回さない */
@@ -116,6 +116,19 @@ export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: numbe
 
 /** 止める 前に 走り出すと ボールを 追い越すため、ふれてから 進み始める */
 export const trapRunProgress = (elapsed: number, duration: number): number => Math.min(1, Math.max(0, (elapsed - TRAP_CATCH_S) / (duration - TRAP_CATCH_S)));
+
+/** ボールから はなれる ほうへ 走る 選手は、背中から 来る ボールを 走りながら 受けるので、止まって むかえない */
+export const meetsBall = (ballFrom: Vec, from: Vec, to: Vec): boolean =>
+  !turnsToRun(from, to) || (to.x - from.x) * (ballFrom.x - to.x) + (to.y - from.y) * (ballFrom.y - to.y) > 0;
+
+/** パスが 受け手 at の 足元に 収まるまで。travel は、足に ふれる ところまで 転がった 割合 */
+export function receivePass(ballFrom: Vec, at: Vec, elapsed: number, duration: number): { ball: Vec; travel: number } {
+  const touchS = duration - TRAP_CUSHION_S;
+  const travel = Math.min(1, Math.max(0, elapsed / touchS));
+  const gap = Math.hypot(ballFrom.x - at.x, ballFrom.y - at.y);
+  const touchAt = lerpVec(at, ballFrom, Math.min(1, (TRAP_BALL_M.catch - TRAP_BALL_M.feet) / Math.max(gap, 1e-6)));
+  return { ball: lerpVec(lerpVec(ballFrom, touchAt, ballProgress(travel)), at, ramp(elapsed, touchS, duration)), travel };
+}
 
 /** 相手が 体の 正面か 真うしろに いて、どちらの 足も 遠いとは いえない 角度 */
 const TRAP_INLINE_RAD = Math.PI / 18;

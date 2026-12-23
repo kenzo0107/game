@@ -469,7 +469,7 @@ export function desmarqueStage(): Stage {
       positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a6: [6, 10], a8: [-6, 12], a4: [3, 19.5], a5: [-7, 30], gk: [0, 51] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: 'ワンタッチで 落とした！ CB を 前に 引き出したまま' },
+        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: '止めて、すぐ 落とした！ CB を 前に 引き出したまま' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '背中の CB に 取られた' },
       ],
     },
@@ -915,6 +915,7 @@ export function repeatFinishStage(): Stage {
       id: 'rf-2',
       caption: '5人から 1人 出てきた！',
       holder: 'h8',
+      oneTouch: true,
       positions: at({ h6: [-4, 24], h8: [-13, 30], h9: [-2, 37], h11: [-26, 35], a8: [-1, 31], a2: [-24, 41], a4: [-12, 36], a5: [-3, 42], a3: [6, 41.5], a7: [16, 40.5], gk: [0, 51] }),
       timeLimit: 3,
       options: [

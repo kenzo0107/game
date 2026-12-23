@@ -422,6 +422,8 @@ interface TrapState {
   time: number;
   /** 受け始めに 体が あった 所。ここから ボールへ 踏みこむ */
   back: number;
+  /** 選手の 位置から 体を どれだけ 下げて 受けるか */
+  shift: number;
   ball: () => THREE.Vector3;
 }
 
@@ -749,23 +751,23 @@ class PlayerView {
     }
   }
 
-  trap(foot: KickFoot, ball: () => THREE.Vector3): void {
+  trap(foot: KickFoot, standOff: number, ball: () => THREE.Vector3): void {
     if (!this.mixer) return;
-    this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, ball };
+    this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, shift: standOff / PLAYER_SCALE, ball };
   }
 
   private stepToTrap(trap: TrapState, dt: number): void {
     trap.time += dt;
     const { step, plant } = trapMotion(trap.time);
     const from = trap.time < TRAP_S / 2 ? trap.back : HOLDER_BACK_M;
-    this.figure.position.z = THREE.MathUtils.lerp(from, TRAP_POSE.back, step);
+    this.figure.position.z = THREE.MathUtils.lerp(from, TRAP_POSE.back + trap.shift, step);
     this.figure.position.y = -TRAP_POSE.drop * plant;
     if (trap.time >= TRAP_S) this.trapping = null;
   }
 
   private poseTrap(): void {
     if (!this.trapping) return;
-    const { side, time, ball } = this.trapping;
+    const { side, time, shift, ball } = this.trapping;
     const { receive, plant, balance } = trapMotion(time);
     this.group.updateWorldMatrix(true, true);
     const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
@@ -788,14 +790,14 @@ class PlayerView {
       this.keepRest(leg.upper, leg.lower, leg.end);
       if (leg.side !== side) {
         const { x, y, z } = TRAP_POSE.plant;
-        reachLimb(leg, this.group.localToWorld(new THREE.Vector3(side * x, y, z)), dir(leg.side * 0.2, 0, -1), plant);
+        reachLimb(leg, this.group.localToWorld(new THREE.Vector3(side * x, y, z + shift)), dir(leg.side * 0.2, 0, -1), plant);
         aimBone(leg.end, dir(leg.side * 0.25, -0.45, -1), plant);
         continue;
       }
       const { touch, ankleGap, ankleY, maxReach } = TRAP_POSE;
       const target = this.group.worldToLocal(ball());
       const gap = (BALL_RADIUS / PLAYER_SCALE + ankleGap) / Math.hypot(touch.x, touch.z);
-      target.set(target.x + side * touch.x * gap, ankleY, Math.max(-maxReach, target.z + touch.z * gap));
+      target.set(target.x + side * touch.x * gap, ankleY, Math.max(shift - maxReach, target.z + touch.z * gap));
       reachLimb(leg, this.group.localToWorld(target), dir(side * 0.7, 0, -0.7), receive);
       aimBone(leg.end, dir(side * 0.8, -0.1, -0.6), receive);
     }
@@ -1342,8 +1344,9 @@ export class Pitch {
     this.views.get(id)?.turnHead(yaw);
   }
 
-  trap(id: string, foot: KickFoot): void {
-    this.views.get(id)?.trap(foot, () => toWorld(this.ballPos, BALL_RADIUS));
+  /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */
+  trap(id: string, foot: KickFoot, standOff = 0): void {
+    this.views.get(id)?.trap(foot, standOff, () => toWorld(this.ballPos, BALL_RADIUS));
   }
 
   /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */

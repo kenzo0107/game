@@ -266,6 +266,7 @@ function wallPassStage(): Stage {
       id: 'fn5-2',
       caption: 'SB は ボールを 見た！ 走ったのは その 背中',
       holder: 'h10',
+      oneTouch: true,
       positions: at({ h11: [-26.5, 38], h10: [-19, 30.5], h9: [-2, 42.5], h8: [2, 35], a2: [-25.5, 36.5], a8: [-16.5, 28], a4: [-10, 42], a5: [0, 43], gk: [-2, 50] }),
       timeLimit: 3,
       options: [
@@ -505,6 +506,7 @@ function backThenFrontStage(): Stage {
       id: 'fn9-4',
       caption: 'ニアだ！ ダイレクトで 決めよう',
       holder: 'h9',
+      oneTouch: true,
       positions: at({ h7: [22, 43.5], h9: [7, 44.3], h8: [-4, 39], a3: [20.5, 45.5], a8: [10, 40], a5: [-1, 48], a4: [-5, 47], gk: [3, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: '背中へ 行って DF を 下げ、前へ 戻って マークを はずした' }],
     },

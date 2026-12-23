@@ -47,6 +47,8 @@ export interface Beat {
   throwIn?: boolean;
   /** ういて 飛んで くる ボールに holder が 飛びこみ、頭で シュートする 場面 */
   header?: boolean;
+  /** holder が 来た ボールを 止めずに、そのまま 蹴る 場面 */
+  oneTouch?: boolean;
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;

@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { DASH, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1406,6 +1406,31 @@ describe('トラップと 同時の ターン', () => {
           const foot = trapFoot(trap, here, defenders);
           if (Math.abs(side) > 0.2) expect(foot, `${s.id} ${b.id}`).toBe(side > 0 ? 'right' : 'left');
         }
+      }
+    }
+  });
+
+  it('パスは 足が ふれる 所まで 転がり、足を 引く 間に 受け手の 足元へ 収まる', () => {
+    const from = { x: 0, y: -10 };
+    const touch = receivePass(from, at, 1 - TRAP_CUSHION_S, 1);
+    expect(touch.travel).toBe(1);
+    expect(dist(touch.ball, at)).toBeCloseTo(TRAP_BALL_M.catch - TRAP_BALL_M.feet);
+    expect(dist(receivePass(from, at, 0, 1).ball, from)).toBeCloseTo(0);
+    expect(dist(receivePass(from, at, 1, 1).ball, at)).toBeCloseTo(0);
+  });
+
+  it('止まっているか ボールへ 寄る 選手は むかえて 止め、ボールから はなれて 走る 選手は 止まらない', () => {
+    const from = { x: 0, y: -10 };
+    expect(meetsBall(from, at, at)).toBe(true);
+    expect(meetsBall(from, { x: 0, y: 5 }, at)).toBe(true);
+    expect(meetsBall(from, { x: 0, y: -5 }, at)).toBe(false);
+  });
+
+  it('止めずに 蹴ると 教える 場面でだけ、トラップを 省く', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        const says = /ダイレクト|ワンタッチ/.test([b.caption, ...b.options.filter((o) => o.grade !== 'risky').map((o) => o.note)].join());
+        expect(Boolean(b.oneTouch), `${s.id} ${b.id}`).toBe(says);
       }
     }
   });

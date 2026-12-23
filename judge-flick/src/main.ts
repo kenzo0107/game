@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, meetsBall, motionDuration, receivePass, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -81,6 +81,8 @@ interface Motion {
   carrier?: string;
   /** carrier が ボールを 止めながら 体の 向きを 変える */
   trap?: Trap;
+  /** パスを 足で 止める 選手 */
+  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean };
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
@@ -440,6 +442,8 @@ class Game {
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
+    const stops = !traps(beat) && !beat.header && !beat.throwIn && !beat.oneTouch && dist(ballFrom, receiveAt) > TRAP_BALL_M.catch && meetsBall(ballFrom, this.positions[beat.holder], receiveAt);
+    if (stops) duration += TRAP_CUSHION_S;
     document.body.classList.toggle('slowmo', scan);
     if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
     this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
@@ -458,6 +462,7 @@ class Game {
       beat.curves,
     );
     if (this.motion) this.motion.passing = true;
+    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt), receiveAt, this.defendersAt(beat.positions)), trapping: false };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
@@ -607,9 +612,15 @@ class Game {
       if (m.hold && !m.hold.done()) m.elapsed = Math.min(m.elapsed, m.hold.at * m.duration);
       const t = Math.min(1, Math.max(0, m.elapsed / m.duration));
       const prevBall = { ...this.pitch.ballPos };
+      const received = m.receiver ? receivePass(m.ballFrom, m.ballTo, m.elapsed, m.duration) : null;
+      const rolled = received?.travel ?? t;
+      if (m.receiver && !m.receiver.trapping && m.elapsed >= m.duration - TRAP_CUSHION_S - TRAP_CATCH_S) {
+        m.receiver.trapping = true;
+        this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
+      }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
-        const k = smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : t);
+        const k = smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
         const next = via ? curvePoint(m.from[id], via, m.to[id], k) : lerp(m.from[id], m.to[id], k);
         const prev = this.positions[id];
         if (dist(prev, next) > 1e-3 && (!m.passing || id === m.carrier || turnsToRun(m.from[id], m.to[id]))) {
@@ -619,6 +630,7 @@ class Game {
         this.positions[id] = next;
         if (via && this.isHome(id)) this.leaveTrail(id, next);
       }
+      if (m.receiver?.trapping) moving.delete(m.receiver.id);
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
       if (m.carrier) {
@@ -638,8 +650,8 @@ class Game {
         this.pitch.ballPos = lerp(m.strike.ballRest, m.ballFrom, k);
         this.pitch.ballHeight = m.strike.restHeight + (m.heightFrom - m.strike.restHeight) * k;
       } else {
-        this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
-        this.pitch.ballHeight = m.heightTo + fallHeight(m.heightFrom - m.heightTo, t) + m.arc * 4 * t * (1 - t);
+        this.pitch.ballPos = received?.ball ?? lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
+        this.pitch.ballHeight = m.heightTo + fallHeight(m.heightFrom - m.heightTo, rolled) + m.arc * 4 * rolled * (1 - rolled);
       }
       rolling = dist(prevBall, this.pitch.ballPos);
       if (t >= 1) {
@@ -1104,6 +1116,10 @@ class Game {
     }, next.curves);
   }
 
+  private defendersAt(positions: Record<string, Vec>): Vec[] {
+    return this.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => positions[p.id]);
+  }
+
   private doCarry(option: ActionOption, from: Vec): void {
     const result = option.result;
     const holder = this.beat.holder;
@@ -1122,8 +1138,7 @@ class Game {
       this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
       if (trap && this.motion) {
         this.motion.trap = trap;
-        const defenders = this.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => this.positions[p.id]);
-        this.pitch.trap(holder, trapFoot(trap, from, defenders));
+        this.pitch.trap(holder, trapFoot(trap, from, this.defendersAt(this.positions)));
       }
       return;
     }
