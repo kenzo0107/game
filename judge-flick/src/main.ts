@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
@@ -799,7 +799,7 @@ class Game {
     const dir = this.flickDir(p.x, p.y, e.clientX, e.clientY);
     const flick: Flick = { dir, power, dribble: this.holding(p, dir) };
     if (missesRun(this.beat, flick)) {
-      this.tell('ねらいが ずれた', '光る ところへ なぞろう', false);
+      this.tell('ねらいが ずれた', missReason(this.beat, dir), false);
       return;
     }
     this.act(flick);
@@ -878,8 +878,9 @@ class Game {
     }
     if (!option) {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
-      this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
-      this.tell('ねらいが ずれた', '出したい 人へ なぞろう', false);
+      const reason = missReason(this.beat, dir);
+      this.record(null, to, `${reason}。味方の いない 所へ 行ってしまった`);
+      this.tell('ねらいが ずれた', reason, false);
       this.sendBall(flick.power, dist(from, to));
       this.loseBall(from, to, this.nearestDefender(to), 'ねらいが ずれた！');
       return;

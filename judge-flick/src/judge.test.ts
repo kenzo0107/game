@@ -18,7 +18,7 @@ import kickShotRight from './clips/kick-shot-right.json';
 import { FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -40,6 +40,23 @@ describe('フリックから選択肢を決める', () => {
 
   it('裏へ 抜けるの 最初の 場面で、輪の ない むきへ なぞると やり直しに なる', () => {
     expect(missesRun(beat('run', 'rn-1'), { dir: { x: 1, y: 0 }, power: 2, dribble: false })).toBe(true);
+  });
+
+  it('ねらいが ずれたら、いちばん 近い 行き先から どちらへ ずれたかを 伝える', () => {
+    const b = beat('ro-feint', 'ro7-1');
+    const from = b.positions[b.mover!];
+    const spot = b.options[0].spot!;
+    const turned = (deg: number) => {
+      const a = Math.atan2(spot.y - from.y, spot.x - from.x) + (deg * Math.PI) / 180;
+      return { x: Math.cos(a), y: Math.sin(a) };
+    };
+    const ahead = { ...b, options: [{ ...b.options[0], spot: { x: from.x, y: from.y + 5 } }] };
+    expect(missReason(ahead, { x: 1, y: 1 })).toBe('なぞった 向きが 動く 先より 右に ずれた');
+    expect(missReason(ahead, { x: -1, y: 1 })).toBe('なぞった 向きが 動く 先より 左に ずれた');
+    expect(missReason(b, turned(180))).toBe('動く 先と ちがう ほうへ なぞった');
+    const across = { ...b, options: [{ ...b.options[0], spot: { x: from.x + 5, y: from.y } }] };
+    expect(missReason(across, { x: 1, y: 1 })).toBe('なぞった 向きが 動く 先より 上に ずれた');
+    expect(missReason(across, { x: 1, y: -1 })).toBe('なぞった 向きが 動く 先より 下に ずれた');
   });
 
   it('パスを 出す 場面で ずれた ねらいは、やり直しに しない', () => {
@@ -1262,7 +1279,9 @@ describe('動かす 選手の そばの 案内', () => {
   it('どの 場面でも、短い ことばで つぎに する ことと 指の 動かし方を 出す', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
-        const { act, how } = promptFor(b, null);
+        const prompt = promptFor(b, null);
+        if (!prompt) continue;
+        const { act, how } = prompt;
         expect(act.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(13);
         expect(how.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(15);
         expect(act + how, b.id).not.toContain('輪');
@@ -1271,10 +1290,14 @@ describe('動かす 選手の そばの 案内', () => {
   });
 
   it('走る 場面、投げる 場面、シュートの 場面で ことばが 変わる', () => {
-    expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちに 動く？');
-    expect(promptFor(beat('at-throw-in', 'at13-3'), null).act).toBe('だれに 投げる？');
-    expect(promptFor(beat('body', 's3-3'), null).act).toBe('シュート！');
-    expect(promptFor(beat('desmarque', 'ds-5'), null).how).toBe('出したい ほうへ なぞって はなす');
+    expect(promptFor(beat('at-throw-in', 'at13-1'), null)?.act).toBe('どっちに いく？');
+    expect(promptFor(beat('at-throw-in', 'at13-3'), null)?.act).toBe('だれに 投げる？');
+    expect(promptFor(beat('body', 's3-3'), null)?.act).toBe('シュート！');
+    expect(promptFor(beat('desmarque', 'ds-5'), null)?.act).toBe('スペースが あいている！');
+  });
+
+  it('行き先が 1つだけの 場面では、ことばを 出さない', () => {
+    expect(promptFor(beat('ro-feint', 'ro7-1'), null)).toBeNull();
   });
 
   it('ほかの 選手や 行き先が ある 側を さけて 出す', () => {

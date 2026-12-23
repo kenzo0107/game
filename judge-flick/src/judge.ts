@@ -39,24 +39,29 @@ export function passTarget(option: ActionOption, positions: Record<string, Vec>)
   return option.space ?? positions[option.to!];
 }
 
-function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
+/** 選択肢を 選ぶのに なぞる べき 向き */
+function aimDir(option: ActionOption, beat: Beat, dir: Vec): Vec | null {
   const holder = beat.positions[beat.holder];
   if (option.kind === 'support' && option.spot) {
     const mover = beat.positions[actorOf(beat)];
-    return angleBetween(dir, { x: option.spot.x - mover.x, y: option.spot.y - mover.y });
+    return { x: option.spot.x - mover.x, y: option.spot.y - mover.y };
   }
   if (option.kind === 'shoot') {
     const x = goalLineX(holder, dir);
-    if (x !== null && Math.abs(x) < GOAL.halfWidth) return 0;
+    if (x !== null && Math.abs(x) < GOAL.halfWidth) return dir;
     // ゴールを外れた向きでも シュートとして蹴らせ、外れたことを結果で見せるため、近い方のポストからの角度ずれで判定する
-    const post = { x: Math.sign(x ?? dir.x) * GOAL.halfWidth - holder.x, y: GOAL.y - holder.y };
-    return angleBetween(dir, post);
+    return { x: Math.sign(x ?? dir.x) * GOAL.halfWidth - holder.x, y: GOAL.y - holder.y };
   }
   if (option.kind === 'pass' && option.to) {
     const target = passTarget(option, beat.positions);
-    return angleBetween(dir, { x: target.x - holder.x, y: target.y - holder.y });
+    return { x: target.x - holder.x, y: target.y - holder.y };
   }
-  return option.dir ? angleBetween(dir, option.dir) : 180;
+  return option.dir ?? null;
+}
+
+function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
+  const target = aimDir(option, beat, dir);
+  return target ? angleBetween(dir, target) : 180;
 }
 
 function closest(options: ActionOption[], beat: Beat, dir: Vec): ActionOption | null {
@@ -101,6 +106,22 @@ export function holdsDribble(beat: Beat, dir: Vec, stillMs: number, holding: boo
 // 走る 選手を 動かす 場面で ずれた ねらいを 失敗に すると、動かして いない ボールの 選手が 変な 方へ パスを 出してしまうため、やり直させる
 export function missesRun(beat: Beat, flick: Flick): boolean {
   return beat.mover !== undefined && matchOption(beat, flick) === null;
+}
+
+const AIM_NAME: Record<ActionOption['kind'], string> = { support: '動く 先', pass: '味方', shoot: 'ゴール', dribble: '運べる ほう', touch: '止められる ほう' };
+
+/** どの 選択肢にも 当たらなかった ときに、いちばん 近い ものから どちらへ ずれたか */
+export function missReason(beat: Beat, dir: Vec): string {
+  const [nearest] = [...beat.options].sort((a, b) => aimError(a, beat, dir) - aimError(b, beat, dir));
+  const name = nearest.kind === 'pass' && nearest.space ? 'スペース' : AIM_NAME[nearest.kind];
+  const target = aimDir(nearest, beat, dir);
+  if (!target || angleBetween(dir, target) >= 90) return `${name}と ちがう ほうへ なぞった`;
+  const size = Math.hypot(dir.x, dir.y);
+  const targetSize = Math.hypot(target.x, target.y);
+  const x = dir.x / size - target.x / targetSize;
+  const y = dir.y / size - target.y / targetSize;
+  const side = Math.abs(x) > Math.abs(y) ? (x > 0 ? '右' : '左') : y > 0 ? '上' : '下';
+  return `なぞった 向きが ${name}より ${side}に ずれた`;
 }
 
 export function aimReach(lengthPx: number, screenPx: number): number {

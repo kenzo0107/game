@@ -11,11 +11,12 @@ export interface Prompt {
 const GUIDED: Record<Guide['kind'], string> = { pass: 'なぞって はなす', shoot: 'なぞって はなす', dribble: 'なぞって 止める', touch: 'フリック', support: 'なぞって はなす' };
 
 // どの 選択が 良いかは 自分で 考えて ほしいので、選べる ことだけを 書き、答えに なる 行き先は 書かない
-export function promptFor(beat: Beat, guide: Guide | null): Prompt {
+export function promptFor(beat: Beat, guide: Guide | null): Prompt | null {
   if (guide) return { act: '緑の 矢印の ほうへ！', how: GUIDED[guide.kind] };
   if (beat.mover) {
-    const spots = beat.options.filter((o) => o.spot).length;
-    return { act: spots === 1 ? '光る ところへ 走ろう！' : spots === 2 ? 'どっちに 動く？' : 'どこに 動く？', how: '動きたい ほうへ なぞる' };
+    // 行き先が 1つなら 選ぶ ことが なく、画面の 印だけで 伝わるため、ことばは 出さない
+    if (beat.options.filter((o) => o.spot).length === 1) return null;
+    return { act: 'どっちに いく？', how: 'いきたい ほうへ なぞる' };
   }
   const authored = beat.options.filter((o) => !o.implicit);
   const kinds = new Set((authored.length > 0 ? authored : beat.options).map((o) => o.kind));
@@ -25,7 +26,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
   const names = ([['pass', 'パス？'], ['dribble', 'ドリブル？'], ['shoot', 'シュート？']] as const).filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
   if (names.length > 1) return { act: names.join(' '), how: kinds.has('dribble') ? 'ドリブルは なぞって 止める' : 'ねらう ほうへ なぞる' };
   if (kinds.has('dribble')) return { act: 'どこへ 運ぶ？', how: 'なぞって 止めて 待つ' };
-  if (authored.length > 0 && authored.every((o) => o.space)) return { act: 'スペースへ パス！', how: '出したい ほうへ なぞって はなす' };
+  if (authored.length > 0 && authored.every((o) => o.space)) return { act: 'スペースが あいている！', how: '出したい ほうへ なぞって はなす' };
   return { act: 'だれに パス？', how: '味方へ なぞって はなす' };
 }
 
