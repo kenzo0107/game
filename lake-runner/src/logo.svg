@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-42 -34 602 186">
+  <defs>
+    <linearGradient id="lg-face" gradientUnits="userSpaceOnUse" x1="0" y1="-10" x2="0" y2="110">
+      <stop offset="0" stop-color="#fff"/><stop offset=".3" stop-color="#ffeeb0"/><stop offset=".5" stop-color="#ffc02e"/>
+      <stop offset=".51" stop-color="#a8450a"/><stop offset=".72" stop-color="#f08a14"/><stop offset="1" stop-color="#fff0a8"/>
+    </linearGradient>
+    <linearGradient id="lg-steel" gradientUnits="userSpaceOnUse" x1="0" y1="-14" x2="0" y2="114">
+      <stop offset="0" stop-color="#fff"/><stop offset=".49" stop-color="#a9b8c9"/><stop offset=".5" stop-color="#2d3a4b"/><stop offset=".75" stop-color="#7f91a6"/><stop offset="1" stop-color="#f4f9ff"/>
+    </linearGradient>
+    <linearGradient id="lg-rim" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
+      <stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffd257"/>
+    </linearGradient>
+    <linearGradient id="lg-slash"><stop offset="0" stop-color="#e3182c" stop-opacity="0"/><stop offset=".35" stop-color="#e3182c"/><stop offset=".8" stop-color="#ff6a3a"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <path id="lg-word" d="M14 0L79 0L71 24L30 24L26 28L26 35L30 39L61 39L75 53L75 86L61 100L-6 100L2 76L45 76L49 72L49 66L45 62L14 62L0 48L0 14ZM86 0L113 0L113 37L135 37L135 0L162 0L162 100L135 100L135 62L113 62L113 100L86 100ZM171 0L198 0L198 100L171 100ZM207 0L233 0L258 48L258 0L285 0L285 100L259 100L234 52L234 100L207 100ZM413 0L473 0L487 14L487 38L477 49L489 60L489 86L475 100L413 100ZM440 23L440 39L460 39L460 23ZM440 60L440 77L462 77L462 60ZM498 0L525 0L525 100L498 100Z"/>
+    <path id="lg-star" fill-rule="evenodd" d="M339.1 -12.0Q360.0 3.0 367.4 17.3L412.0 39.1Q397.0 60.0 382.7 67.4L360.9 112.0Q340.0 97.0 332.6 82.7L288.0 60.9Q303.0 40.0 317.3 32.6L339.1 -12.0ZM333 50a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z"/>
+    <clipPath id="lg-top"><path d="M-80-60H640V28L-80 84Z"/></clipPath>
+    <clipPath id="lg-bottom"><path d="M-80 84L640 28V180H-80Z"/></clipPath>
+    <g id="lg-metal">
+      <g fill="#5c0710" stroke="#5c0710" stroke-width="9"><use href="#lg-word" x="-6.60" y="12"/><use href="#lg-word" x="-5.50" y="10"/><use href="#lg-word" x="-4.40" y="8"/><use href="#lg-word" x="-3.30" y="6"/><use href="#lg-word" x="-2.20" y="4"/><use href="#lg-word" x="-1.10" y="2"/></g>
+      <use href="#lg-word" fill="#ffd977" stroke="#d3172a" stroke-width="9"/>
+      <use href="#lg-word" fill="url(#lg-face)" stroke="url(#lg-rim)" stroke-width="2.5"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="miter" stroke-miterlimit="3" transform="translate(11) skewX(-12)">
+    <g class="lg-half" clip-path="url(#lg-bottom)"><use href="#lg-metal"/></g>
+    <g class="lg-half lg-upper" transform="translate(5 -3)"><g clip-path="url(#lg-top)"><use href="#lg-metal"/></g></g>
+    <g class="lg-star">
+      <g fill="#5c0710" stroke="#5c0710" stroke-width="9"><use href="#lg-star" x="-6.60" y="12"/><use href="#lg-star" x="-5.50" y="10"/><use href="#lg-star" x="-4.40" y="8"/><use href="#lg-star" x="-3.30" y="6"/><use href="#lg-star" x="-2.20" y="4"/><use href="#lg-star" x="-1.10" y="2"/></g>
+      <use href="#lg-star" fill="#ffd977" stroke="#d3172a" stroke-width="9"/>
+      <use href="#lg-star" fill="url(#lg-steel)" stroke="url(#lg-rim)" stroke-width="2.5"/>
+    </g>
+  </g>
+  <path class="lg-slash" fill="url(#lg-slash)" d="M-36 134Q250 132 554 112Q270 146 -36 134Z"/>
+</svg>

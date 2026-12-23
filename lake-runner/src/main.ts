@@ -4,6 +4,7 @@ import { createChiptune } from '../../shared/chiptune.js';
 import { store } from '../../shared/store.js';
 import './style.css';
 import { STAGES } from './course';
+import logo from './logo.svg?raw';
 import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
@@ -71,6 +72,7 @@ type Choice = [string, () => void];
 function panel(title: string, lead: string, choices: Choice[]) {
     releaseAll();
     $('choices').className = '';
+    $('panel').className = '';
     $('title').textContent = title;
     $('lead').textContent = lead;
     $('choices').replaceChildren(...choices.map(([label, run]) => {
@@ -126,10 +128,11 @@ function title(scene: Scene) {
     scene.setStage(world);
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
-    panel('レイクランナー', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
+    panel('SHINOBI', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
         ...STAGES.slice(0, open + 1).map((s, i): Choice => [s.name, () => start(scene, i)]),
         ['デバッグ モード', openDebug],
     ]);
+    $('panel').className = 'opening';
 }
 
 function debug(scene: Scene) {
@@ -252,6 +255,7 @@ $('mute').onclick = () => {
     drawMute();
 };
 $('pause').onclick = pause;
+$('logo').innerHTML = logo;
 drawMute();
 
 async function boot() {
