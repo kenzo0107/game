@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -229,7 +229,7 @@ describe('まわる ひしがた', () => {
     test('広い角が 上に 来ない ときに 乗ると すべり落ちる', () => {
         const w = at('diamond');
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
-        run(w, pressWhen(() => w.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(w) + 0.8)) > 1.2), lost, 8);
+        run(w, pressWhen(() => w.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(w) + DIAMOND.flight)) > 1.2), lost, 8);
         expect(w.status).toBe('down');
     });
 
@@ -291,7 +291,7 @@ describe('まわる ひしがた', () => {
         const w = riding(1);
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
         const auto = player();
-        const ahead = () => Math.abs(diamondTilt(sec, 1, diamondClock(w) + 0.8));
+        const ahead = () => Math.abs(diamondTilt(sec, 1, diamondClock(w) + DIAMOND.flight));
         run(w, (now) => {
             if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(now))) < 0.3 && ahead() > 0.9) return pressing('B');
             return lit(now, 'B') ? none : auto(now);

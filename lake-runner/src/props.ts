@@ -241,15 +241,15 @@ export class Course {
             block.add(slab(0.4, DIAMOND_W + 0.06, paint(0xf2f4f7)));
             const [sharp, wide] = [glow(0xff3b30), glow(0x35d27f)];
             for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [k, material] of [[0.11, sharp], [0.89, wide]] as const) {
-                const strip = new THREE.Mesh(new THREE.BoxGeometry(edge * 0.2, 0.03, DIAMOND_W + 0.05), material);
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(edge * 0.2, 0.05, DIAMOND_W + 0.05), material);
                 strip.position.set(sx * DIAMOND_SHARP * (1 - k), sy * DIAMOND_WIDE * k, 0);
                 strip.rotation.z = -sx * sy * slope;
                 block.add(strip);
             }
-            block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, DIAMOND_W + 0.8, 16).rotateX(Math.PI / 2), steel));
+            block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, DIAMOND_W + 0.8, 20).rotateX(Math.PI / 2), steel));
             this.add(block, x, y);
             // 手前がわの 柱は ひしがたの 形を かくすので、奥だけで 支える
-            this.truss([x, -1, -DIAMOND_W / 2 - 0.3], [x, y + 0.1, -DIAMOND_W / 2 - 0.3], 0.3);
+            this.truss([x, -1, -DIAMOND_W / 2 - 0.3], [x, y + 0.1, -DIAMOND_W / 2 - 0.3], 0.6);
             this.updaters.push((w) => { block.rotation.z = diamondTurn(sec, i, diamondClock(w)); });
         }
     }

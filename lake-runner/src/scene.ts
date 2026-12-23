@@ -12,7 +12,7 @@ const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
     steps: { from: [-4.8, 3, 1], to: [1.6, 0.6, 0] },
     beam: { from: [-4.4, 2.3, 0.7], to: [2, 0.8, 0] },
     swing: { from: [-0.6, 1.8, 6.8], to: [1, 1.5, 0] },
-    diamond: { from: [1.7, 1.2, 10.5], to: [1.7, -0.1, 0] },
+    diamond: { from: [4.4, 1.6, 15.5], to: [4.4, -0.7, 0] },
     glider: { from: [-3.6, 1.9, 5.4], to: [2, 1.5, 0] },
     bars: { from: [-3.4, 1.7, 2.9], to: [1, 1.2, 0] },
     bags: { from: [-5.2, 2.8, 0.6], to: [2, 0.8, 0] },
@@ -131,7 +131,10 @@ export class Scene {
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
         const look = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.to));
         // 縦画面では 横が 狭く、つぎの ひしがたの 向きが 見えない
-        if (goal === 'diamond' && this.camera.aspect < 1) eye.z += 3.5;
+        if (goal === 'diamond' && this.camera.aspect < 1) {
+            eye.add(new THREE.Vector3(-1.2, 0, 6.5));
+            look.x -= 1.2;
+        }
         // 落ちる 体に 合わせて 下げると、高い 面では 手前の デッキを 突き抜けて 床下から 写る
         eye.y = Math.max(eye.y, (sectionOf(w)?.y ?? y) + view.from[1]);
         if (w.status === 'ready') {

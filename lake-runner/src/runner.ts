@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { DIAMOND_SHARP, DIAMOND_WIDE, REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
 import type { Section } from './course';
-import { HOP_UP_SEC, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, kip, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
+import { HOP_UP_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, kip, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -301,7 +301,7 @@ export class Runner {
         const out = v(-Math.sin(slope), Math.cos(slope), 0);
         const foot = v(w.body.x, w.body.y, 0);
         const left = (1 - w.reach) * FACE;
-        const stride = Math.sin((w.reach / 0.12) * Math.PI) * 0.16;
+        const stride = Math.sin((w.reach / SCALE.pull) * Math.PI) * 0.2;
         const on = (d: number, lift: number, z: number) => foot.clone().addScaledVector(along, Math.min(d, left)).addScaledVector(out, lift).setZ(z);
         for (const arm of this.arms) reachLimb(arm, on(0.72 + stride * arm.side, 0.04, arm.side * 0.26), v(-0.2, 0.4, arm.side), this.armBlend);
         for (const leg of this.legs) reachLimb(leg, on(-0.1 - stride * leg.side, ANKLE, leg.side * 0.2), along.clone().addScaledVector(out, 0.5).setZ(leg.side * 0.6), this.armBlend);

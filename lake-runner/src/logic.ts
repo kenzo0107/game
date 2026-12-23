@@ -1,4 +1,4 @@
-import { BAG_GAP, BAG_LEN, DIAMOND_SHARP, DIAMOND_WIDE, HOLDS, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
+import { BAG_GAP, BAG_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, HOLDS, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -82,9 +82,9 @@ export const SWING_NEED = 0.5;
 export const PLATE_SLOPE = 0.45;
 const DEG = Math.PI / 180;
 /** 角度は、広い角が 真上に 来た ときを 0 とした ひしがたの 回り（rad） */
-const DIAMOND = { flight: 0.8, high: 1.2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, faster: 4 / 3 };
+export const DIAMOND = { flight: 1.15, high: 2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, faster: 4 / 3 };
 /** とがった角の よじのぼり。もとの 回転の ままだと 連打が 間に 合わないので、登る 間は slow 倍に 遅らせる */
-const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3, pull: 0.12, slide: 0.1 };
+export const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3, pull: 0.092, slide: 0.076 };
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
@@ -435,7 +435,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         if (!w.hops) return wrong(events);
         if (Math.abs(tilt) <= DIAMOND.wide) return leap();
         wrong(events);
-        jump(w, w.body.x + 2.1, -0.5, DIAMOND.flight, 0.5, 'drown', events);
+        jump(w, w.body.x + DIAMOND_GAP / 2, -0.5, DIAMOND.flight, 0.5, 'drown', events);
     },
     glider(w, sec, input, dt, events) {
         const pressed = input.pressed.includes('B');
