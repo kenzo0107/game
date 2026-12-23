@@ -1,0 +1,126 @@
+import { BAG_LEN, DIAMOND_R, DIAMOND_W, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, bagOf, diamondOf, plateOf, trampolineOf } from './course';
+import type { Section } from './course';
+import { PLATE_SLOPE, bagAngle, diamondTurn } from './logic';
+import type { World } from './logic';
+
+type Vec = [number, number, number];
+interface Solid { at: Vec; half: Vec; axis?: 'x' | 'z'; angle?: number; round?: boolean }
+
+const BODY_R = 0.26;
+const HIP = 0.95;
+const SPREAD = 0.58;
+const BOUNCE = 0.25;
+const SLIP = 7;
+const WEDGED = 0.7;
+
+/** 落ちる 体の かたむき。pivot は 回す 中心の 高さ */
+export function leanOf(w: World) {
+    const { pose, since, tilt } = w.body;
+    if (pose === 'knock') return { pitch: 0, roll: Math.sign(w.vz) * Math.min(1.9, since * 2.6), pivot: 0 };
+    return { pitch: -Math.min(1.1, since * 1.6), roll: tilt * (0.6 + since), pivot: HIP };
+}
+
+const box = (x0: number, x1: number, y0: number, y1: number, z: number, hz: number): Solid => ({ at: [(x0 + x1) / 2, (y0 + y1) / 2, z], half: [(x1 - x0) / 2, (y1 - y0) / 2, hz] });
+
+function solidsIn(sec: Section, t: number): Solid[] {
+    const each = (n: number, make: (i: number) => Solid[]) => Array.from({ length: n }, (_, i) => make(i)).flat();
+    switch (sec.kind) {
+        case 'steps': return each(sec.n, (i) => {
+            const { x, z } = plateOf(sec, i + 1);
+            const way = Math.sign(z);
+            return [
+                { at: [x, sec.y - 0.2, z], half: [0.575, 0.08, 0.75], axis: 'x', angle: -way * Math.atan(PLATE_SLOPE) },
+                box(x - 0.12, x + 0.12, -1, sec.y - 0.4, z + way * 0.45, 0.12),
+            ];
+        });
+        case 'diamond': return each(sec.n, (i) => {
+            const { x, y } = diamondOf(sec, i);
+            return [{ at: [x, y, 0], half: [DIAMOND_R, DIAMOND_R, DIAMOND_W / 2], axis: 'z', angle: -diamondTurn(sec, i, t) }];
+        });
+        case 'beam': return [{ at: [(sec.start + sec.end) / 2, sec.y - 0.34, 0], half: [(sec.end - sec.start) / 2, 0.34, 0.34], round: true }];
+        case 'glider': {
+            const { x, y } = trampolineOf(sec);
+            return [box(x - TRAMPOLINE_R, x + TRAMPOLINE_R, y - 0.09, y + 0.09, 0, TRAMPOLINE_R)];
+        }
+        case 'bags': return [
+            box(sec.start, sec.end, sec.y - 0.2, sec.y, 0, 0.45),
+            ...each(sec.n, (i) => {
+                const { x, y } = bagOf(sec, i);
+                const angle = bagAngle(sec, i, t);
+                return [{ at: [x, y - Math.cos(angle) * BAG_LEN, Math.sin(angle) * BAG_LEN], half: [0.36, 0.785, 0.36], axis: 'x', angle: -angle }];
+            }),
+        ];
+        case 'cliff': return [box(sec.start + 0.1, sec.end - 0.1, sec.y + REACH - 1.7, sec.y + REACH + 1.3, -0.34, 0.08)];
+        case 'spider': return [-1, 1].map((side) => box(sec.start + 0.2, sec.end - 0.2, sec.y - 0.5, sec.up ? sec.endY + 0.4 : sec.y + 2.3, side * (SPIDER_HALF + 0.05), 0.03));
+        default: return [];
+    }
+}
+
+function solidsNear(w: World): Solid[] {
+    const { sections } = STAGES[w.stage];
+    const sec = sections[w.index];
+    const before = sections[w.index - 1]?.end ?? -7;
+    const deck = (x0: number, x1: number, y: number) => box(x0, x1, y - 0.26, y, 0, 1.74);
+    return [deck(before, sec.start, sec.y), deck(sec.end, sec.x1, sec.endY), ...solidsIn(sec, w.t)];
+}
+
+/** めりこみの 深さと、外へ 押す 向き。当たって いなければ null */
+function touch(p: Vec, solid: Solid): { depth: number; out: Vec; edge: Vec } | null {
+    const { at, half, axis, angle = 0, round } = solid;
+    const turn = (d: Vec, a: number): Vec => {
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        if (axis === 'x') return [d[0], d[1] * c - d[2] * s, d[1] * s + d[2] * c];
+        return axis === 'z' ? [d[0] * c - d[1] * s, d[0] * s + d[1] * c, d[2]] : d;
+    };
+    const d = turn([p[0] - at[0], p[1] - at[1], p[2] - at[2]], -angle);
+    if (d.some((c, i) => Math.abs(c) >= half[i] + BODY_R)) return null;
+    const side = (i: number): Vec => [0, 1, 2].map((j) => (j === i ? (d[i] < 0 ? -1 : 1) : 0)) as Vec;
+    const edge = round || half[2] - Math.abs(d[2]) < half[0] - Math.abs(d[0]) ? side(2) : side(0);
+    if (round) {
+        const far = Math.hypot(d[1], d[2]);
+        const depth = half[1] + BODY_R - far;
+        return depth > 0 ? { depth, out: far ? [0, d[1] / far, d[2] / far] : [0, 1, 0], edge } : null;
+    }
+    const gap = d.map((c, i) => c - Math.max(-half[i], Math.min(half[i], c))) as Vec;
+    const far = Math.hypot(...gap);
+    if (far >= BODY_R) return null;
+    if (far > 0) return { depth: BODY_R - far, out: turn(gap.map((c) => c / far) as Vec, angle), edge: turn(edge, angle) };
+    const room = d.map((c, i) => half[i] - Math.abs(c));
+    const i = room.indexOf(Math.min(...room));
+    return { depth: room[i] + BODY_R, out: turn(side(i), angle), edge: turn(edge, angle) };
+}
+
+/** 落ちて いる 体を 障害物の 外へ 押し出して はね返す。いちばん 強く ぶつかった 速さを 返す */
+export function collide(w: World, dt: number): number {
+    const { body } = w;
+    const { pitch, roll, pivot } = leanOf(w);
+    const axis: Vec = [-Math.sin(pitch), Math.cos(pitch) * Math.cos(roll), Math.cos(pitch) * Math.sin(roll)];
+    const solids = solidsNear(w);
+    let hit = 0;
+    for (const part of [-SPREAD, 0, SPREAD]) {
+        const along = HIP + part - pivot;
+        for (const solid of solids) {
+            const found = touch([body.x + axis[0] * along, body.y + pivot + axis[1] * along, body.z + axis[2] * along], solid);
+            if (!found) continue;
+            const { depth, out, edge } = found;
+            body.x += out[0] * depth;
+            body.y += out[1] * depth;
+            body.z += out[2] * depth;
+            const into = -(w.vx * out[0] + w.vy * out[1] + w.vz * out[2]);
+            if (into > 0) {
+                hit = Math.max(hit, into);
+                w.vx += out[0] * into * (1 + BOUNCE);
+                w.vy += out[1] * into * (1 + BOUNCE);
+                w.vz += out[2] * into * (1 + BOUNCE);
+            }
+            // 押し返す だけだと 平らな 面の 上で 止まり、水に 落ちずに ミスが 決まらない
+            if (out[1] > 0.6) {
+                // すきまに 橋の ように はさまると 左右の 押し合いで 動けないので、横へ 逃がす
+                const [dx, , dz] = w.pt > WEDGED ? [0, 0, body.z < 0 ? -1 : 1] : edge;
+                w.vx += dx * SLIP * dt;
+                w.vz += dz * SLIP * dt;
+            }
+        }
+    }
+    return hit;
+}

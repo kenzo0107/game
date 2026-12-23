@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { STAGES } from './course';
+import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { createWorld, nextHand, sectionOf, step, swingAngle } from './logic';
+import { createWorld, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -39,14 +39,14 @@ describe('コース', () => {
 });
 
 describe('何も しないと', () => {
-    test.each(['leap', 'beam', 'swing', 'bars', 'ladder', 'cliff', 'spider', 'climb'] as const)('%s では 水に 落ちる', (kind) => {
+    test.each(['leap', 'steps', 'beam', 'swing', 'bars', 'ladder', 'cliff', 'spider', 'climb'] as const)('%s では 水に 落ちる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 40);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
 
-    test.each(['steps', 'bags', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
+    test.each(['diamond', 'glider', 'bags', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 8);
         expect(w.status).toBe('play');
@@ -126,11 +126,12 @@ test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむ
 
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
-test.each([3, 8, 15, 25, 32])('ななめいたは 跳んで %i コマ後に 1回 押すだけで つぎへ 渡れる', (delay) => {
+test.each([24, 28, 32, 45, 70])('ななめいたは 跳んで %i コマ後（着く すこし前〜すべる前）に その板の 色を 押すと つぎへ 渡れる', (delay) => {
     const w = at('steps');
     run(w, player(), () => w.n === 1);
+    expect(w.phase).toBe('air');
     let ticks = 0;
-    run(w, () => (++ticks === delay ? pressing(w.letters[1]) : none), () => w.n === 2 || lost(w), 3);
+    run(w, () => (++ticks === delay ? pressing(w.letters[0]) : none), () => w.n === 2 || lost(w), 3);
     expect(w.n).toBe(2);
 });
 
@@ -174,4 +175,183 @@ test.each([['ladder', 'A'], ['cliff', 'B']] as const)('%s は 反動が つく�
 test('最後の 面は 塔の 上で 終わる', () => {
     const last = STAGES.at(-1)!;
     expect(last.goalY - last.sections[0].y).toBeGreaterThan(15);
+});
+
+const pressWhenButton = (button: Button, ok: (w: World) => boolean) => {
+    let done = false;
+    return (w: World) => {
+        if (done || !ok(w)) return none;
+        done = true;
+        return pressing(button);
+    };
+};
+const pressWhen = (ok: (w: World) => boolean) => pressWhenButton('B', ok);
+const inGreen = (w: World) => promptOf(w)?.button === 'B';
+
+describe('まわる ひしがた', () => {
+    const onFirst = () => {
+        const w = at('diamond');
+        run(w, player(), () => w.n === 1 && w.phase === 'stand' && w.pt > 0);
+        expect(w.status).toBe('play');
+        return w;
+    };
+
+    test('緑の 外で とぶと すべり落ちる', () => {
+        const w = at('diamond');
+        run(w, pressWhen(() => w.phase === 'stand' && !inGreen(w)), () => w.n > 0 && w.phase !== 'air', 5);
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('緑の どこで おしても 乗れて、つぎも 緑の うちに とべる', () => {
+        for (const delay of [0, 10, 20, 30, 37]) {
+            const w = at('diamond');
+            run(w, () => none, () => w.phase === 'stand' && !inGreen(w), 5);
+            for (const n of [1, 2]) {
+                let green = 0;
+                const late = n === 1 ? delay : 12;
+                run(w, () => (w.phase === 'stand' && inGreen(w) && green++ === late ? pressing('B') : none), () => (w.n === n && w.phase === 'stand' && w.pt > 0) || lost(w), 6);
+                expect([w.n, w.phase], `${delay}コマ後 ${n}つめ`).toEqual([n, 'stand']);
+            }
+        }
+    });
+
+    test('乗ったまま 待つと かたむいて 落ちる', () => {
+        const w = onFirst();
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+});
+
+test('ななめいたの ボタンは 押して うけつける 間だけ 光る', () => {
+    const w = at('steps');
+    const auto = player();
+    run(w, (now) => {
+        const prompt = promptOf(now);
+        if (now.arc?.then === 'leave') expect(prompt).toBeNull();
+        else if (now.arc && now.n > 0) expect(prompt?.button ?? null).toBe(now.arc.T - now.arc.t > 0.18 ? null : now.letters[now.n - 1]);
+        return auto(now);
+    }, () => w.phase === 'leave', 20);
+    expect(w.phase).toBe('leave');
+});
+
+describe('レールの すべりわたり', () => {
+    const onRail = (n: number) => {
+        const w = at('glider');
+        run(w, player(), () => w.n === n && w.phase === 'hang' && w.pt > 0);
+        expect(w.status).toBe('play');
+        return w;
+    };
+
+    test('バーを つかんでも しっぱいの 合図は 出ない', () => {
+        const w = at('glider');
+        const events = run(w, player(), () => w.phase === 'leave', 20);
+        expect(events.filter((e) => e.type === 'grab')).toHaveLength(2);
+        expect(events.some((e) => e.type === 'slide')).toBe(false);
+    });
+
+    test('トランポリンが しずむ前に とぶと バーに 届かない', () => {
+        const w = at('glider');
+        run(w, pressWhen(() => w.phase === 'bounce' && !inGreen(w)), lost, 6);
+        expect(w.status).toBe('down');
+    });
+
+    test.each([0, 1])('%i 本目の バーは はなすのが 早くても おそくても 落ちる', (n) => {
+        const early = onRail(n);
+        run(early, pressWhen(() => true), lost, 5);
+        expect(early.status).toBe('down');
+        const late = onRail(n);
+        run(late, () => none, lost, 5);
+        expect(late.status).toBe('down');
+        expect(late.n).toBe(n);
+    });
+
+    test.each([0, 8, 16, 24])('緑に 入って %i コマ後に はなしても 渡りきれる', (delay) => {
+        const w = onRail(0);
+        for (const n of [1, 2]) {
+            let green = 0;
+            run(w, () => (w.phase === 'hang' && inGreen(w) && green++ === delay ? pressing('B') : none), () => (w.n === n && w.phase !== 'air') || lost(w), 6);
+        }
+        expect(w.phase).toBe('leave');
+    });
+});
+
+test('ななめいたへ 跳んで すぐの 早押しは 受けつけず、着いた しゅんかんは ぴったりに なる', () => {
+    const early = at('steps');
+    run(early, player(), () => early.n === 1);
+    run(early, pressWhenButton(early.letters[0], () => true), () => early.phase === 'stand' && early.pt > 0.3);
+    expect(early.n).toBe(1);
+    const just = at('steps');
+    run(just, player(), () => just.n === 1);
+    const events = run(just, pressWhenButton(just.letters[0], () => just.phase === 'stand'), () => just.n === 2);
+    expect(events).toContainEqual({ type: 'rate', just: true, points: 100 });
+});
+
+describe('落ちる 体は 障害物を すり抜けない', () => {
+    const falling = (kind: Section['kind'], place: (sec: Section) => [number, number, number]) => {
+        const w = at(kind);
+        const sec = sectionOf(w)!;
+        const [x, y, z] = place(sec);
+        Object.assign(w.body, { x, y, z, pose: 'fall', since: 0 });
+        Object.assign(w, { phase: 'falling', pt: 0, arc: null, vx: 0, vy: 0, vz: 0 });
+        return { w, sec };
+    };
+    const track = (w: World) => {
+        const path: [number, number, number][] = [];
+        const events = run(w, () => { path.push([w.body.x, w.body.y, w.body.z]); return none; }, lost, 8);
+        return { path, events };
+    };
+
+    test('まるたの 真上から 落ちると 横へ それて 水に 落ちる', () => {
+        const { w, sec } = falling('beam', (s) => [(s.start + s.end) / 2, s.y + 1.5, 0.05]);
+        const { path, events } = track(w);
+        const passing = path.filter(([, y]) => y + 0.95 < sec.y && y + 0.95 > sec.y - 0.6);
+        expect(passing.length).toBeGreaterThan(0);
+        for (const [, , z] of passing) expect(Math.abs(z)).toBeGreaterThan(0.3);
+        expect(events.some((e) => e.type === 'bump')).toBe(true);
+        expect(w.status).toBe('down');
+    });
+
+    test.each(['A', 'B'] as const)('まるたで %s へ かたむきすぎると その がわの 水に 落ちる', (button) => {
+        const w = at('beam');
+        run(w, player(), () => w.phase === 'cross');
+        const way = button === 'B' ? 1 : -1;
+        run(w, () => ({ a: button === 'A', b: button === 'B', pressed: [] }), lost, 8);
+        expect(w.body.z * way).toBeGreaterThan(0.6);
+    });
+
+    test('トランポリンから 早く とびすぎても 台の 中を 通らない', () => {
+        const w = at('glider');
+        const bed = trampolineOf(sectionOf(w) as Section & { kind: 'glider' });
+        run(w, pressWhen(() => w.phase === 'bounce' && !inGreen(w)), () => w.phase === 'falling', 6);
+        const { path } = track(w);
+        for (const [x, y, z] of path) if (Math.abs(y + 0.95 - bed.y) < 0.3) expect(Math.abs(x - bed.x) > 0.8 || Math.abs(z) > 0.8).toBe(true);
+        expect(w.status).toBe('down');
+    });
+
+    test('つなのぼりで 力つきると 足場に 引っかからず 水に 落ちる', () => {
+        const w = at('climb');
+        run(w, () => none, () => w.phase === 'falling', 40);
+        run(w, () => none, lost, 8);
+        expect(w.pt).toBeLessThan(2.5);
+    });
+
+    test('ななめいたの 真上から 落ちても 板の 中を 通らない', () => {
+        const { w, sec } = falling('steps', (s) => [plateOf(s, 1).x, s.y + 1.2, plateOf(s, 1).z]);
+        const { x, z } = plateOf(sec, 1);
+        for (const [bx, by, bz] of track(w).path) if (Math.abs(by + 0.95 - (sec.y - 0.2)) < 0.1) expect(Math.abs(bx - x) > 0.5 || Math.abs(bz - z) > 0.6).toBe(true);
+        expect(w.status).toBe('down');
+    });
+
+    test.each(STAGES.flatMap(({ sections }, stage) => sections.map((sec, index) => [sec.name, stage, index] as const)))('%s（%i 面 %i）の どこで 落ちても 5秒 待たずに 水に 落ちる', (_, stage, index) => {
+        const sec = STAGES[stage].sections[index];
+        for (let k = 0.1; k < 1; k += 0.2) for (const z of [-0.6, 0, 0.6]) {
+            const w = createWorld(stage, seeded(7));
+            Object.assign(w, { status: 'play', index, phase: 'falling' });
+            Object.assign(w.body, { x: sec.start + (sec.end - sec.start) * k, y: sec.y + 0.5, z, pose: 'fall', since: 0 });
+            let ticks = 0;
+            run(w, () => { ticks++; return none; }, lost, 8);
+            expect(ticks / 60, `${k} ${z}`).toBeLessThan(sec.y > 8 ? 5 : 4.5);
+        }
+    });
 });

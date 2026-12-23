@@ -12,6 +12,7 @@ import { Scene } from './scene';
 
 const TICK = 1 / 60;
 const SLOW = 0.4;
+const SLOW_SEC = 0.6;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const number = (key: string) => Number(store.get(key, '0')) || 0;
 
@@ -143,6 +144,7 @@ function react(scene: Scene, event: GameEvent) {
         case 'step': return audio.sfx('crumb');
         case 'slip': return audio.sfx('dig');
         case 'slide': flash('とどかない！'); return audio.sfx('miss');
+        case 'bump': return audio.sfx('hit');
         case 'knock': flash('ドン！'); return audio.sfx('hit');
         case 'splash':
             scene.splash(world.body.x, world.body.z);
@@ -222,7 +224,7 @@ async function boot() {
         requestAnimationFrame(frame);
         const real = Math.min(0.1, (now - last) / 1000);
         last = now;
-        const dt = world.phase === 'falling' && world.status === 'play' ? real * SLOW : real;
+        const dt = world.phase === 'falling' && world.status === 'play' && world.pt < SLOW_SEC ? real * SLOW : real;
         if (mode === 'play') {
             debt += dt;
             while (debt >= TICK && mode === 'play') {

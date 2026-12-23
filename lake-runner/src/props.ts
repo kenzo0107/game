@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BAG_LEN, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, bagOf, barOf, HOLDS, holdOf, pivotOf, plateOf, rungOf, wallHeight } from './course';
+import { BAG_LEN, DIAMOND_R, DIAMOND_W, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, stageOf, swingAngle } from './logic';
+import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondTurn, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -177,13 +177,15 @@ export class Course {
         for (let i = 1; i <= sec.n; i++) {
             const { x, z } = plateOf(sec, i);
             const way = Math.sign(z);
-            const face = z > 0 ? 0x2c82d8 : RED;
-            const plate = this.box(1.15, 0.14, 1.5, paint(face, 0.55), x, sec.y - 0.2, z);
+            const face = z > 0 ? 0x2c82d8 : 0xef5b4a;
+            const plate = this.box(1.15, 0.14, 1.5, paint(DARK, 0.7), x, sec.y - 0.2, z);
             plate.rotation.x = -way * Math.atan(PLATE_SLOPE);
-            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.02, 1.2), paint(DARK, 0.9));
+            const surface = new THREE.MeshStandardMaterial({ color: face, emissive: face, roughness: 0.6 });
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.02, 1.33), surface);
             pad.position.y = 0.075;
             pad.receiveShadow = true;
             plate.add(pad);
+            this.updaters.push((w) => { surface.emissiveIntensity = stageOf(w).sections[w.index] === sec && w.n === i ? 0.75 : 0.12; });
             this.truss([x, -1, z + way * 0.45], [x, sec.y - 0.15, z + way * 0.45], 0.24);
             this.strut([x, -1, z - way * 0.4], [x, sec.y - 0.6, z - way * 0.4], 0.05);
         }
@@ -219,6 +221,70 @@ export class Course {
                 const coming = here && w.arc?.then === 'hang';
                 const goal = coming ? -0.45 : 0.06 * Math.sin(w.t * 1.7 + i);
                 rope.rotation.z += (goal - rope.rotation.z) * Math.min(1, dt * (coming ? 9 : 2));
+            });
+        }
+    }
+
+    private diamond(sec: Of<'diamond'>) {
+        for (let i = 0; i < sec.n; i++) {
+            const { x, y } = diamondOf(sec, i);
+            const size = DIAMOND_R * 2;
+            const [red, yellow, cap] = [paint(RED, 0.55), paint(YELLOW, 0.55), paint(0xf2f4f7)];
+            const block = new THREE.Group();
+            block.add(new THREE.Mesh(new THREE.BoxGeometry(size, size, DIAMOND_W), [red, red, yellow, yellow, cap, cap]));
+            for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+                const edge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, DIAMOND_W + 0.04), paint(DARK));
+                edge.position.set(cx * (DIAMOND_R - 0.035), cy * (DIAMOND_R - 0.035), 0);
+                block.add(edge);
+            }
+            block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, DIAMOND_W + 0.7, 16).rotateX(Math.PI / 2), steel));
+            this.add(block, x, y);
+            for (const side of [-1, 1]) this.truss([x, -1, side * (DIAMOND_W / 2 + 0.28)], [x, y + 0.08, side * (DIAMOND_W / 2 + 0.28)], 0.2);
+            this.updaters.push((w) => { block.rotation.z = -diamondTurn(sec, i, w.t); });
+        }
+    }
+
+    private glider(sec: Of<'glider'>) {
+        const at = trampolineOf(sec);
+        this.add(new THREE.Mesh(new THREE.TorusGeometry(TRAMPOLINE_R, 0.09, 12, 40).rotateX(Math.PI / 2), paint(RED, 0.5)), at.x, at.y);
+        for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.pole(at.x + dx * 0.56, -1, at.y, dz * 0.56, steel, 0.05);
+        const bed = this.add(new THREE.Mesh(new THREE.CircleGeometry(TRAMPOLINE_R - 0.04, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3d7bd9, roughness: 0.8, side: THREE.DoubleSide, flatShading: true })), at.x, at.y);
+        const middle = bed.geometry.getAttribute('position');
+        this.updaters.push((w) => {
+            const on = stageOf(w).sections[w.index] === sec && w.phase === 'bounce';
+            middle.setY(0, on ? Math.min(0, w.body.y - at.y) : middle.getY(0) * 0.8);
+            middle.needsUpdate = true;
+        });
+        for (let i = 0; i < RAIL_COUNT; i++) {
+            const { x0, y0, x1, y1 } = railOf(sec, i);
+            const slope = (y1 - y0) / (x1 - x0);
+            const top = (x: number) => y0 + slope * (x - x0) + 0.62;
+            const [from, to] = [x0 - 0.35, x1 + 0.35];
+            const beam = this.box(Math.hypot(to - from, top(to) - top(from)), 0.14, 0.14, paint(RED, 0.4), (from + to) / 2, (top(from) + top(to)) / 2);
+            beam.rotation.z = Math.atan(slope);
+            for (const x of [from, to]) {
+                this.box(0.16, 0.34, 0.24, paint(YELLOW), x, top(x));
+                this.truss([x, -1, -1.9], [x, top(x) + 0.35, -1.9], 0.28);
+                this.truss([x, top(x) + 0.3, -1.9], [x, top(x) + 0.3, 0.1], 0.22);
+            }
+            const trolley = new THREE.Group();
+            const part = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number, z = 0) => {
+                const mesh = new THREE.Mesh(geometry, material);
+                mesh.position.set(0, y, z);
+                trolley.add(mesh);
+            };
+            part(new THREE.BoxGeometry(0.34, 0.2, 0.26), paint(DARK), 0.6);
+            for (const side of [-1, 1]) part(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 8), steel, 0.27, side * 0.1);
+            part(new THREE.CylinderGeometry(0.034, 0.034, 0.84, 12).rotateX(Math.PI / 2), paint(YELLOW, 0.3), 0);
+            this.add(trolley, x0, y0);
+            this.updaters.push((w, dt) => {
+                const index = this.stage.sections.indexOf(sec);
+                const here = w.index === index;
+                let { x } = trolley.position;
+                if (w.index > index || (here && w.n > i)) x += (x1 - x) * Math.min(1, dt * 6);
+                else if (here && w.n === i && w.phase === 'hang') x = w.body.x;
+                else if (!here || w.n < i || w.phase !== 'falling') x = x0;
+                trolley.position.set(x, y0 + slope * (x - x0), 0);
             });
         }
     }

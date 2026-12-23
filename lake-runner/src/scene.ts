@@ -12,6 +12,8 @@ const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
     steps: { from: [-4.8, 3, 1], to: [1.6, 0.6, 0] },
     beam: { from: [-4.4, 2.3, 0.7], to: [2, 0.8, 0] },
     swing: { from: [-0.6, 1.8, 6.8], to: [1, 1.5, 0] },
+    diamond: { from: [-3.4, 2.2, 4.8], to: [1.7, 0.4, 0] },
+    glider: { from: [-3.6, 1.9, 5.4], to: [2, 1.5, 0] },
     bars: { from: [-3.4, 1.7, 2.9], to: [1, 1.2, 0] },
     bags: { from: [-5.2, 2.8, 0.6], to: [2, 0.8, 0] },
     wall: { from: [-2.6, 2, 7.2], to: [1.4, 1.5, 0] },

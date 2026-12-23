@@ -4,6 +4,7 @@ import { REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateO
 import type { Section } from './course';
 import { HOP_UP_SEC, SPIDER_SEC, cliffSec, kip, sectionOf, swingAngle } from './logic';
 import type { Pose, World } from './logic';
+import { leanOf } from './solids';
 
 type Clip = 'Idle' | 'Walk' | 'Jog' | 'Sprint' | 'JumpStart' | 'JumpLand' | 'Roll' | 'Hit' | 'Dance';
 const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'JumpStart', 'JumpLand', 'Roll', 'Hit', 'Dance'];
@@ -151,7 +152,7 @@ export class Runner {
         const sec = sectionOf(w);
         if (body.pose !== this.lastPose) {
             if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
-            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider'].includes(body.pose)) this.armBlend = 0.35;
+            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide'].includes(body.pose)) this.armBlend = 0.35;
             this.lastPose = body.pose;
         }
         this.landing = Math.max(0, this.landing - dt);
@@ -168,6 +169,7 @@ export class Runner {
     private chooseClip(w: World, sec: Section | undefined) {
         const { pose, speed, since } = w.body;
         if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
+        if (sec?.kind === 'glider' && w.phase === 'bounce') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - kip(w.pt)));
         switch (pose) {
             case 'run': {
                 const gait = speed > 4.4 ? 'Sprint' : 'Jog';
@@ -198,7 +200,7 @@ export class Runner {
         f.position.set(0, 0, 0);
         f.rotation.set(0, 0, 0);
         let pitch = 0;
-        if (pose === 'rope') {
+        if (pose === 'rope' || pose === 'glide') {
             f.rotation.z = tilt;
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyAxisAngle(v(0, 0, 1), tilt)));
         } else if (pose === 'hang' && sec?.kind === 'bars') {
@@ -211,10 +213,10 @@ export class Runner {
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
         } else if (pose === 'fall') {
-            pitch = -Math.min(1.1, since * 1.6);
-            f.rotation.x = tilt * (0.6 + since);
+            pitch = leanOf(w).pitch;
+            f.rotation.x = leanOf(w).roll;
         } else if (pose === 'knock') {
-            f.rotation.x = Math.sign(w.tiltV) * Math.min(1.9, since * 2.6);
+            f.rotation.x = leanOf(w).roll;
         } else if (pose === 'wallrun') {
             pitch = 0.25;
         } else if (pose === 'slide') {
@@ -234,7 +236,7 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance') {
+        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'idle' && w.n > 0)) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;
@@ -252,6 +254,7 @@ export class Runner {
         }
         if (body.pose === 'hang' && sec?.kind === 'bars') return this.hangOnBars(w, sec);
         if (body.pose === 'rope') return this.hangOnRope(w);
+        if (body.pose === 'glide') return this.glide(w);
         if (body.pose === 'climb') return this.climb(w);
         if (body.pose === 'ladder' && sec) return this.hangOnBar(w, sec);
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
@@ -317,6 +320,21 @@ export class Runner {
         for (const leg of this.legs) {
             aimBone(leg.upper, along.clone().multiplyScalar(-1).addScaledVector(forward, 0.75 + kick).setZ(leg.side * 0.1), 0.9);
             aimBone(leg.lower, along.clone().multiplyScalar(-1).addScaledVector(forward, -0.55 + kick).setZ(-leg.side * 0.1), 0.9);
+        }
+    }
+
+    private glide(w: World) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(0.15);
+        const { x, y, tilt } = w.body;
+        for (const arm of this.arms) {
+            reachLimb(arm, v(x, y + REACH + 0.02, arm.side * 0.27), v(-0.3, -0.5, arm.side), this.armBlend);
+            aimBone(arm.end, v(0.25, 1, 0), this.armBlend);
+        }
+        for (const leg of this.legs) {
+            aimBone(leg.upper, v(0.45 + tilt * 1.5, -1, leg.side * 0.05), 0.9);
+            aimBone(leg.lower, v(-0.35 + tilt, -1, 0), 0.9);
+            aimBone(leg.end, v(0.35, -1, 0), 0.7);
         }
     }
 
