@@ -5,11 +5,13 @@ import { store } from '../../shared/store.js';
 import './style.css';
 import { STAGES } from './course';
 import logo from './logo.svg?raw';
+import { playCutin } from './cutin';
 import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
 import { Runner } from './runner';
 import { Scene } from './scene';
+import { createSting } from './sting';
 import { createVoice } from './voice';
 
 const TICK = 1 / 60;
@@ -22,10 +24,12 @@ let sound = store.get('lake-runner-sound', '1') === '1';
 const audio = createChiptune({ on: sound, volume: 2.5 });
 const music = createMusic(sound);
 const voice = createVoice(sound);
+const sting = createSting(sound);
 let world: World = createWorld();
-let mode: 'title' | 'play' | 'pause' | 'end' = 'title';
+let mode: 'title' | 'cutin' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
 let openDebug = () => {};
+let leftDuringCutin = false;
 const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
 const pads: Record<Button, HTMLElement> = { A: $('a'), B: $('b') };
 
@@ -63,8 +67,8 @@ addEventListener('keydown', (e) => {
     if (KEYS[e.code]) press(KEYS[e.code], e.code);
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) release(KEYS[e.code], e.code); });
-addEventListener('blur', () => pause());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+addEventListener('blur', leave);
+document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 type Choice = [string, () => void];
@@ -83,27 +87,47 @@ function panel(title: string, lead: string, choices: Choice[]) {
             audio.unlock();
             music.unlock();
             voice.unlock();
+            sting.unlock();
             run();
         };
         return button;
     }));
     $('best').textContent = `ハイスコア ${number('lake-runner-best')}`;
+    $('panel').inert = false;
     $('panel').hidden = false;
 }
 
-function start(scene: Scene, stage: number, score = 0) {
-    begin(scene, createWorld(stage, Math.random, score));
+async function start(scene: Scene, stage: number, score = 0) {
+    if (mode === 'cutin') return;
+    mode = 'cutin';
+    leftDuringCutin = false;
+    releaseAll();
+    $('panel').inert = true;
+    const open = await playCutin($('cutin'), sting, STAGES[stage], () => load(scene, createWorld(stage, Math.random, score)));
+    run();
+    if (leftDuringCutin) pause();
+    await open();
 }
 
-function begin(scene: Scene, next: World) {
+function practice(scene: Scene, stage: number, index: number) {
+    load(scene, createPractice(stage, index));
+    audio.sfx('start');
+    run();
+}
+
+function load(scene: Scene, next: World) {
     world = next;
     scene.setStage(world);
+    $('panel').hidden = true;
+    $('hud').hidden = true;
+}
+
+function run() {
     mode = 'play';
     releaseAll();
-    $('panel').hidden = true;
     $('hud').hidden = false;
     $('rate').className = '';
-    audio.sfx('start');
+    drawHud();
     void music.play();
 }
 
@@ -113,6 +137,12 @@ function pause() {
     cancelCharge(world);
     music.pause();
     panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ...(world.practice ? [['しょうがいを えらぶ', openDebug] as Choice] : []), ['タイトルへ', () => location.reload()]]);
+}
+
+function leave() {
+    if (mode !== 'cutin') return pause();
+    leftDuringCutin = true;
+    music.pause();
 }
 
 function resume() {
@@ -129,7 +159,7 @@ function title(scene: Scene) {
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
     panel('SHINOBI', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
-        ...STAGES.slice(0, open + 1).map((s, i): Choice => [s.name, () => start(scene, i)]),
+        ...STAGES.slice(0, open + 1).map((s, i): Choice => [s.name, () => void start(scene, i)]),
         ['デバッグ モード', openDebug],
     ]);
     $('panel').className = 'opening';
@@ -139,7 +169,7 @@ function debug(scene: Scene) {
     mode = 'title';
     music.stop();
     $('hud').hidden = true;
-    const choices = STAGES.flatMap((stage, i) => stage.sections.map((sec, index): Choice => [`${stage.name.split(' ')[0]} ${sec.name}`, () => begin(scene, createPractice(i, index))]));
+    const choices = STAGES.flatMap((stage, i) => stage.sections.map((sec, index): Choice => [`${stage.name.split(' ')[0]} ${sec.name}`, () => practice(scene, i, index)]));
     panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => title(scene)], ...choices]);
     $('choices').className = 'list';
 }
@@ -151,7 +181,7 @@ function finish(scene: Scene, cleared: boolean) {
     if (world.score > number('lake-runner-best')) store.set('lake-runner-best', world.score);
     const { stage, score } = world;
     if (cleared) panel('ぜんぶ クリア！', `みずうみを わたりきった！\nスコア ${score}`, [['タイトルへ', () => title(scene)]]);
-    else panel('ざんねん…', `${stageOf(world).name}\nスコア ${score}`, [['この ステージから もういちど', () => start(scene, stage)], ['タイトルへ', () => title(scene)]]);
+    else panel('ざんねん…', `${stageOf(world).name}\nスコア ${score}`, [['この ステージから もういちど', () => void start(scene, stage)], ['タイトルへ', () => title(scene)]]);
 }
 
 function flash(text: string, just = false) {
@@ -238,7 +268,7 @@ function advance(scene: Scene) {
     for (const event of step(world, input, TICK)) react(scene, event);
     if (world.status === 'over') finish(scene, false);
     else if (world.status === 'done') {
-        if (world.stage + 1 < STAGES.length) start(scene, world.stage + 1, world.score);
+        if (world.stage + 1 < STAGES.length) void start(scene, world.stage + 1, world.score);
         else finish(scene, true);
     }
 }
@@ -252,6 +282,7 @@ $('mute').onclick = () => {
     audio.setOn(sound);
     music.setOn(sound);
     voice.setOn(sound);
+    sting.setOn(sound);
     drawMute();
 };
 $('pause').onclick = pause;
@@ -280,7 +311,7 @@ async function boot() {
         if (mode !== 'pause') scene.render(world, dt);
     };
     requestAnimationFrame(frame);
-    if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world; }, step, scene, start: (stage: number) => start(scene, stage), practice: (stage: number, index: number) => begin(scene, createPractice(stage, index)), hold: () => { mode = 'end'; }, drawHud } });
+    if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world; }, step, scene, start: (stage: number) => start(scene, stage), practice: (stage: number, index: number) => practice(scene, stage, index), hold: () => { mode = 'end'; }, drawHud } });
 }
 
 boot().catch((error: unknown) => {
