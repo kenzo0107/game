@@ -2024,6 +2024,20 @@ describe('ライン上で 受けて ターン', () => {
     expect(s.beats['bd6-4'].options.find((o) => o.to === 'h9')).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a5' } });
   });
 
+  it('左の 味方は、運ぶまで 中めで MF の かげに いて、運ぶと 外へ 開いて フリーに なる', () => {
+    const { 'bd6-5': opened, ...before } = stage('bd-online').beats;
+    for (const b of Object.values(before)) expect(b.positions.h8.x, b.id).toBeGreaterThan(-10);
+    const turned = before['bd6-4'];
+    const lane = (b: Beat) => distanceToSegment(b.positions.a8, b.positions.h6, b.positions.h8);
+    expect(lane(turned)).toBeLessThan(1);
+    const toLeft = { dir: { x: turned.positions.h8.x - turned.positions.h6.x, y: turned.positions.h8.y - turned.positions.h6.y }, power: 2, dribble: false };
+    expect(matchOption(turned, toLeft)).toMatchObject({ to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8' } });
+    expect(turned.options.find((o) => o.kind === 'dribble')).toMatchObject({ grade: 'cool', result: { beat: 'bd6-5' } });
+    expect(turned.positions.h8.x - opened.positions.h8.x).toBeGreaterThan(5);
+    expect(lane(opened)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(opened.options.find((o) => o.to === 'h8')).toMatchObject({ grade: 'cool', result: { type: 'clear' } });
+  });
+
   it('お手本でも、左右を 見る 長さを とって 間に 立つ', () => {
     const cut = buildDemo(stage('bd-online')).cuts.find((c) => c.sideOn)!;
     expect(cut.sideOn).toBe('h6');
