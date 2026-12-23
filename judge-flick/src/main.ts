@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
+import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -84,6 +84,8 @@ interface Motion {
   strike?: { windup: number; /** 前の 場面で ボールが 止まった 所。ここから ballFrom へ 寄せる */ ballRest: Vec; restHeight: number; dive: boolean; onHit: () => void };
   /** 練習中は、する ことが 終わるまで この 進みぐあいで 止めて 待つ */
   hold?: { at: number; done: () => boolean };
+  /** つぎの 場面へ つなぐ 動き。横へ 飛ぶ キーパーや ボールを 取られる 選手は、短い 動きでも 進む ほうを 向くので 含めない */
+  passing?: boolean;
 }
 
 interface Duel {
@@ -443,6 +445,7 @@ class Game {
       },
       beat.curves,
     );
+    if (this.motion) this.motion.passing = true;
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
@@ -588,7 +591,7 @@ class Game {
         const via = m.curves[id];
         const next = via ? curvePoint(m.from[id], via, m.to[id], smooth(t)) : lerp(m.from[id], m.to[id], smooth(t));
         const prev = this.positions[id];
-        if (dist(prev, next) > 1e-3) {
+        if (dist(prev, next) > 1e-3 && (!m.passing || id === m.carrier || turnsToRun(m.from[id], m.to[id]))) {
           moving.add(id);
           this.facing[id] = { x: next.x - prev.x, y: next.y - prev.y };
         }

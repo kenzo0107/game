@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
+import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1721,5 +1721,16 @@ describe('4人目で 前へ の 最初の 判断', () => {
       expect(Math.min(...Array.from({ length: 101 }, (_, i) => dist(lerpVec(from.h11, to.h11, i / 100), lerpVec(from[id], to[id], i / 100)))), id).toBeGreaterThan(BODY_GAP_M);
       expect(closestApproach(from.h6, best.spot!, from[id], to[id]), id).toBeGreaterThan(PASS_CLEARANCE_M);
     }
+  });
+
+  it('相手を 背負う 選手は、受けるときも 落としたあとも、ずれるだけで 前を 向かない', () => {
+    for (const [a, b] of [['bd4-1', 'bd4-2'], ['bd4-1b', 'bd4-2'], ['bd4-2', 'bd4-3']]) {
+      expect(turnsToRun(s.beats[a].positions.h9, s.beats[b].positions.h9), `${a} → ${b}`).toBe(false);
+    }
+  });
+
+  it('はっきり 走る 選手は、走る ほうを 向く', () => {
+    const b = s.beats['bd4-3'];
+    expect(turnsToRun(b.positions.h11, b.options.find((o) => o.through)!.spot!)).toBe(true);
   });
 });

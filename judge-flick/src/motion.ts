@@ -65,6 +65,11 @@ export function closestApproach(ballFrom: Vec, ballTo: Vec, playerFrom: Vec, pla
   return closest;
 }
 
+/** これより 短い ずれで 進む ほうへ 体を 回すと、相手を 背負う 選手が ボールに 背中を 向けて しまう */
+const TURN_TO_RUN_M = 1;
+
+export const turnsToRun = (from: Vec, to: Vec): boolean => Math.hypot(to.x - from.x, to.y - from.y) >= TURN_TO_RUN_M;
+
 /** 受ける 足が ボールに ふれてから、体が 行く ほうへ 向ききるまで */
 export const TRAP_S = 0.6;
 const TRAP_CATCH = 0.35;
