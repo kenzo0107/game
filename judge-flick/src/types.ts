@@ -59,6 +59,8 @@ export interface Beat {
   curves?: Record<string, Vec>;
   /** この 場面へ 走って 移る あいだ、首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
+  /** この 場面へ ドリブルで 移る あいだ、ボールを 見たまま、両足で はねる ステップで 動く 選手 */
+  backSteps?: string[];
   /** ステージの 最初の 場面で、キックオフの 前に いる 位置。ここから 走ってきた 道を 矢印で 残す */
   from?: Record<string, Vec>;
   /** 選ぶ 先や 近くに いなくても、画面に 入れて おく 選手 */

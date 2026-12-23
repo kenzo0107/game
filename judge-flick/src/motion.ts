@@ -241,7 +241,13 @@ export const BACK_STEP = {
   periodS: 0.48,
   /** そのうち 足が 地面に ついて いる 割合 */
   planted: 0.4,
+  /** これより 速く 動かすと、1回の はばが 広がりすぎて 足が 届かない */
+  maxMps: 4,
 };
+
+export function backStepDuration(ids: string[], from: Record<string, Vec>, to: Record<string, Vec>): number {
+  return Math.max(0, ...ids.map((id) => Math.hypot(to[id].x - from[id].x, to[id].y - from[id].y) / BACK_STEP.maxMps));
+}
 
 /** 両足で はねる 体の 高さ（-1〜1）。うく まん中で いちばん 高く、踏む まん中で いちばん しずむ */
 export function backStepBounce(phase: number): number {

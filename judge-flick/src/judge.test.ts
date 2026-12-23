@@ -2038,6 +2038,20 @@ describe('ライン上で 受けて ターン', () => {
     expect(opened.options.find((o) => o.to === 'h8')).toMatchObject({ grade: 'cool', result: { type: 'clear' } });
   });
 
+  it('左の 味方は、ボールを 見たまま、足の 届く 速さの ステップで 外へ 開く', () => {
+    const { 'bd6-4': turned, 'bd6-5': opened } = stage('bd-online').beats;
+    expect(opened.backSteps).toEqual(['h8']);
+    const cut = buildDemo(stage('bd-online')).cuts.find((c) => c.backSteps)!;
+    expect(cut.backSteps).toEqual(['h8']);
+    expect(dist(turned.positions.h8, opened.positions.h8) / cut.duration).toBeLessThanOrEqual(BACK_STEP.maxMps + 1e-9);
+  });
+
+  it('ステップで 動く 選手が いる 場面へは、ドリブルだけで 移る', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
+      if (o.result.type === 'next' && s.beats[o.result.beat].backSteps) expect([o.kind, o.duel], b.id).toEqual(['dribble', undefined]);
+    }
+  });
+
   it('お手本でも、左右を 見る 長さを とって 間に 立つ', () => {
     const cut = buildDemo(stage('bd-online')).cuts.find((c) => c.sideOn)!;
     expect(cut.sideOn).toBe('h6');

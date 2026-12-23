@@ -365,8 +365,9 @@ function onLineStage(): Stage {
     {
       id: 'bd6-5',
       caption: 'MF が 寄ってきた！ 左の 味方が 外へ 開いた',
+      backSteps: ['h8'],
       holder: 'h6',
-      positions: at({ h4: [-4, -22], h6: [0, -7], h8: [-17, 1], h9: [2, 8], a9: [-3, -14], a10: [4, -14], a8: [-2, -3], a6: [4, -3], a4: [2.6, 10], a5: [1.6, 5.8] }),
+      positions: at({ h4: [-4, -22], h6: [0, -7], h8: [-16, 0.5], h9: [2, 8], a9: [-3, -14], a10: [4, -14], a8: [-2, -3], a6: [4, -3], a4: [2.6, 10], a5: [1.6, 5.8] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'ライン上で 受けて ターン、運んで 相手を 中へ 集め、あいた 外へ。前進サポートの お手本！' },
