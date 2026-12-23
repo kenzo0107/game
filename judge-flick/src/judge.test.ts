@@ -2012,6 +2012,18 @@ describe('ライン上で 受けて ターン', () => {
     expect(glancePrompt(['right'], false).act).toBe('右 ▶も たしかめて！');
   });
 
+  it('前の FW は どの 場面でも CB 2人に 前後から はさまれ、ボランチからの パスの 道が ない', () => {
+    const s = stage('bd-online');
+    for (const b of Object.values(s.beats)) {
+      const { h6, h9, a4, a5 } = b.positions;
+      for (const cb of [a4, a5]) expect(dist(cb, h9), b.id).toBeLessThan(2.5);
+      expect(a4.y, b.id).toBeGreaterThan(h9.y);
+      expect(a5.y, b.id).toBeLessThan(h9.y);
+      expect(distanceToSegment(a5, h6, h9), b.id).toBeLessThan(1);
+    }
+    expect(s.beats['bd6-4'].options.find((o) => o.to === 'h9')).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a5' } });
+  });
+
   it('お手本でも、左右を 見る 長さを とって 間に 立つ', () => {
     const cut = buildDemo(stage('bd-online')).cuts.find((c) => c.sideOn)!;
     expect(cut.sideOn).toBe('h6');

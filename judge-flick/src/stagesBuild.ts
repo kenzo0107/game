@@ -323,7 +323,7 @@ function onLineStage(): Stage {
       caption: 'FW と MF の 間。ボランチは どこで 受ける？',
       holder: 'h4',
       mover: 'h6',
-      positions: at({ h4: [-4, -24], h6: [0, -19], h8: [-16, -4], h9: [2, 8], a9: [-8, -14], a10: [6, -14], a8: [-5, -5], a6: [6, -5], a4: [2, 11] }),
+      positions: at({ h4: [-4, -24], h6: [0, -19], h8: [-16, -4], h9: [2, 8], a9: [-8, -14], a10: [6, -14], a8: [-5, -5], a6: [6, -5], a4: [2.6, 10], a5: [1.6, 5.8] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h6: { name: 'ボランチ', role: 'まん中の うしろより' } },
       timeLimit: 4.5,
       options: [
@@ -335,7 +335,7 @@ function onLineStage(): Stage {
       id: 'bd6-2',
       caption: 'ライン上の ボランチへ',
       holder: 'h4',
-      positions: at({ h4: [-4, -24], h6: [-1, -14], h8: [-16, -4], h9: [2, 8], a9: [-5, -14.5], a10: [3, -14.5], a8: [-5, -5], a6: [6, -5], a4: [2, 11] }),
+      positions: at({ h4: [-4, -24], h6: [-1, -14], h8: [-16, -4], h9: [2, 8], a9: [-5, -14.5], a10: [3, -14.5], a8: [-5, -5], a6: [6, -5], a4: [2.6, 10], a5: [1.6, 5.8] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h6', grade: 'good', result: { type: 'next', beat: 'bd6-3' }, note: 'FW の 間を 通した' }],
     },
@@ -343,7 +343,7 @@ function onLineStage(): Stage {
       id: 'bd6-3',
       caption: 'うしろは 遠い。どっちへ トラップする？',
       holder: 'h6',
-      positions: at({ h4: [-4, -24], h6: [-1, -14], h8: [-16, -3], h9: [2, 8], a9: [-5, -16], a10: [3, -16], a8: [-5, -5], a6: [6, -5], a4: [2, 11] }),
+      positions: at({ h4: [-4, -24], h6: [-1, -14], h8: [-16, -3], h9: [2, 8], a9: [-5, -16], a10: [3, -16], a8: [-5, -5], a6: [6, -5], a4: [2.6, 10], a5: [1.6, 5.8] }),
       timeLimit: 3,
       options: [
         { kind: 'touch', dir: { x: 0.2, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd6-4' }, note: 'ターン！ ライン上で 受けたから、前を 向く 場所が あった' },
@@ -352,20 +352,20 @@ function onLineStage(): Stage {
     },
     {
       id: 'bd6-4',
-      caption: '前を 向いた！ 道は あいている',
+      caption: '前を 向いた！ 前の FW は 2人に はさまれている',
       holder: 'h6',
-      positions: at({ h4: [-4, -24], h6: [0, -12], h8: [-16, -2], h9: [2, 8], a9: [-4, -16], a10: [4, -16], a8: [-5, -5], a6: [6, -5], a4: [2, 11] }),
+      positions: at({ h4: [-4, -24], h6: [0, -12], h8: [-16, -2], h9: [2, 8], a9: [-4, -16], a10: [4, -16], a8: [-5, -5], a6: [6, -5], a4: [2.6, 10], a5: [1.6, 5.8] }),
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd6-5' }, note: '運ぶ ドリブル！ 相手の 目の 前に 出ていくと、相手は ボールが 気に なって 中へ 寄る' },
-        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4', how: 'pressed' }, note: 'FW には CB が ついていた' },
+        { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5' }, note: 'FW は 前と うしろから CB 2人に はさまれていて、パスの 道が なかった' },
       ],
     },
     {
       id: 'bd6-5',
       caption: 'MF が 寄ってきた！ 外は？',
       holder: 'h6',
-      positions: at({ h4: [-4, -22], h6: [0, -7], h8: [-16, 0], h9: [2, 8], a9: [-3, -14], a10: [4, -14], a8: [-2, -3], a6: [4, -3], a4: [2, 11] }),
+      positions: at({ h4: [-4, -22], h6: [0, -7], h8: [-16, 0], h9: [2, 8], a9: [-3, -14], a10: [4, -14], a8: [-2, -3], a6: [4, -3], a4: [2.6, 10], a5: [1.6, 5.8] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'ライン上で 受けて ターン、運んで 相手を 中へ 集め、あいた 外へ。前進サポートの お手本！' },
@@ -382,7 +382,7 @@ function onLineStage(): Stage {
     book: [
       { pages: '38-39', title: '前進サポートと 超えるサポート', text: 'ライン上の 前進サポートは、2列目の 相手と きょりが あるので ターンして 前へ 運べる。相手の 目の 前に 出ることで、相手を 内側に 固定する 効果も ある。' },
     ],
-    players: roster(['h4', 'h6', 'h8', 'h9'], ['a9', 'a10', 'a8', 'a6', 'a4']),
+    players: roster(['h4', 'h6', 'h8', 'h9'], ['a9', 'a10', 'a8', 'a6', 'a4', 'a5']),
     start: 'bd6-1',
     beats: byId(beats),
   };
