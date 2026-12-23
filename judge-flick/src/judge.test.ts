@@ -2199,4 +2199,14 @@ describe('5人の 守りに 穴を あける', () => {
     expect(gap(s.beats['rf-1'], 'a5', 'h9')).toBeLessThan(2.5);
     expect(gap(s.beats['rf-2'], 'a4', 'h8')).toBeLessThan(2.5);
   });
+
+  it('シュートを 打つ FW は、ラインに そって 横へ 走りだし、弧を 描いて ゴールへ 向かう', () => {
+    const [from, to] = [s.beats['rf-3'].positions.h9, s.beats['rf-4'].positions.h9];
+    const step = (t: number) => {
+      const [a, b] = [t, t + 0.01].map((k) => curvePoint(from, s.beats['rf-4'].curves!.h9, to, k));
+      return { x: b.x - a.x, y: b.y - a.y };
+    };
+    expect(Math.abs(step(0).x)).toBeGreaterThan(step(0).y * 3);
+    expect(step(0.99).y).toBeGreaterThan(Math.abs(step(0.99).x) * 3);
+  });
 });

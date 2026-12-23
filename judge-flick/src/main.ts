@@ -429,7 +429,11 @@ class Game {
     this.pitch.setRuns(
       beat.options.flatMap((o) => {
         const to = o.space ?? o.spot;
-        return to ? [{ id: o.space ? o.to! : actorOf(beat), to, bend: o.onRun?.via && { from: beat.positions[actorOf(beat)], via: o.onRun.via } }] : [];
+        if (!to) return [];
+        const id = o.space ? o.to! : actorOf(beat);
+        const next = o.space && o.result.type === 'next' ? this.stage.beats[o.result.beat] : undefined;
+        const via = o.onRun?.via ?? next?.curves?.[id];
+        return [{ id, to, bend: via && { from: beat.positions[id], via } }];
       }),
     );
     this.pitch.pointAt(actorOf(beat));
