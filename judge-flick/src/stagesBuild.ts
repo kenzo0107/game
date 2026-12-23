@@ -69,14 +69,15 @@ function soloStage(): Stage {
     },
     {
       id: 'bd2-2',
-      caption: '1対1。相手は 中に いる。どっちへ ぬく？',
+      caption: '1対1。外へ？ 中へ？ どっちへ ぬく？',
       holder: 'h7',
       positions: at({ h6: [-2, -2], h8: [-10, 10], h7: [24, 11], h9: [2, 22], a8: [-9, 12], a6: [-2, 6], a3: [21.5, 14.5], a4: [6, 25] }),
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 0.4, y: 1 }, duel: 'a3', grade: 'cool', result: { type: 'next', beat: 'bd2-3' }, note: '相手が 足を 出した しゅん間に、あいている 外から ぬいた！ 1人の 力で 上回る、これが 質的優位' },
-        { kind: 'dribble', dir: { x: -0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '相手の いる ほうへ つっこんで 取られた。あいている 外から ぬこう' },
-        { kind: 'dribble', dir: { x: -1, y: -0.2 }, grade: 'ok', result: { type: 'next', beat: 'bd2-2' }, note: '横へ 逃げた。せっかくの 1対1 を 使わなかった' },
+        { kind: 'dribble', dir: { x: 1, y: 0.2 }, duel: 'a3', grade: 'cool', result: { type: 'next', beat: 'bd2-3' }, note: '相手が 足を 出した しゅん間に、あいている 外から ぬいた！ 1人の 力で 上回る、これが 質的優位' },
+        { kind: 'dribble', dir: { x: -0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a3' }, note: '相手の いる ほうへ つっこんで 取られた。相手の 体ではなく、わきを ぬこう' },
+        { kind: 'dribble', dir: { x: -1, y: 0 }, duel: 'a3', grade: 'good', result: { type: 'next', beat: 'bd2-4' }, note: 'あいている 中へ 切りこんで ぬいた！ ただ、中は 相手が 多いので すぐ 次の 相手が 来る' },
       ],
     },
     {
@@ -89,6 +90,18 @@ function soloStage(): Stage {
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'clear' }, note: 'CB が 出た うしろの FW へ。1対1 で 勝つと、ほかの 相手も 動かされる' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'もう ぬいた あとだ。出てきた CB に つかまった' },
+      ],
+    },
+    {
+      id: 'bd2-4',
+      caption: '中へ ぬいた！ CB が 出てきた。だれが あいた？',
+      holder: 'h7',
+      positions: at({ h6: [0, 0], h8: [-9, 13], h7: [15.5, 12.5], h9: [2.5, 19.5], a8: [-8.5, 15.5], a6: [4, 9], a3: [20.5, 13], a4: [12, 19.5] }),
+      curves: { h7: { x: 22, y: 10 }, a3: { x: 21.5, y: 11.5 } },
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'clear' }, note: 'CB が 出て あいた FW へ。1対1 で 勝つと、ほかの 相手も 動かされる' },
+        { kind: 'dribble', dir: { x: -0.4, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'もう ぬいた あとだ。出てきた CB に つかまった' },
       ],
     },
   ];

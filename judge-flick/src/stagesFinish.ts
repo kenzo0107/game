@@ -638,13 +638,15 @@ function oneVsOneStage(): Stage {
     },
     {
       id: 'fn12-2',
-      caption: '1対1 の まま。相手は 中に いる',
+      caption: '1対1 の まま。外へ？ 中へ？ どっちへ ぬく？',
       holder: 'h11',
       positions: at({ h11: [-24, 32.5], h9: [-2, 43], a2: [-22, 36], a4: [-5, 44], a5: [3, 45], gk: [0, 50] }),
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: -0.35, y: 1 }, duel: 'a2', grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: 'あいている 外から ぬいた！ まわりに 相手が いないから 勝負できた' },
-        { kind: 'dribble', dir: { x: 0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '相手の いる ほうへ つっこんで 取られた。あいている 外から ぬこう' },
+        { kind: 'dribble', dir: { x: -1, y: 0.2 }, duel: 'a2', grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: 'あいている 外から ぬいた！ まわりに 相手が いないから 勝負できた' },
+        { kind: 'dribble', dir: { x: 0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '相手の いる ほうへ つっこんで 取られた。相手の 体ではなく、わきを ぬこう' },
+        { kind: 'dribble', dir: { x: 1, y: 0 }, duel: 'a2', grade: 'good', result: { type: 'next', beat: 'fn12-5' }, note: 'あいている 中へ 切りこんで ぬいた！ ただ、中は 相手が 多いので すぐ 次の 相手が 来る' },
       ],
     },
     {
@@ -663,6 +665,24 @@ function oneVsOneStage(): Stage {
       caption: '合わせた！ 決めよう',
       holder: 'h9',
       positions: at({ h11: [-26, 45], h9: [-0.5, 46], a2: [-23.5, 42], a4: [-7, 48], a5: [3.5, 47], gk: [-2, 49.5] }),
+      options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が 寄らなかったから、サイドの 1対1 が 生きた' }],
+    },
+    {
+      id: 'fn12-5',
+      caption: '中へ ぬいた！ CB が 出てきた',
+      holder: 'h11',
+      positions: at({ h11: [-16.5, 34.5], h9: [-3, 45], a2: [-22, 35.5], a4: [-8, 38.5], a5: [1, 46], gk: [-1, 50] }),
+      curves: { h11: { x: -22, y: 31.5 }, a2: { x: -20, y: 33 } },
+      timeLimit: 3,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'fn12-6' }, note: 'CB が 出て あいた FW へ！ はなれて 待っていたから 通った' },
+      ],
+    },
+    {
+      id: 'fn12-6',
+      caption: 'FW が フリー！ 決めよう',
+      holder: 'h9',
+      positions: at({ h11: [-15.5, 36], h9: [-2.5, 45.5], a2: [-20, 36.5], a4: [-9.5, 37.5], a5: [1, 47], gk: [-1.5, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が 寄らなかったから、サイドの 1対1 が 生きた' }],
     },
   ];

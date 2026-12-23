@@ -510,7 +510,7 @@ describe('ドリブルで 相手を かわす', () => {
     });
   }
 
-  it('1対1 では、相手の いる ほうへ つっこむと 取られ、あいている 外からは ぬける', () => {
+  it('1対1 では、相手の いる ほうへ つっこむと 取られ、あいている 外からも 中からも ぬける', () => {
     for (const [stageId, beatId] of [['bd-solo', 'bd2-2'], ['fn-one-v-one', 'fn12-2']]) {
       const b = beat(stageId, beatId);
       const holder = b.positions[b.holder];
@@ -518,7 +518,18 @@ describe('ドリブルで 相手を かわす', () => {
       const toward = { x: rival.x - holder.x, y: rival.y - holder.y };
       expect(matchOption(b, { dir: toward, power: 1, dribble: true })?.result.type, beatId).toBe('lost');
       expect(matchOption(b, { dir: { x: -toward.x * 0.6, y: toward.y }, power: 1, dribble: true })?.result.type, beatId).toBe('next');
+      const inside = Math.sign(-holder.x);
+      for (const [side, x, ys] of [['中', inside, [-0.3, 0, 0.3]], ['外', -inside, [0, 0.3, 0.6, 0.8, 1]]] as const) {
+        for (const y of ys) {
+          for (const dribble of [true, false]) expect(matchOption(b, { dir: { x, y }, power: 1, dribble })?.result.type, `${beatId} ${side}へ ${y}`).toBe('next');
+        }
+      }
     }
+  });
+
+  it('選んだのに 同じ 場面へ もどって 何も 起きない 選択肢は ない', () => {
+    const loops = STAGES.flatMap((s) => Object.values(s.beats).flatMap((b) => b.options.filter((o) => o.result.type === 'next' && o.result.beat === b.id).map(() => `${s.id} ${b.id}`)));
+    expect(loops).toEqual([]);
   });
 });
 
@@ -535,11 +546,11 @@ describe('タップで ぬく', () => {
   const duels = STAGES.flatMap((s) => Object.values(s.beats).flatMap((b) => b.options.filter((o) => o.duel).map((o) => ({ s, b, o }))));
 
   it('1対1 の 2つの ステージに ある', () => {
-    expect(duels.map(({ s }) => s.id).sort()).toEqual(['bd-solo', 'fn-one-v-one']);
+    expect([...new Set(duels.map(({ s }) => s.id))].sort()).toEqual(['bd-solo', 'fn-one-v-one']);
   });
 
   for (const { s, b, o } of duels) {
-    it(`${s.title}：円が 縮むのを 見てから タップできる`, () => {
+    it(`${s.title}：${o.result.type === 'next' ? o.result.beat : ''} へ ぬく とき、円が 縮むのを 見てから タップできる`, () => {
       expect(s.players.find((p) => p.id === o.duel)?.team).toBe('away');
       if (o.result.type !== 'next') throw new Error('ぬいた 先の 場面が ない');
       const next = s.beats[o.result.beat];
