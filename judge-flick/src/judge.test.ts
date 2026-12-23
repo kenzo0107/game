@@ -1270,7 +1270,7 @@ describe('動かす 選手の そばの 案内', () => {
   });
 
   it('走る 場面、投げる 場面、シュートの 場面で ことばが 変わる', () => {
-    expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちの 輪へ 走る？');
+    expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちに 動く？');
     expect(promptFor(beat('at-throw-in', 'at13-3'), null).act).toBe('だれに 投げる？');
     expect(promptFor(beat('body', 's3-3'), null).act).toBe('シュート！');
     expect(promptFor(beat('desmarque', 'ds-5'), null).how).toBe('光る 輪へ なぞって はなす');

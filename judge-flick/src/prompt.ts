@@ -15,7 +15,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
   if (guide) return { act: '緑の 矢印の ほうへ！', how: GUIDED[guide.kind] };
   if (beat.mover) {
     const spots = beat.options.filter((o) => o.spot).length;
-    return { act: spots === 1 ? '光る 輪へ 走ろう！' : `${spots === 2 ? 'どっちの' : 'どの'} 輪へ 走る？`, how: '輪の ほうへ なぞる' };
+    return { act: spots === 1 ? '光る 輪へ 走ろう！' : spots === 2 ? 'どっちに 動く？' : 'どこに 動く？', how: '輪の ほうへ なぞる' };
   }
   const authored = beat.options.filter((o) => !o.implicit);
   const kinds = new Set((authored.length > 0 ? authored : beat.options).map((o) => o.kind));
