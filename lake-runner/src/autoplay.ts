@@ -1,4 +1,4 @@
-import { promptOf, sectionOf, step } from './logic';
+import { onTrampoline, promptOf, sectionOf, step } from './logic';
 import type { Button, Input, World } from './logic';
 
 const DT = 1 / 60;
@@ -20,6 +20,7 @@ export function player() {
             const hold = seen.at(-REACTION_TICKS) ?? null;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }
+        if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         const press = (button: Button, wait: number): Input => {
             cool = wait;
             return { a: false, b: false, pressed: [button] };

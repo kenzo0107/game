@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
 import type { Section } from './course';
-import { HOP_UP_SEC, SPIDER_SEC, cliffSec, kip, sectionOf, swingAngle } from './logic';
+import { HOP_UP_SEC, SPIDER_SEC, cliffSec, kip, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -169,7 +169,7 @@ export class Runner {
     private chooseClip(w: World, sec: Section | undefined) {
         const { pose, speed, since } = w.body;
         if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
-        if (sec?.kind === 'glider' && w.phase === 'bounce') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - kip(w.pt)));
+        if (sec?.kind === 'glider' && onTrampoline(w)) return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - sinking(w)));
         switch (pose) {
             case 'run': {
                 const gait = speed > 4.4 ? 'Sprint' : 'Jog';

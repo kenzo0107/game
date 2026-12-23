@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { createWorld, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { cancelCharge, createWorld, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -124,6 +124,7 @@ test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむ
     expect(left.body.tilt).toBeLessThan(-0.1);
 });
 
+const holdB: Input = { a: false, b: true, pressed: [] };
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
 test.each([24, 28, 32, 45, 70])('ななめいたは 跳んで %i コマ後（着く すこし前〜すべる前）に その板の 色を 押すと つぎへ 渡れる', (delay) => {
@@ -310,10 +311,44 @@ describe('レールの すべりわたり', () => {
         expect(events.some((e) => e.type === 'slide')).toBe(false);
     });
 
-    test('トランポリンが しずむ前に とぶと バーに 届かない', () => {
+    const letGoAt = (sec: number) => {
         const w = at('glider');
-        run(w, pressWhen(() => w.phase === 'bounce' && !inGreen(w)), lost, 6);
+        run(w, () => none, () => w.phase === 'bounce');
+        run(w, () => holdB, () => w.phase === 'charge' && w.pt >= sec, 5);
+        return w;
+    };
+
+    test.each([0.2, 0.4, 0.6, 0.7])('長押しが %f 秒だと ゲージが たりず バーを つかめない', (sec) => {
+        const w = letGoAt(sec);
+        const events = run(w, () => none, () => lost(w) || w.phase === 'hang', 6);
         expect(w.status).toBe('down');
+        expect(events.some((e) => e.type === 'slide')).toBe(true);
+    });
+
+    test.each([0.8, 1, 1.2, 1.5])('%f 秒 ためてから はなすと バーを つかめる', (sec) => {
+        const w = letGoAt(sec);
+        expect(promptOf(w)?.button).toBeNull();
+        run(w, () => none, () => lost(w) || w.phase === 'hang', 6);
+        expect(w.phase).toBe('hang');
+    });
+
+    test('ためすぎて 緑を すぎると つかめない', () => {
+        const w = letGoAt(1.8);
+        run(w, () => none, () => lost(w) || w.phase === 'hang', 6);
+        expect(w.status).toBe('down');
+    });
+
+    test('ちょんと さわっただけなら 跳ばずに やりなおせる', () => {
+        const w = letGoAt(0.05);
+        run(w, () => none, lost, 3);
+        expect(w.phase).toBe('bounce');
+    });
+
+    test('ためている とちゅうで ポーズしても 跳ばない', () => {
+        const w = letGoAt(0.5);
+        cancelCharge(w);
+        run(w, () => none, lost, 3);
+        expect(w.phase).toBe('bounce');
     });
 
     test.each([0, 1])('%i 本目の バーは はなすのが 早くても おそくても 落ちる', (n) => {
@@ -383,7 +418,7 @@ describe('落ちる 体は 障害物を すり抜けない', () => {
     test('トランポリンから 早く とびすぎても 台の 中を 通らない', () => {
         const w = at('glider');
         const bed = trampolineOf(sectionOf(w) as Section & { kind: 'glider' });
-        run(w, pressWhen(() => w.phase === 'bounce' && !inGreen(w)), () => w.phase === 'falling', 6);
+        run(w, () => (w.phase === 'charge' && w.pt >= 0.2 ? none : holdB), () => w.phase === 'falling', 6);
         const { path } = track(w);
         for (const [x, y, z] of path) if (Math.abs(y + 0.95 - bed.y) < 0.3) expect(Math.abs(x - bed.x) > 0.8 || Math.abs(z) > 0.8).toBe(true);
         expect(w.status).toBe('down');

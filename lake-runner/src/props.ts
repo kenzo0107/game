@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondTurn, stageOf, swingAngle } from './logic';
+import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondTurn, onTrampoline, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -261,7 +261,7 @@ export class Course {
         const bed = this.add(new THREE.Mesh(new THREE.CircleGeometry(TRAMPOLINE_R - 0.04, 32).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3d7bd9, roughness: 0.8, side: THREE.DoubleSide, flatShading: true })), at.x, at.y);
         const middle = bed.geometry.getAttribute('position');
         this.updaters.push((w) => {
-            const on = stageOf(w).sections[w.index] === sec && w.phase === 'bounce';
+            const on = stageOf(w).sections[w.index] === sec && onTrampoline(w);
             middle.setY(0, on ? Math.min(0, w.body.y - at.y) : middle.getY(0) * 0.8);
             middle.needsUpdate = true;
         });

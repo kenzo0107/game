@@ -79,7 +79,9 @@ export const PLATE_SLOPE = 0.45;
 const DEG = Math.PI / 180;
 /** 角度は、広い角が 真上に 来た ときを 0 とした ひしがたの 回り（rad） */
 const DIAMOND = { flight: 0.8, high: 1.2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, slip: 66 * DEG, hop: 5.4, early: 30 * DEG, faster: 4 / 3 };
-const BOUNCE = { high: 0.35, deep: 0.3 };
+const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
+/** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
+const CHARGE = { period: 2.4, tap: 0.15 };
 const GLIDE = { speed: 2, accel: 0.8, good: 1.7, just: 0.75 };
 /** ななめいたに 着く前から 受けつける 時間と、ぴったりと みなす 時間 */
 const BEAT = { early: 0.18, just: 0.12 };
@@ -129,7 +131,16 @@ function diamondOpen(w: World, sec: Diamond): boolean {
     return Math.abs(diamondTilt(sec, w.n, top + DIAMOND.flight)) < DIAMOND.land / 2;
 }
 
-export const kip = (sec: number) => (1 - Math.cos((Math.max(0, sec) / KIP.period) * Math.PI * 2)) / 2;
+export const kip = (sec: number, period = KIP.period) => (1 - Math.cos((Math.max(0, sec) / period) * Math.PI * 2)) / 2;
+const charged = (w: World) => (w.phase === 'charge' ? kip(w.pt, CHARGE.period) : 0);
+export const onTrampoline = (w: World) => w.phase === 'bounce' || w.phase === 'charge';
+/** トランポリンの しずみぐあい（0〜1） */
+export const sinking = (w: World) => (w.phase === 'charge' ? charged(w) : BOUNCE.idle * kip(w.pt));
+
+/** ポーズ中に 指が はなれた ぶんで 跳ばせない */
+export function cancelCharge(w: World) {
+    if (w.phase === 'charge') go(w, 'bounce');
+}
 export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
 export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
@@ -414,15 +425,25 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (runTo(w, sec.start - 0.15, dt)) jump(w, bed.x, bed.y + BOUNCE.high, 0.4, 0.4, 'bounce', events);
             return;
         }
-        if (w.phase === 'bounce') {
+        if (onTrampoline(w)) {
             setPose(w, 'idle');
-            const power = kip(w.pt);
-            w.body.y = trampolineOf(sec).y + BOUNCE.high - (BOUNCE.high + BOUNCE.deep) * power;
-            if (!pressed) return;
+            const goal = trampolineOf(sec).y + BOUNCE.high - (BOUNCE.high + BOUNCE.deep) * sinking(w);
+            w.body.y += (goal - w.body.y) * Math.min(1, dt * 14);
+            if (w.phase === 'bounce') {
+                if (input.b) go(w, 'charge');
+                return;
+            }
+            if (input.b) return;
+            if (w.pt < CHARGE.tap) {
+                wrong(events);
+                go(w, 'bounce');
+                return;
+            }
+            const power = charged(w);
             const bar = railOf(sec, 0);
             if (power < KIP.good) {
-                wrong(events);
-                jump(w, bar.x0 - 0.3, -0.5, 0.75, 0.9, 'drown', events);
+                events.push({ type: 'slide' });
+                jump(w, bar.x0 - 0.3, -0.5, 0.75, 0.4 + 0.7 * power, 'drown', events);
                 return;
             }
             rate(w, power >= KIP.just, events);
@@ -847,9 +868,11 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'みどりで A！ とがった かどを こえろ', button: tilt >= from ? 'A' : null, gauge: { at: at(tilt), from: at(from), to: 1, just: at((from + slip) / 2) } };
         }
         case 'glider': {
-            if (w.phase === 'bounce') {
-                const power = kip(w.pt);
-                return { text: 'しずんだら B！ バーへ とびつけ', button: power >= KIP.good ? 'B' : null, gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+            if (onTrampoline(w)) {
+                const power = charged(w);
+                const enough = power >= KIP.good;
+                const text = w.phase === 'bounce' ? 'B を ながおしして ちからを ためろ！' : enough ? 'いまだ！ B を はなせ' : 'まだ はなすな！ みどりまで ためろ';
+                return { text, button: enough ? null : 'B', gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
             }
             if (w.phase !== 'hang') return { text: w.n ? 'つぎの バーを つかめ！' : w.arc?.then === 'hang' ? 'バーを つかめ！' : 'トランポリンへ！', button: null };
             const rail = railOf(sec, w.n);

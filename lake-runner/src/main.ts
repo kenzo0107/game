@@ -4,7 +4,7 @@ import { createChiptune } from '../../shared/chiptune.js';
 import { store } from '../../shared/store.js';
 import './style.css';
 import { STAGES } from './course';
-import { createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
+import { cancelCharge, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
 import { Runner } from './runner';
@@ -100,6 +100,7 @@ function start(scene: Scene, stage: number, score = 0) {
 function pause() {
     if (mode !== 'play') return;
     mode = 'pause';
+    cancelCharge(world);
     music.pause();
     panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ['タイトルへ', () => location.reload()]]);
 }
