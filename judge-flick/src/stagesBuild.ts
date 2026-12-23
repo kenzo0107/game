@@ -10,7 +10,6 @@ function wallThreeStage(): Stage {
       caption: '3対3。どう こえる？',
       holder: 'h8',
       positions: at({ h8: [-8, -4], h6: [6, -8], h9: [3, 8], a8: [-8, 0], a6: [5, -4], a4: [3, 11.5] }),
-      tags: { h8: { name: 'MF', role: 'まん中と サイドの あいだ' }, h9: { name: 'FW', role: 'いちばん 前' } },
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd1-2' }, note: 'FW に 当てて、すぐ 前へ 走った。2人で 1人を こえる 壁パスの 始まり' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '1人で 前の 相手に ぶつかった。3対3 では 1人で こえるのは むずかしい' },
