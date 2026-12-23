@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, LEAD, cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -278,33 +278,113 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.phase]).toEqual([1, 'stand']);
     });
 
-    test('とがった角の 近くからは B で とんでも 届かない', () => {
-        const w = riding(1, 1);
-        const sec = sectionOf(w) as Section & { kind: 'diamond' };
-        const auto = player();
-        run(w, (now) => (now.phase === 'stand' && diamondTilt(sec, 0, diamondClock(now)) > 0.6 ? pressing('B') : auto(now)), () => w.n > 1 || lost(w), 1.6);
-        if (w.n === 1) run(w, () => none, lost, 5);
-        expect(w.status).toBe('down');
-    });
-
     test('つぎの ひしがたが 合って いない ときに とぶと 落ちる', () => {
         const w = riding(1);
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
         const auto = player();
         const ahead = () => Math.abs(diamondTilt(sec, 1, diamondClock(w) + DIAMOND.flight));
         run(w, (now) => {
-            if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(now))) < 0.3 && ahead() > 0.9) return pressing('B');
-            return lit(now, 'B') ? none : auto(now);
+            if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(now))) < 0.3 && now.lead >= LEAD.near && ahead() > 0.9) return pressing('A');
+            const forward = now.hops > 0 && now.phase === 'stand' && now.lead < 1.4;
+            return forward ? { ...none, b: true } : lit(now, 'A') ? none : auto(now);
         }, lost, 15);
         expect(w.n).toBe(2);
         expect(w.status).toBe('down');
     });
 
-    test.each([0, 10, 20, 30])('B が 光って %i コマ後に とぶと つぎの ひしがたに 乗れる', (delay) => {
+    test('手前の はしに 乗って、よじのぼる 前に まんなかへ 進む', () => {
+        const w = riding(1);
+        expect(w.lead).toBeLessThan(-1);
+        run(w, () => none, () => w.phase === 'climb', 3);
+        expect(w.lead).toBeGreaterThan(-0.5);
+    });
+
+    const chance = () => {
+        const w = riding(1, 1);
+        run(w, player(), () => w.hops > 0 && w.phase === 'stand' && promptOf(w)?.button === 'B', 15);
+        expect([w.n, promptOf(w)?.button]).toEqual([1, 'B']);
+        return w;
+    };
+    const tiltNow = (w: World) => diamondTilt(sectionOf(w) as Section & { kind: 'diamond' }, 0, diamondClock(w));
+
+    test.each([8, 12])('受付の 終わり際に とんで 2つめに 遅めに 乗っても、A を %i コマごとに 連打すれば よじのぼれる', (every) => {
+        const w = chance();
+        run(w, (now) => (tiltNow(now) > DIAMOND.wide - 0.04 ? pressing('A') : { ...none, b: now.lead < 1.4 }), () => w.n === 2 && w.phase === 'stand' && w.pt > 0, 5);
+        expect(w.n).toBe(2);
+        let climbing = 0;
+        run(w, (now) => (now.phase === 'climb' && climbing++ >= 15 && (climbing - 16) % every === 0 ? pressing('A') : none), () => w.hops === 1 || lost(w), 8);
+        expect([w.hops, w.phase]).toEqual([1, 'stand']);
+    });
+
+    test('まえへ 進む までは A を 連打しても とばない', () => {
+        const w = chance();
+        let ticks = 0;
+        run(w, () => (ticks++ % 8 === 0 ? pressing('A') : none), () => w.phase !== 'stand', 5);
+        expect([w.n, w.phase]).toEqual([1, 'climb']);
+    });
+
+    test('広い角が 上に 来る 前に A で とぶと 届かず 落ちる', () => {
+        const w = chance();
+        run(w, () => ({ ...none, b: true }), () => w.lead >= LEAD.near, 2);
+        const events = run(w, pressWhenButton('A', () => true), lost, 8);
+        expect([w.n, w.status]).toEqual([1, 'down']);
+        expect(events.some((e) => e.type === 'slide')).toBe(true);
+    });
+
+    test('つぎの よじのぼりに そなえた A の 早押しでは とばない', () => {
+        const w = chance();
+        run(w, () => ({ ...none, b: w.lead < 1.6 }), () => tiltNow(w) > DIAMOND.wide, 5);
+        expect(w.lead).toBeGreaterThan(LEAD.near);
+        run(w, () => pressing('A'), () => w.phase !== 'stand', 2);
+        expect(w.phase).toBe('climb');
+    });
+
+    const tapping = (every: number) => {
+        let ticks = 0;
+        return () => (ticks++ % every === 0 ? pressing('B') : none);
+    };
+
+    test.each([10, 15, 20])('B を %i コマごとに 何度か 押しても 前へ 歩ける', (every) => {
+        const w = chance();
+        run(w, tapping(every), () => w.lead >= LEAD.near || w.phase !== 'stand', 5);
+        expect(w.phase).toBe('stand');
+        expect(tiltNow(w)).toBeLessThan(DIAMOND.wide);
+    });
+
+    test('B を 連打しつづけると 行きすぎて 落ちる', () => {
+        const w = chance();
+        run(w, tapping(10), lost, 8);
+        expect([w.n, w.status]).toEqual([1, 'down']);
+    });
+
+    test('B を 押しっぱなしに すると 行きすぎて 落ちる', () => {
+        const w = chance();
+        const events = run(w, () => ({ ...none, b: true }), lost, 8);
+        expect([w.n, w.status]).toEqual([1, 'down']);
+        expect(events.some((e) => e.type === 'skid')).toBe(true);
+    });
+
+    test('B を はなすと 回転に もどされるが、とべる 位置より 後ろへは 行かない', () => {
+        const w = chance();
+        run(w, () => ({ ...none, b: true }), () => w.lead >= 1.4, 2);
+        const { lead } = w;
+        run(w, () => none, () => false, 0.3);
+        expect(w.lead).toBeLessThan(lead);
+        run(w, () => none, () => w.phase === 'climb', 4);
+        expect(w.lead).toBeGreaterThanOrEqual(LEAD.near);
+    });
+
+    test('よじのぼった 直後の 急な 面では B を 押しても 前へ 進まない', () => {
+        const w = riding(1, 1);
+        run(w, () => ({ ...none, b: true }), () => tiltNow(w) > LEAD.from - 0.1, 2);
+        expect([w.lead, w.phase]).toEqual([0, 'stand']);
+    });
+
+    test.each([0, 10, 20, 30])('A が 光って %i コマ後に とぶと つぎの ひしがたに 乗れる', (delay) => {
         const w = riding(1, 1);
         const auto = player();
-        const leap = pressAfter('B', delay);
-        run(w, (now) => (lit(now, 'B') ? leap(now) : auto(now)), () => (w.n === 2 && w.phase === 'stand' && w.pt > 0) || lost(w), 12);
+        const leap = pressAfter('A', delay);
+        run(w, (now) => (lit(now, 'A') ? leap(now) : auto(now)), () => (w.n === 2 && w.phase === 'stand' && w.pt > 0) || lost(w), 12);
         expect([w.n, w.phase]).toEqual([2, 'stand']);
     });
 
