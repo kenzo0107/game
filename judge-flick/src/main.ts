@@ -799,7 +799,7 @@ class Game {
     const dir = this.flickDir(p.x, p.y, e.clientX, e.clientY);
     const flick: Flick = { dir, power, dribble: this.holding(p, dir) };
     if (missesRun(this.beat, flick)) {
-      this.tell('ねらいが ずれた', '光る 輪へ なぞろう', false);
+      this.tell('ねらいが ずれた', '光る ところへ なぞろう', false);
       return;
     }
     this.act(flick);

@@ -1265,6 +1265,7 @@ describe('動かす 選手の そばの 案内', () => {
         const { act, how } = promptFor(b, null);
         expect(act.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(13);
         expect(how.replaceAll(' ', '').length, b.id).toBeLessThanOrEqual(15);
+        expect(act + how, b.id).not.toContain('輪');
       }
     }
   });
@@ -1273,7 +1274,7 @@ describe('動かす 選手の そばの 案内', () => {
     expect(promptFor(beat('at-throw-in', 'at13-1'), null).act).toBe('どっちに 動く？');
     expect(promptFor(beat('at-throw-in', 'at13-3'), null).act).toBe('だれに 投げる？');
     expect(promptFor(beat('body', 's3-3'), null).act).toBe('シュート！');
-    expect(promptFor(beat('desmarque', 'ds-5'), null).how).toBe('光る 輪へ なぞって はなす');
+    expect(promptFor(beat('desmarque', 'ds-5'), null).how).toBe('出したい ほうへ なぞって はなす');
   });
 
   it('ほかの 選手や 行き先が ある 側を さけて 出す', () => {

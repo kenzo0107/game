@@ -15,7 +15,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
   if (guide) return { act: '緑の 矢印の ほうへ！', how: GUIDED[guide.kind] };
   if (beat.mover) {
     const spots = beat.options.filter((o) => o.spot).length;
-    return { act: spots === 1 ? '光る 輪へ 走ろう！' : spots === 2 ? 'どっちに 動く？' : 'どこに 動く？', how: '輪の ほうへ なぞる' };
+    return { act: spots === 1 ? '光る ところへ 走ろう！' : spots === 2 ? 'どっちに 動く？' : 'どこに 動く？', how: '動きたい ほうへ なぞる' };
   }
   const authored = beat.options.filter((o) => !o.implicit);
   const kinds = new Set((authored.length > 0 ? authored : beat.options).map((o) => o.kind));
@@ -25,7 +25,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt {
   const names = ([['pass', 'パス？'], ['dribble', 'ドリブル？'], ['shoot', 'シュート？']] as const).filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
   if (names.length > 1) return { act: names.join(' '), how: kinds.has('dribble') ? 'ドリブルは なぞって 止める' : 'ねらう ほうへ なぞる' };
   if (kinds.has('dribble')) return { act: 'どこへ 運ぶ？', how: 'なぞって 止めて 待つ' };
-  if (authored.length > 0 && authored.every((o) => o.space)) return { act: 'スペースへ パス！', how: '光る 輪へ なぞって はなす' };
+  if (authored.length > 0 && authored.every((o) => o.space)) return { act: 'スペースへ パス！', how: '出したい ほうへ なぞって はなす' };
   return { act: 'だれに パス？', how: '味方へ なぞって はなす' };
 }
 
