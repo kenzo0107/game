@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, rungOf } from './course';
+import { REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
 import type { Section } from './course';
 import { HOP_UP_SEC, SPIDER_SEC, cliffSec, kip, sectionOf, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -11,6 +11,9 @@ const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'JumpStart', 'JumpLand',
 const GAIT_SPEED = { Walk: 1.4, Jog: 3.6, Sprint: 4.8 };
 const COLORS: Record<string, number> = { Shirt: 0xf2f4f7, Shorts: 0x20252e, Socks: 0x20252e, Boots: 0xd8232f };
 const SPLIT_AT = 0.27;
+/** Sprint の 中で 左足で 蹴って 右足が 前に 出て 着くまでの 時刻。半周 ずらすと 左右が 入れ替わる */
+const STRIDE = { push: 0.1, split: 0.27, touch: 0.333, stand: 0.42, half: 1 / 3 };
+const ANKLE = 0.11;
 const TUCK_AT = 0.45;
 const DIVE_AT = 0.2;
 const CROUCH_AT = 0.25;
@@ -50,6 +53,18 @@ function reachLimb({ upper, lower, end }: Limb, target: THREE.Vector3, outward: 
 }
 
 const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathUtils.clamp((y - sec.y) / WALL_H, 0, 1) ** (1 / 2.4);
+
+const onPlate = (w: World, sec: Section | undefined) => sec?.kind === 'steps' && w.phase === 'stand' && w.n > 0;
+const leadsRight = (sec: Section, n: number) => plateOf(sec, n).z > 0;
+
+function strideAt(w: World, sec: Section) {
+    const { push, split, touch, stand, half } = STRIDE;
+    const k = w.arc ? w.arc.t / w.arc.T : 1;
+    const time = w.arc
+        ? push + (split - push) * smooth(k / 0.4) + (touch - split) * smooth((k - 0.7) / 0.3)
+        : touch + (stand - touch) * smooth(w.body.since / 0.12);
+    return (time + (leadsRight(sec, w.n) ? 0 : half)) % (half * 2);
+}
 
 const kipAngle = (w: World) => 0.3 * (kip(w.pt - (w.n ? HOP_UP_SEC : 0)) - 0.3);
 
@@ -152,6 +167,7 @@ export class Runner {
 
     private chooseClip(w: World, sec: Section | undefined) {
         const { pose, speed, since } = w.body;
+        if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
         switch (pose) {
             case 'run': {
                 const gait = speed > 4.4 ? 'Sprint' : 'Jog';
@@ -163,7 +179,7 @@ export class Runner {
             }
             case 'balance': return this.play('Walk', 0.2, 1.25);
             case 'air': {
-                const long = sec?.kind === 'leap' || sec?.kind === 'steps';
+                const long = sec?.kind === 'leap';
                 return long ? this.play('Sprint', 0.12, 0, SPLIT_AT) : this.play('JumpStart', 0.12, 0, Math.min(0.12 + since, TUCK_AT));
             }
             case 'wallrun': return this.play('Sprint', 0.1, 1.3);
@@ -226,6 +242,12 @@ export class Runner {
                 aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side), 0.95);
                 aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side), 0.95);
             }
+            return;
+        }
+        if (sec && onPlate(w, sec) && body.pose === 'idle') {
+            this.keep(this.legs);
+            const leg = this.legs[leadsRight(sec, w.n) ? 1 : 0];
+            reachLimb(leg, v(body.x + 0.08, body.y + ANKLE, body.z + leg.side * 0.06), v(1, 0.2, 0), smooth(body.since / 0.12));
             return;
         }
         if (body.pose === 'hang' && sec?.kind === 'bars') return this.hangOnBars(w, sec);
