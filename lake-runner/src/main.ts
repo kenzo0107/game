@@ -148,6 +148,7 @@ function react(scene: Scene, event: GameEvent) {
         case 'step': return audio.sfx('crumb');
         case 'slip': return audio.sfx('dig');
         case 'slide': flash('とどかない！'); return audio.sfx('miss');
+        case 'skid': flash('つるっ！'); return audio.sfx('miss');
         case 'bump': return audio.sfx('hit');
         case 'knock': flash('ドン！'); return audio.sfx('hit');
         case 'splash':
@@ -191,7 +192,7 @@ function drawHud() {
     good.style.right = percent(1 - gauge.to);
     just.hidden = gauge.just === undefined;
     just.style.left = percent(gauge.just ?? 1);
-    just.style.right = percent(1 - gauge.to);
+    just.style.right = percent(1 - (gauge.justTo ?? gauge.to));
     mark.style.left = percent(gauge.at);
 }
 

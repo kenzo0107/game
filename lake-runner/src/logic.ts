@@ -11,7 +11,7 @@ export interface Input {
 }
 export type GameEvent =
     | { type: 'area'; name: string }
-    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'bump' }
+    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' }
     | { type: 'rate'; just: boolean; points: number }
     | { type: 'clear'; bonus: number };
 
@@ -20,7 +20,7 @@ export interface Prompt {
     text: string;
     button: Button | 'AB' | null;
     mash?: boolean;
-    gauge?: { at: number; from: number; to: number; just?: number };
+    gauge?: { at: number; from: number; to: number; just?: number; justTo?: number };
 }
 
 interface Arc { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; h: number; t: number; T: number; then: string }
@@ -89,8 +89,9 @@ const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
 const GLIDE = { speed: 2, accel: 0.8, good: 1.7, just: 0.75 };
-/** ななめいたに 着く前から 受けつける 時間と、ぴったりと みなす 時間 */
-const BEAT = { early: 0.18, just: 0.12 };
+/** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
+const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
+const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
 const BUMP = 2;
 const FALL_LIMIT = 5;
 const PULL_COUNT = 9;
@@ -218,7 +219,7 @@ function expected(w: World): Button | null {
     const kind = sectionOf(w)?.kind;
     if (kind === 'steps') {
         const early = w.arc && w.arc.T - w.arc.t > BEAT.early;
-        return w.n === 0 || early ? null : w.letters[w.n - 1];
+        return w.n === 0 || early || w.phase === 'skid' || w.arc?.then === 'skid' ? null : w.letters[w.n - 1];
     }
     if (kind === 'cliff' && crossesLedge(w.n + 1)) return null;
     return kind === 'bars' || kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
@@ -228,6 +229,14 @@ function expected(w: World): Button | null {
 function remember(w: World, input: Input) {
     const next = expected(w);
     if (next && input.pressed.includes(next)) w.buffered = next;
+}
+
+/** 着く 前の 早すぎる 押しと、色ちがいの 押しは、着いた とたんに すべらせる */
+function stumble(w: World, input: Input, events: GameEvent[]) {
+    const { arc } = w;
+    if (arc?.then !== 'stand' || w.buffered || arc.t < BEAT.echo || !input.pressed.length) return;
+    arc.then = 'skid';
+    events.push({ type: 'skid' });
 }
 
 function take(w: World, input: Input, ready: boolean): Button | null {
@@ -261,23 +270,26 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             jump(w, x, sec.y - 0.12, HOP_SEC, 0.55, 'stand', events, z);
             return;
         }
-        if (w.phase !== 'stand') return;
-        setPose(w, 'idle');
-        const slid = 0.45 * (w.pt / sec.hold) ** 2;
+        const skidding = w.phase === 'skid';
+        if (!skidding && w.phase !== 'stand') return;
+        setPose(w, skidding ? 'slide' : 'idle');
+        const slid = skidding ? 0.45 * (w.pt / BEAT.slide) ** 2 : 0;
         w.body.z = plateOf(sec, w.n).z * (1 - slid / 0.6);
         w.body.y = sec.y - 0.12 - slid * PLATE_SLOPE;
+        if (skidding) {
+            if (w.pt > BEAT.slide) drop(w, 0.4, 0);
+            return;
+        }
         const press = take(w, input, true);
-        if (press && press !== w.letters[w.n - 1]) {
-            wrong(events);
-            w.pt += 0.35;
+        if (press ? press !== w.letters[w.n - 1] : w.pt > lateSec(sec)) {
+            events.push({ type: 'skid' });
+            go(w, 'skid');
         } else if (press) {
             rate(w, w.pt < BEAT.just, events);
             const last = w.n === sec.n;
             w.n += 1;
             jump(w, last ? sec.end + 0.6 : plateOf(sec, w.n).x, last ? sec.endY : sec.y - 0.12, HOP_SEC, 0.55, last ? 'leave' : 'stand', events, last ? 0 : plateOf(sec, w.n).z);
-            return;
         }
-        if (w.pt > sec.hold) drop(w, 0.4, 0);
     },
     beam(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -773,6 +785,7 @@ function play(w: World, input: Input, dt: number, events: GameEvent[]) {
     }
     if (w.phase === 'air') {
         remember(w, input);
+        if (sec?.kind === 'steps') stumble(w, input, events);
         return fly(w, dt, events);
     }
     if (!sec) {
@@ -848,10 +861,12 @@ export function promptOf(w: World): Prompt | null {
         }
         case 'steps': {
             if (w.phase === 'approach') return { text: 'いたに ついた しゅんかん いたの いろを おせ！', button: null };
+            if (w.phase === 'skid' || w.arc?.then === 'skid') return { text: 'つるっ！ タイミングが ずれた', button: null };
             if (w.arc?.then === 'leave') return null;
-            const left = w.arc ? w.arc.T - w.arc.t : 0;
-            const at = (sec: number) => 1 - sec / HOP_SEC;
-            return { text: 'ついた しゅんかん いたの いろを おせ！', button: expected(w), gauge: { at: at(left), from: at(BEAT.early), to: 1, just: at(BEAT.just) } };
+            const late = lateSec(sec);
+            const left = w.arc ? w.arc.T - w.arc.t : -w.pt;
+            const at = (before: number) => (HOP_SEC - before) / (HOP_SEC + late);
+            return { text: 'ついた しゅんかん いたの いろを おせ！', button: expected(w), gauge: { at: at(left), from: at(BEAT.early), to: 1, just: at(BEAT.early), justTo: at(-BEAT.just) } };
         }
         case 'beam': return { text: 'A ひだり ／ B みぎ で バランス', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
         case 'swing': {

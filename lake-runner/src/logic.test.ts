@@ -127,13 +127,37 @@ test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむ
 const holdB: Input = { a: false, b: true, pressed: [] };
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
-test.each([24, 28, 32, 45, 70])('ななめいたは 跳んで %i コマ後（着く すこし前〜すべる前）に その板の 色を 押すと つぎへ 渡れる', (delay) => {
+test.each([24, 28, 32, 40, 48])('ななめいたは 跳んで %i コマ後（着く 前後）に その板の 色を 押すと つぎへ 渡れる', (delay) => {
     const w = at('steps');
     run(w, player(), () => w.n === 1);
     expect(w.phase).toBe('air');
     let ticks = 0;
     run(w, () => (++ticks === delay ? pressing(w.letters[0]) : none), () => w.n === 2 || lost(w), 3);
     expect(w.n).toBe(2);
+});
+
+test.each([10, 16, 21, 52, 60])('ななめいたは 跳んで %i コマ後（早すぎ・遅すぎ）に 押すと 足を すべらせて 落ちる', (delay) => {
+    const w = at('steps');
+    run(w, player(), () => w.n === 1);
+    let ticks = 0;
+    const events = run(w, () => (++ticks === delay ? pressing(w.letters[0]) : none), () => w.n === 2 || lost(w), 5);
+    expect([w.n, w.status]).toEqual([1, 'down']);
+    expect(events.filter((e) => e.type === 'skid')).toHaveLength(1);
+});
+
+test.each([28, 40])('ななめいたは 着く 前後（%i コマ後）でも ちがう 色を 押すと すべる', (delay) => {
+    const w = at('steps');
+    run(w, player(), () => w.n === 1);
+    let ticks = 0;
+    run(w, () => (++ticks === delay ? pressing(w.letters[0] === 'A' ? 'B' : 'A') : none), () => w.n === 2 || lost(w), 5);
+    expect([w.n, w.status]).toEqual([1, 'down']);
+});
+
+test('ななめいたを 連打だけでは 渡れない', () => {
+    const w = at('steps');
+    let ticks = 0;
+    run(w, () => (++ticks % 8 ? none : pressing(w.letters[Math.max(0, w.n - 1)])), () => w.phase === 'leave' || lost(w), 10);
+    expect(w.status).toBe('down');
 });
 
 test.each([[2, 7], [2, 9], [2, 14]])('うんていは %i 面で %i コマごとの 速い 交互押しでも 渡れる', (stage, every) => {
