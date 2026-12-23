@@ -3,7 +3,10 @@ import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
 import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
-import { KICKS, kickDuration, kickPose, type KickPose, type KickStyle } from './kick';
+import kickLong from './clips/kick-long.json';
+import kickShort from './clips/kick-short.json';
+import kickShot from './clips/kick-shot.json';
+import { KICKS, RECOVER_S, kickEnded, type KickStyle } from './kick';
 import { DASH, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
@@ -343,10 +346,12 @@ export interface PlayerAsset {
   animations: THREE.AnimationClip[];
 }
 
+const KICK_CLIPS = [kickShort, kickLong, kickShot].map((clip) => THREE.AnimationClip.parse(clip as THREE.AnimationClipJSON));
+
 export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> {
   try {
     const gltf = await new GLTFLoader().loadAsync(url);
-    return { scene: gltf.scene, animations: gltf.animations };
+    return { scene: gltf.scene, animations: [...gltf.animations, ...KICK_CLIPS] };
   } catch (error) {
     console.error('選手モデルの読み込みエラー:', error);
     return null;
@@ -355,9 +360,9 @@ export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> 
 
 type Gait = 'Idle' | 'Walk' | 'Jog' | 'Sprint';
 export type Reaction = 'Hit' | 'Roll';
-type Clip = Gait | Reaction | 'Ready' | 'JumpStart' | 'JumpLand';
-const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'Ready', 'Hit', 'Roll', 'JumpStart', 'JumpLand'];
-const ONE_SHOT: Clip[] = ['Hit', 'Roll', 'JumpStart', 'JumpLand'];
+type Clip = Gait | Reaction | `Kick-${KickStyle}` | 'Ready' | 'JumpStart' | 'JumpLand';
+const ONE_SHOT: Clip[] = ['Hit', 'Roll', 'JumpStart', 'JumpLand', 'Kick-short', 'Kick-long', 'Kick-shot'];
+const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'Ready', ...ONE_SHOT];
 
 /** 各モーションで足が地面を蹴る速さ（m/s、表示サイズ換算）。移動の速さとの比で再生速度を決め、足が滑って見えないようにする */
 const GAIT_SPEED: Record<Exclude<Gait, 'Idle'>, number> = { Walk: 1.4, Jog: 3.6, Sprint: 4.8 };
@@ -388,9 +393,7 @@ const THROW_SHOULDER_Y = 1.45;
 const THROW_REACH = 0.5;
 const THROW_HAND_X = 0.2;
 
-/** 蹴る とき、軸足を ボールの 横に 置く 位置（表示倍率を かける 前の 寸法） */
-const PLANT = { x: -0.36, z: 0.08 };
-const PLANT_LIFT = 0.1;
+const KICK_FADE_S = 0.12;
 
 interface Limb {
   upper: THREE.Object3D;
@@ -402,34 +405,17 @@ interface Arm extends Limb {
   side: number;
 }
 
-interface KickBones {
-  pelvis: THREE.Object3D;
-  spine: THREE.Object3D[];
-  neck: THREE.Object3D;
-  support: Limb;
-  kicking: Limb;
+interface TrapLeg {
+  thigh: THREE.Object3D;
+  calf: THREE.Object3D;
 }
 
 interface KickState {
   style: KickStyle;
   dir: Vec | null;
   time: number;
-  /** 蹴り始めに 軸足と 体が あった 所。ここから ボールの 横へ 踏み込む */
-  foot: THREE.Vector3 | null;
+  /** 蹴り始めに 体が あった 所。ここから ボールの 横へ 踏み込む */
   back: number;
-}
-
-const RIGHT = new THREE.Vector3(1, 0, 0);
-const UP = new THREE.Vector3(0, 1, 0);
-const BACK = new THREE.Vector3(0, 0, 1);
-
-/** 骨ごとに 軸の 向きが 違うので、選手から 見た 前後・左右の 軸で 回す */
-function turnBone(bone: THREE.Object3D, facing: THREE.Quaternion, turns: [THREE.Vector3, number][]): void {
-  const world = bone.getWorldQuaternion(new THREE.Quaternion());
-  for (const [axis, angle] of turns) {
-    world.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(facing), angle));
-  }
-  setWorldRotation(bone, world, 1);
 }
 
 function setWorldRotation(bone: THREE.Object3D, world: THREE.Quaternion, weight: number): void {
@@ -486,17 +472,6 @@ function trapCurve(t: number): { thigh: number; calf: number } {
   return { thigh: -0.7 * lift, calf: 0.45 * lift };
 }
 
-function kickBones(model: THREE.Object3D): KickBones | null {
-  const bone = (name: string) => model.getObjectByName(name);
-  const leg = (side: string): Limb | null => {
-    const [upper, lower, end] = ['thigh', 'calf', 'foot'].map((name) => bone(`${name}_${side}`));
-    return upper && lower && end ? { upper, lower, end } : null;
-  };
-  const [pelvis, neck, support, kicking] = [bone('pelvis'), bone('neck_01'), leg('l'), leg('r')];
-  const spine = ['spine_01', 'spine_02', 'spine_03'].flatMap((name) => bone(name) ?? []);
-  return pelvis && neck && support && kicking ? { pelvis, spine, neck, support, kicking } : null;
-}
-
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
@@ -509,14 +484,13 @@ class PlayerView {
   private readonly mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<Clip, THREE.AnimationAction>();
   private readonly restClip: Clip;
-  private readonly bones: KickBones | null = null;
+  private readonly trapLeg: TrapLeg | null = null;
   private active: THREE.AnimationAction | null = null;
   private gait: Gait = 'Idle';
   private speed = 0;
   private last: Vec | null = null;
   private yaw = 0;
   private kicking: KickState | null = null;
-  private unposed: { bone: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion }[] = [];
   private trapTime = -1;
   private readonly arms: Arm[] = [];
   private raised = false;
@@ -547,7 +521,8 @@ class PlayerView {
         mesh.frustumCulled = false;
         this.meshes.push(mesh);
       });
-      this.bones = kickBones(model);
+      const [thigh, calf] = ['thigh_r', 'calf_r'].map((name) => model.getObjectByName(name));
+      if (thigh && calf) this.trapLeg = { thigh, calf };
       for (const s of ['l', 'r']) {
         const [upper, lower, end] = ['upperarm', 'lowerarm', 'hand'].map((name) => model.getObjectByName(`${name}_${s}`));
         // モデルは 後ろ向きに 読み込んで 半回転させているので、左手が マイナス側に 来る
@@ -640,7 +615,11 @@ class PlayerView {
   kick(style: KickStyle, dir: Vec | null): void {
     if (!this.mixer) return;
     this.trapTime = -1;
-    this.kicking = { style, dir, time: 0, foot: null, back: this.figure.position.z };
+    this.busy = 0;
+    this.jump = null;
+    this.figure.position.y = 0;
+    this.kicking = { style, dir, time: 0, back: this.figure.position.z };
+    this.play(`Kick-${style}`, KICK_FADE_S, 1, true);
   }
 
   trap(): void {
@@ -675,67 +654,6 @@ class PlayerView {
     }
   }
 
-  private savePose(): void {
-    if (!this.bones) return;
-    const { pelvis, spine, neck, support, kicking } = this.bones;
-    const limbs = [support, kicking, ...this.arms].flatMap(({ upper, lower, end }) => [upper, lower, end]);
-    this.unposed = [pelvis, ...spine, neck, ...limbs].map((bone) => ({
-      bone,
-      position: bone.position.clone(),
-      quaternion: bone.quaternion.clone(),
-    }));
-  }
-
-  /** mixer は 値が 変わらない 骨を 書き戻さない。走る 動きの spine_01 が そうで、戻さないと 回転が 毎フレーム 積み重なる */
-  private restorePose(): void {
-    for (const { bone, position, quaternion } of this.unposed) {
-      bone.position.copy(position);
-      bone.quaternion.copy(quaternion);
-    }
-    this.unposed = [];
-  }
-
-  /** 骨盤から 順に 体を ひねり、軸足は 地面に 置いたまま、反対の 腕で つりあいを とる */
-  private poseKick(kick: KickState): void {
-    if (!this.bones) return;
-    const { impact, release } = KICKS[kick.style];
-    const { pelvis, spine, neck, support, kicking } = this.bones;
-    const pose: KickPose = kickPose(kick.style, kick.time);
-    const ease = (from: number, to: number) => THREE.MathUtils.smoothstep(kick.time, from, to);
-    this.figure.position.z = THREE.MathUtils.lerp(kick.back, 0, ease(0, impact)) + pose.step;
-    this.group.updateWorldMatrix(true, true);
-    const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
-    const sole = support.end.getWorldQuaternion(new THREE.Quaternion());
-    const standing = this.group.worldToLocal(support.end.getWorldPosition(new THREE.Vector3()));
-    kick.foot ??= standing.clone();
-
-    const hips = this.group.worldToLocal(pelvis.getWorldPosition(new THREE.Vector3()));
-    hips.y -= pose.drop;
-    pelvis.position.copy(pelvis.parent!.worldToLocal(this.group.localToWorld(hips)));
-    turnBone(pelvis, facing, [[RIGHT, pose.pitch], [UP, pose.yaw]]);
-    for (const bone of spine) {
-      const share = 1 / spine.length;
-      turnBone(bone, facing, [[RIGHT, pose.lean * share], [BACK, pose.tilt * share], [UP, pose.twist * share]]);
-    }
-    turnBone(neck, facing, [[RIGHT, pose.nod]]);
-
-    const stepping = ease(0, impact * 0.75);
-    const foot = kick.foot.clone().lerp(new THREE.Vector3(PLANT.x, kick.foot.y, PLANT.z), stepping);
-    foot.y += PLANT_LIFT * Math.sin(Math.PI * stepping);
-    const planted = 1 - ease(release, kickDuration(kick.style));
-    reachLimb(support, this.group.localToWorld(foot), new THREE.Vector3(-0.15, 0, -1).applyQuaternion(facing), planted);
-    setWorldRotation(support.end, sole, planted);
-
-    turnBone(kicking.upper, facing, [[UP, pose.turnout], [RIGHT, pose.swing], [BACK, pose.open]]);
-    kicking.lower.rotateX(pose.knee);
-    kicking.end.rotateX(pose.toe);
-    for (const arm of this.arms) {
-      const [swing, raise] = arm.side < 0 ? [pose.leftArm, pose.leftRaise] : [pose.rightArm, pose.rightRaise];
-      turnBone(arm.upper, facing, [[RIGHT, swing], [BACK, raise]]);
-      turnBone(arm.lower, facing, [[RIGHT, pose.elbow]]);
-    }
-  }
-
   react(kind: Reaction, delay: number): void {
     this.kicking = null;
     this.jump = null;
@@ -746,6 +664,7 @@ class PlayerView {
   celebrate(jumps: number): void {
     this.pending = null;
     this.busy = 0;
+    this.kicking = null;
     this.jump = { phase: 'crouch', time: 0, left: jumps };
     this.play('JumpStart', 0.15, 0, true);
   }
@@ -771,7 +690,14 @@ class PlayerView {
     next.timeScale = timeScale;
     if (next === this.active && !restart) return;
     next.reset().setEffectiveWeight(1).play();
-    if (this.active && this.active !== next) this.active.crossFadeTo(next, fade, false);
+    if (this.active && this.active !== next) {
+      // crossFadeTo は 前の 動きを 重み 1 から 下げ、さらに 前の 動きは 残したままに するため、切り替えの 途中で 重ねると 姿勢が 飛ぶ
+      for (const other of this.actions.values()) {
+        const weight = other.getEffectiveWeight();
+        if (other !== next && other.isScheduled() && weight > 0) other.setEffectiveWeight(weight).fadeOut(fade);
+      }
+      next.fadeIn(fade);
+    }
     this.active = next;
   }
 
@@ -786,9 +712,20 @@ class PlayerView {
   private startReaction(kind: Reaction): void {
     const action = this.actions.get(kind);
     if (!action) return;
+    this.kicking = null;
     const timeScale = kind === 'Hit' ? HIT_TIME_SCALE : 1;
     this.busy = action.getClip().duration / timeScale;
     this.play(kind, 0.08, timeScale, true);
+  }
+
+  private updateKick(kick: KickState, dt: number): void {
+    kick.time += dt;
+    this.figure.position.z = kick.back * (1 - THREE.MathUtils.smoothstep(kick.time, 0, KICKS[kick.style].impact));
+    this.gait = 'Idle';
+    const running = this.nextGait() !== 'Idle';
+    if (!kickEnded(kick.style, kick.time, running)) return;
+    this.kicking = null;
+    if (!running) this.play(this.restClip, RECOVER_S, 1);
   }
 
   private updateJump(jump: JumpState, dt: number): void {
@@ -827,23 +764,15 @@ class PlayerView {
     } else if (this.busy > 0) {
       this.busy -= dt;
       if (this.busy <= 0) this.gait = 'Idle';
+    } else if (this.kicking) {
+      this.updateKick(this.kicking, dt);
     } else {
-      // 蹴り終わる 前に 走る 動きを 重ねると、軸足と 振り足が 別々に もがいて見える
-      const striking = this.kicking && this.kicking.time < KICKS[this.kicking.style].release;
-      this.gait = striking ? 'Idle' : this.nextGait();
+      this.gait = this.nextGait();
       const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
       this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, timeScale);
     }
-    this.restorePose();
     this.mixer.update(dt);
-    if (this.kicking) {
-      this.kicking.time += dt;
-      if (this.kicking.time >= kickDuration(this.kicking.style)) this.kicking = null;
-      else {
-        this.savePose();
-        this.poseKick(this.kicking);
-      }
-    } else if (this.trapTime >= 0 && this.bones) {
+    if (this.trapTime >= 0 && this.trapLeg && !this.kicking) {
       this.trapTime += dt;
       const t = this.trapTime / TRAP_S;
       if (t >= 1) {
@@ -851,8 +780,8 @@ class PlayerView {
         return;
       }
       const { thigh, calf } = trapCurve(t);
-      this.bones.kicking.upper.rotateX(thigh);
-      this.bones.kicking.lower.rotateX(calf);
+      this.trapLeg.thigh.rotateX(thigh);
+      this.trapLeg.calf.rotateX(calf);
     }
   }
 

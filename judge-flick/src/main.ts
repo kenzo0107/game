@@ -9,7 +9,7 @@ import { DemoPlayer } from './demo';
 import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
-import { KICKS, kickDirection, kickStyleFor, type KickStyle } from './kick';
+import { KICKS, kickDirection, passStyleFor, type KickStyle } from './kick';
 import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
@@ -334,7 +334,7 @@ class Game {
     const from = this.stage.kickFrom;
     if (from) {
       this.sfx.hey(voicePitch(this.beat.holder));
-      this.kickNext(from, 2, dist(this.positions[from], this.positions[this.beat.holder]));
+      this.kickNext(from, 2, passStyleFor(dist(this.positions[from], this.positions[this.beat.holder])));
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
     } else {
       this.enterBeat(this.beat);
@@ -436,8 +436,8 @@ class Game {
   }
 
   /** つぎの startMotion で、id の 選手が ボールを 蹴り出す */
-  private kickNext(id: string, power: number, distance: number): void {
-    this.nextKick = { id, power, style: kickStyleFor(distance) };
+  private kickNext(id: string, power: number, style: KickStyle): void {
+    this.nextKick = { id, power, style };
   }
 
   /** 下りてくる 走りが この 場面の 見どころなので、走る 前と 後の 位置を 画面に 入れる */
@@ -901,7 +901,7 @@ class Game {
       this.sfx.toss();
       this.pitch.throwBall(this.beat.holder);
     } else {
-      this.kickNext(this.beat.holder, power, distance);
+      this.kickNext(this.beat.holder, power, passStyleFor(distance));
     }
   }
 
@@ -1025,7 +1025,7 @@ class Game {
 
   private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
     this.record(option, { x: 0, y: GOAL.y }, option.note);
-    this.kickNext(this.beat.holder, flick.power + 1, Infinity);
+    this.kickNext(this.beat.holder, flick.power + 1, 'shot');
     const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const defenders = fieldDefenders(this.stage, this.beat);
@@ -1047,7 +1047,7 @@ class Game {
     }
     const speed = Math.max(14, flick.power * 9);
     const duration = Math.max(0.45, dist(from, ballTo) / speed);
-    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', KICKS.instep.impact + Math.max(0, duration - KEEPER_DIVE_LEAD_S));
+    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', KICKS.shot.impact + Math.max(0, duration - KEEPER_DIVE_LEAD_S));
     const shooter = this.beat.holder;
     const height = outcome === 'goal' ? shotHeight(flick.power) : 0;
     // 弧の 高さを 半分に すると、ラインの 上が 頂点に なり、網へ まっすぐ 刺さる
@@ -1102,7 +1102,7 @@ class Game {
     const stolenAt = this.positions[via];
     this.startMotion(this.positions, from, stolenAt, Math.max(0.6, dist(from, stolenAt) / SUPPORT_PASS_SPEED), 0, undefined, () => {
       this.pitch.setHolder(via);
-      this.kickNext(via, 2, dist(stolenAt, this.positions[by]));
+      this.kickNext(via, 2, passStyleFor(dist(stolenAt, this.positions[by])));
       this.passToRival(via, by, headline);
     });
   }
@@ -1144,7 +1144,7 @@ class Game {
       const late = '動くのが おそくて、相手に つながれた。とられる 前から 次を 考えておこう';
       this.record(null, this.positions[actorOf(this.beat)], late);
       this.tell(LOST_EFFECT.escaped, late, false);
-      this.kickNext(this.beat.holder, 2, dist(holder, this.positions[escaped.via ?? escaped.by]));
+      this.kickNext(this.beat.holder, 2, passStyleFor(dist(holder, this.positions[escaped.via ?? escaped.by])));
       this.escape(escaped, '時間切れ！');
       return;
     }
