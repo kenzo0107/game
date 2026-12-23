@@ -1707,6 +1707,19 @@ describe('大外で 止まる の 守り方', () => {
     expect(dist(after.a2, after.h11)).toBeLessThan(dist(before, support.spot!));
   });
 
+  it('ひきつけられた SB は ウイングの すぐ 前に 立ち、縦へも 外へも 運ばせない', () => {
+    const { a2, h11 } = s.beats['fx-2'].positions;
+    expect(dist(a2, h11)).toBeLessThan(2.5);
+    expect(a2.y - h11.y).toBeGreaterThan(1.5);
+    expect(Math.abs(a2.x - h11.x)).toBeLessThan(1);
+  });
+
+  it('中へ 出た SB は、ボールを 持った MF の 前を ふさぐ', () => {
+    const { a2, h10 } = s.beats['fx-3'].positions;
+    expect(a2.y - h10.y).toBeGreaterThan(3);
+    expect(dist(a2, h10)).toBeLessThan(6);
+  });
+
   it('SB が 出たあとの ウイングは フリーで、パスの 道も あいていて、オフサイドでも ない', () => {
     const b = s.beats['fx-3'];
     expect(Math.min(...fieldDefenders(s, b).map((d) => dist(d, b.positions.h11)))).toBeGreaterThan(8);
