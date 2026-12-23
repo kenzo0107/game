@@ -3,10 +3,13 @@ import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
 import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
-import kickLong from './clips/kick-long.json';
-import kickShort from './clips/kick-short.json';
-import kickShot from './clips/kick-shot.json';
-import { KICKS, RECOVER_S, kickEnded, type KickStyle } from './kick';
+import kickLongLeft from './clips/kick-long-left.json';
+import kickLongRight from './clips/kick-long-right.json';
+import kickShortLeft from './clips/kick-short-left.json';
+import kickShortRight from './clips/kick-short-right.json';
+import kickShotLeft from './clips/kick-shot-left.json';
+import kickShotRight from './clips/kick-shot-right.json';
+import { KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
 import { DASH, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
@@ -346,7 +349,7 @@ export interface PlayerAsset {
   animations: THREE.AnimationClip[];
 }
 
-const KICK_CLIPS = [kickShort, kickLong, kickShot].map((clip) => THREE.AnimationClip.parse(clip as THREE.AnimationClipJSON));
+const KICK_CLIPS = [kickShortRight, kickShortLeft, kickLongRight, kickLongLeft, kickShotRight, kickShotLeft].map((clip) => THREE.AnimationClip.parse(clip as THREE.AnimationClipJSON));
 
 export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> {
   try {
@@ -360,8 +363,8 @@ export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> 
 
 type Gait = 'Idle' | 'Walk' | 'Jog' | 'Sprint';
 export type Reaction = 'Hit' | 'Roll';
-type Clip = Gait | Reaction | `Kick-${KickStyle}` | 'Ready' | 'JumpStart' | 'JumpLand';
-const ONE_SHOT: Clip[] = ['Hit', 'Roll', 'JumpStart', 'JumpLand', 'Kick-short', 'Kick-long', 'Kick-shot'];
+type Clip = Gait | Reaction | `Kick-${KickStyle}-${KickFoot}` | 'Ready' | 'JumpStart' | 'JumpLand';
+const ONE_SHOT: Clip[] = ['Hit', 'Roll', 'JumpStart', 'JumpLand', 'Kick-short-right', 'Kick-short-left', 'Kick-long-right', 'Kick-long-left', 'Kick-shot-right', 'Kick-shot-left'];
 const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'Ready', ...ONE_SHOT];
 
 /** 各モーションで足が地面を蹴る速さ（m/s、表示サイズ換算）。移動の速さとの比で再生速度を決め、足が滑って見えないようにする */
@@ -619,7 +622,8 @@ class PlayerView {
     this.jump = null;
     this.figure.position.y = 0;
     this.kicking = { style, dir, time: 0, back: this.figure.position.z };
-    this.play(`Kick-${style}`, KICK_FADE_S, 1, true);
+    const foot = dir ? nearFoot({ x: -Math.sin(this.yaw), y: Math.cos(this.yaw) }, dir) : 'right';
+    this.play(`Kick-${style}-${foot}`, KICK_FADE_S, 1, true);
   }
 
   trap(): void {

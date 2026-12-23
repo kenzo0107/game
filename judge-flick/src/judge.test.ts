@@ -9,10 +9,13 @@ import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
-import kickLong from './clips/kick-long.json';
-import kickShort from './clips/kick-short.json';
-import kickShot from './clips/kick-shot.json';
-import { FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, kickEnded, passStyleFor, type KickStyle } from './kick';
+import kickLongLeft from './clips/kick-long-left.json';
+import kickLongRight from './clips/kick-long-right.json';
+import kickShortLeft from './clips/kick-short-left.json';
+import kickShortRight from './clips/kick-short-right.json';
+import kickShotLeft from './clips/kick-shot-left.json';
+import kickShotRight from './clips/kick-shot-right.json';
+import { FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
@@ -1417,7 +1420,31 @@ describe('ゴールに 入った ボール', () => {
 
 describe('キックの 体の 動き', () => {
   const styles = Object.keys(KICKS) as KickStyle[];
-  const clips = { short: kickShort, long: kickLong, shot: kickShot };
+  const clips = {
+    short: { right: kickShortRight, left: kickShortLeft },
+    long: { right: kickLongRight, left: kickLongLeft },
+    shot: { right: kickShotRight, left: kickShotLeft },
+  };
+  const feet = ['right', 'left'] as const;
+
+  it('ボールに 近い 方の 足で 蹴る', () => {
+    const up = { x: 0, y: 1 };
+    expect(nearFoot(up, { x: -1, y: 1 })).toBe('right');
+    expect(nearFoot(up, { x: 1, y: 1 })).toBe('left');
+    expect(nearFoot({ x: 1, y: 0 }, up)).toBe('right');
+    expect(nearFoot({ x: -1, y: 0 }, up)).toBe('left');
+  });
+
+  it('ボールが 両足の 間に あるときは 右足で 蹴る', () => {
+    for (const x of [-0.1, 0, 0.1]) expect(nearFoot({ x: 0, y: 3 }, { x: x * 5, y: 5 }), `${x}`).toBe('right');
+  });
+
+  it('左足の キックは 右足の キックと 左右 対称に 動く', () => {
+    for (const style of styles) {
+      const [right, left] = feet.map((foot) => clips[style][foot].tracks.find((t) => t.name === 'pelvis.position')!.values);
+      right.forEach((v, i) => expect(left[i], `${style} ${i}`).toBeCloseTo(i % 3 === 0 ? -v : v, 2));
+    }
+  });
 
   it('遠い パスだけ 大きく 振り抜く', () => {
     expect(passStyleFor(LONG_KICK_M - 0.1)).toBe('short');
@@ -1425,18 +1452,18 @@ describe('キックの 体の 動き', () => {
   });
 
   it('立ち姿に 戻りきるまで 動きが 途切れない', () => {
-    for (const style of styles) expect(clips[style].duration, style).toBeGreaterThanOrEqual(KICKS[style].impact + FOLLOW_THROUGH_S + RECOVER_S);
+    for (const style of styles) for (const foot of feet) expect(clips[style][foot].duration, `${style} ${foot}`).toBeGreaterThanOrEqual(KICKS[style].impact + FOLLOW_THROUGH_S + RECOVER_S);
   });
 
   it('ボールが 飛び出す ころに、蹴り足の ひざが 最も 速く 伸びる', () => {
-    for (const style of styles) {
-      const { times, values } = clips[style].tracks.find((t) => t.name === 'calf_r.quaternion')!;
+    for (const [style, foot] of styles.flatMap((s) => feet.map((f) => [s, f] as const))) {
+      const { times, values } = clips[style][foot].tracks.find((t) => t.name === `calf_${foot[0]}.quaternion`)!;
       const turned = times.slice(1).map((_, i) => {
         const dot = [0, 1, 2, 3].reduce((sum, k) => sum + values[i * 4 + k] * values[i * 4 + 4 + k], 0);
         return 2 * Math.acos(Math.min(1, Math.abs(dot)));
       });
       const fastest = times[turned.indexOf(Math.max(...turned))];
-      expect(Math.abs(fastest - KICKS[style].impact), `${style} ${fastest}`).toBeLessThan(0.08);
+      expect(Math.abs(fastest - KICKS[style].impact), `${style} ${foot} ${fastest}`).toBeLessThan(0.08);
     }
   });
 

@@ -14,7 +14,7 @@ const { Quaternion, Vector3 } = THREE;
 const SOURCE_FPS = 120;
 const FRAME_STEP = 2;
 const UP = new Vector3(0, 1, 0);
-/** 軸足を置く位置（ボールが原点、選手の前が -z、選手の左が -x。表示倍率をかける前の寸法） */
+/** 右足で蹴るとき、軸足を置く位置（ボールが原点、選手の前が -z、選手の左が -x。表示倍率をかける前の寸法） */
 const PLANT = { x: -0.36, z: 0.08 };
 const ANKLE_HEIGHT = 0.08;
 
@@ -45,6 +45,9 @@ const BONES = [
 
 const worldPosition = (o) => o.getWorldPosition(new Vector3());
 const worldRotation = (o) => o.getWorldQuaternion(new Quaternion());
+/** 左右を入れ替えた回転。骨の名前の左右も otherSide で入れ替えて使う */
+const mirrored = ({ x, y, z, w }) => new Quaternion(x, -y, -z, w);
+const otherSide = (name) => name.replace(/_([lr])$/, (_, side) => (side === 'l' ? '_r' : '_l'));
 const round = (n) => Math.round(n * 1e4) / 1e4;
 
 async function loadPlayer() {
@@ -98,7 +101,7 @@ function loadCapture(path) {
 
 const legLength = (at, names) => at(names[0]).distanceTo(at(names[1])) + at(names[1]).distanceTo(at(names[2]));
 
-function bake(style, { idle, node, bind }, capture) {
+function bake(style, foot, { idle, node, bind }, capture) {
   const { peak, contact } = SOURCES[style];
   const { impact } = KICKS[style];
   const { pose, bone } = capture;
@@ -106,7 +109,7 @@ function bake(style, { idle, node, bind }, capture) {
 
   // 計測データの先頭は T ポーズ
   pose(0);
-  const rest = BONES.map(([target, source, targetEnd, sourceEnd]) => {
+  const rest = new Map(BONES.map(([target, source, targetEnd, sourceEnd]) => {
     const align = new Quaternion();
     if (targetEnd) {
       align.setFromUnitVectors(
@@ -114,8 +117,8 @@ function bake(style, { idle, node, bind }, capture) {
         at(sourceEnd).sub(at(source)).normalize(),
       );
     }
-    return worldRotation(bone(source)).invert().multiply(align).multiply(bind[target].rotation);
-  });
+    return [target, { source, inverse: worldRotation(bone(source)).invert().multiply(align) }];
+  }));
   const scale = legLength((n) => bind[n].position, ['thigh_l', 'calf_l', 'foot_l']) / legLength(at, ['LeftUpLeg', 'LeftLeg', 'LeftFoot']);
 
   pose(peak - 3);
@@ -138,12 +141,18 @@ function bake(style, { idle, node, bind }, capture) {
   const last = new Map();
   for (let i = 0; i < count; i++) {
     pose(first + i * FRAME_STEP);
-    BONES.forEach(([target, source], n) => {
-      const world = heading.clone().multiply(worldRotation(bone(source))).multiply(rest[n]);
+    const turned = (target) => {
+      const { source, inverse } = rest.get(target);
+      return heading.clone().multiply(worldRotation(bone(source))).multiply(inverse);
+    };
+    for (const [target] of BONES) {
+      const world = (foot === 'left' ? mirrored(turned(otherSide(target))) : turned(target)).multiply(bind[target].rotation);
       const model = node(target);
       if (target === 'pelvis') {
         const hips = at('LeftUpLeg').add(at('RightUpLeg')).multiplyScalar(scale / 2).applyQuaternion(heading);
-        hips.add(origin).add(pelvisOffset.clone().applyQuaternion(world));
+        hips.add(origin);
+        if (foot === 'left') hips.x *= -1;
+        hips.add(pelvisOffset.clone().applyQuaternion(world));
         model.position.copy(model.parent.worldToLocal(hips));
         values.get('pelvis.position').push(...model.position.toArray().map(round));
       }
@@ -152,7 +161,7 @@ function bake(style, { idle, node, bind }, capture) {
       last.set(target, model.quaternion.clone());
       model.updateWorldMatrix(false, true);
       values.get(`${target}.quaternion`).push(...model.quaternion.toArray().map(round));
-    });
+    }
   }
   // 計測に無い骨も入れないと、切り替えの途中でその骨だけ休止姿勢へ戻る
   const tracks = idle.tracks.map((track) => {
@@ -163,16 +172,18 @@ function bake(style, { idle, node, bind }, capture) {
   });
   const missing = [...values.keys()].filter((name) => !tracks.some((t) => t.name === name));
   if (missing.length > 0) throw new Error(`Idle に無い骨: ${missing.join(', ')}`);
-  const name = `Kick-${style}`;
-  // uuid が無いと、AnimationMixer が 3 つのクリップを同じものとして扱う
+  const name = `Kick-${style}-${foot}`;
+  // uuid が無いと、AnimationMixer がすべてのクリップを同じものとして扱う
   return { name, uuid: name, duration: times.at(-1), blendMode: THREE.NormalAnimationBlendMode, tracks };
 }
 
 const folder = process.argv[2];
 if (!folder) throw new Error('BVH を置いたフォルダを指定する');
 for (const style of Object.keys(SOURCES)) {
-  const clip = bake(style, await loadPlayer(), loadCapture(join(folder, SOURCES[style].file)));
-  const out = fileURLToPath(new URL(`../src/clips/kick-${style}.json`, import.meta.url));
-  writeFileSync(out, `${JSON.stringify(clip)}\n`);
-  console.log(`${out}: ${clip.tracks.length} トラック、${clip.duration} 秒`);
+  for (const foot of ['right', 'left']) {
+    const clip = bake(style, foot, await loadPlayer(), loadCapture(join(folder, SOURCES[style].file)));
+    const out = fileURLToPath(new URL(`../src/clips/kick-${style}-${foot}.json`, import.meta.url));
+    writeFileSync(out, `${JSON.stringify(clip)}\n`);
+    console.log(`${out}: ${clip.tracks.length} トラック、${clip.duration} 秒`);
+  }
 }

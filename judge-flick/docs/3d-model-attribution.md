@@ -20,9 +20,11 @@ Quaternius の次の 2 つ（どちらも [CC0 (Public Domain)](https://creative
 
 | ファイル | 使う場面 | 元データ |
 | --- | --- | --- |
-| `kick-short.json` | 20m 未満のパス | `10_01` |
-| `kick-long.json` | 20m 以上のパス | `11_01` |
-| `kick-shot.json` | シュート | `10_06` |
+| `kick-short-*.json` | 20m 未満のパス | `10_01` |
+| `kick-long-*.json` | 20m 以上のパス | `11_01` |
+| `kick-shot-*.json` | シュート | `10_06` |
+
+計測は右足のキックで、`-left` はそれを左右反転したもの。ボールに近い方の足を `src/kick.ts` の `nearFoot` で選ぶ。
 
 作り直すときは、[BVH 変換版](https://github.com/meshula/cmu-mocap)（Bruce Hahne 氏による変換）の 3 ファイルを 1 つのフォルダに置いて実行する。蹴る時刻（`src/kick.ts` の `impact`）を変えたときも作り直す。
 
