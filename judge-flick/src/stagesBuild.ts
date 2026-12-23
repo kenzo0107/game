@@ -197,17 +197,34 @@ function fourthManStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'bd4-1',
-      caption: 'FW に CB が ついてくる',
+      caption: 'いまは フリー。パスの 道が あいて いるのは だれ？',
       holder: 'h4',
-      positions: at({ h4: [-8, -18], h9: [-8, 0], h6: [4, -10], h11: [-24, 6], a5: [-8, 3.5], a6: [3, -5], a3: [-20, 9] }),
+      positions: at({ h4: [-8, -18], h9: [-8, 0], h6: [6, -10], h11: [-24, 4], a5: [-8, 3.5], a6: [0, -13], a3: [-19.5, -2] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h9: { name: 'FW', role: 'いちばん 前' }, h6: { name: 'ボランチ', role: 'まん中の うしろより' }, h11: { name: 'WG', role: 'ウイング：サイドの 前' } },
-      options: [{ kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'bd4-2' }, note: '下りた FW へ。相手の CB を 前へ 連れてきた' }],
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd4-2' }, note: 'まん中の 道が あいていた！ 相手の CB は FW の うしろに いるから、足元へ 通る' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'good', result: { type: 'next', beat: 'bd4-1b' }, note: 'フリーだから 前へ 運んだ。相手が 出てくるまで、道を 見る 時間が できる' },
+        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: 'ボランチへの 道には 相手が 立っていた。あいていたのは まん中の FW' },
+        { kind: 'pass', to: 'h11', grade: 'risky', result: { type: 'lost', by: 'a3' }, note: 'WG への 道には 相手が 立っていた。あいていたのは まん中の FW' },
+      ],
+    },
+    {
+      id: 'bd4-1b',
+      caption: '相手が 出てきた！ あいて いる 道は どこ？',
+      holder: 'h4',
+      positions: at({ h4: [-8, -12], h9: [-8, 1], h6: [6, -9], h11: [-24, 5], a5: [-8, 4.5], a6: [-4, -11.5], a3: [-19.5, 0.5] }),
+      timeLimit: 4,
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd4-2' }, note: '運んで 相手を 引きつけ、あいている まん中の FW へ 通した！' },
+        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: 'ボランチへの 道には 相手が 立っていた。あいていたのは まん中の FW' },
+        { kind: 'pass', to: 'h11', grade: 'risky', result: { type: 'lost', by: 'a3' }, note: 'WG への 道には 相手が 立っていた。あいていたのは まん中の FW' },
+      ],
     },
     {
       id: 'bd4-2',
       caption: '背中に CB！ ボランチが 近い',
       holder: 'h9',
-      positions: at({ h4: [-8, -16], h9: [-8, 0.5], h6: [2, -6], h11: [-24, 6], a5: [-8, 3], a6: [7, -3], a3: [-20, 9] }),
+      positions: at({ h4: [-8, -14], h9: [-8, 0.5], h6: [2, -6], h11: [-24, 6], a5: [-8, 3], a6: [-2, -10], a3: [-20, 3] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'bd4-3' }, note: '前を 向いた ボランチへ 落とした。これで 3人目まで つながった' },
@@ -219,7 +236,7 @@ function fourthManStage(): Stage {
       caption: 'CB の うしろが あいた。WG は どこへ？',
       holder: 'h6',
       mover: 'h11',
-      positions: at({ h4: [-8, -15], h9: [-8, 1], h6: [2, -5], h11: [-24, 6], a5: [-8, 3.5], a6: [7, -2], a3: [-20, 9] }),
+      positions: at({ h4: [-8, -14], h9: [-8, 1], h6: [2, -5], h11: [-24, 6], a5: [-8, 3.5], a6: [-1, -9.5], a3: [-20, 3] }),
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -8, y: 15 }, grade: 'cool', result: { type: 'next', beat: 'bd4-4' }, note: '4人目の 動き！ FW が CB を 連れ出して あけた 場所へ 走りこんだ' },
@@ -230,7 +247,7 @@ function fourthManStage(): Stage {
       id: 'bd4-4',
       caption: 'WG が 走りこんだ！',
       holder: 'h6',
-      positions: at({ h4: [-2, -16], h9: [-11, 0], h6: [2, -5], h11: [-8, 15], a5: [-7, 6], a6: [6, -1], a3: [-15, 12] }),
+      positions: at({ h4: [-6, -14], h9: [-11, 0], h6: [2, -5], h11: [-8, 15], a5: [-7, 6], a6: [0, -9], a3: [-19, 15.5] }),
       timeLimit: 3,
       options: [{ kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'clear' }, note: 'CB → FW → ボランチ → WG。ボールに さわらず 場所を 作った FW と、そこを 使う 4人目で 前進！' }],
     },
@@ -239,7 +256,7 @@ function fourthManStage(): Stage {
     id: 'bd-fourth',
     title: '4人目で 前へ',
     theme: 'ボールなしの GIVER と 4人目',
-    tip: '下りた FW は、相手の CB を 連れてきて うしろに 場所を 作る。ボールに さわらなくても 味方を 助ける GIVER だ。ボールが 回る あいだに、4人目が その 場所へ 走りこもう。',
+    tip: 'さいしょは フリー。あわてず、だれへの 道が あいているか 見よう（前へ 運んでも いい）。ボランチと WG への 道には 相手が 立っているけれど、まん中の FW への 道は あいている。下りた FW は、相手の CB を 連れてきて うしろに 場所を 作る。ボールに さわらなくても 味方を 助ける GIVER だ。ボールが 回る あいだに、4人目が その 場所へ 走りこもう。',
     mission: { goal: '4人目が あいた 場所で 受けろ！', key: '連れ出して あけ、4人目が 使う' },
     book: [
       { pages: '26-27', title: '選手間の 関係性と ふたつの「GIVER」', text: 'ボールを 持つ 人と 受ける 人の 間に、時間と 場所を プレゼントする GIVER が いる。ボールなしで 助ける GIVER が いると、3人目・4人目の 動きで 受けられる。' },

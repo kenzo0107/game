@@ -485,10 +485,10 @@ describe('ボールを 奪う 相手', () => {
   }
 });
 
-describe('ドリブルで 相手を かわす', () => {
-  /** 体どうしが ふれずに すれちがえる きょり */
-  const BODY_GAP_M = 1.2;
+/** 体どうしが ふれずに すれちがえる きょり */
+const BODY_GAP_M = 1.2;
 
+describe('ドリブルで 相手を かわす', () => {
   for (const s of STAGES) {
     it(`${s.title}：運ぶ 選手が 相手の 体を すりぬけない`, () => {
       const through: string[] = [];
@@ -1670,5 +1670,47 @@ describe('ダイビングヘッド', () => {
     }
     expect(before.pitch).toBe(0);
     expect(before.lift).toBe(0);
+  });
+});
+
+describe('4人目で 前へ の 最初の 判断', () => {
+  const s = STAGES.find((st) => st.id === 'bd-fourth')!;
+  const laneGap = (b: Beat, to: string) => Math.min(...fieldDefenders(s, b).map((d) => distanceToSegment(d, b.positions[b.holder], b.positions[to])));
+
+  it('フリーで 持っても 運んだ あとでも、道が あいているのは まん中の FW だけ', () => {
+    for (const id of ['bd4-1', 'bd4-1b']) {
+      const b = s.beats[id];
+      expect(laneGap(b, 'h9'), id).toBeGreaterThan(PASS_CLEARANCE_M);
+      for (const to of ['h6', 'h11']) expect(laneGap(b, to), `${id} ${to}`).toBeLessThan(1);
+    }
+  });
+
+  it('フリーの CB は、止めてから なぞると 前へ 運べて、そこからも FW へ つながる', () => {
+    const up = { x: 0, y: 1 };
+    const carry = matchOption(s.beats['bd4-1'], { dir: up, power: 2, dribble: true })!;
+    expect(carry).toMatchObject({ kind: 'dribble', grade: 'good', result: { type: 'next', beat: 'bd4-1b' } });
+    expect(matchOption(s.beats['bd4-1'], { dir: up, power: 2, dribble: false })).toMatchObject({ kind: 'pass', to: 'h9', grade: 'cool' });
+    expect(matchOption(s.beats['bd4-1b'], { dir: up, power: 2, dribble: false })).toMatchObject({ to: 'h9', result: { beat: 'bd4-2' } });
+  });
+
+  it('運ぶと、ボランチの 前の 相手が ボールへ 寄ってくる', () => {
+    const before = s.beats['bd4-1'].positions;
+    const after = s.beats['bd4-1b'].positions;
+    expect(dist(after.a6, before.h4)).toBeLessThan(dist(before.a6, before.h4) - 1);
+  });
+
+  it('最後の パスを 出す とき、WG は オフサイドに ならない', () => {
+    const b = s.beats['bd4-4'];
+    expect(b.positions.h11.y).toBeLessThanOrEqual(Math.max(...fieldDefenders(s, b).map((d) => d.y)));
+  });
+
+  it('走りこむ WG が、相手の 体を すりぬけない', () => {
+    const from = s.beats['bd4-3'].positions;
+    const to = s.beats['bd4-4'].positions;
+    const at = (id: string, t: number) => lerpVec(from[id], to[id], t);
+    for (const rival of s.players.filter((p) => p.team === 'away' && from[p.id])) {
+      const closest = Math.min(...Array.from({ length: 101 }, (_, i) => dist(at('h11', i / 100), at(rival.id, i / 100))));
+      expect(closest, rival.id).toBeGreaterThan(BODY_GAP_M);
+    }
   });
 });
