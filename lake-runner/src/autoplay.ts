@@ -25,14 +25,15 @@ export function player() {
             cool = wait;
             return { a: false, b: false, pressed: [button] };
         };
-        if (sec.kind === 'leap') return gauge && gauge.at > gauge.from + 0.05 && cool <= 0 ? press('B', 60) : none;
-        if (sec.kind === 'bags') {
+        if (sec.kind === 'bones') {
             if (prompt.button !== 'A' || cool > 0) return none;
             const trial = structuredClone({ ...w, random: undefined }) as unknown as World;
             step(trial, { a: false, b: false, pressed: ['A'] }, DT);
             while (trial.phase === 'dash') step(trial, none, DT);
             return trial.phase === 'falling' ? none : press('A', 5);
         }
+        if (sec.kind === 'belt') return prompt.button === 'B' ? { a: false, b: true, pressed: [] } : prompt.button && cool <= 0 ? press('A', 9) : none;
+        if ((sec.kind === 'tackle' || sec.kind === 'lift') && prompt.mash) return cool <= 0 ? press('A', 9) : none;
         if (sec.kind === 'wall') {
             if (prompt.button === 'B') return cool <= 0 ? press('B', 30) : none;
             return cool <= 0 ? press('A', 8) : none;
@@ -40,9 +41,9 @@ export function player() {
         if (sec.kind === 'steps') return w.phase === 'stand' && w.pt >= 0.05 && prompt.button && cool <= 0 ? press(prompt.button as Button, 20) : none;
         if (sec.kind === 'diamond' && prompt.mash) return cool <= 0 ? press('A', 8) : none;
         if (sec.kind === 'diamond' && w.hops && w.phase === 'stand' && gauge && prompt.button !== 'A') return { a: false, b: gauge.at < gauge.from + 0.2, pressed: [] };
-        if (sec.kind === 'ladder' && w.phase === 'hang') return { a: false, b: !!prompt.button, pressed: gauge && gauge.at > gauge.from + 0.05 ? ['A'] : [] };
+        if (sec.kind === 'ladder' && w.phase === 'hang' && w.n < sec.n) return { a: false, b: !!prompt.button, pressed: gauge && gauge.at > gauge.from + 0.05 ? ['A'] : [] };
         const key = `${w.phase}${w.n}`;
-        if (key !== lastKey) cool = sec.kind === 'climb' ? 9 : REACTION_TICKS;
+        if (key !== lastKey) cool = ['climb', 'swim', 'hill'].includes(sec.kind) && prompt.mash ? 9 : REACTION_TICKS;
         lastKey = key;
         if (!prompt.button || cool > 0) return none;
         return press(prompt.button as Button, sec.kind === 'swing' ? 40 : 20);

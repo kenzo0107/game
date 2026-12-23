@@ -241,6 +241,7 @@ function drawHud() {
     $('score').textContent = String(world.score);
     $('count').textContent = world.status === 'ready' && world.wait <= 3 ? String(Math.ceil(world.wait)) : '';
     $('grip').hidden = !usesGrip(world);
+    $('grip').querySelector('small')!.textContent = sectionOf(world)?.kind === 'swim' ? 'いき' : 'あくりょく';
     $('grip').classList.toggle('low', world.grip < 0.35);
     $('grip').querySelector('b')!.style.transform = `scaleX(${Math.max(0, world.grip)})`;
     drawGuide(prompt?.text ?? '');

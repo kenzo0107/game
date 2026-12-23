@@ -1,6 +1,6 @@
-import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, bagOf, diamondOf, plateOf, trampolineOf } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { PLATE_SLOPE, bagAngle, diamondClock, diamondTurn } from './logic';
+import { PLATE_SLOPE, diamondClock, diamondTurn } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
@@ -42,16 +42,16 @@ function solidsIn(sec: Section, w: World): Solid[] {
             const { x, y } = trampolineOf(sec);
             return [box(x - TRAMPOLINE_R, x + TRAMPOLINE_R, y - 0.09, y + 0.09, 0, TRAMPOLINE_R)];
         }
-        case 'bags': return [
+        case 'bones': return [
             box(sec.start, sec.end, sec.y - 0.2, sec.y, 0, 0.45),
             ...each(sec.n, (i) => {
-                const { x, y } = bagOf(sec, i);
-                const angle = bagAngle(sec, i, w.t);
-                return [{ at: [x, y - Math.cos(angle) * BAG_LEN, Math.sin(angle) * BAG_LEN], half: [0.36, 0.785, 0.36], axis: 'x', angle: -angle }];
+                const { x, z } = boneOf(sec, i);
+                return [box(x - 0.16, x + 0.16, -1, sec.y + 2.4, z, 0.16)];
             }),
         ];
+        case 'belt': return [box(sec.start + BELT_FROM, sec.end, sec.y - 0.3, sec.y, 0, 0.7)];
         case 'cliff': return [box(sec.start + 0.1, sec.end - 0.1, sec.y + REACH - 1.7, sec.y + REACH + 1.3, -0.34, 0.08)];
-        case 'spider': return [-1, 1].map((side) => box(sec.start + 0.2, sec.end - 0.2, sec.y - 0.5, sec.up ? sec.endY + 0.4 : sec.y + 2.3, side * (SPIDER_HALF + 0.05), 0.03));
+        case 'spider': return [-1, 1].map((side) => box(sec.start + 0.2, sec.end - 0.2, sec.y - 0.5, sec.y + 2.3, side * (SPIDER_HALF + 0.05), 0.03));
         default: return [];
     }
 }

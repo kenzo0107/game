@@ -39,14 +39,14 @@ describe('コース', () => {
 });
 
 describe('何も しないと', () => {
-    test.each(['leap', 'steps', 'beam', 'swing', 'bars', 'ladder', 'cliff', 'spider', 'climb'] as const)('%s では 水に 落ちる', (kind) => {
+    test.each(['steps', 'beam', 'swing', 'ladder', 'cliff', 'spider', 'climb', 'fly', 'pillar', 'pipe', 'board', 'swim', 'belt'] as const)('%s では 水に 落ちる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 40);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
 
-    test.each(['diamond', 'glider', 'bags', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
+    test.each(['hill', 'screw', 'bones', 'diamond', 'glider', 'tackle', 'lift', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 8);
         expect(w.status).toBe('play');
@@ -61,36 +61,10 @@ test('ななめいたは 乗ったまま 待つと すべり落ちる', () => {
     expect(w.status).toBe('down');
 });
 
-test('ジャンプが 早すぎると 届かず 落ちる', () => {
-    const w = at('leap');
-    const sec = sectionOf(w)!;
-    run(w, () => (sec.start - w.body.x < 2.5 && w.phase !== 'air' ? { ...none, pressed: ['B'] } : none), lost, 5);
-    expect(w.status).toBe('down');
-});
-
-test('助走ジャンプは 押すボタンを 先に知らせ、B が ひかった とたんに 押せば 届く', () => {
-    const w = at('leap');
-    expect(promptOf(w)?.button).toBeNull();
-    expect(promptOf(w)?.text).toContain('B');
-    run(w, () => none, () => promptOf(w)?.button === 'B', 5);
-    expect(promptOf(w)?.button).toBe('B');
-    step(w, { ...none, pressed: ['B'] }, DT);
-    expect(w.arc?.then).toBe('leave');
-});
-
 test('ロープを 後ろで はなすと 落ちる', () => {
     const w = at('swing');
     run(w, () => (w.phase === 'hang' && swingAngle(w) < 0 && w.pt > 0.2 ? { ...none, pressed: ['B'] } : none), lost, 10);
     expect(w.status).toBe('down');
-});
-
-test('うんていで 手を まちがえると 握力が 減り、進まない', () => {
-    const w = at('bars');
-    run(w, () => none, () => w.phase === 'hang' && w.pt > 0);
-    const { grip, n } = w;
-    step(w, { ...none, pressed: [nextHand(w) === 'A' ? 'B' : 'A'] }, DT);
-    expect(w.n).toBe(n);
-    expect(w.grip).toBeLessThan(grip - 0.05);
 });
 
 test('助走が 足りないと 壁を すべり落ちるが、ライフは 減らず やり直せる', () => {
@@ -104,11 +78,11 @@ test('助走が 足りないと 壁を すべり落ちるが、ライフは 減�
 });
 
 test('落ちると ライフが 減り、同じ 障害の 手前から 始まる', () => {
-    const w = at('bars');
+    const w = at('pillar');
     run(w, () => none, lost, 40);
     run(w, () => none, () => w.status === 'play');
     expect(w.lives).toBe(2);
-    expect(sectionOf(w)?.kind).toBe('bars');
+    expect(sectionOf(w)?.kind).toBe('pillar');
     expect(w.body.x).toBeCloseTo(sectionOf(w)!.x0 + 0.4);
 });
 
@@ -170,15 +144,6 @@ test('ななめいたを 連打だけでは 渡れない', () => {
     expect(w.status).toBe('down');
 });
 
-test.each([[2, 7], [2, 9], [2, 14]])('うんていは %i 面で %i コマごとの 速い 交互押しでも 渡れる', (stage, every) => {
-    const w = createWorld(stage, seeded(7));
-    const target = STAGES[stage].sections.findIndex((sec) => sec.kind === 'bars');
-    run(w, player(), () => w.index === target && w.phase === 'hang');
-    let ticks = 0;
-    run(w, () => (++ticks % every ? none : pressing((ticks / every) % 2 ? 'A' : 'B')), () => w.phase === 'leave' || lost(w), 20);
-    expect(w.phase).toBe('leave');
-});
-
 test('カーブウォールは 失敗しても はじめと 同じ 長さの 助走で やり直せる', () => {
     const w = at('wall');
     const from = sectionOf(w)!.x0 + 0.4;
@@ -195,6 +160,133 @@ test('ななめいたは 光った ボタンの がわに ある', () => {
         run(w, auto, () => w.n === n && w.phase === 'stand');
         expect(Math.sign(w.body.z)).toBe(button === 'B' ? 1 : -1);
     }
+});
+
+describe('あたらしい 障害', () => {
+    const press = (when: (w: World) => boolean, button: Button) => (w: World) => (when(w) ? pressing(button) : none);
+
+    test.each([6, 10, 24])('まるたの おかは のぼりの 交互押し（%i コマごと）が 頂上の あとまで 続いても 落ちない', (every) => {
+        const w = at('hill');
+        run(w, () => none, () => w.phase === 'up');
+        let ticks = 0;
+        let hand: Button = 'A';
+        const mash = () => {
+            if (++ticks % every) return none;
+            hand = w.phase === 'up' ? nextHand(w) : hand === 'A' ? 'B' : 'A';
+            return pressing(hand);
+        };
+        run(w, () => (w.phase === 'up' || w.pt < 0.3 ? mash() : promptOf(w)?.button === 'B' ? pressing('B') : none), () => w.phase === 'leave' || lost(w), 30);
+        expect(w.phase).toBe('leave');
+    });
+
+    test('バーごと とんで 早めに A を 押しても 体は 受け皿まで なめらかに うごく', () => {
+        const w = at('fly');
+        run(w, player(), () => w.phase === 'soar');
+        let x = w.body.x;
+        let widest = 0;
+        run(w, () => {
+            widest = Math.max(widest, Math.abs(w.body.x - x));
+            x = w.body.x;
+            return promptOf(w)?.button === 'A' ? pressing('A') : none;
+        }, () => w.n === 1 && w.phase === 'hang' && w.pt > 0.1, 3);
+        expect(w.n).toBe(1);
+        expect(widest).toBeLessThan(0.1);
+    });
+
+    test('まわる つちは 棒が 遠い ときに とびつくと 落ちる', () => {
+        const w = at('screw');
+        run(w, () => none, () => w.phase === 'watch' && promptOf(w)?.button === null, 10);
+        step(w, pressing('B'), DT);
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('ほねばしらは 走りだす タイミングで 通れたり はじき落とされたり する', () => {
+        const results = Array.from({ length: 20 }, (_, i) => {
+            const w = at('bones');
+            run(w, () => none, () => w.phase === 'watch');
+            run(w, () => none, () => w.pt > i * 0.1);
+            step(w, pressing('A'), DT);
+            run(w, () => none, () => w.n === 1 || lost(w), 5);
+            return w.n === 1 ? 'pass' : w.status;
+        });
+        expect(new Set(results)).toEqual(new Set(['pass', 'down']));
+    });
+
+    test('てつの かべは B で ぶつかってから 押すと はやく 倒れる', () => {
+        const taps = (tackle: boolean) => {
+            const w = at('tackle');
+            run(w, player(), () => w.phase === 'rush');
+            run(w, press(() => tackle && promptOf(w)?.button === 'B', 'B'), () => w.phase === 'push', 10);
+            let ticks = 0;
+            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.n === 1, 30);
+            expect(w.n).toBe(1);
+            return ticks;
+        };
+        expect(taps(true)).toBeLessThan(taps(false));
+    });
+
+    test('すいそうは 同じ 手だけでは 進めず、いきが 減る', () => {
+        const w = at('swim');
+        run(w, () => none, () => w.phase === 'swim');
+        const { n } = w;
+        const wrongHand: Button = nextHand(w) === 'A' ? 'B' : 'A';
+        const { grip } = w;
+        for (let i = 0; i < 10; i++) step(w, pressing(wrongHand), DT);
+        expect(w.n).toBe(n);
+        expect(w.grip).toBeLessThan(grip - 0.25);
+    });
+
+    test('ぎゃくそうベルトは 急流の あいだ B で ふんばると ほとんど 流されない', () => {
+        const drift = (input: Input) => {
+            const w = at('belt');
+            run(w, player(), () => promptOf(w)?.button === 'B');
+            const from = w.power;
+            run(w, () => input, () => w.pt > 0 && promptOf(w)?.button !== 'B' || lost(w), 3);
+            return from - w.power;
+        };
+        expect(drift(holdB)).toBeLessThan(drift(none) / 4);
+    });
+
+    test('おもい かべは 上がりきる 前に B を 押しても くぐれない', () => {
+        const w = at('lift');
+        run(w, () => none, () => w.phase === 'heave');
+        step(w, pressing('B'), DT);
+        expect([w.phase, w.n]).toEqual(['heave', 0]);
+    });
+
+    test('バーごと とんだ あと A を 押さないと 受け皿に かからず 落ちる', () => {
+        const w = at('fly');
+        run(w, player(), () => w.phase === 'soar');
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('まわる はしらは 前を むく 前に とぶと 落ちる', () => {
+        const w = at('pillar');
+        run(w, () => none, () => w.phase === 'hang' && w.pt > 0);
+        step(w, pressing('B'), DT);
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('パイプすべりは ゆれが 足りない ときに 押すと 進まず 握力が 減る', () => {
+        const w = at('pipe');
+        run(w, () => none, () => w.phase === 'hang' && w.pt > 0);
+        const { grip } = w;
+        step(w, pressing('A'), DT);
+        expect([w.phase, w.n]).toEqual(['hang', 0]);
+        expect(w.grip).toBeLessThan(grip - 0.1);
+    });
+
+    test('かべの でっぱりは ちがう 色を 押すと のぼれず 握力が 減る', () => {
+        const w = at('board');
+        run(w, () => none, () => w.phase === 'hang' && w.pt > 0);
+        const { grip } = w;
+        step(w, pressing(w.letters[0] === 'A' ? 'B' : 'A'), DT);
+        expect(w.n).toBe(0);
+        expect(w.grip).toBeLessThan(grip - 0.02);
+    });
 });
 
 describe('バー とびのぼり', () => {
