@@ -1369,7 +1369,8 @@ describe('下りながら うしろを 確かめる 走り', () => {
     expect(dist(b.from!.h9, contact.h9)).toBeGreaterThan(dist(b.from!.a4, contact.a4) * 2);
     expect(gap(0)).toBeCloseTo(4);
     expect(gap(BUMP.at)).toBeLessThan(1.2);
-    expect(gap(1)).toBeGreaterThan(3.5);
+    expect(gap(1)).toBeGreaterThan(1.8);
+    expect(dist(contact.a4, b.positions.a4), 'よろける だけで、ふき飛ばない').toBeLessThan(1.5);
     expect(Math.min(...Array.from({ length: 101 }, (_, i) => gap(i / 100)))).toBeGreaterThan(0.9);
     expect(dist(contact.h9, b.positions.h9)).toBeLessThan(0.5);
     expect(dist(b.options.find((o) => o.grade === 'cool')!.spot!, ball)).toBeLessThan(dist(b.positions.h9, ball));

@@ -445,7 +445,7 @@ export function desmarqueStage(): Stage {
       caption: '体を あてて、CB を 下げた！ どこで 受ける？',
       holder: 'h6',
       mover: 'h9',
-      positions: at({ h6: [0, 4], h9: [1.8, 22.4], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2.4, 26.2], a5: [-7, 29], gk: [0, 51] }),
+      positions: at({ h6: [0, 4], h9: [1.8, 22.4], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [1.9, 24.4], a5: [-7, 29], gk: [0, 51] }),
       from: at({ h9: [1, 18], a4: [1, 22] }),
       backsOff: [
         { id: 'h9', watch: 'a4', glances: 'twice' },
