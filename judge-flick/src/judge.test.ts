@@ -9,6 +9,7 @@ import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
 import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
+import { KICKS, LONG_KICK_M, kickDuration, kickPose, kickStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
@@ -1408,5 +1409,39 @@ describe('ゴールに 入った ボール', () => {
       return ball;
     };
     expect(Math.abs(at(20).depth - at(60).depth)).toBeLessThan(0.1);
+  });
+});
+
+describe('キックの 体の 動き', () => {
+  const styles = Object.keys(KICKS) as KickStyle[];
+
+  it('近い パスは サイドキック、遠い パスと シュートは インステップキックに なる', () => {
+    expect(kickStyleFor(LONG_KICK_M - 0.1)).toBe('side');
+    expect(kickStyleFor(LONG_KICK_M)).toBe('instep');
+    expect(kickStyleFor(Infinity)).toBe('instep');
+  });
+
+  it('立ち姿から 始まって 立ち姿に 戻る', () => {
+    for (const style of styles) {
+      for (const time of [0, kickDuration(style), kickDuration(style) + 1]) {
+        for (const [joint, value] of Object.entries(kickPose(style, time))) expect(value, `${style} ${joint} ${time}`).toBeCloseTo(0);
+      }
+    }
+  });
+
+  it('当たる 瞬間も 足が 前へ 振られ続けている', () => {
+    for (const style of styles) {
+      const { impact } = KICKS[style];
+      const speed = (kickPose(style, impact + 0.01).swing - kickPose(style, impact - 0.01).swing) / 0.02;
+      expect(speed, style).toBeGreaterThan(3);
+    }
+  });
+
+  it('ロングキックは サイドキックより 体を 大きく ひねる', () => {
+    const turn = (style: KickStyle) => {
+      const yaws = Array.from({ length: 100 }, (_, i) => kickPose(style, (kickDuration(style) * i) / 99)).map((p) => p.yaw + p.twist);
+      return Math.max(...yaws) - Math.min(...yaws);
+    };
+    expect(turn('instep')).toBeGreaterThan(turn('side') * 3);
   });
 });

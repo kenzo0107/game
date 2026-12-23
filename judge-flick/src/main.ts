@@ -9,6 +9,7 @@ import { DemoPlayer } from './demo';
 import { arrowAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
+import { KICKS, kickDirection, kickStyleFor, type KickStyle } from './kick';
 import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
@@ -74,6 +75,8 @@ interface Motion {
   trap?: Trap;
   curves: Record<string, Vec>;
   onDone: () => void;
+  /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
+  strike?: { windup: number; /** 前の 場面で ボールが 止まった 所。ここから ballFrom へ 寄せる */ ballRest: Vec; onHit: () => void };
   /** 練習中は ボールが 届く 前に ここで 止め、首ふりが 終わるまで 待つ */
   holdAt?: number;
 }
@@ -114,6 +117,7 @@ class Game {
   private facing: Record<string, Vec> = {};
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
+  private nextKick: { id: string; style: KickStyle; power: number } | null = null;
   private goalBall: GoalBall | null = null;
   private records: DecisionRecord[] = [];
   private trailFrom: Record<string, Vec> = {};
@@ -329,9 +333,8 @@ class Game {
     this.sfx.whistle();
     const from = this.stage.kickFrom;
     if (from) {
-      this.sfx.kick(2);
       this.sfx.hey(voicePitch(this.beat.holder));
-      this.pitch.kick(from);
+      this.kickNext(from, 2, dist(this.positions[from], this.positions[this.beat.holder]));
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
     } else {
       this.enterBeat(this.beat);
@@ -424,7 +427,17 @@ class Game {
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
     const heightFrom = this.pitch.ballHeight;
     const heightTo = dist(ballFrom, ballTo) < 1e-3 ? heightFrom : 0;
-    this.motion = { duration: motionDuration(duration, this.positions, to), elapsed: 0, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, heightFrom, heightTo, carrier, curves, onDone };
+    const kick = this.nextKick;
+    this.nextKick = null;
+    if (kick) this.pitch.kick(kick.id, kick.style, kickDirection(ballFrom, ballTo));
+    const windup = kick ? KICKS[kick.style].impact : 0;
+    const strike = kick ? { windup, ballRest: { ...this.pitch.ballPos }, onHit: () => this.sfx.kick(kick.power) } : undefined;
+    this.motion = { strike, duration: motionDuration(duration, this.positions, to), elapsed: -windup, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, heightFrom, heightTo, carrier, curves, onDone };
+  }
+
+  /** つぎの startMotion で、id の 選手が ボールを 蹴り出す */
+  private kickNext(id: string, power: number, distance: number): void {
+    this.nextKick = { id, power, style: kickStyleFor(distance) };
   }
 
   /** 下りてくる 走りが この 場面の 見どころなので、走る 前と 後の 位置を 画面に 入れる */
@@ -530,9 +543,11 @@ class Game {
     const moving = new Set<string>();
     if (this.motion) {
       const m = this.motion;
+      const windingUp = m.elapsed < 0;
       m.elapsed += dt;
+      if (windingUp && m.elapsed >= 0) m.strike?.onHit();
       if (m.holdAt !== undefined && !this.scannedEnough()) m.elapsed = Math.min(m.elapsed, m.holdAt * m.duration);
-      const t = Math.min(1, m.elapsed / m.duration);
+      const t = Math.min(1, Math.max(0, m.elapsed / m.duration));
       const prevBall = { ...this.pitch.ballPos };
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
@@ -557,6 +572,8 @@ class Game {
         const atFeet = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
+      } else if (m.strike && m.elapsed < 0) {
+        this.pitch.ballPos = lerp(m.strike.ballRest, m.ballFrom, 1 + m.elapsed / m.strike.windup);
       } else {
         this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
         this.pitch.ballHeight = m.heightTo + fallHeight(m.heightFrom - m.heightTo, t) + m.arc * 4 * t * (1 - t);
@@ -863,7 +880,7 @@ class Game {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
       this.record(null, to, 'ねらいが ずれて、味方のいない所へ 行ってしまった');
       this.tell('ねらいが ずれた', '出したい 人へ なぞろう', false);
-      this.sendBall(flick.power);
+      this.sendBall(flick.power, dist(from, to));
       this.loseBall(from, to, this.nearestDefender(to), 'ねらいが ずれた！');
       return;
     }
@@ -879,20 +896,19 @@ class Game {
     }
   }
 
-  private sendBall(power: number): void {
+  private sendBall(power: number, distance: number): void {
     if (this.beat.throwIn) {
       this.sfx.toss();
       this.pitch.throwBall(this.beat.holder);
     } else {
-      this.sfx.kick(power);
-      this.pitch.kick(this.beat.holder);
+      this.kickNext(this.beat.holder, power, distance);
     }
   }
 
   private doPass(option: ActionOption, flick: Flick, from: Vec): void {
     const result = option.result;
     const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
-    this.sendBall(flick.power);
+    this.sendBall(flick.power, dist(from, target));
     this.sfx.hey(voicePitch(option.to!));
     if (result.type === 'lost') {
       this.tell(result.how ? LOST_EFFECT[result.how] : 'カットされた', option.note, false);
@@ -963,7 +979,7 @@ class Game {
       return;
     }
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
-      this.sendBall(1.5);
+      this.sendBall(1.5, dist(ballAt, spot));
       if (result.type === 'lost' && result.how === 'escaped') {
         this.escape(result, LOST_HEADLINE.escaped);
       } else if (result.type === 'lost' && result.how) {
@@ -1009,8 +1025,7 @@ class Game {
 
   private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
     this.record(option, { x: 0, y: GOAL.y }, option.note);
-    this.sfx.kick(flick.power + 1);
-    this.pitch.kick(this.beat.holder);
+    this.kickNext(this.beat.holder, flick.power + 1, Infinity);
     const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const defenders = fieldDefenders(this.stage, this.beat);
@@ -1032,7 +1047,7 @@ class Game {
     }
     const speed = Math.max(14, flick.power * 9);
     const duration = Math.max(0.45, dist(from, ballTo) / speed);
-    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', Math.max(0, duration - KEEPER_DIVE_LEAD_S));
+    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', KICKS.instep.impact + Math.max(0, duration - KEEPER_DIVE_LEAD_S));
     const shooter = this.beat.holder;
     const height = outcome === 'goal' ? shotHeight(flick.power) : 0;
     // 弧の 高さを 半分に すると、ラインの 上が 頂点に なり、網へ まっすぐ 刺さる
@@ -1087,8 +1102,7 @@ class Game {
     const stolenAt = this.positions[via];
     this.startMotion(this.positions, from, stolenAt, Math.max(0.6, dist(from, stolenAt) / SUPPORT_PASS_SPEED), 0, undefined, () => {
       this.pitch.setHolder(via);
-      this.sfx.kick(2);
-      this.pitch.kick(via);
+      this.kickNext(via, 2, dist(stolenAt, this.positions[by]));
       this.passToRival(via, by, headline);
     });
   }
@@ -1130,7 +1144,7 @@ class Game {
       const late = '動くのが おそくて、相手に つながれた。とられる 前から 次を 考えておこう';
       this.record(null, this.positions[actorOf(this.beat)], late);
       this.tell(LOST_EFFECT.escaped, late, false);
-      this.pitch.kick(this.beat.holder);
+      this.kickNext(this.beat.holder, 2, dist(holder, this.positions[escaped.via ?? escaped.by]));
       this.escape(escaped, '時間切れ！');
       return;
     }
