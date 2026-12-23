@@ -442,14 +442,15 @@ export function desmarqueStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ds-1',
-      caption: 'うしろで CB が 待っている。FW は どこで 受ける？',
+      caption: 'FW が はなれて、CB も 下がった。どこで 受ける？',
       holder: 'h6',
       mover: 'h9',
       positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
+      from: at({ h9: [1, 18], a4: [1, 22] }),
       tags: { h9: { name: 'FW', role: 'いちばん 前' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: '首を 振って うしろの CB を 見ながら、あいた 所へ 寄った（アポージョ）！ 下がって 待つ CB の 前は あいている' },
+        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: '首を 振って うしろの CB を 見ながら、あいた 所へ 寄った（アポージョ）！ 先に はなれて CB を 下げたから、前が あいた' },
         { kind: 'support', to: 'h9', spot: { x: 4, y: 33 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'うしろで 待つ CB の 方へ 走ると、パスの 通り道に CB が いた' },
       ],
     },

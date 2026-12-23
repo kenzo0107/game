@@ -1360,8 +1360,15 @@ describe('下りながら うしろを 確かめる 走り', () => {
     }
   });
 
+  it('マークを はずすの FW は、寄る 前に ボールから はなれて、CB を 下げる', () => {
+    const b = beat('desmarque', 'ds-1');
+    const ball = b.positions[b.holder];
+    for (const id of ['h9', 'a4']) expect(dist(b.positions[id], ball) - dist(b.from![id], ball), id).toBeGreaterThan(4);
+    expect(dist(b.options.find((o) => o.grade === 'cool')!.spot!, ball)).toBeLessThan(dist(b.positions.h9, ball));
+  });
+
   it('お手本でも、首を 振り終える 長さを とって 下りる', () => {
-    const cut = buildDemo(stage('desmarque')).cuts[0];
+    const cut = buildDemo(stage('desmarque')).cuts.find((c) => c.shoulderChecks)!;
     expect(cut.shoulderChecks).toEqual(['h9']);
     expect(cut.duration).toBeGreaterThanOrEqual(SHOULDER_CHECK.runS);
   });
