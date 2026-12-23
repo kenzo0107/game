@@ -75,6 +75,8 @@ export function openingPoints(beat: Beat): Vec[] {
   return [o.at, { x: o.at.x, y: o.at.y + o.radius }, { x: o.at.x + o.radius, y: o.at.y }, { x: o.at.x - o.radius, y: o.at.y }];
 }
 
+export const shownPoints = (beat: Beat): Vec[] => (beat.shows ?? []).map((id) => beat.positions[id]);
+
 export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => boolean): Vec[] {
   const holder = beat.positions[beat.holder];
   const actor = beat.positions[beat.mover ?? beat.holder];
@@ -88,7 +90,7 @@ export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => 
   const opponents = stage.players.filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
   if (shotOnly(beat)) return [holder, ...opponents, ...shotPoints(stage, beat)];
   const goal = beat.options.some((o) => o.kind === 'shoot' && !o.implicit) ? [{ x: 0, y: GOAL.y }] : [];
-  return [holder, ...targets, ...opponents, ...goal, ...openingPoints(beat)];
+  return [holder, ...targets, ...opponents, ...goal, ...openingPoints(beat), ...shownPoints(beat)];
 }
 
 export function fieldDefenders(stage: Stage, beat: Beat): Vec[] {

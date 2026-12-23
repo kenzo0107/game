@@ -1,9 +1,9 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, backOffDuration, backOffPose, backOffProgress, bumpPoint, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { SHOULDER_CHECK, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
-import type { ActionOption, BackOff, Beat, Bump, Stage, Vec } from './types';
+import type { ActionOption, Beat, Stage, Vec } from './types';
 
 type Positions = Record<string, Vec>;
 
@@ -23,9 +23,7 @@ export interface DemoCut {
   opening?: Beat['opening'];
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
-  backsOff?: BackOff[];
   runOn?: RunOn;
-  bump?: Bump;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
   duration: number;
@@ -67,7 +65,7 @@ export function buildDemo(stage: Stage): Demo {
   const cut = (c: Omit<DemoCut, 'duration' | 'curves'> & { curves?: Record<string, Vec> }) => {
     const farthest = Math.max(...Object.keys(c.to).map((id) => dist(c.from[id], c.to[id])));
     const base = Math.max(MIN_CUT_S, dist(c.ballFrom, c.ballTo) / BALL_MPS, farthest / RUN_MPS);
-    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.backsOff ? backOffDuration(!!c.bump) : 0), c.from, c.to) });
+    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0), c.from, c.to) });
   };
 
   const showTrap = (id: string, at: Vec, next: Vec) => {
@@ -85,7 +83,7 @@ export function buildDemo(stage: Stage): Demo {
     const next = option.result.type === 'next' ? stage.beats[option.result.beat] : null;
     const shared = { step, say: DEMO_WORDS[stage.id][step], hero, opening: beat.opening };
     if (step === 0 && beat.from) {
-      cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball, backsOff: beat.backsOff, bump: beat.bump });
+      cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball });
     }
     if (step === 0 && option.kind === 'touch' && stage.kickFrom) {
       cut({ ...shared, from: now, to: now, ballFrom: now[stage.kickFrom], ballTo: ball });
@@ -207,8 +205,6 @@ export class DemoPlayer {
     this.drawPitch(ctx, w, h, at, scale, stage);
 
     const place = (id: string, time = t): Vec => {
-      const contact = cut.bump?.contact[id];
-      if (contact) return bumpPoint(cut.from[id], contact, cut.to[id], time);
       const k = cut.runOn?.id === id ? runOnProgress(cut.runOn, time) : smooth(time);
       return cut.curves[id] ? curvePoint(cut.from[id], cut.curves[id], cut.to[id], k) : lerpVec(cut.from[id], cut.to[id], k);
     };
@@ -240,12 +236,6 @@ export class DemoPlayer {
       const facing = { x: after.x - before.x, y: after.y - before.y };
       const ball = lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t));
       this.drawNose(ctx, at(me), turnVec(facing, lookBackYaw(cut.runOn, t, facing, { x: ball.x - me.x, y: ball.y - me.y })), radius);
-    }
-
-    for (const { id, watch, glances } of cut.backsOff ?? []) {
-      const p = place(id);
-      const pose = backOffPose(backOffProgress(t, !!cut.bump), p, cut.ballFrom, place(watch), glances);
-      this.drawNose(ctx, at(p), turnVec(pose.body, pose.look), radius);
     }
 
     for (const player of [...stage.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {

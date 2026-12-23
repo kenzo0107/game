@@ -117,10 +117,6 @@ export class Sfx {
     this.noise(0.06, Math.min(0.4, 0.1 + power * 0.06), 1800);
   }
 
-  bump(): void {
-    this.kick(0.4);
-  }
-
   net(): void {
     this.noise(0.28, 0.22, 3200, 0.02);
   }

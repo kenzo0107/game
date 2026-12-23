@@ -21,7 +21,7 @@ export const PRAISE: Record<string, string> = {
   'bd-separate': '広がって、相手を 迷わせた',
   'bd-fourth': '4人目まで つないで 前へ 出た',
   'fix-width': '外で 止まって、中を あけた',
-  desmarque: '寄ってから、あいた ほうへ はなれた',
+  desmarque: '1人が 寄って、もう1人が 裏へ ぬけた',
   'support-type': '味方の ようすで 助け方を 変えた',
   'bd-continue': 'つまる 前に うしろで やり直した',
   'bd-online': '相手と 同じ 高さで 受けて、前を 向いた',
