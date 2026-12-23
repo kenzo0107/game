@@ -2210,3 +2210,18 @@ describe('5人の 守りに 穴を あける', () => {
     expect(step(0.99).y).toBeGreaterThan(Math.abs(step(0.99).x) * 3);
   });
 });
+
+describe('影を 突く の 最初の 判断', () => {
+  const b = beat('shadow', 'sg-1');
+
+  it('左の 2人への コースは DF が 切っていて、出すと カットされる', () => {
+    for (const id of ['r5', 'r4']) {
+      expect(distanceToSegment(b.positions.d3, b.positions.r0, b.positions[id]), id).toBeLessThan(PASS_CLEARANCE_M);
+      expect(b.options.find((o) => o.to === id), id).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'd3' } });
+    }
+  });
+
+  it('つながるのは、相手を 引き出す 右への パスだけ', () => {
+    expect(b.options.filter((o) => o.result.type !== 'lost').map((o) => o.to)).toEqual(['r1']);
+  });
+});

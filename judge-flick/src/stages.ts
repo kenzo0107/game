@@ -761,9 +761,9 @@ function shadowStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'sg-1',
-      caption: 'まん中は ふさがっている。まずは 横へ',
+      caption: 'まん中も 左も ふさがっている。まずは 右へ',
       holder: 'r0',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 10], r4: [-10, 6], r5: [-10, -4], d1: [0, 1], d2: [2, -4], d3: [-5, 3] }),
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 10], r4: [-10, 6], r5: [-10, -4], d1: [0, 1], d2: [2, -4], d3: [-6.2, -6.2] }),
       options: [
         { kind: 'pass', to: 'r1', grade: 'good', result: { type: 'next', beat: 'sg-2' }, note: '右の 味方へ。まん中の 相手を 引き出す 準備' },
         { kind: 'pass', to: 'r3', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まん中の 四角に いる 相手に カットされた' },
