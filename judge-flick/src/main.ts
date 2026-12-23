@@ -28,6 +28,7 @@ const DEFAULT_TIME_LIMIT = 8;
 const CARRY_SPEED = 7;
 /** 動かす 選手の 頭の 上に 浮く 三角の 高さ */
 const POINTER_TOP_M = 5;
+const OPENING_RUN_S = 1.6;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
@@ -373,6 +374,10 @@ class Game {
       this.sfx.hey(voicePitch(this.beat.holder));
       this.kickNext(from, 2, passStyleFor(dist(this.positions[from], this.positions[this.beat.holder])));
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });
+    } else if (this.beat.from) {
+      this.enterBeat(this.beat);
+      this.phase = 'moving';
+      this.startMotion(this.beat.positions, this.pitch.ballPos, this.pitch.ballPos, OPENING_RUN_S, 0, undefined, () => this.beginDecision());
     } else {
       this.enterBeat(this.beat);
       this.beginDecision();
