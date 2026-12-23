@@ -1673,6 +1673,18 @@ describe('ダイビングヘッド', () => {
   });
 });
 
+describe('ひきつける 走り', () => {
+  it('ひきつける 相手が いて、同じ 選手が ボールを 持ったまま つぎの 場面へ 進む', () => {
+    const drawing = STAGES.flatMap((s) => Object.values(s.beats).flatMap((b) => b.options.filter((o) => o.draws).map((o) => ({ s, b, o }))));
+    expect(drawing.length).toBeGreaterThan(0);
+    for (const { s, b, o } of drawing) {
+      expect(o.kind, b.id).toBe('support');
+      expect(s.players.find((p) => p.id === o.draws)?.team, b.id).toBe('away');
+      expect(o.result.type === 'next' && s.beats[o.result.beat].holder, b.id).toBe(b.holder);
+    }
+  });
+});
+
 describe('大外で 止まる の 守り方', () => {
   const s = stage('fix-width');
   const laneGap = (b: Beat, to: string) => Math.min(...fieldDefenders(s, b).map((d) => distanceToSegment(d, b.positions[b.holder], b.positions[to])));
@@ -1684,6 +1696,15 @@ describe('大外で 止まる の 守り方', () => {
       expect(laneGap(b, 'h9'), id).toBeLessThan(1);
     }
     for (const id of ['fx-2', 'fx-3']) expect(s.beats[id].options.find((o) => o.to === 'h9'), id).toMatchObject({ grade: 'risky', result: { type: 'lost' } });
+  });
+
+  it('ウイングが 大外で 止まると、SB が 外へ ひきつけられて ついてくる', () => {
+    const support = s.beats['fx-1'].options.find((o) => o.draws)!;
+    expect(support).toMatchObject({ to: 'h11', grade: 'cool', draws: 'a2', result: { beat: 'fx-2' } });
+    const before = s.beats['fx-1'].positions.a2;
+    const after = s.beats['fx-2'].positions;
+    expect(before.x - after.a2.x).toBeGreaterThan(4);
+    expect(dist(after.a2, after.h11)).toBeLessThan(dist(before, support.spot!));
   });
 
   it('SB が 出たあとの ウイングは フリーで、パスの 道も あいていて、オフサイドでも ない', () => {

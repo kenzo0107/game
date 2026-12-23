@@ -960,11 +960,11 @@ export function fixWidthStage(): Stage {
       caption: 'ウイングは もらいに 寄る？ それとも？',
       holder: 'h6',
       mover: 'h11',
-      positions: at({ h6: [-4, 12], h10: [-14, 25], h11: [-28, 32], h9: [0, 36], a2: [-23, 34], a6: [-6, 24], a8: [-1.5, 23], a4: [-5, 36.5], a5: [1.6, 37.4], a3: [10, 37], gk: [-0.5, 50.5] }),
+      positions: at({ h6: [-4, 12], h10: [-14, 25], h11: [-28, 32], h9: [0, 36], a2: [-19.5, 34], a6: [-6, 24], a8: [-1.5, 23], a4: [-5, 36.5], a5: [1.6, 37.4], a3: [10, 37], gk: [-0.5, 50.5] }),
       tags: { h11: { name: 'WG', role: 'ウイング：サイドの いちばん 前' }, h10: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h11', spot: { x: -30, y: 35 }, grade: 'cool', result: { type: 'next', beat: 'fx-2' }, note: '大外で 高く 止まった（固定役）！ 相手の SB は ウイングから はなれられない' },
+        { kind: 'support', to: 'h11', spot: { x: -30, y: 35 }, grade: 'cool', draws: 'a2', result: { type: 'next', beat: 'fx-2' }, note: 'SB が 大外まで ついてきて、中が あいた！ 高く 止まった ウイング（固定役）から はなれられない' },
         { kind: 'support', to: 'h11', spot: { x: -18, y: 22 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: '寄って もらいに 行くと、相手の MF の 前で 受ける ことに なった。SB も ついてきて 味方の 場所も なくなった' },
       ],
     },

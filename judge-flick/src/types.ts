@@ -34,6 +34,8 @@ export interface ActionOption {
   duel?: string;
   /** support で、走りだすと 同時に spot へ パスが 出て つながる ときの、ほかの 選手が 動く 先 */
   through?: Record<string, Vec>;
+  /** support で、走った 選手に ついてきて 中を あける 相手。つぎの 場面へ 移る 前に 大きく 写して 知らせる */
+  draws?: string;
 }
 
 export interface Beat {

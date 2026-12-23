@@ -40,6 +40,9 @@ const HEADER_ARC_M = 1.6;
 const DIVE_SLOWMO = { rate: 0.4, untilS: 0.12 };
 const SUPPORT_RUN_SPEED = 6;
 const SUPPORT_PASS_SPEED = 14;
+/** ひきつけた 相手を 見せて おく 時間と、そこから 次に 動かす 選手へ カメラが 移る 時間 */
+const DRAWN_SHOW_S = 1.8;
+const DRAWN_RETURN_S = 0.9;
 /** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
@@ -86,6 +89,11 @@ interface Motion {
   hold?: { at: number; done: () => boolean };
   /** つぎの 場面へ つなぐ 動き。横へ 飛ぶ キーパーや ボールを 取られる 選手は、短い 動きでも 進む ほうを 向くので 含めない */
   passing?: boolean;
+}
+
+interface Shot {
+  points: Vec[];
+  overview: { actor: Vec; points: Vec[] };
 }
 
 interface Duel {
@@ -146,6 +154,8 @@ class Game {
   private trailFrom: Record<string, Vec> = {};
   /** 守りの 走りは ボールから 遠い ところで 起きるので、走り終わるまで 画面に 入れておく 位置 */
   private runFocus: Vec[] = [];
+  /** 判断の 前に、カメラを 向けて おく ところ */
+  private cameraShot: Shot | null = null;
   private starTimers: number[] = [];
   private endTimers: number[] = [];
   private prompt: Prompt | null = null;
@@ -292,6 +302,7 @@ class Game {
     this.records = [];
     this.trailFrom = {};
     this.runFocus = [];
+    this.cameraShot = null;
     this.motion = null;
     this.endDuel();
     this.goalBall = null;
@@ -486,12 +497,20 @@ class Game {
     return [...shown.flatMap((o) => (o.space ? [this.positions[o.to!], o.space] : [this.positions[o.to!]])), ...openingPoints(this.beat)];
   }
 
+  private decisionShot(): Shot {
+    return {
+      points: this.choicePoints(),
+      overview: { actor: this.positions[actorOf(this.beat)], points: lessonPoints(this.stage, this.beat, (id) => this.pitch.isVisible(id)) },
+    };
+  }
+
   private beginDecision(): void {
     this.pitch.showSight(null);
     this.phase = 'decide';
     // ボールが 宙で 待つのを、故障ではなく 決定的な しゅん間の スローに 見せる
     if (this.beat.header) document.body.classList.add('slowmo');
     this.runFocus = [];
+    this.cameraShot = null;
     if (this.beat.opening) {
       this.pitch.growOpening(1);
       this.pitch.waveOpening();
@@ -631,9 +650,9 @@ class Game {
       this.tickDecision(dt);
       this.updateAim();
     }
-    if (this.phase === 'decide') {
-      const overview = { actor: this.positions[actorOf(this.beat)], points: lessonPoints(this.stage, this.beat, (id) => this.pitch.isVisible(id)) };
-      this.pitch.setFocus(this.choicePoints(), overview);
+    const shot = this.phase === 'decide' ? this.decisionShot() : this.cameraShot;
+    if (shot) {
+      this.pitch.setFocus(shot.points, shot.overview);
     } else if (this.beat.from && this.records.length === 0) {
       this.pitch.setFocus(this.runPoints(this.beat));
     } else if (this.runFocus.length > 0) {
@@ -1018,7 +1037,7 @@ class Game {
     if (moved || escapedTo.length > 0) this.runFocus = [{ ...this.positions[mover] }, spot, ...escapedTo];
     const movesAgain = option.result.type === 'next' && this.stage.beats[option.result.beat].mover === mover;
     const supportOutcome = option.through ? 'つながった！' : option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
-    this.tell(supportOutcome, option.note, option.result.type !== 'lost');
+    if (!option.draws) this.tell(supportOutcome, option.note, option.result.type !== 'lost');
     this.sfx.hey(voicePitch(mover));
     if (option.through) {
       this.runFocus = [ballAt, { ...this.positions[mover] }, spot];
@@ -1030,6 +1049,10 @@ class Game {
     const result = option.result;
     if (result.type === 'next' && this.stage.beats[result.beat].holder === holder) {
       const next = this.stage.beats[result.beat];
+      if (option.draws) {
+        this.showDrawn(option, option.draws, next, run);
+        return;
+      }
       this.enterBeat(next);
       this.startMotion(next.positions, ballAt, ballAt, run, 0, undefined, () => this.beginDecision(), next.curves);
       return;
@@ -1048,6 +1071,27 @@ class Game {
         this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => this.clearWith(mover));
       }
     });
+  }
+
+  private showDrawn(option: ActionOption, drawn: string, next: Beat, run: number): void {
+    const mover = option.to!;
+    const from = { ...this.positions[drawn] };
+    const pair = [next.positions[mover], next.positions[drawn]];
+    this.cameraShot = { points: [...pair, from], overview: { actor: lerp(pair[0], pair[1], 0.5), points: [...pair, from] } };
+    const ball = next.positions[next.holder];
+    const wait = (seconds: number, onDone: () => void) => this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
+    this.startMotion(next.positions, this.positions[next.holder], ball, run, 0, undefined, () => {
+      this.showCaption('');
+      this.pitch.setMarks({ [drawn]: 'ひきつけた！' }, [{ from, to: next.positions[drawn] }]);
+      this.pitch.alert(drawn);
+      this.sfx.opened();
+      this.tell('DF を ひきつけた！', option.note, true);
+      wait(DRAWN_SHOW_S, () => {
+        this.enterBeat(next);
+        this.cameraShot = this.decisionShot();
+        wait(DRAWN_RETURN_S, () => this.beginDecision());
+      });
+    }, next.curves);
   }
 
   private doCarry(option: ActionOption, from: Vec): void {
