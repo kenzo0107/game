@@ -17,7 +17,7 @@ export const PRAISE: Record<string, string> = {
   switch: '相手が 寄った 反対を 使った',
   behind: '相手の うしろを ついて ゴール',
   'bd-wall3': '壁パスで 1人 こえた',
-  'bd-solo': '1対1 を 作って、しかけて ぬいた',
+  'bd-solo': '1対1 で ぬいて、ゴールまで つないだ',
   'bd-separate': '広がって、相手を 迷わせた',
   'bd-fourth': '4人目まで つないで 前へ 出た',
   'fix-width': '外で 止まって、中を あけた',

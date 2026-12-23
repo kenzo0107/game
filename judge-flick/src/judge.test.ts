@@ -527,6 +527,35 @@ describe('ドリブルで 相手を かわす', () => {
     }
   });
 
+  it('「1対1 で ぬく」は、外から ぬいても 中から ぬいても、FW への スルーパスから シュートで 終わる', () => {
+    const s = STAGES.find((st) => st.id === 'bd-solo')!;
+    const beaten = [...new Set(s.beats['bd2-2'].options.flatMap((o) => (o.result.type === 'next' ? [o.result.beat] : [])))];
+    expect(beaten).toHaveLength(2);
+    for (const id of beaten) {
+      const through = s.beats[id].options.find((o) => o.space)!;
+      expect(through, id).toMatchObject({ to: 'h9', result: { type: 'next' } });
+      if (through.result.type !== 'next') continue;
+      expect(s.beats[through.result.beat].options.find((o) => o.kind === 'shoot'), id).toMatchObject({ grade: 'good', result: { type: 'shot' } });
+    }
+  });
+
+  it('「1対1 で ぬく」で ぬいた あと、FW の 足元から 少し ずれても、スペースで 止めても スルーパスに なり、遠い ボランチからは 打てない', () => {
+    const s = STAGES.find((st) => st.id === 'bd-solo')!;
+    for (const id of ['bd2-3', 'bd2-4']) {
+      const b = s.beats[id];
+      const through = b.options.find((o) => o.space)!;
+      const from = b.positions.h7;
+      const feet = Math.atan2(b.positions.h9.y - from.y, b.positions.h9.x - from.x);
+      for (const deg of [-5, 0, 5]) {
+        const a = feet + (deg * Math.PI) / 180;
+        expect(matchOption(b, { dir: { x: Math.cos(a), y: Math.sin(a) }, power: 2, dribble: false }), `${id} ${deg}度`).toBe(through);
+      }
+      expect(holdProgress(b, { x: through.space!.x - from.x, y: through.space!.y - from.y }, 900), id).toBeNull();
+    }
+    const far = Object.values(s.beats).filter((b) => b.holder === 'h6' && b.options.some((o) => o.kind === 'shoot'));
+    expect(far.map((b) => b.id)).toEqual([]);
+  });
+
   it('選んだのに 同じ 場面へ もどって 何も 起きない 選択肢は ない', () => {
     const loops = STAGES.flatMap((s) => Object.values(s.beats).flatMap((b) => b.options.filter((o) => o.result.type === 'next' && o.result.beat === b.id).map(() => `${s.id} ${b.id}`)));
     expect(loops).toEqual([]);
