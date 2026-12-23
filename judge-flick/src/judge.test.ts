@@ -2182,3 +2182,21 @@ describe('パスを くり返して 動かす', () => {
     expect(b.options.find((o) => o.to === 'h9')).toMatchObject({ grade: 'cool', result: { type: 'clear' } });
   });
 });
+
+describe('5人の 守りに 穴を あける', () => {
+  const s = stage('repeat-finish');
+  const gap = (b: Beat, a: string, c: string) => dist(b.positions[a], b.positions[c]);
+
+  it('DF を 引き出すまでは、FW へ 直接 出すと 取られる', () => {
+    for (const id of ['rf-1', 'rf-2']) {
+      const toForward = s.beats[id].options.filter((o) => o.to === 'h9');
+      expect(toForward.map((o) => o.result.type), id).toEqual(['lost']);
+    }
+  });
+
+  it('ゴール前の 味方には、最初から DF が 寄せられる 近さに いて、パスが 出ると さらに つめる', () => {
+    expect(gap(s.beats['rf-1'], 'a4', 'h8')).toBeLessThan(4.5);
+    expect(gap(s.beats['rf-1'], 'a5', 'h9')).toBeLessThan(2.5);
+    expect(gap(s.beats['rf-2'], 'a4', 'h8')).toBeLessThan(2.5);
+  });
+});
