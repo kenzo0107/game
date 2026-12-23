@@ -1673,6 +1673,27 @@ describe('ダイビングヘッド', () => {
   });
 });
 
+describe('大外で 止まる の 守り方', () => {
+  const s = stage('fix-width');
+  const laneGap = (b: Beat, to: string) => Math.min(...fieldDefenders(s, b).map((d) => distanceToSegment(d, b.positions[b.holder], b.positions[to])));
+
+  it('ゴール前の FW には どの 場面でも 相手が ぴったり つき、パスの 道も ふさがれている', () => {
+    for (const id of ['fx-1', 'fx-2', 'fx-3']) {
+      const b = s.beats[id];
+      expect(Math.min(...fieldDefenders(s, b).map((d) => dist(d, b.positions.h9))), id).toBeLessThan(2.5);
+      expect(laneGap(b, 'h9'), id).toBeLessThan(1);
+    }
+    for (const id of ['fx-2', 'fx-3']) expect(s.beats[id].options.find((o) => o.to === 'h9'), id).toMatchObject({ grade: 'risky', result: { type: 'lost' } });
+  });
+
+  it('SB が 出たあとの ウイングは フリーで、パスの 道も あいていて、オフサイドでも ない', () => {
+    const b = s.beats['fx-3'];
+    expect(Math.min(...fieldDefenders(s, b).map((d) => dist(d, b.positions.h11)))).toBeGreaterThan(8);
+    expect(laneGap(b, 'h11')).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(isOffside(s, b, 'h11')).toBe(false);
+  });
+});
+
 describe('4人目で 前へ の 最初の 判断', () => {
   const s = STAGES.find((st) => st.id === 'bd-fourth')!;
   const laneGap = (b: Beat, to: string) => Math.min(...fieldDefenders(s, b).map((d) => distanceToSegment(d, b.positions[b.holder], b.positions[to])));
