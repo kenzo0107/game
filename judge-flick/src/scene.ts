@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { DASH, TRAP_S, dashCenters } from './motion';
+import { DASH, SHOULDER_CHECK, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -484,11 +484,20 @@ function trapCurve(t: number): { thigh: number; calf: number } {
   return { thigh: -0.7 * lift, calf: 0.45 * lift };
 }
 
+const GAZE = { radius: 4, halfRad: 0.95, opacity: 0.45 };
+/** 首だけで うしろまで 回すと 人の 首に 見えないため、肩から 順に 分けて ひねる */
+const LOOK_SHARES = [
+  ['spine_03', 0.25],
+  ['neck_01', 0.3],
+  ['Head', 0.45],
+] as const;
+
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
   private readonly base: THREE.Mesh;
   private readonly alert: THREE.Mesh;
+  private readonly gaze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private readonly ownsGeometry: boolean;
@@ -506,6 +515,9 @@ class PlayerView {
   private trapTime = -1;
   private readonly legs: Limb[] = [];
   private head: THREE.Object3D | null = null;
+  private readonly twistBones: { bone: THREE.Object3D; share: number }[] = [];
+  private untwisted: THREE.Quaternion[] = [];
+  private lookYaw = 0;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
   private dived: Vec = { x: 0, y: 0 };
@@ -548,6 +560,10 @@ class PlayerView {
         if (hip && knee && foot) this.legs.push({ upper: hip, lower: knee, end: foot });
       }
       this.head = model.getObjectByName('Head') ?? null;
+      for (const [name, share] of LOOK_SHARES) {
+        const bone = model.getObjectByName(name);
+        if (bone) this.twistBones.push({ bone, share });
+      }
       const mixer = new THREE.AnimationMixer(model);
       for (const name of CLIPS) {
         const clip = THREE.AnimationClip.findByName(asset.animations, name);
@@ -593,7 +609,13 @@ class PlayerView {
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
-    this.group.add(this.base, this.ring, this.alert);
+    this.gaze = new THREE.Mesh(
+      new THREE.CircleGeometry(GAZE.radius, 24, Math.PI / 2 - GAZE.halfRad, GAZE.halfRad * 2).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x8ff7ff, transparent: true, opacity: 0, depthWrite: false }),
+    );
+    this.gaze.position.y = 0.05;
+    this.gaze.visible = false;
+    this.group.add(this.base, this.ring, this.alert, this.gaze);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
@@ -688,6 +710,29 @@ class PlayerView {
     if (this.head) aim(this.head, 0, 0.75, 0.65);
   }
 
+  turnHead(yaw: number): void {
+    this.lookYaw = yaw;
+    this.gaze.visible = yaw !== 0;
+    this.gaze.rotation.y = yaw;
+    this.gaze.material.opacity = GAZE.opacity * Math.min(1, Math.abs(yaw) / SHOULDER_CHECK.maxRad);
+  }
+
+  // mixer は 前の コマと 値が 同じ 骨を 書き直さないので、戻さずに 重ねると ひねりが たまって 回り続ける
+  private untwist(): void {
+    this.untwisted.forEach((q, i) => this.twistBones[i].bone.quaternion.copy(q));
+    this.untwisted = [];
+  }
+
+  private poseLook(): void {
+    if (this.lookYaw === 0) return;
+    this.untwisted = this.twistBones.map(({ bone }) => bone.quaternion.clone());
+    this.group.updateWorldMatrix(true, true);
+    for (const { bone, share } of this.twistBones) {
+      const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.lookYaw * share);
+      setWorldRotation(bone, turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion())), 1);
+    }
+  }
+
   trap(): void {
     this.trapTime = 0;
   }
@@ -748,7 +793,7 @@ class PlayerView {
     });
     for (const mat of this.materials) mat.dispose();
     if (this.ownsGeometry) for (const mesh of this.meshes) mesh.geometry.dispose();
-    for (const mark of [this.ring, this.base, this.alert]) {
+    for (const mark of [this.ring, this.base, this.alert, this.gaze]) {
       mark.geometry.dispose();
       (mark.material as THREE.Material).dispose();
     }
@@ -877,10 +922,12 @@ class PlayerView {
     }
     const back = this.holding && !this.raised ? HOLDER_BACK_M : 0;
     if (!this.kicking) this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
+    this.untwist();
     this.animate(dt);
     this.group.position.copy(toWorld({ x: p.x + this.dived.x, y: p.y + this.dived.y }));
     this.poseThrow(dt);
     this.poseDive();
+    this.poseLook();
     if (this.alertTime > 0) {
       this.alertTime = Math.max(0, this.alertTime - dt);
       const mat = this.alert.material as THREE.MeshBasicMaterial;
@@ -1231,6 +1278,11 @@ export class Pitch {
 
   diveHeader(id: string, dir: Vec): void {
     this.views.get(id)?.diveHeader(dir);
+  }
+
+  /** id の 選手の 顔を、体の 向きから yaw だけ そらす */
+  turnHead(id: string, yaw: number): void {
+    this.views.get(id)?.turnHead(yaw);
   }
 
   trap(id: string): void {

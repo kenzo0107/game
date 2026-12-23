@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
+import { DASH, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1325,6 +1325,35 @@ describe('クリア後の 動く お手本', () => {
       for (const c of cuts) for (const v of [c.ballTo.x, c.ballTo.y, c.duration]) expect(Number.isFinite(v), s.id).toBe(true);
     }
     expect(jumps).toEqual([]);
+  });
+});
+
+describe('下りながら うしろを 確かめる 走り', () => {
+  const samples = Array.from({ length: 101 }, (_, i) => shoulderCheckYaw(i / 100));
+
+  it('左右とも 真横より うしろまで 見て、受ける ときには 前へ 向き直っている', () => {
+    expect(Math.max(...samples)).toBeGreaterThan(Math.PI / 2);
+    expect(Math.min(...samples)).toBeLessThan(-Math.PI / 2);
+    expect(samples[0]).toBe(0);
+    expect(samples[100]).toBe(0);
+  });
+
+  it('首が 一しゅんで 向きを 変えない', () => {
+    const jumps = samples.slice(1).map((yaw, i) => Math.abs(yaw - samples[i]));
+    expect(Math.max(...jumps)).toBeLessThan(0.3);
+  });
+
+  it('マークを はずすの FW は、うしろの CB を 見ながら、どの 相手にも パスを 切られない 所へ 下りる', () => {
+    const next = beat('desmarque', 'ds-2');
+    expect(next.shoulderChecks).toEqual(['h9']);
+    const spot = next.positions.h9;
+    for (const d of fieldDefenders(stage('desmarque'), next)) expect(canCut(d, next.positions.h6, spot), JSON.stringify(d)).toBe(false);
+  });
+
+  it('お手本でも、首を 振り終える 長さを とって 下りる', () => {
+    const cut = buildDemo(stage('desmarque')).cuts[0];
+    expect(cut.shoulderChecks).toEqual(['h9']);
+    expect(cut.duration).toBeGreaterThanOrEqual(SHOULDER_CHECK.runS);
   });
 });
 

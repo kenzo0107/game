@@ -449,7 +449,7 @@ export function desmarqueStage(): Stage {
       tags: { h9: { name: 'FW', role: 'いちばん 前' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: 'CB から はなれて、ボールへ 寄った（アポージョ）！ 下がって 待つ CB の 前は あいている' },
+        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: '首を 振って うしろの CB を 見ながら、あいた 所へ 寄った（アポージョ）！ 下がって 待つ CB の 前は あいている' },
         { kind: 'support', to: 'h9', spot: { x: 4, y: 33 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'うしろで 待つ CB の 方へ 走ると、パスの 通り道に CB が いた' },
       ],
     },
@@ -457,6 +457,7 @@ export function desmarqueStage(): Stage {
       id: 'ds-2',
       caption: 'FW が 寄った。CB が 出てくる',
       holder: 'h6',
+      shoulderChecks: ['h9'],
       positions: at({ h6: [0, 4], h9: [3, 17], h11: [-16, 22], a6: [6, 9], a8: [-6, 11], a4: [3, 22], a5: [-7, 29], gk: [0, 51] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'ds-3' }, note: '寄った FW の 足元へ' }],

@@ -106,6 +106,28 @@ export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: numbe
   return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH) };
 }
 
+export const SHOULDER_CHECK = {
+  /** 左右を 1回ずつ 見る 首の 動きが 目で 追える 長さ */
+  runS: 2,
+  /** 首だけでなく 肩も ひねって 届く 角度 */
+  maxRad: 1.9,
+  looks: [
+    { from: 0.08, to: 0.46, side: 1 },
+    { from: 0.46, to: 0.84, side: -1 },
+  ],
+};
+const LOOK_TURN_PHASE = 0.35;
+
+/** 走りの 進みぐあい t の ときに、進む ほうから 顔が それている 角度。左が プラス */
+export function shoulderCheckYaw(t: number): number {
+  const look = SHOULDER_CHECK.looks.find(({ from, to }) => t > from && t < to);
+  if (!look) return 0;
+  const k = (t - look.from) / (look.to - look.from);
+  return look.side * SHOULDER_CHECK.maxRad * smooth(Math.min(1, Math.min(k, 1 - k) / LOOK_TURN_PHASE));
+}
+
+export const turnVec = (v: Vec, rad: number): Vec => ({ x: v.x * Math.cos(rad) - v.y * Math.sin(rad), y: v.x * Math.sin(rad) + v.y * Math.cos(rad) });
+
 export const DASH = { length: 0.6, gap: 0.4 };
 
 /** 選手の 足元の 輪の ふちから 行き先の 輪の ふちまでを むすぶ 点線の、それぞれの 中心 */

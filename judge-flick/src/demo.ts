@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { ballProgress, curvePoint, lerpVec, motionDuration, smooth, trapFor, trapPose, type Trap } from './motion';
+import { SHOULDER_CHECK, ballProgress, curvePoint, lerpVec, motionDuration, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -21,6 +21,8 @@ export interface DemoCut {
   /** トラップの 前後だけ、id の 選手に 体の 向きを 出す */
   body?: { id: string; trap: Trap };
   opening?: Beat['opening'];
+  /** 走りながら 首を 振って うしろを 確かめる 選手 */
+  shoulderChecks?: string[];
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
   duration: number;
@@ -62,7 +64,7 @@ export function buildDemo(stage: Stage): Demo {
   const cut = (c: Omit<DemoCut, 'duration' | 'curves'> & { curves?: Record<string, Vec> }) => {
     const farthest = Math.max(...Object.keys(c.to).map((id) => dist(c.from[id], c.to[id])));
     const base = Math.max(MIN_CUT_S, dist(c.ballFrom, c.ballTo) / BALL_MPS, farthest / RUN_MPS);
-    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(base, c.from, c.to) });
+    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(c.shoulderChecks ? Math.max(base, SHOULDER_CHECK.runS) : base, c.from, c.to) });
   };
 
   const showTrap = (id: string, at: Vec, next: Vec) => {
@@ -87,7 +89,7 @@ export function buildDemo(stage: Stage): Demo {
     }
     if (option.kind === 'support') {
       if (next?.holder === beat.holder) {
-        cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder });
+        cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder, shoulderChecks: next.shoulderChecks });
         return;
       }
       if (option.through) {
@@ -214,6 +216,11 @@ export class DemoPlayer {
 
     const facing = cut.body && trapPose(cut.body.trap, t * cut.duration).dir;
     if (cut.body && facing) this.drawNose(ctx, at(place(cut.body.id)), facing, radius);
+
+    for (const id of cut.shoulderChecks ?? []) {
+      const run = { x: cut.to[id].x - cut.from[id].x, y: cut.to[id].y - cut.from[id].y };
+      this.drawNose(ctx, at(place(id)), turnVec(run, shoulderCheckYaw(t)), radius);
+    }
 
     for (const player of [...stage.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {
       const p = at(place(player.id));

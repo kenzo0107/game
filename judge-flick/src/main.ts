@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, shoulderCheckYaw, smooth, type Trap, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -89,6 +89,7 @@ interface Motion {
   hold?: { at: number; done: () => boolean };
   /** つぎの 場面へ つなぐ 動き。横へ 飛ぶ キーパーや ボールを 取られる 選手は、短い 動きでも 進む ほうを 向くので 含めない */
   passing?: boolean;
+  shoulderChecks?: string[];
 }
 
 interface Shot {
@@ -618,6 +619,7 @@ class Game {
         if (via && this.isHome(id)) this.leaveTrail(id, next);
       }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
+      for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
       if (m.carrier) {
         const pose = m.trap ? trapPose(m.trap, m.elapsed) : null;
         if (pose) {
@@ -1054,7 +1056,13 @@ class Game {
         return;
       }
       this.enterBeat(next);
-      this.startMotion(next.positions, ballAt, ballAt, run, 0, undefined, () => this.beginDecision(), next.curves);
+      const looksBack = next.shoulderChecks?.includes(mover);
+      if (looksBack) {
+        const points = [{ ...this.positions[mover] }, spot];
+        this.cameraShot = { points, overview: { actor: lerp(points[0], spot, 0.5), points } };
+      }
+      this.startMotion(next.positions, ballAt, ballAt, looksBack ? Math.max(run, SHOULDER_CHECK.runS) : run, 0, undefined, () => this.beginDecision(), next.curves);
+      if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }
     this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {

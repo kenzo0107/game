@@ -53,6 +53,8 @@ export interface Beat {
   options: ActionOption[];
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
   curves?: Record<string, Vec>;
+  /** この 場面へ 走って 移る あいだ、首を 振って うしろを 確かめる 選手 */
+  shoulderChecks?: string[];
   /** ステージの 最初の 場面で、キックオフの 前に いる 位置。ここから 走ってきた 道を 矢印で 残す */
   from?: Record<string, Vec>;
   /** 選手の そばに 名札を、画面の すみに 小学生にも わかる ことばで 役割を 出す */
