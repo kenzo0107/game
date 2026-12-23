@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>レイクランナー</title>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <div id="hud" hidden>
+    <header>
+      <div class="time"><small>のこり</small><b id="time">60.0</b></div>
+      <div class="mid"><b id="area"></b><span id="lives"></span></div>
+      <div class="side"><b id="score">0</b><button id="pause" type="button" aria-label="一時停止">Ⅱ</button></div>
+    </header>
+    <div id="grip" hidden><small>あくりょく</small><i><b></b></i></div>
+    <div id="count"></div>
+    <div id="rate" aria-live="polite"></div>
+    <div id="guide">
+      <p id="text"></p>
+      <div id="gauge" hidden><i class="good"></i><i class="just"></i><b></b></div>
+    </div>
+    <button id="b" class="pad" type="button">B<small>ひだり</small></button>
+    <button id="a" class="pad" type="button">A<small>みぎ</small></button>
+  </div>
+
+  <section id="panel">
+    <div class="card">
+      <h1 id="title">レイクランナー</h1>
+      <p id="lead">よみこみちゅう…</p>
+      <div id="choices"></div>
+      <p id="best"></p>
+      <button id="mute" type="button"></button>
+    </div>
+  </section>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

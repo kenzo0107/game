@@ -1,0 +1,245 @@
+import '../../shared/audio-session.js';
+import '../../shared/no-zoom.js';
+import { createChiptune } from '../../shared/chiptune.js';
+import { store } from '../../shared/store.js';
+import './style.css';
+import { STAGES } from './course';
+import { createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
+import type { Button, GameEvent, World } from './logic';
+import { Runner } from './runner';
+import { Scene } from './scene';
+
+const TICK = 1 / 60;
+const SLOW = 0.4;
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+const number = (key: string) => Number(store.get(key, '0')) || 0;
+
+const SONG = {
+    tempo: 138,
+    melody: [67, 0, 71, 74, 0, 74, 76, 74, 71, 0, 67, 69, 71, 0, 0, 0, 64, 0, 67, 72, 0, 72, 74, 72, 69, 0, 66, 69, 74, 0, 0, 0],
+    bass: [43, 43, 48, 50],
+};
+
+let sound = store.get('lake-runner-sound', '1') === '1';
+const audio = createChiptune({ on: sound, song: SONG });
+let world: World = createWorld();
+let mode: 'title' | 'play' | 'pause' | 'end' = 'title';
+let pressed: Button[] = [];
+const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
+const pads: Record<Button, HTMLElement> = { A: $('a'), B: $('b') };
+
+function press(button: Button, source: string) {
+    if (mode !== 'play' || held[button].has(source)) return;
+    held[button].add(source);
+    pressed.push(button);
+    pads[button].classList.add('down');
+}
+
+function release(button: Button, source: string) {
+    held[button].delete(source);
+    if (!held[button].size) pads[button].classList.remove('down');
+}
+
+function releaseAll() {
+    for (const button of ['A', 'B'] as const) for (const source of [...held[button]]) release(button, source);
+    pressed = [];
+}
+
+for (const button of ['A', 'B'] as const) {
+    const pad = pads[button];
+    pad.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        pad.setPointerCapture(e.pointerId);
+        press(button, `p${e.pointerId}`);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) pad.addEventListener(type, (e) => release(button, `p${e.pointerId}`));
+}
+
+const KEYS: Record<string, Button> = { KeyA: 'A', ArrowRight: 'A', KeyB: 'B', ArrowLeft: 'B' };
+addEventListener('keydown', (e) => {
+    if (e.repeat || e.metaKey || e.ctrlKey) return;
+    if (e.code === 'Escape' || e.code === 'KeyP') return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
+    if (KEYS[e.code]) press(KEYS[e.code], e.code);
+});
+addEventListener('keyup', (e) => { if (KEYS[e.code]) release(KEYS[e.code], e.code); });
+addEventListener('blur', () => pause());
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+function panel(title: string, lead: string, choices: [string, () => void][]) {
+    releaseAll();
+    $('title').textContent = title;
+    $('lead').textContent = lead;
+    $('choices').replaceChildren(...choices.map(([label, run]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = label;
+        button.onclick = () => {
+            audio.unlock();
+            run();
+        };
+        return button;
+    }));
+    $('best').textContent = `ハイスコア ${number('lake-runner-best')}`;
+    $('panel').hidden = false;
+}
+
+function start(scene: Scene, stage: number, score = 0) {
+    world = createWorld(stage, Math.random, score);
+    scene.setStage(world);
+    mode = 'play';
+    releaseAll();
+    $('panel').hidden = true;
+    $('hud').hidden = false;
+    $('rate').className = '';
+    audio.sfx('start');
+    audio.play();
+}
+
+function pause() {
+    if (mode !== 'play') return;
+    mode = 'pause';
+    audio.stop();
+    panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ['タイトルへ', () => location.reload()]]);
+}
+
+function resume() {
+    mode = 'play';
+    $('panel').hidden = true;
+    audio.play();
+}
+
+function title(scene: Scene) {
+    mode = 'title';
+    world = createWorld();
+    world.wait = 0;
+    scene.setStage(world);
+    $('hud').hidden = true;
+    const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
+    panel('レイクランナー', 'A・B の 2つの ボタンで、みずうみの アスレチックを わたりきろう。\nひかった ボタンを おせば OK！', STAGES.slice(0, open + 1).map((s, i) => [`${i + 1}. ${s.name}`, () => start(scene, i)]));
+}
+
+function finish(scene: Scene, cleared: boolean) {
+    mode = 'end';
+    audio.stop();
+    audio.sfx(cleared ? 'clear' : 'over');
+    if (world.score > number('lake-runner-best')) store.set('lake-runner-best', world.score);
+    const { stage, score } = world;
+    if (cleared) panel('ぜんぶ クリア！', `みずうみを わたりきった！\nスコア ${score}`, [['タイトルへ', () => title(scene)]]);
+    else panel('ざんねん…', `${stageOf(world).name}\nスコア ${score}`, [['この ステージから もういちど', () => start(scene, stage)], ['タイトルへ', () => title(scene)]]);
+}
+
+function flash(text: string, just = false) {
+    const rate = $('rate');
+    rate.textContent = text;
+    rate.className = '';
+    void rate.offsetWidth;
+    rate.className = just ? 'show just' : 'show';
+}
+
+function react(scene: Scene, event: GameEvent) {
+    switch (event.type) {
+        case 'go': flash('スタート！'); return audio.sfx('power');
+        case 'jump': return audio.sfx('bounce');
+        case 'land': return audio.sfx('place');
+        case 'grab': return audio.sfx('clink');
+        case 'step': return audio.sfx('crumb');
+        case 'slip': return audio.sfx('dig');
+        case 'slide': flash('とどかない！'); return audio.sfx('miss');
+        case 'knock': flash('ドン！'); return audio.sfx('hit');
+        case 'splash':
+            scene.splash(world.body.x, world.body.z);
+            flash('ドボン！');
+            return audio.sfx('boom');
+        case 'timeup': flash('じかんぎれ'); return audio.sfx('miss');
+        case 'rate':
+            flash(event.just ? 'JUST!' : 'グッド', event.just);
+            return audio.sfx(event.just ? 'score' : 'pick');
+        case 'clear':
+            flash(`クリア！ +${event.bonus}`, true);
+            store.set('lake-runner-open', Math.max(number('lake-runner-open'), Math.min(world.stage + 1, STAGES.length - 1)));
+            return audio.sfx('clear');
+    }
+}
+
+function drawHud() {
+    const prompt = promptOf(world);
+    $('time').textContent = world.time.toFixed(1);
+    $('time').parentElement!.classList.toggle('low', world.time < 10);
+    $('area').textContent = world.status === 'ready' ? stageOf(world).name : sectionOf(world)?.name ?? 'ゴールへ！';
+    $('lives').textContent = '♥'.repeat(world.lives);
+    $('score').textContent = String(world.score);
+    $('count').textContent = world.status === 'ready' && world.wait <= 3 ? String(Math.ceil(world.wait)) : '';
+    $('grip').hidden = !usesGrip(world);
+    $('grip').classList.toggle('low', world.grip < 0.35);
+    $('grip').querySelector('b')!.style.transform = `scaleX(${Math.max(0, world.grip)})`;
+    $('text').textContent = prompt?.text ?? '';
+    for (const button of ['A', 'B'] as const) {
+        const next = prompt?.button === button || prompt?.button === 'AB';
+        pads[button].classList.toggle('next', next);
+        pads[button].classList.toggle('mash', next && !!prompt?.mash);
+    }
+    const gauge = prompt?.gauge;
+    $('gauge').hidden = !gauge;
+    if (!gauge) return;
+    const percent = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
+    const [good, just, mark] = [...$('gauge').children] as HTMLElement[];
+    good.style.left = percent(gauge.from);
+    good.style.right = percent(1 - gauge.to);
+    just.hidden = gauge.just === undefined;
+    just.style.left = percent(gauge.just ?? 1);
+    just.style.right = '0';
+    mark.style.left = percent(gauge.at);
+}
+
+function advance(scene: Scene) {
+    const input = { a: held.A.size > 0, b: held.B.size > 0, pressed };
+    pressed = [];
+    for (const event of step(world, input, TICK)) react(scene, event);
+    if (world.status === 'over') finish(scene, false);
+    else if (world.status === 'done') {
+        if (world.stage + 1 < STAGES.length) start(scene, world.stage + 1, world.score);
+        else finish(scene, true);
+    }
+}
+
+function drawMute() {
+    $('mute').textContent = `おと：${sound ? 'オン' : 'オフ'}`;
+}
+$('mute').onclick = () => {
+    sound = !sound;
+    store.set('lake-runner-sound', sound ? '1' : '0');
+    audio.setOn(sound);
+    drawMute();
+};
+$('pause').onclick = pause;
+drawMute();
+
+async function boot() {
+    const scene = new Scene($<HTMLCanvasElement>('view'), await Runner.load(`${import.meta.env.BASE_URL}models/player.glb`));
+    title(scene);
+    let last = performance.now();
+    let debt = 0;
+    const frame = (now: number) => {
+        requestAnimationFrame(frame);
+        const real = Math.min(0.1, (now - last) / 1000);
+        last = now;
+        const dt = world.phase === 'falling' && world.status === 'play' ? real * SLOW : real;
+        if (mode === 'play') {
+            debt += dt;
+            while (debt >= TICK && mode === 'play') {
+                debt -= TICK;
+                advance(scene);
+            }
+            drawHud();
+        }
+        if (mode !== 'pause') scene.render(world, dt);
+    };
+    requestAnimationFrame(frame);
+    if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world; }, step, scene, start: (stage: number) => start(scene, stage), hold: () => { mode = 'end'; }, drawHud } });
+}
+
+boot().catch((error: unknown) => {
+    console.error(error);
+    $('lead').textContent = 'よみこめませんでした。でんぱの よい ところで ひらきなおしてね。';
+});

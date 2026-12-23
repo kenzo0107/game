@@ -1,0 +1,320 @@
+import * as THREE from 'three';
+import { GLTFLoader } from './addons';
+import { REACH, RUNG_GAP, WALL_DEPTH, WALL_H, rungOf } from './course';
+import type { Section } from './course';
+import { sectionOf, swingAngle } from './logic';
+import type { Pose, World } from './logic';
+
+type Clip = 'Idle' | 'Walk' | 'Jog' | 'Sprint' | 'JumpStart' | 'JumpLand' | 'Roll' | 'Hit' | 'Dance';
+const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'JumpStart', 'JumpLand', 'Roll', 'Hit', 'Dance'];
+/** 各モーションで 足が 地面を 蹴る 速さ（m/s）。移動の 速さとの 比で 再生し、足が すべって 見えないようにする */
+const GAIT_SPEED = { Walk: 1.4, Jog: 3.6, Sprint: 4.8 };
+const COLORS: Record<string, number> = { Shirt: 0xff7a3d, Shorts: 0x1d3557, Socks: 0xf4f6f8, Boots: 0x2ec4b6 };
+const SPLIT_AT = 0.27;
+const TUCK_AT = 0.45;
+const DIVE_AT = 0.2;
+const CROUCH_AT = 0.25;
+const SHOULDER_Z = 0.2;
+
+interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
+
+const UP = new THREE.Vector3(0, 1, 0);
+const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
+
+function setWorldRotation(bone: THREE.Object3D, world: THREE.Quaternion, weight: number) {
+    const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
+    bone.quaternion.slerp(parent.invert().multiply(world), weight);
+    bone.updateWorldMatrix(false, true);
+}
+
+function aimBone(bone: THREE.Object3D, dir: THREE.Vector3, weight: number) {
+    const world = bone.getWorldQuaternion(new THREE.Quaternion());
+    const along = UP.clone().applyQuaternion(world);
+    setWorldRotation(bone, new THREE.Quaternion().setFromUnitVectors(along, dir.clone().normalize()).multiply(world), weight);
+}
+
+function reachLimb({ upper, lower, end }: Limb, target: THREE.Vector3, outward: THREE.Vector3, weight = 1) {
+    const root = upper.getWorldPosition(v(0, 0, 0));
+    const joint = lower.getWorldPosition(v(0, 0, 0));
+    const a = root.distanceTo(joint);
+    const b = joint.distanceTo(end.getWorldPosition(v(0, 0, 0)));
+    const line = target.clone().sub(root);
+    const d = THREE.MathUtils.clamp(line.length(), Math.abs(a - b) + 1e-3, a + b - 1e-3);
+    line.normalize();
+    const along = (a * a - b * b + d * d) / (2 * d);
+    const bend = Math.sqrt(Math.max(0, a * a - along * along));
+    const side = outward.clone().addScaledVector(line, -outward.dot(line)).normalize();
+    aimBone(upper, line.clone().multiplyScalar(along).addScaledVector(side, bend), weight);
+    aimBone(lower, line.clone().multiplyScalar(d - along).addScaledVector(side, -bend), weight);
+}
+
+const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathUtils.clamp((y - sec.y) / WALL_H, 0, 1) ** (1 / 2.4);
+
+export class Runner {
+    readonly group = new THREE.Group();
+    private readonly figure = new THREE.Group();
+    private readonly mixer: THREE.AnimationMixer;
+    private readonly actions = new Map<Clip, THREE.AnimationAction>();
+    private readonly arms: Limb[] = [];
+    private readonly legs: Limb[] = [];
+    private readonly spine: THREE.Object3D;
+    private readonly head: THREE.Object3D;
+    private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
+    private active: THREE.AnimationAction | null = null;
+    private landing = 0;
+    private lastPose: Pose = 'idle';
+    private armBlend = 0;
+    private pitch = 0;
+
+    static async load(url: string): Promise<Runner> {
+        const gltf = await new GLTFLoader().loadAsync(url);
+        return new Runner(gltf.scene, gltf.animations);
+    }
+
+    private constructor(model: THREE.Object3D, clips: THREE.AnimationClip[]) {
+        model.rotation.y = Math.PI / 2;
+        model.traverse((child) => {
+            const mesh = child as THREE.Mesh;
+            if (!mesh.isMesh) return;
+            const material = mesh.material as THREE.MeshStandardMaterial;
+            if (COLORS[material.name] !== undefined) material.color.setHex(COLORS[material.name]);
+            mesh.castShadow = true;
+            // 骨を 大きく 曲げると、元の 姿勢の 外箱で 画面外と 判定されて 体が 消える
+            mesh.frustumCulled = false;
+        });
+        const bone = (name: string) => {
+            const found = model.getObjectByName(name);
+            if (!found) throw new Error(`骨が ありません: ${name}`);
+            return found;
+        };
+        for (const [s, side] of [['l', -1], ['r', 1]] as const) {
+            this.arms.push({ upper: bone(`upperarm_${s}`), lower: bone(`lowerarm_${s}`), end: bone(`hand_${s}`), side });
+            this.legs.push({ upper: bone(`thigh_${s}`), lower: bone(`calf_${s}`), end: bone(`foot_${s}`), side });
+        }
+        this.spine = bone('spine_01');
+        this.head = bone('Head');
+        this.mixer = new THREE.AnimationMixer(model);
+        for (const name of CLIPS) {
+            const clip = THREE.AnimationClip.findByName(clips, name);
+            if (!clip) throw new Error(`モーションが ありません: ${name}`);
+            this.actions.set(name, this.mixer.clipAction(clip));
+        }
+        this.figure.add(model);
+        this.group.add(this.figure);
+        this.play('Idle', 0, 1);
+    }
+
+    private play(name: Clip, fade: number, rate: number, holdAt?: number) {
+        const next = this.actions.get(name)!;
+        if (next !== this.active) {
+            next.reset().setEffectiveWeight(1).play();
+            if (this.active) next.crossFadeFrom(this.active, fade, false);
+            this.active = next;
+        }
+        next.timeScale = rate;
+        if (holdAt !== undefined) next.time = holdAt;
+    }
+
+    // mixer は 前の コマと 値が 同じ 骨を 書き直さないので、戻さずに 重ねると 曲げた 分が たまり続ける
+    private unpose() {
+        while (this.posed.length) {
+            const { bone, rest } = this.posed.pop()!;
+            bone.quaternion.copy(rest);
+        }
+    }
+
+    private keep(limbs: Limb[]) {
+        for (const { upper, lower, end } of limbs) for (const bone of [upper, lower, end]) this.posed.push({ bone, rest: bone.quaternion.clone() });
+    }
+
+    update(w: World, dt: number) {
+        const { body } = w;
+        const sec = sectionOf(w);
+        if (body.pose !== this.lastPose) {
+            if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
+            if (['hang', 'rope', 'climb', 'ledge'].includes(body.pose)) this.armBlend = 0.35;
+            this.lastPose = body.pose;
+        }
+        this.landing = Math.max(0, this.landing - dt);
+        this.armBlend = Math.min(1, this.armBlend + dt * 6);
+        this.unpose();
+        this.chooseClip(w, sec);
+        this.mixer.update(dt);
+        this.group.position.set(body.x, body.y, body.z);
+        this.placeFigure(w, sec, dt);
+        this.group.updateWorldMatrix(true, true);
+        this.bend(w, sec);
+    }
+
+    private chooseClip(w: World, sec: Section | undefined) {
+        const { pose, speed, since } = w.body;
+        switch (pose) {
+            case 'run': {
+                const gait = speed > 4.4 ? 'Sprint' : 'Jog';
+                return this.play(gait, 0.15, speed / GAIT_SPEED[gait]);
+            }
+            case 'walk': {
+                const gait = Math.abs(speed) > 2.4 ? 'Jog' : 'Walk';
+                return this.play(gait, 0.2, speed / GAIT_SPEED[gait]);
+            }
+            case 'balance': return this.play('Walk', 0.2, 1.25);
+            case 'air': {
+                const long = sec?.kind === 'leap' || sec?.kind === 'steps';
+                return long ? this.play('Sprint', 0.12, 0, SPLIT_AT) : this.play('JumpStart', 0.12, 0, Math.min(0.12 + since, TUCK_AT));
+            }
+            case 'wallrun': return this.play('Sprint', 0.1, 1.3);
+            case 'slide': return this.play('JumpLand', 0.15, 0, CROUCH_AT);
+            case 'fall': return this.play('Roll', 0.25, 0, DIVE_AT);
+            case 'knock': return this.play('Hit', 0.05, 0.4);
+            case 'cheer': return this.play('Dance', 0.3, 1);
+            case 'idle': return this.landing > 0 ? this.play('JumpLand', 0.08, 1.3) : this.play('Idle', 0.2, 1);
+            default: return this.play('Idle', 0.15, 0.6);
+        }
+    }
+
+    private placeFigure(w: World, sec: Section | undefined, dt: number) {
+        const { pose, tilt, since } = w.body;
+        const f = this.figure;
+        f.position.set(0, 0, 0);
+        f.rotation.set(0, 0, 0);
+        let pitch = 0;
+        if (pose === 'rope') {
+            f.rotation.z = tilt;
+            f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyAxisAngle(v(0, 0, 1), tilt)));
+        } else if (pose === 'hang' && sec?.kind === 'bars') {
+            const swing = w.n ? Math.sin(Math.min(1, w.pt / 0.3) * Math.PI) * 0.1 - 0.06 * Math.exp(-w.pt * 3) * Math.sin(w.pt * 9) : 0;
+            f.rotation.set((w.n % 2 ? 1 : -1) * swing * 0.8, 0, swing);
+            f.position.copy(v(w.n ? -RUNG_GAP * 0.5 * Math.min(1, w.n) : 0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
+        } else if (pose === 'balance') {
+            f.rotation.x = tilt * 0.55;
+        } else if (pose === 'fall') {
+            pitch = -Math.min(1.1, since * 1.6);
+            f.rotation.x = tilt * (0.6 + since);
+        } else if (pose === 'knock') {
+            f.rotation.x = Math.sign(w.tiltV) * Math.min(1.9, since * 2.6);
+        } else if (pose === 'wallrun') {
+            pitch = 0.25;
+        } else if (pose === 'slide') {
+            pitch = 0.45;
+        } else if (pose === 'ledge' && sec) {
+            f.position.x = -0.32 * (1 - smooth((w.body.y - (sec.endY - REACH)) / REACH));
+        } else if (pose === 'run') pitch = -0.08;
+        this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
+        if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
+        f.rotation.z += this.pitch;
+        // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
+        if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+    }
+
+    private bend(w: World, sec: Section | undefined) {
+        const { body } = w;
+        if (body.pose === 'balance') {
+            this.keep(this.arms);
+            for (const arm of this.arms) {
+                const lift = body.tilt * arm.side * 0.7;
+                const wave = Math.sin(w.pt * 6 + arm.side) * 0.06;
+                aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side), 0.95);
+                aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side), 0.95);
+            }
+            return;
+        }
+        if (body.pose === 'hang' && sec?.kind === 'bars') return this.hangOnBars(w, sec);
+        if (body.pose === 'rope') return this.hangOnRope(w);
+        if (body.pose === 'climb') return this.climb(w);
+        if (body.pose === 'ledge' && sec) return this.pullUp(w, sec);
+        if (body.pose === 'wallrun' && w.phase === 'scale' && w.n) {
+            const k = smooth(w.pt / 0.6 - 0.25);
+            this.keep(this.arms);
+            for (const arm of this.arms) reachLimb(arm, v(sec!.end + 0.05, sec!.endY + 0.02, arm.side * 0.24), v(-0.3, -0.4, arm.side), k);
+        }
+        if (body.pose === 'air' && w.arc?.then === 'hang') {
+            const k = smooth(w.arc.t / w.arc.T);
+            this.keep(this.arms);
+            for (const arm of this.arms) aimBone(arm.upper, v(0.45, 1, arm.side * 0.15), k);
+            for (const arm of this.arms) aimBone(arm.lower, v(0.25, 1, 0), k);
+        }
+        if (body.pose === 'cheer') {
+            this.keep(this.arms);
+            for (const arm of this.arms) {
+                const wave = Math.sin(w.t * 7) * 0.15;
+                aimBone(arm.upper, v(-arm.side * (0.45 + wave), 1, 0.1), 0.9);
+                aimBone(arm.lower, v(-arm.side * (0.2 + wave), 1, 0.05), 0.9);
+            }
+        }
+    }
+
+    private lookUp(rad: number) {
+        this.posed.push({ bone: this.head, rest: this.head.quaternion.clone() });
+        const turn = new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), rad);
+        setWorldRotation(this.head, turn.multiply(this.head.getWorldQuaternion(new THREE.Quaternion())), 1);
+    }
+
+    private hangOnBars(w: World, sec: Section) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(0.35);
+        const k = smooth(w.pt / 0.3);
+        for (const arm of this.arms) {
+            const moved = w.n > 0 && (w.n % 2 === 1) === (arm.side === 1);
+            const last = moved ? w.n : w.n - 1;
+            const from = moved ? Math.max(0, w.n - 2) : last;
+            const rung = rungOf(sec, 0);
+            const lift = moved ? Math.sin(k * Math.PI) * 0.12 : 0;
+            const at = Math.max(0, THREE.MathUtils.lerp(from, last, moved ? k : 1));
+            reachLimb(arm, v(rung.x + at * RUNG_GAP, rung.y - 0.04 + lift, arm.side * SHOULDER_Z), v(-0.4, -0.2, arm.side), this.armBlend);
+            aimBone(arm.end, v(0.25, 1, 0), this.armBlend);
+        }
+        for (const leg of this.legs) {
+            const swing = w.n ? Math.sin(k * Math.PI) * 0.28 * (w.n % 2 ? 1 : -1) * leg.side : 0;
+            aimBone(leg.upper, v(0.18 + swing, -1, leg.side * 0.06), 0.85);
+            aimBone(leg.lower, v(-0.45 + swing * 0.5, -1, 0), 0.85);
+            aimBone(leg.end, v(0.35, -1, 0), 0.7);
+        }
+    }
+
+    private hangOnRope(w: World) {
+        this.keep([...this.arms, ...this.legs]);
+        const angle = swingAngle(w);
+        const along = v(-Math.sin(angle), Math.cos(angle), 0);
+        const hand = v(w.body.x, w.body.y + REACH, 0);
+        const forward = v(Math.cos(angle), Math.sin(angle), 0);
+        const kick = Math.sin(angle * 1.4) * 0.5;
+        for (const arm of this.arms) reachLimb(arm, hand.clone().addScaledVector(along, arm.side * 0.07 - 0.12).setZ(arm.side * 0.03), v(0, -0.3, arm.side), this.armBlend);
+        for (const leg of this.legs) {
+            aimBone(leg.upper, along.clone().multiplyScalar(-1).addScaledVector(forward, 0.75 + kick).setZ(leg.side * 0.1), 0.9);
+            aimBone(leg.lower, along.clone().multiplyScalar(-1).addScaledVector(forward, -0.55 + kick).setZ(-leg.side * 0.1), 0.9);
+        }
+    }
+
+    private climb(w: World) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(0.4);
+        const rope = w.body.x + 0.3;
+        for (const [limbs, base, bend] of [[this.arms, 1.62, v(-0.5, -0.5, 0)], [this.legs, 0.42, v(1, 0.2, 0)]] as const) {
+            for (const limb of limbs) {
+                const upper = (w.n % 2 === 1) === (limb.side === 1);
+                const k = smooth(w.beat / 0.14);
+                const high = limbs === this.arms ? 0.22 : 0.14;
+                const offset = upper ? -high + 2 * high * k : high - 2 * high * k;
+                const target = v(rope, w.body.y + base + offset, limb.side * (limbs === this.arms ? 0.03 : 0.08));
+                reachLimb(limb, target, bend.clone().setZ(limb.side * (limbs === this.arms ? 1 : 0.7)), this.armBlend);
+            }
+        }
+    }
+
+    private pullUp(w: World, sec: Section) {
+        this.keep([...this.arms, ...this.legs]);
+        const k = THREE.MathUtils.clamp((w.body.y - (sec.y + WALL_H - REACH)) / REACH, 0, 1);
+        const fade = 1 - smooth((k - 0.75) / 0.25);
+        for (const arm of this.arms) reachLimb(arm, v(sec.end + 0.08, sec.endY + 0.03, arm.side * (0.24 + k * 0.08)), v(-0.7, 0.2, arm.side * 0.6), this.armBlend * fade);
+        for (const leg of this.legs) {
+            const step = Math.sin(w.n * 2.2 + (leg.side > 0 ? 0 : Math.PI)) * 0.16;
+            reachLimb(leg, v(wallAt(sec, w.body.y + 0.3 + step) - 0.1, w.body.y + 0.3 + step, leg.side * 0.13), v(0.2, 0.6, leg.side), 0.85 * fade);
+        }
+        this.posed.push({ bone: this.spine, rest: this.spine.quaternion.clone() });
+        const lean = new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -0.7 * Math.sin(k * Math.PI));
+        setWorldRotation(this.spine, lean.multiply(this.spine.getWorldQuaternion(new THREE.Quaternion())), 1);
+        // 背骨を 倒すと 肩が 動いて 手が 縁から 外れるため、腕だけ もう一度 合わせる
+        for (const arm of this.arms) reachLimb(arm, v(sec.end + 0.08, sec.endY + 0.03, arm.side * (0.24 + k * 0.08)), v(-0.7, 0.2, arm.side * 0.6), fade);
+    }
+}

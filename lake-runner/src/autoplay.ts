@@ -1,0 +1,45 @@
+import { promptOf, sectionOf, step } from './logic';
+import type { Button, Input, World } from './logic';
+
+const DT = 1 / 60;
+const REACTION_TICKS = 12;
+const none: Input = { a: false, b: false, pressed: [] };
+
+export function player() {
+    const seen: (Button | null)[] = [];
+    let cool = 0;
+    let lastKey = '';
+    return (w: World): Input => {
+        const prompt = promptOf(w);
+        const sec = sectionOf(w);
+        cool -= 1;
+        if (!prompt || !sec) return none;
+        const { gauge } = prompt;
+        if (sec.kind === 'beam') {
+            seen.push(w.body.tilt + w.tiltV * 0.25 > 0.08 ? 'B' : w.body.tilt + w.tiltV * 0.25 < -0.08 ? 'A' : null);
+            const hold = seen.at(-REACTION_TICKS) ?? null;
+            return { a: hold === 'A', b: hold === 'B', pressed: [] };
+        }
+        const press = (button: Button, wait: number): Input => {
+            cool = wait;
+            return { a: false, b: false, pressed: [button] };
+        };
+        if (sec.kind === 'leap') return gauge && gauge.at > gauge.from + 0.05 && cool <= 0 ? press('B', 60) : none;
+        if (sec.kind === 'bags') {
+            if (prompt.button !== 'A' || cool > 0) return none;
+            const trial = structuredClone({ ...w, random: undefined }) as unknown as World;
+            step(trial, { a: false, b: false, pressed: ['A'] }, DT);
+            while (trial.phase === 'dash') step(trial, none, DT);
+            return trial.phase === 'falling' ? none : press('A', 5);
+        }
+        if (sec.kind === 'wall') {
+            if (prompt.button === 'B') return cool <= 0 ? press('B', 30) : none;
+            return cool <= 0 ? press('A', 8) : none;
+        }
+        const key = `${w.phase}${w.n}`;
+        if (key !== lastKey) cool = sec.kind === 'climb' ? 9 : REACTION_TICKS;
+        lastKey = key;
+        if (!prompt.button || cool > 0) return none;
+        return press(prompt.button as Button, sec.kind === 'swing' ? 40 : 20);
+    };
+}
