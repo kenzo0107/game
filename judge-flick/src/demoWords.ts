@@ -110,7 +110,7 @@ export const DEMO_WORDS: Record<string, string[]> = {
 /** 1手目の 前に、味方が 走って 相手を つれていく ところから 始まる ステージの、その 走りの ことば */
 export const DEMO_INTROS: Record<string, string> = {
   decoy: '1人が 相手を つれていく',
-  desmarque: 'はなれて 相手を 下げる',
+  desmarque: '体を あてて 相手を 下げる',
   'at-second-line': '前の 味方が 相手を つる',
   'at-double-run': '1人目が 相手を つる',
 };

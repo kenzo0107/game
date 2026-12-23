@@ -38,6 +38,12 @@ export interface ActionOption {
   draws?: string;
 }
 
+export interface Bump {
+  hit: string;
+  /** 体が ぶつかる しゅん間の 位置 */
+  contact: Record<string, Vec>;
+}
+
 export interface BackOff {
   id: string;
   watch: string;
@@ -67,6 +73,8 @@ export interface Beat {
   from?: Record<string, Vec>;
   /** from からの 走りで、半身に なって ボールと watch の 選手を かわるがわる 見ながら 下がる 選手 */
   backsOff?: BackOff[];
+  /** from からの 走りの とちゅうで 体を あて、hit の 選手を よろけさせる */
+  bump?: Bump;
   /** 選手の そばに 名札を、画面の すみに 小学生にも わかる ことばで 役割を 出す */
   tags?: Record<string, { name: string; role: string }>;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */

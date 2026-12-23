@@ -206,6 +206,25 @@ export function backOffPose(t: number, at: Vec, ball: Vec, watched: Vec, glances
   return { body: turnVec(toBall, opened), look: -opened + (watchedLook + opened) * toward };
 }
 
+export const BUMP = {
+  /** ぶつかる しゅん間の、走り ぜんたいの 進みぐあい */
+  at: 0.75,
+  /** 1 より 大きいほど、ゆっくり 下がり始めて いきおいを つけて あたる */
+  drive: 1.6,
+};
+
+export const backOffDuration = (bumps: boolean): number => (bumps ? BACK_OFF.runS / BUMP.at : BACK_OFF.runS);
+
+/** ぶつかる ときには ボールへ 向き直っているよう、下がる 走りだけの 進みぐあいに 直す */
+export const backOffProgress = (t: number, bumps: boolean): number => (bumps ? Math.min(1, t / BUMP.at) : t);
+
+/** 体を あてて、あてられた 選手を いきおいよく はなす 走りの、進みぐあい t の 位置 */
+export function bumpPoint(from: Vec, contact: Vec, to: Vec, t: number): Vec {
+  if (t < BUMP.at) return lerpVec(from, contact, (t / BUMP.at) ** BUMP.drive);
+  const left = (1 - t) / (1 - BUMP.at);
+  return lerpVec(contact, to, 1 - left * left);
+}
+
 export const DASH = { length: 0.6, gap: 0.4 };
 
 /** 選手の 足元の 輪の ふちから 行き先の 輪の ふちまでを むすぶ 点線の、それぞれの 中心 */

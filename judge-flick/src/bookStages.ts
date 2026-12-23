@@ -442,19 +442,20 @@ export function desmarqueStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ds-1',
-      caption: 'FW が はなれて、CB も 下がった。どこで 受ける？',
+      caption: '体を あてて、CB を 下げた！ どこで 受ける？',
       holder: 'h6',
       mover: 'h9',
-      positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
+      positions: at({ h6: [0, 4], h9: [1.8, 22.4], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2.4, 26.2], a5: [-7, 29], gk: [0, 51] }),
       from: at({ h9: [1, 18], a4: [1, 22] }),
       backsOff: [
         { id: 'h9', watch: 'a4', glances: 'twice' },
         { id: 'a4', watch: 'a5', glances: 'once' },
       ],
+      bump: { hit: 'a4', contact: at({ h9: [1.7, 22.2], a4: [1.7, 23.2] }) },
       tags: { h9: { name: 'FW', role: 'いちばん 前' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: '首を 振って うしろの CB を 見ながら、あいた 所へ 寄った（アポージョ）！ 先に はなれて CB を 下げたから、前が あいた' },
+        { kind: 'support', to: 'h9', spot: { x: 3, y: 17 }, grade: 'cool', result: { type: 'next', beat: 'ds-2' }, note: '体を あてて CB を 下げ、できた スペースへ 走りこんだ（アポージョ）！ 首を 振って うしろの CB も 見ていた' },
         { kind: 'support', to: 'h9', spot: { x: 4, y: 33 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'うしろで 待つ CB の 方へ 走ると、パスの 通り道に CB が いた' },
       ],
     },
@@ -511,7 +512,7 @@ export function desmarqueStage(): Stage {
     id: 'desmarque',
     title: 'マークを はずす',
     theme: 'アポージョと ルプトゥーラ',
-    tip: '相手に マークされている ときは、ただ 待っても パスは 来ない。相手が うしろで 待つなら、はなれて 寄る（アポージョ）。相手が 前に 出てきたら、その 背中へ ぬける（ルプトゥーラ）。',
+    tip: '相手に マークされている ときは、ただ 待っても パスは 来ない。相手が うしろで 待つなら、はなれながら 背中で 体を あてて 下げ、あいた 所へ 寄る（アポージョ）。手で おすと ファウルに なるよ。相手が 前に 出てきたら、その 背中へ ぬける（ルプトゥーラ）。',
     mission: { goal: 'マークを はずして ゴール！', key: '相手が 下がれば 寄る、出てくれば ぬける' },
     book: [
       { pages: '30-31', title: '「サポート」と「デスマルケ」の 差別化', text: 'マークされている ときに はずす 動きが デスマルケ。相手の 背中へ ぬける ルプトゥーラと、ボールへ 寄る アポージョが ある。' },

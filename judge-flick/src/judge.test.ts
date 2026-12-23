@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { BACK_OFF, DASH, SHOULDER_CHECK, backOffPose, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_OFF, BUMP, DASH, backOffDuration, backOffProgress, bumpPoint, SHOULDER_CHECK, backOffPose, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1360,10 +1360,18 @@ describe('下りながら うしろを 確かめる 走り', () => {
     }
   });
 
-  it('マークを はずすの FW は、寄る 前に ボールから はなれて、CB を 下げる', () => {
+  it('マークを はずすの FW は、CB より 速く 下がって 体を あて、CB だけを 突きはなして スペースを つくる', () => {
     const b = beat('desmarque', 'ds-1');
     const ball = b.positions[b.holder];
-    for (const id of ['h9', 'a4']) expect(dist(b.positions[id], ball) - dist(b.from![id], ball), id).toBeGreaterThan(4);
+    const { hit, contact } = b.bump!;
+    const gap = (t: number) => dist(...(['h9', 'a4'].map((id) => bumpPoint(b.from![id], contact[id], b.positions[id], t)) as [Vec, Vec]));
+    expect(hit).toBe('a4');
+    expect(dist(b.from!.h9, contact.h9)).toBeGreaterThan(dist(b.from!.a4, contact.a4) * 2);
+    expect(gap(0)).toBeCloseTo(4);
+    expect(gap(BUMP.at)).toBeLessThan(1.2);
+    expect(gap(1)).toBeGreaterThan(3.5);
+    expect(Math.min(...Array.from({ length: 101 }, (_, i) => gap(i / 100)))).toBeGreaterThan(0.9);
+    expect(dist(contact.h9, b.positions.h9)).toBeLessThan(0.5);
     expect(dist(b.options.find((o) => o.grade === 'cool')!.spot!, ball)).toBeLessThan(dist(b.positions.h9, ball));
   });
 
@@ -1376,8 +1384,8 @@ describe('下りながら うしろを 確かめる 走り', () => {
     const ball = b.positions[b.holder];
     const poses = Array.from({ length: 101 }, (_, i) => {
       const t = i / 100;
-      const [me, watched] = [id, watch].map((p) => lerpVec(b.from![p] ?? b.positions[p], b.positions[p], smooth(t)));
-      const { body, look } = backOffPose(t, me, ball, watched, glances);
+      const [me, watched] = [id, watch].map((p) => (b.from![p] ? bumpPoint(b.from![p], b.bump!.contact[p], b.positions[p], t) : b.positions[p]));
+      const { body, look } = backOffPose(backOffProgress(t, true), me, ball, watched, glances);
       const angle = (v: { x: number; y: number }, w: { x: number; y: number }) => Math.abs(Math.atan2(v.x * w.y - v.y * w.x, v.x * w.x + v.y * w.y));
       const face = turnVec(body, look);
       const to = (p: { x: number; y: number }) => ({ x: p.x - me.x, y: p.y - me.y });
@@ -1388,9 +1396,10 @@ describe('下りながら うしろを 確かめる 走り', () => {
     expect(Math.max(...poses.map((p) => p.open))).toBeCloseTo(BACK_OFF.openRad);
     expect(poses[100].open).toBeCloseTo(0);
     expect(poses[100].look === 0).toBe(true);
-    expect(Math.max(...poses.slice(1).map((p, i) => Math.abs(p.look - poses[i].look)))).toBeLessThan(0.5);
-    expect(buildDemo(stage('desmarque')).cuts[0]).toMatchObject({ backsOff: b.backsOff });
-    expect(buildDemo(stage('desmarque')).cuts[0].duration).toBeGreaterThanOrEqual(BACK_OFF.runS);
+    const stepS = backOffDuration(true) / 100;
+    expect(Math.max(...poses.slice(1).map((p, i) => Math.abs(p.look - poses[i].look) / stepS))).toBeLessThan(18);
+    expect(buildDemo(stage('desmarque')).cuts[0]).toMatchObject({ backsOff: b.backsOff, bump: b.bump });
+    expect(buildDemo(stage('desmarque')).cuts[0].duration).toBeGreaterThanOrEqual(backOffDuration(true));
   });
 
   it('お手本でも、首を 振り終える 長さを とって 下りる', () => {
