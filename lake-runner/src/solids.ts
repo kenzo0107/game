@@ -1,10 +1,10 @@
-import { BAG_LEN, DIAMOND_R, DIAMOND_W, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, bagOf, diamondOf, plateOf, trampolineOf } from './course';
+import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, bagOf, diamondOf, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, bagAngle, diamondTurn } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
-interface Solid { at: Vec; half: Vec; axis?: 'x' | 'z'; angle?: number; round?: boolean }
+interface Solid { at: Vec; half: Vec; axis?: 'x' | 'z'; angle?: number; round?: boolean; rhombus?: boolean }
 
 const BODY_R = 0.26;
 const HIP = 0.95;
@@ -35,7 +35,7 @@ function solidsIn(sec: Section, t: number): Solid[] {
         });
         case 'diamond': return each(sec.n, (i) => {
             const { x, y } = diamondOf(sec, i);
-            return [{ at: [x, y, 0], half: [DIAMOND_R, DIAMOND_R, DIAMOND_W / 2], axis: 'z', angle: -diamondTurn(sec, i, t) }];
+            return [{ at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle: diamondTurn(sec, i, t), rhombus: true }];
         });
         case 'beam': return [{ at: [(sec.start + sec.end) / 2, sec.y - 0.34, 0], half: [(sec.end - sec.start) / 2, 0.34, 0.34], round: true }];
         case 'glider': {
@@ -66,7 +66,7 @@ function solidsNear(w: World): Solid[] {
 
 /** めりこみの 深さと、外へ 押す 向き。当たって いなければ null */
 function touch(p: Vec, solid: Solid): { depth: number; out: Vec; edge: Vec } | null {
-    const { at, half, axis, angle = 0, round } = solid;
+    const { at, half, axis, angle = 0, round, rhombus } = solid;
     const turn = (d: Vec, a: number): Vec => {
         const [c, s] = [Math.cos(a), Math.sin(a)];
         if (axis === 'x') return [d[0], d[1] * c - d[2] * s, d[1] * s + d[2] * c];
@@ -80,6 +80,14 @@ function touch(p: Vec, solid: Solid): { depth: number; out: Vec; edge: Vec } | n
         const far = Math.hypot(d[1], d[2]);
         const depth = half[1] + BODY_R - far;
         return depth > 0 ? { depth, out: far ? [0, d[1] / far, d[2] / far] : [0, 1, 0], edge } : null;
+    }
+    if (rhombus) {
+        const long = Math.hypot(half[0], half[1]);
+        const slope: Vec = [((d[0] < 0 ? -1 : 1) * half[1]) / long, ((d[1] < 0 ? -1 : 1) * half[0]) / long, 0];
+        const depth = (half[0] * half[1]) / long + BODY_R - (d[0] * slope[0] + d[1] * slope[1]);
+        if (depth <= 0) return null;
+        const beside = half[2] + BODY_R - Math.abs(d[2]);
+        return beside < depth ? { depth: beside, out: side(2), edge } : { depth, out: turn(slope, angle), edge };
     }
     const gap = d.map((c, i) => c - Math.max(-half[i], Math.min(half[i], c))) as Vec;
     const far = Math.hypot(...gap);

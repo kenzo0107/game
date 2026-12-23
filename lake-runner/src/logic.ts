@@ -1,4 +1,4 @@
-import { BAG_GAP, BAG_LEN, DIAMOND_R, HOLDS, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
+import { BAG_GAP, BAG_LEN, DIAMOND_SHARP, DIAMOND_WIDE, HOLDS, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -39,6 +39,8 @@ export interface World {
     phase: string;
     pt: number;
     n: number;
+    /** いまの ひしがたで のりかえた 角の 数 */
+    hops: number;
     letters: Button[];
     grip: number;
     power: number;
@@ -74,9 +76,9 @@ export const SWING_PERIOD = 2.5;
 const SWING_MAX = 0.75;
 export const SWING_NEED = 0.5;
 export const PLATE_SLOPE = 0.45;
-const QUARTER = Math.PI / 2;
-/** 着く ときの 面の かたむき（rad、前下がりが 正） */
-const DIAMOND = { flight: 0.6, early: -0.4, just: -0.05, late: 0.25, slip: 0.7, lead: 0.4 };
+const DEG = Math.PI / 180;
+/** 角度は、広い角が 真上に 来た ときを 0 とした ひしがたの 回り（rad） */
+const DIAMOND = { flight: 0.8, high: 1.2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, slip: 66 * DEG, hop: 5.4, early: 30 * DEG, faster: 4 / 3 };
 const BOUNCE = { high: 0.35, deep: 0.3 };
 const GLIDE = { speed: 2, accel: 0.8, good: 1.7, just: 0.75 };
 /** ななめいたに 着く前から 受けつける 時間と、ぴったりと みなす 時間 */
@@ -92,16 +94,40 @@ export const sectionOf = (w: World): Section | undefined => stageOf(w).sections[
 export const swingAngle = (w: World) => w.amp * Math.sin((w.swingT / SWING_PERIOD) * Math.PI * 2);
 export const bagAngle = (sec: Section & { kind: 'bags' }, i: number, t: number) => 0.85 * Math.sin((t / sec.period + i * 0.37) * Math.PI * 2);
 
-export const diamondTurn = (sec: Section & { kind: 'diamond' }, i: number, t: number) => sec.spin * t - i * (DIAMOND.lead + sec.spin * DIAMOND.flight);
-export const diamondTilt = (sec: Section & { kind: 'diamond' }, i: number, t: number) => {
-    const turn = diamondTurn(sec, i, t);
-    return turn - Math.round(turn / QUARTER) * QUARTER;
-};
-const onDiamond = (sec: Section & { kind: 'diamond' }, i: number, t: number) => {
+type Diamond = Section & { kind: 'diamond' };
+/** 2つめを 4/3 の 速さに すると、広い角どうしが そろうのは 3回に 1回に なる */
+const diamondSpin = (sec: Diamond, i: number) => sec.spin * DIAMOND.faster ** i;
+export const diamondTurn = (sec: Diamond, i: number, t: number) => diamondSpin(sec, i) * (t - i * DIAMOND.flight);
+const fromWide = (turn: number) => turn - Math.round(turn / Math.PI) * Math.PI;
+export const diamondTilt = (sec: Diamond, i: number, t: number) => fromWide(diamondTurn(sec, i, t));
+const diamondTop = (tilt: number) => 1 / (Math.abs(Math.sin(tilt)) / DIAMOND_SHARP + Math.abs(Math.cos(tilt)) / DIAMOND_WIDE);
+const onDiamond = (sec: Diamond, i: number, t: number) => {
     const { x, y } = diamondOf(sec, i);
-    const tilt = diamondTilt(sec, i, t);
-    return { x: x + Math.sin(tilt) * DIAMOND_R, y: y + Math.cos(tilt) * DIAMOND_R };
+    return { x, y: y + diamondTop(diamondTilt(sec, i, t)) };
 };
+
+function clearsSharp(spin: number, from: number): boolean {
+    const y0 = diamondTop(from);
+    for (let t = 1 / 60; ; t += 1 / 60) {
+        const turn = from + spin * t;
+        if (y0 + DIAMOND.hop * t - (GRAVITY * t * t) / 2 > diamondTop(turn)) continue;
+        return turn > Math.PI / 2 && Math.abs(fromWide(turn)) <= DIAMOND.slip;
+    }
+}
+
+function hopFrom(spin: number): number {
+    let from = DIAMOND.slip;
+    while (from > DIAMOND.early && clearsSharp(spin, from - DEG)) from -= DEG;
+    return from;
+}
+
+/** いまの 広い角が 真上に 来た とき、つぎへ 跳べる めぐり合わせか */
+function diamondOpen(w: World, sec: Diamond): boolean {
+    if (!w.hops) return false;
+    if (w.n === sec.n) return true;
+    const top = w.t - diamondTilt(sec, w.n - 1, w.t) / diamondSpin(sec, w.n - 1);
+    return Math.abs(diamondTilt(sec, w.n, top + DIAMOND.flight)) < DIAMOND.land / 2;
+}
 
 export const kip = (sec: number) => (1 - Math.cos((Math.max(0, sec) / KIP.period) * Math.PI * 2)) / 2;
 export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
@@ -119,7 +145,7 @@ function enter(w: World, index: number) {
     const stage = STAGES[w.stage];
     const sec = stage.sections[index];
     Object.assign(w, {
-        index, phase: 'approach', pt: 0, n: 0, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
+        index, phase: 'approach', pt: 0, n: 0, hops: 0, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
         letters: Array.from({ length: 40 }, (_, i): Button => (sec && plateOf(sec, i + 1).z > 0 ? 'B' : 'A')),
         body: { x: (sec?.x0 ?? stage.goalX) + 0.4, y: sec?.y ?? stage.goalY, z: 0, speed: 0, pose: 'idle', since: 0, tilt: 0 },
     });
@@ -321,26 +347,65 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (runTo(w, sec.start - 0.35, dt)) go(w, 'stand');
             return;
         }
-        if (w.phase !== 'stand') return;
-        setPose(w, 'idle');
-        if (w.n > 0) {
-            const tilt = diamondTilt(sec, w.n - 1, w.t);
-            Object.assign(w.body, onDiamond(sec, w.n - 1, w.t));
-            // 跳ぶ ときの 見こみは 着く コマと 1〜2コマ ずれるので、緑の はしで 押した 人を 落とさない
-            const caught = tilt >= DIAMOND.early - 0.05 && tilt <= DIAMOND.late + 0.05;
-            if (w.pt === 0 && caught) rate(w, tilt >= DIAMOND.just, events);
-            if (w.pt === 0 ? !caught : tilt > DIAMOND.slip) {
-                wrong(events);
-                drop(w, tilt > 0 ? 2.2 : -2.2, 1);
-                return;
-            }
+        const leap = () => {
+            const last = w.n === sec.n;
+            const to = last ? { x: sec.end + 0.6, y: sec.endY } : onDiamond(sec, w.n, w.t + DIAMOND.flight);
+            w.n += 1;
+            w.hops = 0;
+            jump(w, to.x, to.y, DIAMOND.flight, DIAMOND.high, last ? 'leave' : 'stand', events);
+        };
+        if (w.n === 0) {
+            setPose(w, 'idle');
+            if (input.pressed.includes('B')) leap();
+            return;
         }
-        if (!input.pressed.includes('B')) return;
-        const last = w.n === sec.n;
-        const to = last ? { x: sec.end + 0.6, y: sec.endY } : onDiamond(sec, w.n, w.t + DIAMOND.flight);
-        if (last) rate(w, w.pt < 0.5, events);
-        w.n += 1;
-        jump(w, to.x, to.y, DIAMOND.flight, 0.6, last ? 'leave' : 'stand', events);
+        const i = w.n - 1;
+        const spin = diamondSpin(sec, i);
+        const turn = diamondTurn(sec, i, w.t);
+        const tilt = fromWide(turn);
+        const top = onDiamond(sec, i, w.t);
+        if (w.phase === 'hop') {
+            w.vy -= GRAVITY * dt;
+            w.body.y += w.vy * dt;
+            if (w.body.y > top.y) return;
+            if (Math.abs(tilt) > DIAMOND.slip) {
+                events.push({ type: 'knock' });
+                return drop(w, -2.4, 1.5);
+            }
+            if (Math.round(turn / Math.PI) !== Math.round((turn - spin * w.pt) / Math.PI)) {
+                w.hops += 1;
+                rate(w, w.power > (hopFrom(spin) + DIAMOND.slip) / 2, events);
+            }
+            events.push({ type: 'land' });
+            go(w, 'stand');
+        } else if (w.pt === 0 && w.hops === 0) {
+            if (Math.abs(tilt) > DIAMOND.caught) {
+                wrong(events);
+                return drop(w, -2.2, 1);
+            }
+            rate(w, Math.abs(tilt) < DIAMOND.land / 2, events);
+        }
+        setPose(w, 'walk');
+        w.body.speed = spin * diamondTop(tilt);
+        Object.assign(w.body, top);
+        if (tilt > DIAMOND.slip) {
+            wrong(events);
+            return drop(w, -2.4, 1);
+        }
+        const press = input.pressed.at(-1);
+        if (press === 'A') {
+            w.power = tilt;
+            w.vy = DIAMOND.hop;
+            w.body.since = 0;
+            setPose(w, 'air');
+            go(w, 'hop');
+            events.push({ type: 'jump' });
+        } else if (press === 'B') {
+            if (!w.hops) return wrong(events);
+            if (Math.abs(tilt) <= DIAMOND.wide) return leap();
+            wrong(events);
+            jump(w, w.body.x + 2.1, -0.5, DIAMOND.flight, 0.5, 'drown', events);
+        }
     },
     glider(w, sec, input, dt, events) {
         const pressed = input.pressed.includes('B');
@@ -769,14 +834,17 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'みどりで B！ とびうつれ', button: swingAngle(w) >= SWING_NEED ? 'B' : null, gauge };
         }
         case 'diamond': {
-            if (w.phase !== 'stand') return { text: 'まわる ひしがたへ！', button: null };
-            if (w.n === sec.n) return { text: 'すべるまえに B で わたりきれ！', button: 'B' };
-            const landing = diamondTilt(sec, w.n, w.t + DIAMOND.flight);
-            // 緑の おわりを 目盛りの 右はしに そろえないと、面が 入れ替わる ところで 目印が 緑の 中を 飛ぶ
-            const at = (tilt: number) => 1 - (DIAMOND.late - tilt) / QUARTER;
-            const now = at(landing > DIAMOND.late ? landing - QUARTER : landing);
-            const from = at(DIAMOND.early);
-            return { text: 'めんが たいらに なる まえに B で とべ！', button: now >= from ? 'B' : null, gauge: { at: now, from, to: 1, just: at(DIAMOND.just) } };
+            if (w.phase !== 'stand') return { text: w.phase === 'hop' ? 'とがった かどを とびこえろ！' : w.arc?.then === 'leave' ? 'むこうぎしへ！' : 'まわる ひしがたへ！', button: null };
+            const { slip, land, wide } = DIAMOND;
+            const at = (tilt: number) => 0.5 + tilt / slip / 2;
+            if (w.n === 0) {
+                const landing = diamondTilt(sec, 0, w.t + DIAMOND.flight);
+                return { text: 'ひろい かどへ B で とびのれ！', button: Math.abs(landing) <= land ? 'B' : null, gauge: { at: at(landing), from: at(-land), to: at(land) } };
+            }
+            const tilt = diamondTilt(sec, w.n - 1, w.t);
+            if (tilt <= wide && diamondOpen(w, sec)) return { text: 'チャンス！ みどりで B！ とべ', button: tilt >= -wide ? 'B' : null, gauge: { at: at(tilt), from: at(-wide), to: at(wide) } };
+            const from = hopFrom(diamondSpin(sec, w.n - 1));
+            return { text: 'みどりで A！ とがった かどを こえろ', button: tilt >= from ? 'A' : null, gauge: { at: at(tilt), from: at(from), to: 1, just: at((from + slip) / 2) } };
         }
         case 'glider': {
             if (w.phase === 'bounce') {

@@ -13,11 +13,12 @@ export const LADDER_STEP = 0.5;
 export const SPIDER_STEP = 0.42;
 export const SPIDER_HALF = 0.78;
 export const HOLDS = 3;
-/** 回る 足場の 中心から 面までと、横はば */
-export const DIAMOND_R = 0.75;
-export const DIAMOND_W = 1.8;
-const DIAMOND_GAP = 2.9;
-const DIAMOND_EDGE = 1.7;
+/** 回る ひしがたの 中心から とがった角・広い角までと、奥ゆき */
+export const DIAMOND_SHARP = 2;
+export const DIAMOND_WIDE = 1.15;
+export const DIAMOND_W = 2;
+const DIAMOND_GAP = 4.3;
+const DIAMOND_EDGE = 2.3;
 export const TRAMPOLINE_R = 0.8;
 const RAILS = [{ from: 2.7, len: 5.5, high: 1.2, low: 0.4 }, { from: 10.1, len: 4.5, high: 0.5, low: 0.05 }];
 export const RAIL_COUNT = RAILS.length;
@@ -86,7 +87,7 @@ export const holdOf = (sec: Section, i: number) => {
     return { x: sec.start + 0.8 + ledge * ledgeSpan + (i % HOLDS) * HOLD_GAP, y: sec.y + REACH + 0.2 + (ledge % 2) * 0.35 };
 };
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_GAP * i, y: sec.y - DIAMOND_R });
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_GAP * i, y: sec.y - 0.2 });
 export const trampolineOf = (sec: Section) => ({ x: sec.start + 1.2, y: sec.y - 0.25 });
 /** バーを 握る 手の 通り道 */
 export const railOf = (sec: Section, i: number) => {
@@ -110,7 +111,7 @@ function build(name: string, time: number, specs: Spec[]): Stage {
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 120, [{ kind: 'leap', gap: 2.6 }, { kind: 'steps', n: 5, hold: 1.1 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'beam', len: 7, roll: 0.7 }, { kind: 'bags', n: 3, period: 2.6 }, { kind: 'swing', n: 1 }, { kind: 'glider' }, { kind: 'wall' }]),
+    build('1st みなもの とりで', 120, [{ kind: 'leap', gap: 2.6 }, { kind: 'steps', n: 5, hold: 1.1 }, { kind: 'diamond', n: 2, spin: 1.31 }, { kind: 'beam', len: 7, roll: 0.7 }, { kind: 'bags', n: 3, period: 2.6 }, { kind: 'swing', n: 1 }, { kind: 'glider' }, { kind: 'wall' }]),
     build('2nd はがねの かいろう', 90, [{ kind: 'steps', n: 7, hold: 0.8 }, { kind: 'ladder', n: 5 }, { kind: 'spider', n: 12, up: false }, { kind: 'bags', n: 4, period: 2.1 }, { kind: 'wall' }]),
     build('3rd うでだけの たに', 110, [{ kind: 'bars', n: 14 }, { kind: 'cliff', n: 3 }, { kind: 'swing', n: 3 }, { kind: 'ladder', n: 7 }, { kind: 'cliff', n: 4 }]),
     build('FINAL てんくうの てっとう', 45, [{ kind: 'spider', n: 16, up: true }, { kind: 'climb' }]),

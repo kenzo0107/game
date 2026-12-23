@@ -190,7 +190,7 @@ function drawHud() {
     good.style.right = percent(1 - gauge.to);
     just.hidden = gauge.just === undefined;
     just.style.left = percent(gauge.just ?? 1);
-    just.style.right = '0';
+    just.style.right = percent(1 - gauge.to);
     mark.style.left = percent(gauge.at);
 }
 

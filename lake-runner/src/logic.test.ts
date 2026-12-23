@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { createWorld, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { createWorld, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -189,37 +189,97 @@ const pressWhen = (ok: (w: World) => boolean) => pressWhenButton('B', ok);
 const inGreen = (w: World) => promptOf(w)?.button === 'B';
 
 describe('まわる ひしがた', () => {
-    const onFirst = () => {
+    const riding = (n: number, hops = 0) => {
         const w = at('diamond');
-        run(w, player(), () => w.n === 1 && w.phase === 'stand' && w.pt > 0);
+        run(w, player(), () => w.n === n && w.hops === hops && w.phase === 'stand' && w.pt > 0, 30);
         expect(w.status).toBe('play');
         return w;
     };
+    const lit = (w: World, button: Button) => w.phase === 'stand' && promptOf(w)?.button === button;
+    const pressAfter = (button: Button, delay: number) => {
+        let green = 0;
+        return (w: World) => (lit(w, button) && green++ === delay ? pressing(button) : none);
+    };
 
-    test('緑の 外で とぶと すべり落ちる', () => {
+    test('広い角が 上に 来ない ときに 乗ると すべり落ちる', () => {
         const w = at('diamond');
-        run(w, pressWhen(() => w.phase === 'stand' && !inGreen(w)), () => w.n > 0 && w.phase !== 'air', 5);
-        run(w, () => none, lost, 5);
+        const sec = sectionOf(w) as Section & { kind: 'diamond' };
+        run(w, pressWhen(() => w.phase === 'stand' && Math.abs(diamondTilt(sec, 0, w.t + 0.8)) > 1.2), lost, 8);
         expect(w.status).toBe('down');
     });
 
-    test('緑の どこで おしても 乗れて、つぎも 緑の うちに とべる', () => {
-        for (const delay of [0, 10, 20, 30, 37]) {
+    test.each([1, 2])('%i つめで 何も しないと とがった角に はらわれて 落ちる', (n) => {
+        const w = riding(n);
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+        expect(w.n).toBe(n);
+    });
+
+    test.each([[1, 0], [1, 10], [1, 20], [2, 0], [2, 10], [2, 18]])('%i つめで A が 光って %i コマ後に とぶと とがった角を こえて のりかえられる', (n, delay) => {
+        const w = riding(n);
+        run(w, pressAfter('A', delay), () => w.hops === 1 || lost(w), 5);
+        expect(w.hops).toBe(1);
+        expect(w.phase).toBe('stand');
+    });
+
+    test('A が 早すぎると とがった角に ぶつかって 落ちる', () => {
+        const w = riding(1);
+        const sec = sectionOf(w) as Section & { kind: 'diamond' };
+        run(w, pressWhenButton('A', () => diamondTilt(sec, 0, w.t) > 0.35), lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('一度も のりかえて いない ときの B では とべない', () => {
+        const w = riding(1);
+        step(w, pressing('B'), DT);
+        expect([w.n, w.phase]).toEqual([1, 'stand']);
+    });
+
+    test('とがった角の 近くからは B で とんでも 届かない', () => {
+        const w = riding(1, 1);
+        const sec = sectionOf(w) as Section & { kind: 'diamond' };
+        const auto = player();
+        run(w, (now) => (now.phase === 'stand' && diamondTilt(sec, 0, now.t) > 0.6 ? pressing('B') : auto(now)), () => w.n > 1 || lost(w), 1.6);
+        if (w.n === 1) run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
+    });
+
+    test('つぎの ひしがたが 合って いない ときに とぶと 落ちる', () => {
+        const w = riding(1);
+        const sec = sectionOf(w) as Section & { kind: 'diamond' };
+        const auto = player();
+        const ahead = () => Math.abs(diamondTilt(sec, 1, w.t + 0.8));
+        run(w, (now) => {
+            if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, now.t)) < 0.3 && ahead() > 0.9) return pressing('B');
+            return lit(now, 'B') ? none : auto(now);
+        }, lost, 15);
+        expect(w.n).toBe(2);
+        expect(w.status).toBe('down');
+    });
+
+    test.each([0, 10, 20, 30])('B が 光って %i コマ後に とぶと つぎの ひしがたに 乗れる', (delay) => {
+        const w = riding(1, 1);
+        const auto = player();
+        const leap = pressAfter('B', delay);
+        run(w, (now) => (lit(now, 'B') ? leap(now) : auto(now)), () => (w.n === 2 && w.phase === 'stand' && w.pt > 0) || lost(w), 12);
+        expect([w.n, w.phase]).toEqual([2, 'stand']);
+    });
+
+    test('いつ 乗っても 1〜3回 のりかえれば つぎへ とべる', () => {
+        const counts = new Set<number>();
+        for (let wait = 0; wait < 8; wait += 0.8) {
             const w = at('diamond');
-            run(w, () => none, () => w.phase === 'stand' && !inGreen(w), 5);
-            for (const n of [1, 2]) {
-                let green = 0;
-                const late = n === 1 ? delay : 12;
-                run(w, () => (w.phase === 'stand' && inGreen(w) && green++ === late ? pressing('B') : none), () => (w.n === n && w.phase === 'stand' && w.pt > 0) || lost(w), 6);
-                expect([w.n, w.phase], `${delay}コマ後 ${n}つめ`).toEqual([n, 'stand']);
-            }
+            const from = w.t;
+            const auto = player();
+            let hops = 0;
+            run(w, (now) => {
+                if (now.n === 1) hops = Math.max(hops, now.hops);
+                return now.phase === 'stand' && now.t - from < wait ? none : auto(now);
+            }, () => w.n === 2 || lost(w), 30);
+            expect(w.n).toBe(2);
+            counts.add(hops);
         }
-    });
-
-    test('乗ったまま 待つと かたむいて 落ちる', () => {
-        const w = onFirst();
-        run(w, () => none, lost, 5);
-        expect(w.status).toBe('down');
+        expect([...counts].sort()).toEqual([1, 2, 3]);
     });
 });
 

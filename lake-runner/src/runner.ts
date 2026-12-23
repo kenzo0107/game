@@ -181,7 +181,7 @@ export class Runner {
             }
             case 'balance': return this.play('Walk', 0.2, 1.25);
             case 'air': {
-                const long = sec?.kind === 'leap';
+                const long = sec?.kind === 'leap' || (sec?.kind === 'diamond' && w.phase === 'air');
                 return long ? this.play('Sprint', 0.12, 0, SPLIT_AT) : this.play('JumpStart', 0.12, 0, Math.min(0.12 + since, TUCK_AT));
             }
             case 'wallrun': return this.play('Sprint', 0.1, 1.3);
@@ -236,7 +236,7 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'idle' && w.n > 0)) {
+        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk' && w.phase === 'stand')) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;

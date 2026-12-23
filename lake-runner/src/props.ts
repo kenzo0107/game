@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BAG_LEN, DIAMOND_R, DIAMOND_W, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
+import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondTurn, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -226,21 +226,31 @@ export class Course {
     }
 
     private diamond(sec: Of<'diamond'>) {
+        const slab = (scale: number, depth: number, material: THREE.Material | THREE.Material[]) => {
+            const [a, b] = [DIAMOND_SHARP * scale, DIAMOND_WIDE * scale];
+            const shape = new THREE.Shape().moveTo(a, 0).lineTo(0, b).lineTo(-a, 0).lineTo(0, -b);
+            return new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), material);
+        };
+        const edge = Math.hypot(DIAMOND_SHARP, DIAMOND_WIDE);
+        const slope = Math.atan2(DIAMOND_WIDE, DIAMOND_SHARP);
         for (let i = 0; i < sec.n; i++) {
             const { x, y } = diamondOf(sec, i);
-            const size = DIAMOND_R * 2;
-            const [red, yellow, cap] = [paint(RED, 0.55), paint(YELLOW, 0.55), paint(0xf2f4f7)];
             const block = new THREE.Group();
-            block.add(new THREE.Mesh(new THREE.BoxGeometry(size, size, DIAMOND_W), [red, red, yellow, yellow, cap, cap]));
-            for (const [cx, cy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-                const edge = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, DIAMOND_W + 0.04), paint(DARK));
-                edge.position.set(cx * (DIAMOND_R - 0.035), cy * (DIAMOND_R - 0.035), 0);
-                block.add(edge);
+            block.add(slab(1, DIAMOND_W, [paint(0xf2f4f7), paint(YELLOW, 0.55)]));
+            block.add(slab(0.78, DIAMOND_W + 0.03, paint(i ? 0x2c82d8 : RED, 0.55)));
+            block.add(slab(0.4, DIAMOND_W + 0.06, paint(0xf2f4f7)));
+            const [sharp, wide] = [glow(0xff3b30), glow(0x35d27f)];
+            for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [k, material] of [[0.11, sharp], [0.89, wide]] as const) {
+                const strip = new THREE.Mesh(new THREE.BoxGeometry(edge * 0.2, 0.03, DIAMOND_W + 0.05), material);
+                strip.position.set(sx * DIAMOND_SHARP * (1 - k), sy * DIAMOND_WIDE * k, 0);
+                strip.rotation.z = -sx * sy * slope;
+                block.add(strip);
             }
-            block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, DIAMOND_W + 0.7, 16).rotateX(Math.PI / 2), steel));
+            block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, DIAMOND_W + 0.8, 16).rotateX(Math.PI / 2), steel));
             this.add(block, x, y);
-            for (const side of [-1, 1]) this.truss([x, -1, side * (DIAMOND_W / 2 + 0.28)], [x, y + 0.08, side * (DIAMOND_W / 2 + 0.28)], 0.2);
-            this.updaters.push((w) => { block.rotation.z = -diamondTurn(sec, i, w.t); });
+            // 手前がわの 柱は ひしがたの 形を かくすので、奥だけで 支える
+            this.truss([x, -1, -DIAMOND_W / 2 - 0.3], [x, y + 0.1, -DIAMOND_W / 2 - 0.3], 0.3);
+            this.updaters.push((w) => { block.rotation.z = diamondTurn(sec, i, w.t); });
         }
     }
 
