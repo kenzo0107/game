@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, liftOf, pillarOf, pivotOf, plateOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAngle, stageOf, swingAngle } from './logic';
+import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAngle, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -216,6 +216,39 @@ export class Course {
     private past(w: World, sec: Section, i: number) {
         const index = this.stage.sections.indexOf(sec);
         return w.index > index || (w.index === index && w.n > i);
+    }
+
+    private seesaw(sec: Of<'seesaw'>) {
+        const { x, y } = prismOf(sec);
+        const { half, wide, top, low } = PRISM;
+        const shape = new THREE.Shape().moveTo(-half, low - 0.12);
+        for (const [px, py] of [[-half, low], [0, top], [half, low], [half, low - 0.12]]) shape.lineTo(px, py);
+        const prism = new THREE.Group();
+        const body = new THREE.ExtrudeGeometry(shape, { depth: wide * 2, bevelEnabled: false }).translate(0, 0, -wide);
+        prism.add(new THREE.Mesh(body, paint(RED, 0.45)));
+        const slope = Math.atan((top - low) / half);
+        const long = Math.hypot(half, top - low);
+        for (const way of [-1, 1]) {
+            const map = mat.clone();
+            map.repeat.set(long / 1.4, 1);
+            const face = new THREE.Mesh(new THREE.BoxGeometry(long - 0.1, 0.02, wide * 2 - 0.3), new THREE.MeshStandardMaterial({ map, color: way < 0 ? 0xffffff : 0x9cc4ff, roughness: 0.9 }));
+            face.position.set((way * half) / 2, (top + low) / 2, 0);
+            face.rotation.z = -way * slope;
+            prism.add(face);
+        }
+        prism.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, wide * 2), glow(YELLOW)).translateY(top));
+        prism.add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, wide * 2 + 0.9, 18).rotateX(Math.PI / 2), steel));
+        this.add(prism, x, y);
+        for (const z of [-1, 1].map((side) => side * (wide + 0.3))) {
+            for (const foot of [-0.9, 0.9]) this.strut([x + foot, -1, z], [x, y, z], 0.07);
+            this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 20).rotateX(Math.PI / 2), paint(YELLOW, 0.4)), x, y, z);
+        }
+        let tilt = 0;
+        this.updaters.push((w, dt) => {
+            const loaded = this.here(w, sec) && (['near', 'far', 'falling'].includes(w.phase) || w.arc?.then === 'drown');
+            tilt = loaded ? seesawTilt(w) : tilt * Math.exp(-dt * 3);
+            prism.rotation.z = -tilt;
+        });
     }
 
     private hill(sec: Of<'hill'>) {

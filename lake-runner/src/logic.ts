@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_STEP, STAGES, TACKLE, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, pillarOf, pivotOf, plateOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_STEP, STAGES, TACKLE, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, onPrism, pillarOf, pivotOf, plateOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -110,6 +110,8 @@ const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
 const BUMP = 2;
 const FALL_LIMIT = 5;
 const HILLING = { stride: 0.42, back: 0.35, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
+/** 立ち位置は まんなかから 前への 距離（m）、かたむきは むこう側が 下がる 向きが 正（rad）。patience を すぎると 重みで どんどん かたむく */
+const SEESAW = { land: -1.7, foot: 1.9, walk: 2.2, stride: 0.2, load: 0.08, period: 1.8, damp: 0.35, kick: 0.2, tip: 0.7, patience: 3.6, creep: 0.5, limit: 0.42, good: 0.13, just: 0.07 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
 const SCREW = { reach: 0.5, early: -0.45, late: 0.55, from: 2.3, just: 2.75, to: 3.6 };
 const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
@@ -324,7 +326,44 @@ function take(w: World, input: Input, ready: boolean): Button | null {
 
 type Handler<K extends Section['kind']> = (w: World, sec: Section & { kind: K }, input: Input, dt: number, events: GameEvent[]) => void;
 
+/** 足もとの 三角柱の かたむき */
+export const seesawTilt = (w: World) => w.reach;
+const seesawReady = (w: World) => w.phase === 'far' && w.lead >= SEESAW.foot;
+
 const handlers: { [K in Section['kind']]: Handler<K> } = {
+    seesaw(w, sec, input, dt, events) {
+        if (w.phase === 'approach') {
+            if (!runTo(w, sec.start - 0.2, dt)) return;
+            const { x, y } = onPrism(sec, SEESAW.land, 0);
+            w.lead = SEESAW.land;
+            w.tiltV = -SEESAW.kick;
+            return jump(w, x, y, 0.55, 0.5, 'near', events);
+        }
+        w.stride = input.pressed.includes('B') ? SEESAW.stride : Math.max(0, w.stride - dt);
+        const walking = (input.b || w.stride > 0) && w.lead < SEESAW.foot;
+        setPose(w, walking ? 'walk' : 'idle');
+        w.body.speed = walking ? SEESAW.walk : 0;
+        w.lead = Math.min(SEESAW.foot, w.lead + w.body.speed * dt);
+        const weight = SEESAW.load * w.lead * (1 + SEESAW.creep * Math.max(0, w.pt - SEESAW.patience));
+        w.tiltV += (((Math.PI * 2) / SEESAW.period) ** 2 * (weight - w.reach) - SEESAW.damp * w.tiltV) * dt;
+        w.reach += w.tiltV * dt;
+        Object.assign(w.body, onPrism(sec, w.lead, w.reach));
+        if (w.phase === 'near' && w.lead > 0) {
+            // 足すと、のぼりの 揺れと 重なった ときに 案内どおりでも ふり落とされる
+            w.tiltV = SEESAW.tip;
+            go(w, 'far');
+            events.push({ type: 'step' });
+        }
+        if (Math.abs(w.reach) > SEESAW.limit) {
+            events.push({ type: 'slide' });
+            return drop(w, Math.sign(w.reach) * 1.6, 0);
+        }
+        if (!input.pressed.includes('A')) return;
+        if (!seesawReady(w)) return wrong(events);
+        const good = w.reach <= SEESAW.good;
+        if (good) rate(w, w.reach <= SEESAW.just, events);
+        jump(w, sec.end + (good ? 0.7 : -0.5), sec.endY, 0.7, good ? 0.8 : 0.3, good ? 'leave' : 'drown', events);
+    },
     hill(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
             if (runTo(w, sec.start, dt)) go(w, 'up');
@@ -1323,6 +1362,14 @@ export function promptOf(w: World): Prompt | null {
             const from = at(GLIDE.good);
             const now = at(rail.x1 - x);
             return { text: w.n ? 'みどりで B！ むこうぎしへ' : 'みどりで B！ つぎの バーへ', button: now >= from ? 'B' : null, gauge: { at: now, from, to: 1, just: at(GLIDE.just) } };
+        }
+        case 'seesaw': {
+            if (w.phase === 'near') return { text: 'B ながおしで のりこえろ！', button: 'B' };
+            if (w.phase !== 'far') return { text: w.arc?.then === 'near' || w.phase === 'approach' ? 'ゆれる シーソーに とびのれ！' : 'むこうぎしへ！', button: null };
+            if (!seesawReady(w)) return { text: 'ガタン！ B で はしまで おりろ', button: 'B' };
+            const at = (tilt: number) => 1 - tilt / SEESAW.limit;
+            const good = w.reach <= SEESAW.good;
+            return { text: good ? 'いまだ！ A で とべ' : 'まて！ みどりに なったら A', button: good ? 'A' : null, gauge: { at: Math.min(1, at(w.reach)), from: at(SEESAW.good), to: 1, just: at(SEESAW.just) } };
         }
         case 'hill': {
             if (w.phase === 'up') return { text: 'A・B こうごに のぼれ', button: nextHand(w), mash: true };

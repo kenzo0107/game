@@ -8,6 +8,7 @@ import { MOODS, buildScenery } from './scenery';
 
 interface View { from: [number, number, number]; to: [number, number, number] }
 const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
+    seesaw: { from: [-1.8, 2, 7.6], to: [1.4, 0.7, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     screw: { from: [0, 1.6, 9], to: [1.4, 1.8, 0] },
     tackle: { from: [-3, 2.1, 5.4], to: [1.5, 1, 0] },

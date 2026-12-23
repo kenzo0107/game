@@ -16,6 +16,8 @@ export const SPIDER_STEP = 0.42;
 export const SPIDER_HALF = 0.78;
 const SPIDER_DROP = 1.4;
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6 };
+/** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
+export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
 export const SCREW_R = 2.2;
 export const TACKLE = { count: 3, gap: 3.2, push: 1.2 };
 const LIFT_GAP = 2.6;
@@ -45,6 +47,7 @@ export type Spec =
     | { kind: 'swing'; n: number }
     | { kind: 'diamond'; n: number; spin: number }
     | { kind: 'glider' }
+    | { kind: 'seesaw' }
     | { kind: 'hill' }
     | { kind: 'screw'; period: number }
     | { kind: 'bones'; n: number; period: number }
@@ -74,7 +77,7 @@ export interface Stage {
 }
 
 const NAMES: Record<Spec['kind'], string> = {
-    steps: 'ななめいた とび', hill: 'まるたの おか', screw: 'ぐるぐる スクリュー', bones: 'まわる ほねばしら',
+    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'ぐるぐる スクリュー', bones: 'まわる ほねばしら',
     diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', tackle: 'おもかべ たいあたり', wall: 'そそりたつ カーブ',
     beam: 'まるた ころがし', ladder: 'バー とびのぼり', spider: 'りょうかべ つっぱり', swim: 'さかながれ およぎ', belt: 'ぎゃくそう ベルト', lift: 'おもかべ もちあげ',
     fly: 'とびうつり バー', pillar: 'まわる つりばしら', swing: 'ロープ スイング', cliff: 'ゆびさき わたり', pipe: 'パイプ すべり',
@@ -90,6 +93,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'swing': return { before: 4, gap: 2.8 + ropeSpacing * (spec.n - 1) + 3.6, after: 3, rise: 0 };
         case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 + DIAMOND_GAP * (spec.n - 1), after: 3, rise: 0 };
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
+        case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 3, rise: 0 };
         case 'hill': return { before: 4, gap: HILL.len + 1.6, after: 3, rise: 0 };
         case 'screw': return { before: 4, gap: SCREW_R * 2 + 1.8, after: 3, rise: 0 };
         case 'bones': return { before: 3, gap: BONE_GAP * spec.n, after: 3, rise: 0 };
@@ -113,6 +117,13 @@ const ropeSpacing = 4.8;
 const ledgeSpan = HOLD_GAP * (HOLDS - 1) + LEDGE_GAP;
 export const pivotOf = (sec: Section, i: number) => ({ x: sec.start + 2.8 + ropeSpacing * i, y: sec.y + 1.9 + ROPE_LEN });
 export const hillHeight = (d: number) => HILL.high * Math.max(0, Math.min(1, d / HILL.up, (HILL.len - d) / (HILL.len - HILL.flat)));
+export const prismOf = (sec: Section) => ({ x: sec.start + 1 + PRISM.half, y: sec.y });
+/** 三角柱の 上の 面で、まんなかから 前へ lead 進んだ ところ。tilt は むこう側が 下がる 向きが 正（rad） */
+export const onPrism = (sec: Section, lead: number, tilt: number) => {
+    const { x, y } = prismOf(sec);
+    const high = PRISM.top - ((PRISM.top - PRISM.low) * Math.abs(lead)) / PRISM.half;
+    return { x: x + lead * Math.cos(tilt) + high * Math.sin(tilt), y: y - lead * Math.sin(tilt) + high * Math.cos(tilt) };
+};
 export const screwOf = (sec: Section) => ({ x: sec.start + SCREW_R + 0.9, y: sec.y + REACH + 1.2 });
 /** 回る ほねの 軸。通り道の 奥に 立ち、ほねの 先だけが 通り道を よぎる */
 export const boneOf = (sec: Section, i: number) => ({ x: sec.start + BONE_GAP * (i + 0.5), z: -2 });
@@ -157,7 +168,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', n: 3, period: 5 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', n: 3, period: 5 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

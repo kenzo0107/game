@@ -256,7 +256,7 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk')) {
+        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk') || (sec?.kind === 'seesaw' && ['near', 'far'].includes(w.phase))) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;

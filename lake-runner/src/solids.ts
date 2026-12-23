@@ -1,6 +1,6 @@
-import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, plateOf, trampolineOf } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, PRISM, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { PLATE_SLOPE, diamondClock, diamondTurn } from './logic';
+import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
@@ -37,6 +37,15 @@ function solidsIn(sec: Section, w: World): Solid[] {
             const { x, y } = diamondOf(sec, i);
             return [{ at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle: diamondTurn(sec, i, diamondClock(w)), rhombus: true }];
         });
+        case 'seesaw': {
+            const slope = Math.atan((PRISM.top - PRISM.low) / PRISM.half);
+            const tilt = seesawTilt(w);
+            return [-1, 1].map((way): Solid => {
+                const { x, y } = onPrism(sec, (way * PRISM.half) / 2, tilt);
+                const angle = -way * slope - tilt;
+                return { at: [x + 0.1 * Math.sin(angle), y - 0.1 * Math.cos(angle), 0], half: [PRISM.half / 2 / Math.cos(slope), 0.1, PRISM.wide], axis: 'z', angle };
+            });
+        }
         case 'beam': return [{ at: [(sec.start + sec.end) / 2, sec.y - 0.34, 0], half: [(sec.end - sec.start) / 2, 0.34, 0.34], round: true }];
         case 'glider': {
             const { x, y } = trampolineOf(sec);
