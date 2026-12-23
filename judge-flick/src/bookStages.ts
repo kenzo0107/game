@@ -7,13 +7,12 @@ export function repeatStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'rp-1',
-      caption: 'MF へも FW へも 道が ふさがれている',
+      caption: '前への 道が ふさがれている',
       holder: 'h4',
       positions: at({ h4: [-8, -22], h6: [-1, -15], h8: [-16, -6], h9: [0, 6], a4: [-0.7, 2], a9: [2, -20], a8: [-12, -10], a6: [6, -8] }),
-      tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h8: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       options: [
         { kind: 'pass', to: 'h6', grade: 'good', result: { type: 'next', beat: 'rp-2' }, note: 'となりの 味方へ。ここから パスを くり返して 相手を 動かそう' },
-        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '相手の MF が 通り道に いた。まだ 相手は 動いていない' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '相手が 通り道に いた。まだ 相手は 動いていない' },
       ],
     },
     {
@@ -23,8 +22,8 @@ export function repeatStage(): Stage {
       positions: at({ h4: [-8, -22], h6: [-1, -15], h8: [-16, -6], h9: [0, 6], a4: [-0.7, 2], a9: [1, -18], a8: [-9, -10], a6: [5, -9] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'next', beat: 'rp-3' }, note: 'もう一度 戻す パスリピート！ ボールが 行ったり 来たり するたびに、相手の MF は もっと 中へ 引き出される' },
-        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '相手の MF は まだ 味方の 近くに いた。もう 1本 くり返そう' },
+        { kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'next', beat: 'rp-3' }, note: 'もう一度 戻す パスリピート！ ボールが 行ったり 来たり するたびに、相手は もっと 中へ 引き出される' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '相手は まだ 味方の 近くに いた。もう 1本 くり返そう' },
       ],
     },
     {
@@ -34,13 +33,13 @@ export function repeatStage(): Stage {
       positions: at({ h4: [-8, -22], h6: [-1, -15], h8: [-16, -6], h9: [0, 6], a4: [-0.7, 2], a9: [-2, -20], a8: [-5, -12], a6: [5, -9] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'rp-4' }, note: 'パスリピートで 相手の MF を 中へ 動かして、あいた 味方へ！ 相手を 動かしてから 前へ' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'rp-4' }, note: 'パスリピートで 相手を 中へ 動かして、あいた 味方へ！ 相手を 動かしてから 前へ' },
         { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'rp-2' }, note: 'くり返しすぎた。相手が 動いた しゅん間を 使おう' },
       ],
     },
     {
       id: 'rp-4',
-      caption: '前を 向いた！ FW が DF の かげから 出た',
+      caption: '前を 向いた！ いちばん 前の 味方が あいた',
       holder: 'h8',
       positions: at({ h4: [-8, -20], h6: [-1, -12], h8: [-15, -4], h9: [-4, 7], a4: [-0.3, 2.5], a9: [-4, -18], a8: [-7, -9], a6: [4, -6] }),
       timeLimit: 3.5,
@@ -52,7 +51,7 @@ export function repeatStage(): Stage {
     title: 'パスを くり返して 動かす',
     theme: 'パスリピートで 相手を 引き出す',
     tip: 'ふさがれていても あわてない。となりの 味方と パスを 何度か くり返すと、相手は ボールに つられて 寄ってくる。相手が 動いたら、その うしろが あく。そこへ 出そう。',
-    mission: { goal: 'MF から FW へ とどけろ！', key: 'くり返して、相手が 動いたら 前へ' },
+    mission: { goal: 'いちばん 前の 味方へ とどけろ！', key: 'くり返して、相手が 動いたら 前へ' },
     book: [
       { pages: '48-49', title: 'パスリピートの 概念', text: 'パスを くり返すと 時間が 生まれ、相手が 反応して 動く。相手を いる 場所から 動かすと、スペースと フリーの 味方が 生まれる。' },
       { pages: '28-29', title: 'それぞれの「GIVER」の 役割', text: '動いて 相手を 連れ出す「動員役」、フリーな 味方との パスで 相手を 誘い出す「誘発役」。ボールに さわらなくても 味方を 助けられる。' },
