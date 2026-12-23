@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFoot, curveDashes, dashCenters, trapMotion } from './motion';
+import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFeet, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -408,7 +408,7 @@ const THROW_HAND_X = 0.2;
 const KICK_FADE_S = 0.12;
 
 /** 選手の 表示倍率を かける 前の 寸法 */
-const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.34, rise: 0.05, bounce: 0.17, fadeS: 0.2 };
+const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.24, rise: 0.06, bounce: 0.17, fadeS: 0.2 };
 
 interface Limb {
   upper: THREE.Object3D;
@@ -794,22 +794,24 @@ class PlayerView {
     const weight = this.stepWeight;
     this.stepPhase += dt / BACK_STEP.periodS;
     const { width, ankleY, lift, rise, bounce } = BACK_STEP_POSE;
-    this.figure.position.y = weight * (bounce * backStepBounce(this.stepPhase) + rise);
+    const height = backStepBounce(this.stepPhase);
+    this.figure.position.y = weight * (bounce * height + rise);
     this.group.updateWorldMatrix(true, true);
     const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
     const speed = Math.hypot(this.velocity.x, this.velocity.y);
     const heading = speed > 0 ? toWorld({ x: this.velocity.x / speed, y: this.velocity.y / speed }) : new THREE.Vector3();
+    const feet = backStepFeet(this.stepPhase, speed);
     for (const leg of this.legs) {
       this.keepRest(leg.upper, leg.lower, leg.end);
       const sole = leg.end.getWorldQuaternion(new THREE.Quaternion());
-      const foot = backStepFoot(this.stepPhase + (leg.side < 0 ? 0 : 0.5), speed);
-      const target = this.group.localToWorld(new THREE.Vector3(leg.side * width, ankleY + lift * foot.lift, this.figure.position.z)).addScaledVector(heading, foot.along);
+      const target = this.group.localToWorld(new THREE.Vector3(leg.side * width, ankleY + lift * feet.lift, this.figure.position.z)).addScaledVector(heading, feet.along);
       reachLimb(leg, target, new THREE.Vector3(leg.side * 0.25, 0, -1).applyQuaternion(facing), weight);
       setWorldRotation(leg.end, sole, weight);
     }
+    // 左右を 逆に 振ると、両足で はねて いても 歩いて 見える
+    const swing = -0.35 * height;
     for (const arm of this.arms) {
       this.keepRest(arm.upper, arm.lower);
-      const swing = 0.45 * Math.sin(2 * Math.PI * this.stepPhase) * arm.side;
       aimBone(arm.upper, new THREE.Vector3(arm.side * 0.45, -1, 0.15 + swing).normalize().applyQuaternion(facing), weight);
       aimBone(arm.lower, new THREE.Vector3(arm.side * 0.3, -0.35, -0.9 + swing).normalize().applyQuaternion(facing), weight);
     }
