@@ -955,7 +955,7 @@ export function promptOf(w: World): Prompt | null {
             const at = (before: number) => (HOP_SEC - before) / (HOP_SEC + late);
             return { text: 'ついた しゅんかん いたの いろを おせ！', button: expected(w), gauge: { at: at(left), from: at(BEAT.early), to: 1, just: at(BEAT.early), justTo: at(-BEAT.just) } };
         }
-        case 'beam': return { text: 'A ひだり ／ B みぎ で バランス', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
+        case 'beam': return { text: 'A・B で バランスを とれ', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
         case 'swing': {
             if (w.phase !== 'hang') return { text: 'ロープへ とびつけ！', button: null };
             const turn = (w.swingT / SWING_PERIOD) * Math.PI * 2;
@@ -994,7 +994,7 @@ export function promptOf(w: World): Prompt | null {
             const now = at(rail.x1 - x);
             return { text: w.n ? 'みどりで B！ むこうぎしへ' : 'みどりで B！ つぎの バーへ', button: now >= from ? 'B' : null, gauge: { at: now, from, to: 1, just: at(GLIDE.just) } };
         }
-        case 'bars': return { text: 'A ひだりて ・ B みぎて を こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
+        case 'bars': return { text: 'A・B を こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
         case 'bags': return { text: 'ハンマーが はなれたら A で ダッシュ', button: w.phase === 'watch' ? 'A' : null };
         case 'wall': {
             if (w.phase === 'ledge') return { text: 'A れんだで よじのぼれ！', button: 'A', mash: true };
