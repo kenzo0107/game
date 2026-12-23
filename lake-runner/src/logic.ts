@@ -111,7 +111,7 @@ const BUMP = 2;
 const FALL_LIMIT = 5;
 const HILLING = { stride: 0.42, back: 0.35, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
-const SEESAW = { land: -1.7, foot: 1.9, walk: 0.8, roll: 0.5, kick: 0.25, tip: 0.3, limit: 0.42, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
+const SEESAW = { land: -1.7, foot: 1.9, walk: 0.5, sway: { roll: 1.6, pace: 1.7, push: 5 }, kick: 0.25, tip: 0.6, limit: 0.42, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
 const SCREW = { reach: 0.5, early: -0.45, late: 0.55, from: 2.3, just: 2.75, to: 3.6 };
 const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
@@ -334,11 +334,14 @@ export const seesawTilt = (w: World) => w.reach * SEESAW.limit;
 /** はしで ゆれる ゲージの 目印（0〜1）。はしが 上がるほど 大きい */
 const seesawGauge = (w: World) => kip(w.pt, SEESAW.period);
 
+/** roll は ゆれの 強さ、pace は ゆれの 速さの 倍率、push は A・B で おし返す 強さ */
+type Sway = { roll: number; pace: number; push: number };
+
 /** A で 左、B で 右へ おし返す、ほうって おくと たおれる ゆれ。±1 で たおれきる */
-function teeter(w: World, tilt: number, clock: number, roll: number, input: Input, dt: number): number {
+function teeter(w: World, tilt: number, clock: number, { roll, pace, push: power }: Sway, input: Input, dt: number): number {
     const push = (input.b ? 1 : 0) - (input.a ? 1 : 0);
-    const sway = Math.sin(clock * 2.1 + w.stage) + 0.6 * Math.sin(clock * 3.7);
-    w.tiltV += (2.2 * tilt + roll * sway + 3.4 * push - 1.6 * w.tiltV) * dt;
+    const sway = Math.sin(clock * pace * 2.1 + w.stage) + 0.6 * Math.sin(clock * pace * 3.7);
+    w.tiltV += (2.2 * tilt + roll * sway + power * push - 1.6 * w.tiltV) * dt;
     return tilt + w.tiltV * dt;
 }
 
@@ -368,7 +371,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         w.body.speed = SEESAW.walk;
         w.lead = Math.min(SEESAW.foot, w.lead + SEESAW.walk * dt);
         w.swingT += dt;
-        w.reach = teeter(w, w.reach, w.swingT, SEESAW.roll, input, dt);
+        w.reach = teeter(w, w.reach, w.swingT, SEESAW.sway, input, dt);
         Object.assign(w.body, onPrism(sec, w.lead, seesawTilt(w)));
         if (Math.abs(w.reach) > 1) return drop(w, Math.sign(w.reach) * 1.6, 0);
         if (w.phase === 'near' && w.lead > 0) {
@@ -766,7 +769,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         setPose(w, 'balance');
         w.body.speed = WALK;
-        w.body.tilt = teeter(w, w.body.tilt, w.pt, sec.roll, input, dt);
+        w.body.tilt = teeter(w, w.body.tilt, w.pt, { roll: sec.roll, pace: 1, push: 3.4 }, input, dt);
         w.power = Math.max(w.power, Math.abs(w.body.tilt));
         w.body.x += WALK * dt;
         if (Math.abs(w.body.tilt) > 1) {

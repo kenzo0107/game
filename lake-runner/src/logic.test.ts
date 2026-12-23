@@ -206,6 +206,31 @@ describe('あたらしい 障害', () => {
         expect(w.phase).toBe('edge');
     });
 
+    test.each([0.2, 0.3, 0.4])('プリズム シーソーは 反応が %f 秒 おくれても 渡れて、A・B を 6回 以上 押しかえる', (delay) => {
+        const w = at('seesaw');
+        const seen: (Button | null)[] = [];
+        let held: Button | null = null;
+        let presses = 0;
+        run(w, (now) => {
+            if (promptOf(now)?.button !== 'AB') return none;
+            const lean = now.reach + now.tiltV * 0.25;
+            seen.push(lean > 0.1 ? 'A' : lean < -0.1 ? 'B' : null);
+            const hold = seen.at(-Math.round(delay / DT)) ?? null;
+            if (hold && hold !== held) presses += 1;
+            held = hold;
+            return { a: hold === 'A', b: hold === 'B', pressed: [] };
+        }, () => w.phase === 'edge' || lost(w), 15);
+        expect(w.phase).toBe('edge');
+        expect(presses).toBeGreaterThanOrEqual(6);
+    });
+
+    test('プリズム シーソーは なにも 押さないと 3.5秒 以内に くずれる', () => {
+        const w = at('seesaw');
+        run(w, () => none, () => w.phase === 'near');
+        run(w, () => none, () => w.phase === 'falling', 3.5);
+        expect(w.phase).toBe('falling');
+    });
+
     test('プリズム シーソーの はしでは みどりの ときが 0.5秒より 長く、なんども くる', () => {
         const w = toEdge();
         const windows: number[] = [];
