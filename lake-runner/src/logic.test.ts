@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, LEAD, cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, LEAD, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -187,12 +187,125 @@ test('ななめいたは 光った ボタンの がわに ある', () => {
     }
 });
 
-test.each([['ladder', 'A'], ['cliff', 'B']] as const)('%s は 反動が つく前に とぶと 握力だけ 減る', (kind, button) => {
-    const w = at(kind);
-    run(w, player(), () => w.phase === 'hang' && w.n === (kind === 'cliff' ? 2 : 0) && w.pt > 0);
-    if (kind === 'cliff') run(w, () => none, () => w.pt > 0.4);
+describe('バー とびのぼり', () => {
+    const hanging = () => {
+        const w = at('ladder');
+        run(w, () => none, () => w.phase === 'hang' && w.pt > 0);
+        return w;
+    };
+    const rising = () => {
+        const w = hanging();
+        run(w, player(), () => w.phase === 'rise');
+        return w;
+    };
+    const chargeFor = (w: World, sec: number) => {
+        for (let i = 0; i < sec * 60; i++) step(w, holdB, DT);
+    };
+    const pushAfter = (w: World, ticks: number) => {
+        for (let i = 0; i < ticks; i++) step(w, none, DT);
+        step(w, pressing('B'), DT);
+    };
+
+    test.each([0.55, 0.8, 1.05])('B を %f 秒 ためて A で バーごと とびあがる', (sec) => {
+        const w = hanging();
+        chargeFor(w, sec);
+        step(w, { a: true, b: true, pressed: ['A'] }, DT);
+        expect(w.phase).toBe('rise');
+    });
+
+    test.each([0, 0.3, 1.4])('B を %f 秒 ためただけ（足りない・ためすぎ）では とべず 握力が 減る', (sec) => {
+        const w = hanging();
+        chargeFor(w, sec);
+        const { grip } = w;
+        step(w, { a: true, b: true, pressed: ['A'] }, DT);
+        expect([w.phase, w.n]).toEqual(['hang', 0]);
+        expect(w.grip).toBeLessThan(grip - 0.08);
+    });
+
+    test.each([[4, 'rise'], [12, 'hang']])('ためた B を はなして %i コマ後に A を 押すと %s に なる', (ticks, phase) => {
+        const w = hanging();
+        chargeFor(w, 0.8);
+        for (let i = 0; i < ticks; i++) step(w, none, DT);
+        step(w, pressing('A'), DT);
+        expect(w.phase).toBe(phase);
+    });
+
+    test.each([15, 30, 48])('とんで %i コマ後に B を 押すと 上の 段に はまる', (ticks) => {
+        const w = rising();
+        pushAfter(w, ticks);
+        expect([w.phase, w.n]).toEqual(['hang', 1]);
+    });
+
+    test.each([3, 8, 56])('とんで %i コマ後（早すぎ・遅すぎ）に B を 押すと 元の 段へ もどる', (ticks) => {
+        const w = rising();
+        const { grip } = w;
+        pushAfter(w, ticks);
+        run(w, () => none, () => w.phase === 'hang', 2);
+        expect([w.phase, w.n]).toEqual(['hang', 0]);
+        expect(w.grip).toBeLessThan(grip - 0.2);
+    });
+
+    test('B を 押しっぱなしの ままでは はまらない', () => {
+        const w = rising();
+        run(w, () => holdB, () => w.phase === 'hang', 3);
+        expect(w.n).toBe(0);
+    });
+
+    test('A・B の 連打だけでは のぼれない', () => {
+        const w = hanging();
+        let ticks = 0;
+        run(w, () => (++ticks % 5 ? none : pressing(ticks % 10 ? 'A' : 'B')), lost, 40);
+        expect([w.n, w.status]).toEqual([0, 'down']);
+    });
+
+    test('とぶときも はめるときも 体が 飛んで うごかない', () => {
+        const w = hanging();
+        const auto = player();
+        let { y } = w.body;
+        run(w, (now) => {
+            expect(Math.abs(now.body.y - y)).toBeLessThan(0.1);
+            y = now.body.y;
+            return auto(now);
+        }, () => w.phase === 'leave' || lost(w), 40);
+        expect(w.phase).toBe('leave');
+    });
+
+    test('ポーズすると ためた ちからが なくなる', () => {
+        const w = hanging();
+        chargeFor(w, 0.8);
+        cancelCharge(w);
+        step(w, pressing('A'), DT);
+        expect(w.phase).toBe('hang');
+    });
+});
+
+describe('デバッグ モード', () => {
+    const all = STAGES.flatMap((stage, i) => stage.sections.map((sec, index) => [i, index, sec.name] as const));
+
+    test.each(all)('%i 面 %i ばんめの %s だけを くり返せる', (stage, index) => {
+        const w = createPractice(stage, index, seeded(7));
+        const { time } = w;
+        const auto = player();
+        let passed = 0;
+        for (let i = 0; i < 120 * 60 && passed < 2; i++) passed += step(w, auto(w), DT).filter((e) => e.type === 'passed').length;
+        expect([passed, w.index, w.status]).toEqual([2, index, 'play']);
+        expect([w.lives, w.time]).toEqual([3, time]);
+    });
+
+    test('なんど 落ちても 終わらない', () => {
+        const w = createPractice(1, 1, seeded(7));
+        let falls = 0;
+        for (let i = 0; i < 300 * 60 && falls < 5; i++) falls += step(w, none, DT).filter((e) => e.type === 'splash').length;
+        expect([falls, w.lives, w.index]).toEqual([5, 3, 1]);
+    });
+});
+
+test('ゆびさき わたりは 反動が つく前に とぶと 握力だけ 減る', () => {
+    const w = at('cliff');
+    run(w, player(), () => w.phase === 'hang' && w.n === 2 && w.pt > 0);
+    run(w, () => none, () => w.pt > 0.4);
     const { grip, n } = w;
-    step(w, pressing(button), DT);
+    step(w, pressing('B'), DT);
     expect(w.n).toBe(n);
     expect(w.grip).toBeLessThan(grip - 0.08);
 });

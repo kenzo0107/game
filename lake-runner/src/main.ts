@@ -4,7 +4,7 @@ import { createChiptune } from '../../shared/chiptune.js';
 import { store } from '../../shared/store.js';
 import './style.css';
 import { STAGES } from './course';
-import { cancelCharge, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
+import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
 import { Runner } from './runner';
@@ -24,6 +24,7 @@ const voice = createVoice(sound);
 let world: World = createWorld();
 let mode: 'title' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
+let openDebug = () => {};
 const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
 const pads: Record<Button, HTMLElement> = { A: $('a'), B: $('b') };
 
@@ -65,8 +66,11 @@ addEventListener('blur', () => pause());
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-function panel(title: string, lead: string, choices: [string, () => void][]) {
+type Choice = [string, () => void];
+
+function panel(title: string, lead: string, choices: Choice[]) {
     releaseAll();
+    $('choices').className = '';
     $('title').textContent = title;
     $('lead').textContent = lead;
     $('choices').replaceChildren(...choices.map(([label, run]) => {
@@ -86,7 +90,11 @@ function panel(title: string, lead: string, choices: [string, () => void][]) {
 }
 
 function start(scene: Scene, stage: number, score = 0) {
-    world = createWorld(stage, Math.random, score);
+    begin(scene, createWorld(stage, Math.random, score));
+}
+
+function begin(scene: Scene, next: World) {
+    world = next;
     scene.setStage(world);
     mode = 'play';
     releaseAll();
@@ -102,7 +110,7 @@ function pause() {
     mode = 'pause';
     cancelCharge(world);
     music.pause();
-    panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ['タイトルへ', () => location.reload()]]);
+    panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ...(world.practice ? [['しょうがいを えらぶ', openDebug] as Choice] : []), ['タイトルへ', () => location.reload()]]);
 }
 
 function resume() {
@@ -118,7 +126,19 @@ function title(scene: Scene) {
     scene.setStage(world);
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
-    panel('レイクランナー', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', STAGES.slice(0, open + 1).map((s, i) => [s.name, () => start(scene, i)]));
+    panel('レイクランナー', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
+        ...STAGES.slice(0, open + 1).map((s, i): Choice => [s.name, () => start(scene, i)]),
+        ['デバッグ モード', openDebug],
+    ]);
+}
+
+function debug(scene: Scene) {
+    mode = 'title';
+    music.stop();
+    $('hud').hidden = true;
+    const choices = STAGES.flatMap((stage, i) => stage.sections.map((sec, index): Choice => [`${stage.name.split(' ')[0]} ${sec.name}`, () => begin(scene, createPractice(i, index))]));
+    panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => title(scene)], ...choices]);
+    $('choices').className = 'list';
 }
 
 function finish(scene: Scene, cleared: boolean) {
@@ -155,6 +175,7 @@ function react(scene: Scene, event: GameEvent) {
             scene.splash(world.body.x, world.body.z);
             flash('ドボン！');
             return audio.sfx('boom');
+        case 'passed': flash('せいこう！', true); return audio.sfx('score');
         case 'timeup': flash('じかんぎれ'); return audio.sfx('miss');
         case 'rate':
             flash(event.just ? 'JUST!' : 'グッド', event.just);
@@ -168,10 +189,10 @@ function react(scene: Scene, event: GameEvent) {
 
 function drawHud() {
     const prompt = promptOf(world);
-    $('time').textContent = world.time.toFixed(1);
+    $('time').textContent = world.practice ? '∞' : world.time.toFixed(1);
     $('time').parentElement!.classList.toggle('low', world.time < 10);
     $('area').textContent = world.status === 'ready' ? stageOf(world).name : sectionOf(world)?.name ?? 'ゴールへ！';
-    $('lives').textContent = '♥'.repeat(world.lives);
+    $('lives').textContent = world.practice ? 'デバッグ' : '♥'.repeat(world.lives);
     $('score').textContent = String(world.score);
     $('count').textContent = world.status === 'ready' && world.wait <= 3 ? String(Math.ceil(world.wait)) : '';
     $('grip').hidden = !usesGrip(world);
@@ -223,6 +244,7 @@ drawMute();
 
 async function boot() {
     const scene = new Scene($<HTMLCanvasElement>('view'), await Runner.load(`${import.meta.env.BASE_URL}models/player.glb`));
+    openDebug = () => debug(scene);
     title(scene);
     let last = performance.now();
     let debt = 0;
@@ -242,7 +264,7 @@ async function boot() {
         if (mode !== 'pause') scene.render(world, dt);
     };
     requestAnimationFrame(frame);
-    if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world; }, step, scene, start: (stage: number) => start(scene, stage), hold: () => { mode = 'end'; }, drawHud } });
+    if (import.meta.env.DEV) Object.assign(window, { lab: { get world() { return world; }, step, scene, start: (stage: number) => start(scene, stage), practice: (stage: number, index: number) => begin(scene, createPractice(stage, index)), hold: () => { mode = 'end'; }, drawHud } });
 }
 
 boot().catch((error: unknown) => {

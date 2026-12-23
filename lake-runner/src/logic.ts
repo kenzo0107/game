@@ -1,4 +1,4 @@
-import { BAG_GAP, BAG_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, HOLDS, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
+import { BAG_GAP, BAG_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, HOLDS, LADDER_STEP, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, diamondOf, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -12,6 +12,7 @@ export interface Input {
 export type GameEvent =
     | { type: 'area'; name: string }
     | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' }
+    | { type: 'passed' }
     | { type: 'rate'; just: boolean; points: number }
     | { type: 'clear'; bonus: number };
 
@@ -49,6 +50,12 @@ export interface World {
     lag: number;
     /** 連打ごとの 段つきを ならした、よじのぼりの 進み（0〜1） */
     reach: number;
+    /** バーとびのぼりで B を 押しつづけて いる 時間と、はなして からの 時間 */
+    charge: number;
+    slack: number;
+    /** バーの、いま かけて いる 段からの 高さと、フックから 手前へ はなれた 幅（m） */
+    lift: number;
+    apart: number;
     letters: Button[];
     grip: number;
     power: number;
@@ -63,11 +70,14 @@ export interface World {
     vz: number;
     body: Body;
     timedOut: boolean;
+    /** 1つの 障害だけを、ライフと 時間を 減らさずに くり返す */
+    practice: boolean;
     random: () => number;
 }
 
 export const READY_SEC = 3.6;
 export const DOWN_SEC = 2.2;
+const PRACTICE_READY_SEC = 1;
 const RUN = 4.8;
 const WALK = 1.7;
 const GRAVITY = 9.8;
@@ -75,7 +85,6 @@ const LEAP = { listen: 2.8, good: 1.45, just: 0.6 };
 const HOP_SEC = 0.55;
 const REACH_SEC = 0.3;
 const DASH_SEC = 0.6;
-export const HOP_UP_SEC = 0.28;
 export const HOLD_SEC = 0.34;
 export const LEDGE_SEC = 0.5;
 export const SPIDER_SEC = 0.2;
@@ -94,6 +103,8 @@ export const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
+/** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。slack は A と 同時に B を はなしても 許す 時間 */
+const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.06, just: 0.15, rest: 0.2, apart: 0.12 };
 const GLIDE = { speed: 2, accel: 0.8, good: 1.7, just: 0.75 };
 /** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
 const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
@@ -152,26 +163,42 @@ export const onTrampoline = (w: World) => w.phase === 'bounce' || w.phase === 'c
 /** トランポリンの しずみぐあい（0〜1） */
 export const sinking = (w: World) => (w.phase === 'charge' ? charged(w) : BOUNCE.idle * kip(w.pt));
 
+/** バーとびのぼりの はんどうの たまりぐあい（0〜1） */
+export const ladderPower = (w: World) => kip(w.charge, LADDER.period);
+export const hookable = (w: World) => w.phase === 'rise' && w.lift >= LADDER_STEP - LADDER.snap;
+function chargeLadder(w: World, input: Input, dt: number) {
+    w.slack = input.b ? 0 : w.slack + dt;
+    if (input.b) w.charge += dt;
+    else if (w.slack > LADDER.slack) w.charge = 0;
+}
+
 /** ポーズ中に 指が はなれた ぶんで 跳ばせない */
 export function cancelCharge(w: World) {
+    w.charge = 0;
     if (w.phase === 'charge') go(w, 'bounce');
 }
 export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
 export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
 export function createWorld(stage = 0, random: () => number = Math.random, score = 0): World {
-    const w = { stage, score, lives: 3, time: STAGES[stage].time, t: 0, lag: 0, random, timedOut: false } as World;
+    const w = { stage, score, lives: 3, time: STAGES[stage].time, t: 0, lag: 0, random, timedOut: false, practice: false } as World;
     enter(w, 0);
     w.status = 'ready';
     w.wait = READY_SEC;
     return w;
 }
 
+export function createPractice(stage: number, index: number, random: () => number = Math.random): World {
+    const w = createWorld(stage, random);
+    enter(w, index);
+    return Object.assign(w, { practice: true, wait: PRACTICE_READY_SEC });
+}
+
 function enter(w: World, index: number) {
     const stage = STAGES[w.stage];
     const sec = stage.sections[index];
     Object.assign(w, {
-        index, phase: 'approach', pt: 0, n: 0, hops: 0, lead: 0, stride: 0, reach: 0, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
+        index, phase: 'approach', pt: 0, n: 0, hops: 0, lead: 0, stride: 0, reach: 0, charge: 0, slack: 0, lift: 0, apart: 0, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
         letters: Array.from({ length: 40 }, (_, i): Button => (sec && plateOf(sec, i + 1).z > 0 ? 'B' : 'A')),
         body: { x: (sec?.x0 ?? stage.goalX) + 0.4, y: sec?.y ?? stage.goalY, z: 0, speed: 0, pose: 'idle', since: 0, tilt: 0 },
     });
@@ -220,7 +247,7 @@ function drop(w: World, vx: number, vy: number, pose: Pose = 'fall') {
 }
 
 function lose(w: World, events: GameEvent[], timedOut: boolean) {
-    w.lives -= 1;
+    if (!w.practice) w.lives -= 1;
     w.status = 'down';
     w.wait = DOWN_SEC;
     w.timedOut = timedOut;
@@ -556,33 +583,53 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         else if (last && w.pt >= REACH_SEC) jump(w, sec.end + 0.7, sec.endY, 0.45, 0.1, 'leave', events);
     },
     ladder(w, sec, input, dt, events) {
-        const bar = barOf(sec, w.n);
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - 0.3, dt)) jump(w, bar.x, bar.y - REACH, 0.5, 0.35, 'hang', events);
+            const { x, y } = barOf(sec, 0);
+            if (runTo(w, sec.start - 0.3, dt)) jump(w, x, y - REACH, 0.5, 0.35, 'hang', events);
             return;
         }
-        if (w.phase !== 'hang') return;
-        if (w.pt === 0 && w.n === 0) events.push({ type: 'grab' });
         setPose(w, 'ladder');
-        w.grip -= dt / 22;
-        const rest = w.n ? HOP_UP_SEC : 0;
+        w.grip -= dt / 30;
+        if (w.phase === 'hang') {
+            if (w.pt === 0) events.push({ type: 'grab' });
+            w.lift *= Math.max(0, 1 - dt * 20);
+            if (w.n >= sec.n) {
+                if (w.pt >= LADDER.rest) return jump(w, sec.end + 0.7, sec.endY, 0.55, 0.3, 'leave', events);
+            } else if (input.pressed.includes('A')) {
+                if (ladderPower(w) >= KIP.good) {
+                    w.vy = Math.sqrt(2 * LADDER.gravity * (LADDER_STEP + LADDER.over));
+                    go(w, 'rise');
+                    events.push({ type: 'jump' });
+                } else {
+                    w.grip -= 0.1;
+                    wrong(events);
+                }
+                w.charge = 0;
+            } else chargeLadder(w, input, dt);
+        } else {
+            w.vy -= LADDER.gravity * dt;
+            w.lift += w.vy * dt;
+            const over = w.lift - LADDER_STEP;
+            if (w.phase === 'rise' && over >= -LADDER.snap && input.pressed.includes('B')) {
+                rate(w, over >= LADDER.just, events);
+                w.n += 1;
+                w.lift = over;
+                go(w, 'hang');
+            } else if (w.phase === 'rise' && (input.pressed.includes('B') || (w.vy < 0 && over < -LADDER.snap))) {
+                w.grip -= 0.2;
+                events.push({ type: 'skid' });
+                go(w, 'miss');
+            } else if (w.lift <= 0) {
+                w.lift = 0;
+                go(w, 'hang');
+            }
+        }
+        const clear = w.phase !== 'hang' && w.lift > 0.1 ? LADDER.apart : 0;
+        w.apart += (clear - w.apart) * Math.min(1, dt * 20);
+        const bar = barOf(sec, w.n);
         w.body.x = bar.x;
-        w.body.y = bar.y - REACH - (w.n ? barOf(sec, 1).y - barOf(sec, 0).y : 0) * (1 - Math.min(1, w.pt / HOP_UP_SEC));
-        if (w.grip <= 0) return drop(w, -0.3, 0);
-        if (w.n >= sec.n) {
-            if (w.pt >= rest) jump(w, sec.end + 0.7, sec.endY, 0.55, 0.3, 'leave', events);
-            return;
-        }
-        if (w.pt < rest || !input.pressed.includes('A')) return;
-        const power = kip(w.pt - rest);
-        if (power < KIP.good) {
-            w.grip -= 0.1;
-            return wrong(events);
-        }
-        rate(w, power > KIP.just, events);
-        w.n += 1;
-        go(w, 'hang');
-        events.push({ type: 'grab' });
+        w.body.y = bar.y + w.lift - REACH;
+        if (w.grip <= 0) drop(w, -0.3, 0);
     },
     cliff(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -829,6 +876,10 @@ function play(w: World, input: Input, dt: number, events: GameEvent[]) {
     if (w.phase === 'leave') {
         w.body.tilt = 0;
         if (!runTo(w, sec.x1, dt)) return;
+        if (w.practice) {
+            events.push({ type: 'passed' });
+            return enter(w, w.index);
+        }
         const { x } = w.body;
         const next = w.index + 1;
         enter(w, next);
@@ -874,7 +925,7 @@ export function step(w: World, input: Input, dt: number): GameEvent[] {
     }
     if (w.status !== 'play') return events;
     play(w, input, dt, events);
-    if (w.status !== 'play') return events;
+    if (w.status !== 'play' || w.practice) return events;
     w.time -= dt;
     if (w.time <= 0) {
         w.time = 0;
@@ -950,9 +1001,17 @@ export function promptOf(w: World): Prompt | null {
             return { text: near ? 'いま！ B で とびつけ' : 'A れんだで かそく → しろい せんで B', button: near ? 'B' : 'A', mash: !near, gauge: { at: w.power, from: WALL_NEED, to: 1 } };
         }
         case 'ladder': {
+            if (w.phase === 'rise') {
+                const peak = LADDER_STEP + LADDER.over;
+                const gauge = { at: w.lift / peak, from: (LADDER_STEP - LADDER.snap) / peak, to: 1, just: (LADDER_STEP + LADDER.just) / peak };
+                return hookable(w) ? { text: 'いまだ！ B で うえの だんに はめろ', button: 'B', gauge } : { text: 'B を はなして… みどりで もういちど B！', button: null, gauge };
+            }
+            if (w.phase === 'miss') return { text: 'はまらなかった！ もういちど', button: null };
             if (w.phase !== 'hang') return { text: 'バーへ とびつけ！', button: null };
-            const power = kip(w.pt - (w.n ? HOP_UP_SEC : 0));
-            return { text: 'みどりで A！ バーごと とびあがれ', button: w.n < sec.n && power >= KIP.good ? 'A' : null, gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+            if (w.n >= sec.n) return { text: 'のぼりきった！', button: null };
+            const power = ladderPower(w);
+            const gauge = { at: power, from: KIP.good, to: 1 };
+            return power >= KIP.good ? { text: 'いまだ！ A で とびあがれ', button: 'A', gauge } : { text: 'B を ながおしして みどりまで ためろ！', button: 'B', gauge };
         }
         case 'cliff': {
             if (w.phase !== 'hang') return { text: 'ゆびさきで つかまれ！', button: null };
@@ -965,4 +1024,4 @@ export function promptOf(w: World): Prompt | null {
     }
 }
 
-export const usesGrip = (w: World) => w.phase === 'hang' && ['bars', 'swing', 'climb', 'ladder', 'cliff', 'spider'].includes(sectionOf(w)?.kind ?? '');
+export const usesGrip = (w: World) => ['hang', 'rise', 'miss'].includes(w.phase) && ['bars', 'swing', 'climb', 'ladder', 'cliff', 'spider'].includes(sectionOf(w)?.kind ?? '');

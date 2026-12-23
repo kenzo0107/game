@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondClock, diamondTurn, onTrampoline, stageOf, swingAngle } from './logic';
+import { PLATE_SLOPE, bagAngle, diamondClock, diamondTurn, hookable, onTrampoline, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -316,10 +316,11 @@ export class Course {
     private ladder(sec: Of<'ladder'>) {
         const { x, y } = barOf(sec, 0);
         const top = barOf(sec, sec.n).y + 0.5;
+        const hooks = Array.from({ length: sec.n + 1 }, () => paint(YELLOW));
         for (const side of [-1, 1]) {
             this.truss([x + 0.25, -1, side * 0.78], [x + 0.25, top, side * 0.78], 0.22);
             for (let i = 0; i <= sec.n; i++) {
-                const hook = this.box(0.3, 0.05, 0.1, paint(YELLOW), x + 0.03, barOf(sec, i).y - 0.07, side * 0.62);
+                const hook = this.box(0.3, 0.05, 0.1, hooks[i], x + 0.03, barOf(sec, i).y - 0.07, side * 0.62);
                 hook.rotation.z = -0.35;
             }
         }
@@ -327,11 +328,9 @@ export class Course {
         const bar = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 12).rotateX(Math.PI / 2), paint(RED, 0.3)), x, y);
         this.updaters.push((w) => {
             const here = stageOf(w).sections[w.index] === sec;
-            const on = here && w.phase === 'hang';
-            if (on) {
-                const hop = w.n ? Math.min(1, w.pt / HOP_UP_SEC) : 1;
-                bar.position.set(x - Math.sin(hop * Math.PI) * 0.12, w.body.y + REACH, 0);
-            } else if (!here || w.phase === 'approach') bar.position.set(x, barOf(sec, w.index > this.stage.sections.indexOf(sec) ? sec.n : 0).y, 0);
+            for (const [i, hook] of hooks.entries()) hook.emissive.setHex(here && hookable(w) && i === w.n + 1 ? 0x2fe08a : 0);
+            if (here && w.body.pose === 'ladder') bar.position.set(x - w.apart, w.body.y + REACH, 0);
+            else if (!here || w.phase === 'approach') bar.position.set(x, barOf(sec, w.index > this.stage.sections.indexOf(sec) ? sec.n : 0).y, 0);
         });
     }
 

@@ -43,6 +43,9 @@ h1 { font-size: 34px; color: #c81e2b; }
 #choices { display: grid; gap: 10px; }
 #choices button { min-height: 50px; border-radius: 25px; background: #22303f; color: #fff; font-weight: bold; font-size: 17px; }
 #choices button:first-child { background: #c81e2b; }
+#choices.list { grid-template-columns: 1fr 1fr; gap: 8px; }
+#choices.list button { min-height: 44px; padding: 4px 8px; font-size: 13px; touch-action: pan-y; }
+#choices.list button:first-child { grid-column: 1 / -1; }
 #best { margin: 14px 0 6px; font-weight: bold; }
 #mute { min-height: 44px; padding: 0 18px; background: none; text-decoration: underline; }
 @keyframes beat { to { transform: scale(1.08); } }

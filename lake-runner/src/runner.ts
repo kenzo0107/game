@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { DIAMOND_SHARP, DIAMOND_WIDE, REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
 import type { Section } from './course';
-import { HOP_UP_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, kip, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
+import { SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -73,7 +73,6 @@ const slopeOf = (w: World, sec: Section) => {
     const [low, high] = [onFace(tilt, 0), onFace(tilt, 1)];
     return Math.atan2(high.y - low.y, high.x - low.x);
 };
-const kipAngle = (w: World) => 0.3 * (kip(w.pt - (w.n ? HOP_UP_SEC : 0)) - 0.3);
 
 export class Runner {
     readonly group = new THREE.Group();
@@ -84,6 +83,7 @@ export class Runner {
     private readonly legs: Limb[] = [];
     private readonly spine: THREE.Object3D;
     private readonly head: THREE.Object3D;
+    private kip = 0;
     private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
     private active: THREE.AnimationAction | null = null;
     private landing = 0;
@@ -214,7 +214,8 @@ export class Runner {
             f.rotation.set((w.n % 2 ? -1 : 1) * swing * 0.8, 0, swing);
             f.position.copy(v(w.n ? -RUNG_GAP * 0.5 * Math.min(1, w.n) : 0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
         } else if (pose === 'ladder') {
-            f.rotation.z = kipAngle(w);
+            this.kip += ((w.phase === 'hang' ? ladderPower(w) : 0) - this.kip) * Math.min(1, dt * 14);
+            f.rotation.z = 0.25 * this.kip;
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
@@ -367,17 +368,14 @@ export class Runner {
     private hangOnBar(w: World, sec: Section) {
         this.keep([...this.arms, ...this.legs]);
         this.lookUp(0.35);
-        const hop = w.n ? Math.min(1, w.pt / HOP_UP_SEC) : 1;
-        const pull = Math.max(0, 1 - hop) * 0.5;
-        const angle = kipAngle(w);
         const bar = barOf(sec, w.n);
         for (const arm of this.arms) {
-            reachLimb(arm, v(bar.x - Math.sin(hop * Math.PI) * 0.12, w.body.y + REACH + 0.02, arm.side * 0.34), v(-0.3, -0.5, arm.side), this.armBlend);
+            reachLimb(arm, v(bar.x - w.apart, w.body.y + REACH + 0.02, arm.side * 0.34), v(-0.3, -0.5, arm.side), this.armBlend);
             aimBone(arm.end, v(0.25, 1, 0), this.armBlend);
         }
         for (const leg of this.legs) {
-            aimBone(leg.upper, v(0.12 + angle * 1.6 + pull * 1.8, -1, leg.side * 0.05), 0.9);
-            aimBone(leg.lower, v(-0.3 + angle * 0.6 - pull, -1, 0), 0.9);
+            aimBone(leg.upper, v(0.12 + this.kip * 1.1, -1, leg.side * 0.05), 0.9);
+            aimBone(leg.lower, v(-0.3 - this.kip * 0.7, -1, 0), 0.9);
             aimBone(leg.end, v(0.35, -1, 0), 0.7);
         }
     }
