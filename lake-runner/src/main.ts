@@ -9,6 +9,7 @@ import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
 import { Runner } from './runner';
 import { Scene } from './scene';
+import { createVoice } from './voice';
 
 const TICK = 1 / 60;
 const SLOW = 0.4;
@@ -19,6 +20,7 @@ const number = (key: string) => Number(store.get(key, '0')) || 0;
 let sound = store.get('lake-runner-sound', '1') === '1';
 const audio = createChiptune({ on: sound, volume: 2.5 });
 const music = createMusic(sound);
+const voice = createVoice(sound);
 let world: World = createWorld();
 let mode: 'title' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
@@ -74,6 +76,7 @@ function panel(title: string, lead: string, choices: [string, () => void][]) {
         button.onclick = () => {
             audio.unlock();
             music.unlock();
+            voice.unlock();
             run();
         };
         return button;
@@ -138,7 +141,7 @@ function flash(text: string, just = false) {
 function react(scene: Scene, event: GameEvent) {
     switch (event.type) {
         case 'go': flash('スタート！'); return audio.sfx('power');
-        case 'jump': return audio.sfx('bounce');
+        case 'jump': voice.shout(); return audio.sfx('bounce');
         case 'land': return audio.sfx('place');
         case 'grab': return audio.sfx('clink');
         case 'step': return audio.sfx('crumb');
@@ -210,6 +213,7 @@ $('mute').onclick = () => {
     store.set('lake-runner-sound', sound ? '1' : '0');
     audio.setOn(sound);
     music.setOn(sound);
+    voice.setOn(sound);
     drawMute();
 };
 $('pause').onclick = pause;
