@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, RAIL_COUNT, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, TRAMPOLINE_R, bagOf, barOf, diamondOf, HOLDS, holdOf, pivotOf, plateOf, railOf, rungOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondTurn, onTrampoline, stageOf, swingAngle } from './logic';
+import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, diamondClock, diamondTurn, onTrampoline, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -250,7 +250,7 @@ export class Course {
             this.add(block, x, y);
             // 手前がわの 柱は ひしがたの 形を かくすので、奥だけで 支える
             this.truss([x, -1, -DIAMOND_W / 2 - 0.3], [x, y + 0.1, -DIAMOND_W / 2 - 0.3], 0.3);
-            this.updaters.push((w) => { block.rotation.z = diamondTurn(sec, i, w.t); });
+            this.updaters.push((w) => { block.rotation.z = diamondTurn(sec, i, diamondClock(w)); });
         }
     }
 

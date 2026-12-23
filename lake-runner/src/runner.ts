@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
+import { DIAMOND_SHARP, DIAMOND_WIDE, REACH, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, holdOf, plateOf, rungOf } from './course';
 import type { Section } from './course';
-import { HOP_UP_SEC, SPIDER_SEC, cliffSec, kip, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
+import { HOP_UP_SEC, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, kip, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -67,6 +67,12 @@ function strideAt(w: World, sec: Section) {
     return (time + (leadsRight(sec, w.n) ? 0 : half)) % (half * 2);
 }
 
+const FACE = Math.hypot(DIAMOND_SHARP, DIAMOND_WIDE);
+const slopeOf = (w: World, sec: Section) => {
+    const tilt = sec.kind === 'diamond' ? diamondTilt(sec, w.n - 1, diamondClock(w)) : 0;
+    const [low, high] = [onFace(tilt, 0), onFace(tilt, 1)];
+    return Math.atan2(high.y - low.y, high.x - low.x);
+};
 const kipAngle = (w: World) => 0.3 * (kip(w.pt - (w.n ? HOP_UP_SEC : 0)) - 0.3);
 
 export class Runner {
@@ -152,7 +158,7 @@ export class Runner {
         const sec = sectionOf(w);
         if (body.pose !== this.lastPose) {
             if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
-            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide'].includes(body.pose)) this.armBlend = 0.35;
+            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'scramble'].includes(body.pose)) this.armBlend = 0.35;
             this.lastPose = body.pose;
         }
         this.landing = Math.max(0, this.landing - dt);
@@ -223,20 +229,25 @@ export class Runner {
             pitch = 0.45;
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (sec.endY - REACH)) / REACH));
-        } else if (pose === 'run') pitch = -0.08;
+        } else if (pose === 'scramble' && sec) pitch = slopeOf(w, sec) + 0.55 - Math.PI / 2;
+        else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
         const facing = sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
+        if (pose === 'scramble' && sec) {
+            const slope = slopeOf(w, sec);
+            f.position.copy(v(-Math.sin(slope) * 0.55, Math.cos(slope) * 0.55, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+        }
         // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
         if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
     }
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk' && w.phase === 'stand')) {
+        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk')) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;
@@ -259,6 +270,7 @@ export class Runner {
         if (body.pose === 'ladder' && sec) return this.hangOnBar(w, sec);
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w, sec.up);
+        if (body.pose === 'scramble' && sec) return this.scramble(w, sec);
         if (body.pose === 'ledge' && sec) return this.pullUp(w, sec);
         if (body.pose === 'wallrun' && w.phase === 'scale' && w.n) {
             const k = smooth(w.pt / 0.6 - 0.25);
@@ -279,6 +291,20 @@ export class Runner {
                 aimBone(arm.lower, v(-arm.side * (0.2 + wave), 1, 0.05), 0.9);
             }
         }
+    }
+
+    private scramble(w: World, sec: Section) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(0.4);
+        const slope = slopeOf(w, sec);
+        const along = v(Math.cos(slope), Math.sin(slope), 0);
+        const out = v(-Math.sin(slope), Math.cos(slope), 0);
+        const foot = v(w.body.x, w.body.y, 0);
+        const left = (1 - w.reach) * FACE;
+        const stride = Math.sin((w.reach / 0.12) * Math.PI) * 0.16;
+        const on = (d: number, lift: number, z: number) => foot.clone().addScaledVector(along, Math.min(d, left)).addScaledVector(out, lift).setZ(z);
+        for (const arm of this.arms) reachLimb(arm, on(0.72 + stride * arm.side, 0.04, arm.side * 0.26), v(-0.2, 0.4, arm.side), this.armBlend);
+        for (const leg of this.legs) reachLimb(leg, on(-0.1 - stride * leg.side, ANKLE, leg.side * 0.2), along.clone().addScaledVector(out, 0.5).setZ(leg.side * 0.6), this.armBlend);
     }
 
     private lookUp(rad: number) {

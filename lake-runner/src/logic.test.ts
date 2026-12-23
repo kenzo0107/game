@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { cancelCharge, createWorld, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { cancelCharge, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -205,7 +205,7 @@ describe('まわる ひしがた', () => {
     test('広い角が 上に 来ない ときに 乗ると すべり落ちる', () => {
         const w = at('diamond');
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
-        run(w, pressWhen(() => w.phase === 'stand' && Math.abs(diamondTilt(sec, 0, w.t + 0.8)) > 1.2), lost, 8);
+        run(w, pressWhen(() => w.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(w) + 0.8)) > 1.2), lost, 8);
         expect(w.status).toBe('down');
     });
 
@@ -216,18 +216,36 @@ describe('まわる ひしがた', () => {
         expect(w.n).toBe(n);
     });
 
-    test.each([[1, 0], [1, 10], [1, 20], [2, 0], [2, 10], [2, 18]])('%i つめで A が 光って %i コマ後に とぶと とがった角を こえて のりかえられる', (n, delay) => {
+    const mashing = (every: number) => {
+        let ticks = 0;
+        return (w: World) => (w.phase === 'climb' && ticks++ % every === 0 ? pressing('A') : none);
+    };
+
+    test.each([[1, 8], [1, 12], [1, 15], [2, 8], [2, 12]])('%i つめで A を %i コマごとに 連打すると とがった角を よじのぼれる', (n, every) => {
         const w = riding(n);
-        run(w, pressAfter('A', delay), () => w.hops === 1 || lost(w), 5);
-        expect(w.hops).toBe(1);
-        expect(w.phase).toBe('stand');
+        run(w, mashing(every), () => w.hops === 1 || lost(w), 8);
+        expect([w.hops, w.phase]).toEqual([1, 'stand']);
     });
 
-    test('A が 早すぎると とがった角に ぶつかって 落ちる', () => {
+    test.each([[1, 24], [2, 20]])('%i つめで A の 連打が %i コマごとだと 間に 合わず 落ちる', (n, every) => {
+        const w = riding(n);
+        run(w, mashing(every), () => w.hops === 1 || lost(w), 8);
+        expect([w.hops, w.status]).toEqual([0, 'down']);
+    });
+
+    test('よじのぼりから 乗りこえるまで 体が 飛んで うごかない', () => {
         const w = riding(1);
-        const sec = sectionOf(w) as Section & { kind: 'diamond' };
-        run(w, pressWhenButton('A', () => diamondTilt(sec, 0, w.t) > 0.35), lost, 5);
-        expect(w.status).toBe('down');
+        const tap = mashing(8);
+        let farthest = 0;
+        run(w, (now) => tap(now), () => {
+            const { x, y } = w.body;
+            const probe = structuredClone({ ...w, random: undefined }) as unknown as World;
+            step(probe, none, DT);
+            if (probe.phase !== 'falling') farthest = Math.max(farthest, Math.hypot(probe.body.x - x, probe.body.y - y));
+            return w.hops === 1 && w.pt > 0.2;
+        }, 8);
+        expect(w.hops).toBe(1);
+        expect(farthest).toBeLessThan(0.15);
     });
 
     test('一度も のりかえて いない ときの B では とべない', () => {
@@ -240,7 +258,7 @@ describe('まわる ひしがた', () => {
         const w = riding(1, 1);
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
         const auto = player();
-        run(w, (now) => (now.phase === 'stand' && diamondTilt(sec, 0, now.t) > 0.6 ? pressing('B') : auto(now)), () => w.n > 1 || lost(w), 1.6);
+        run(w, (now) => (now.phase === 'stand' && diamondTilt(sec, 0, diamondClock(now)) > 0.6 ? pressing('B') : auto(now)), () => w.n > 1 || lost(w), 1.6);
         if (w.n === 1) run(w, () => none, lost, 5);
         expect(w.status).toBe('down');
     });
@@ -249,9 +267,9 @@ describe('まわる ひしがた', () => {
         const w = riding(1);
         const sec = sectionOf(w) as Section & { kind: 'diamond' };
         const auto = player();
-        const ahead = () => Math.abs(diamondTilt(sec, 1, w.t + 0.8));
+        const ahead = () => Math.abs(diamondTilt(sec, 1, diamondClock(w) + 0.8));
         run(w, (now) => {
-            if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, now.t)) < 0.3 && ahead() > 0.9) return pressing('B');
+            if (now.hops && now.phase === 'stand' && Math.abs(diamondTilt(sec, 0, diamondClock(now))) < 0.3 && ahead() > 0.9) return pressing('B');
             return lit(now, 'B') ? none : auto(now);
         }, lost, 15);
         expect(w.n).toBe(2);

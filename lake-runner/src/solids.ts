@@ -1,6 +1,6 @@
 import { BAG_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, bagOf, diamondOf, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { PLATE_SLOPE, bagAngle, diamondTurn } from './logic';
+import { PLATE_SLOPE, bagAngle, diamondClock, diamondTurn } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
@@ -22,7 +22,7 @@ export function leanOf(w: World) {
 
 const box = (x0: number, x1: number, y0: number, y1: number, z: number, hz: number): Solid => ({ at: [(x0 + x1) / 2, (y0 + y1) / 2, z], half: [(x1 - x0) / 2, (y1 - y0) / 2, hz] });
 
-function solidsIn(sec: Section, t: number): Solid[] {
+function solidsIn(sec: Section, w: World): Solid[] {
     const each = (n: number, make: (i: number) => Solid[]) => Array.from({ length: n }, (_, i) => make(i)).flat();
     switch (sec.kind) {
         case 'steps': return each(sec.n, (i) => {
@@ -35,7 +35,7 @@ function solidsIn(sec: Section, t: number): Solid[] {
         });
         case 'diamond': return each(sec.n, (i) => {
             const { x, y } = diamondOf(sec, i);
-            return [{ at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle: diamondTurn(sec, i, t), rhombus: true }];
+            return [{ at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle: diamondTurn(sec, i, diamondClock(w)), rhombus: true }];
         });
         case 'beam': return [{ at: [(sec.start + sec.end) / 2, sec.y - 0.34, 0], half: [(sec.end - sec.start) / 2, 0.34, 0.34], round: true }];
         case 'glider': {
@@ -46,7 +46,7 @@ function solidsIn(sec: Section, t: number): Solid[] {
             box(sec.start, sec.end, sec.y - 0.2, sec.y, 0, 0.45),
             ...each(sec.n, (i) => {
                 const { x, y } = bagOf(sec, i);
-                const angle = bagAngle(sec, i, t);
+                const angle = bagAngle(sec, i, w.t);
                 return [{ at: [x, y - Math.cos(angle) * BAG_LEN, Math.sin(angle) * BAG_LEN], half: [0.36, 0.785, 0.36], axis: 'x', angle: -angle }];
             }),
         ];
@@ -61,7 +61,7 @@ function solidsNear(w: World): Solid[] {
     const sec = sections[w.index];
     const before = sections[w.index - 1]?.end ?? -7;
     const deck = (x0: number, x1: number, y: number) => box(x0, x1, y - 0.26, y, 0, 1.74);
-    return [deck(before, sec.start, sec.y), deck(sec.end, sec.x1, sec.endY), ...solidsIn(sec, w.t)];
+    return [deck(before, sec.start, sec.y), deck(sec.end, sec.x1, sec.endY), ...solidsIn(sec, w)];
 }
 
 /** めりこみの 深さと、外へ 押す 向き。当たって いなければ null */

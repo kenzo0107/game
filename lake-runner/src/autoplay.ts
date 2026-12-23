@@ -38,6 +38,7 @@ export function player() {
             return cool <= 0 ? press('A', 8) : none;
         }
         if (sec.kind === 'steps') return w.phase === 'stand' && w.pt >= 0.05 && prompt.button && cool <= 0 ? press(prompt.button as Button, 20) : none;
+        if (sec.kind === 'diamond' && prompt.mash) return cool <= 0 ? press('A', 8) : none;
         const key = `${w.phase}${w.n}`;
         if (key !== lastKey) cool = sec.kind === 'climb' ? 9 : REACTION_TICKS;
         lastKey = key;
