@@ -1344,10 +1344,27 @@ describe('下りながら うしろを 確かめる 走り', () => {
   });
 
   it('マークを はずすの FW は、うしろの CB を 見ながら、どの 相手にも パスを 切られない 所へ 下りる', () => {
-    const next = beat('desmarque', 'ds-2');
-    expect(next.shoulderChecks).toEqual(['h9']);
-    const spot = next.positions.h9;
-    for (const d of fieldDefenders(stage('desmarque'), next)) expect(canCut(d, next.positions.h6, spot), JSON.stringify(d)).toBe(false);
+    const start = beat('desmarque', 'ds-1');
+    const run = start.options.find((o) => o.grade === 'cool')!;
+    expect(run.onRun!.shoulderChecks).toEqual(['h9']);
+    const arrived = { ...start, positions: { ...start.positions, ...run.onRun!.positions } };
+    for (const d of fieldDefenders(stage('desmarque'), arrived)) expect(canCut(d, start.positions.h6, run.spot!), JSON.stringify(d)).toBe(false);
+  });
+
+  it('マークを はずすでは、出し手の パスを えらばせず、FW が 走った あとに 自動で パスが 来る', () => {
+    const s = stage('desmarque');
+    const path = modelPath(s);
+    expect(path.map(({ beat: b }) => actorOf(b))).toEqual(['h9', 'h9', 'h9', 'h9']);
+    const runs = path.filter(({ option }) => option.kind === 'support');
+    expect(runs).toHaveLength(2);
+    for (const { beat: b, option } of runs) {
+      const next = s.beats[(option.result as { beat: string }).beat];
+      expect(next.holder, b.id).toBe('h9');
+      const arrived = { ...b.positions, ...option.onRun!.positions };
+      for (const id of ['a2', 'a4', 'a5', 'a6', 'a8']) {
+        expect(distanceToSegment(arrived[id], b.positions.h6, next.positions.h9), `${b.id} ${id}`).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+    }
   });
 
   it('マークを はずすの 左の ウイングには いつも 相手が ぴったり つき、パスを 出すと カットされる', () => {
@@ -1570,7 +1587,7 @@ describe('動かす 選手の そばの 案内', () => {
     expect(promptFor(beat('at-throw-in', 'at13-1'), null)?.act).toBe('どっちに いく？');
     expect(promptFor(beat('at-throw-in', 'at13-3'), null)?.act).toBe('だれに 投げる？');
     expect(promptFor(beat('body', 's3-3'), null)?.act).toBe('シュート！');
-    expect(promptFor(beat('desmarque', 'ds-5'), null)?.act).toBe('スペースが あいている！');
+    expect(promptFor(beat('repeat-finish', 'rf-3'), null)?.act).toBe('スペースが あいている！');
   });
 
   it('行き先が 1つだけの 場面では、ことばを 出さない', () => {

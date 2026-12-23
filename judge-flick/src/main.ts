@@ -1099,16 +1099,14 @@ class Game {
         return;
       }
       this.enterBeat(next);
-      const looksBack = next.shoulderChecks?.includes(mover);
-      if (looksBack) {
-        const points = [{ ...this.positions[mover] }, spot];
-        this.cameraShot = { points, overview: { actor: lerp(points[0], spot, 0.5), points } };
-      }
-      this.startMotion(next.positions, ballAt, ballAt, looksBack ? Math.max(run, SHOULDER_CHECK.runS) : run, 0, undefined, () => this.beginDecision(), next.curves);
+      const seconds = this.frameLookBack(mover, spot, next.shoulderChecks, run);
+      this.startMotion(next.positions, ballAt, ballAt, seconds, 0, undefined, () => this.beginDecision(), next.curves);
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }
-    this.startMotion({ ...this.positions, [mover]: spot }, ballAt, ballAt, run, 0, undefined, () => {
+    const seconds = this.frameLookBack(mover, spot, option.onRun?.shoulderChecks, run);
+    this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
+      this.cameraShot = null;
       this.sendBall(1.5, dist(ballAt, spot));
       if (result.type === 'lost' && result.how === 'escaped') {
         this.escape(result, LOST_HEADLINE.escaped);
@@ -1122,6 +1120,15 @@ class Game {
         this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => this.clearWith(mover));
       }
     });
+    if (this.motion) this.motion.shoulderChecks = option.onRun?.shoulderChecks;
+  }
+
+  /** 首を 振る 走りなら、その 走りを 大きく 写し、振り終えられる 長さに のばす */
+  private frameLookBack(mover: string, spot: Vec, shoulderChecks: string[] | undefined, run: number): number {
+    if (!shoulderChecks?.includes(mover)) return run;
+    const points = [{ ...this.positions[mover] }, spot];
+    this.cameraShot = { points, overview: { actor: lerp(points[0], spot, 0.5), points } };
+    return Math.max(run, SHOULDER_CHECK.runS);
   }
 
   private showDrawn(option: ActionOption, drawn: string, next: Beat, run: number): void {

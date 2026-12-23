@@ -98,8 +98,8 @@ export function buildDemo(stage: Stage): Demo {
         cut({ ...shared, from: now, to: { ...now, ...option.through, [hero]: option.spot! }, ballFrom: ball, ballTo: option.spot! });
         return;
       }
-      const moved = { ...now, [hero]: option.spot! };
-      cut({ ...shared, from: now, to: moved, ballFrom: ball, ballTo: ball });
+      const moved = { ...now, ...option.onRun?.positions, [hero]: option.spot! };
+      cut({ ...shared, from: now, to: moved, ballFrom: ball, ballTo: ball, shoulderChecks: option.onRun?.shoulderChecks });
       const after = next?.positions ?? moved;
       cut({ ...shared, from: moved, to: after, curves: next?.curves, ballFrom: ball, ballTo: after[next?.holder ?? hero] });
       return;
