@@ -531,6 +531,7 @@ class PlayerView {
   private spine: THREE.Object3D | null = null;
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
+  private backward = false;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
   private dived: Vec = { x: 0, y: 0 };
@@ -953,13 +954,16 @@ class PlayerView {
       this.updateKick(this.kicking, dt);
     } else {
       this.gait = this.nextGait();
-      const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
-      this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, timeScale);
+      // 速さどおりに Jog や Sprint を 逆に 回すと、前かがみの ままで 前へ 走って 見える
+      const steps = this.backward && this.gait !== 'Idle' ? 'Walk' : this.gait;
+      const rate = steps === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[steps] * PLAYER_SCALE), 0.6, 1.8);
+      this.play(steps === 'Idle' ? this.restClip : steps, CROSS_FADE_S, this.backward && steps !== 'Idle' ? -rate : rate);
     }
     this.mixer.update(dt);
   }
 
-  place(p: Vec, toward: Vec | null, dt: number): void {
+  place(p: Vec, toward: Vec | null, dt: number, backward = false): void {
+    this.backward = backward;
     const facing = this.dive?.dir ?? this.kicking?.dir ?? toward;
     const jump = this.last ? Math.hypot(p.x - this.last.x, p.y - this.last.y) : Infinity;
     const teleported = jump > TELEPORT_M;
@@ -1327,8 +1331,8 @@ export class Pitch {
     this.pathDashes.instanceMatrix.needsUpdate = true;
   }
 
-  placePlayer(id: string, p: Vec, facing: Vec | null, dt: number): void {
-    this.views.get(id)?.place(p, facing, dt);
+  placePlayer(id: string, p: Vec, facing: Vec | null, dt: number, backward = false): void {
+    this.views.get(id)?.place(p, facing, dt, backward);
   }
 
   kick(id: string, style: KickStyle, dir: Vec | null): void {

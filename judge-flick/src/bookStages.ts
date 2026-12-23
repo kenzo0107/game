@@ -447,6 +447,7 @@ export function desmarqueStage(): Stage {
       mover: 'h9',
       positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
       from: at({ h9: [1, 18], a4: [1, 22] }),
+      backsOff: { id: 'h9', watch: 'a4' },
       tags: { h9: { name: 'FW', role: 'いちばん 前' } },
       timeLimit: 4.5,
       options: [

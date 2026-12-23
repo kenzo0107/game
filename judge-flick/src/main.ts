@@ -11,13 +11,13 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, meetsBall, motionDuration, receivePass, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, BACK_OFF, SHOULDER_CHECK, backOffPose, ballProgress, curvePoint, cutPoint, fallHeight, meetsBall, motionDuration, receivePass, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, STAGES, areaOf, fieldDefenders, lessonPoints, openingPoints, shotOnly, shotPoints } from './stages';
-import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
+import type { ActionOption, BackOff, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
@@ -93,6 +93,7 @@ interface Motion {
   /** つぎの 場面へ つなぐ 動き。横へ 飛ぶ キーパーや ボールを 取られる 選手は、短い 動きでも 進む ほうを 向くので 含めない */
   passing?: boolean;
   shoulderChecks?: string[];
+  backsOff?: BackOff;
 }
 
 interface Shot {
@@ -377,7 +378,8 @@ class Game {
     } else if (this.beat.from) {
       this.enterBeat(this.beat);
       this.phase = 'moving';
-      this.startMotion(this.beat.positions, this.pitch.ballPos, this.pitch.ballPos, OPENING_RUN_S, 0, undefined, () => this.beginDecision());
+      this.startMotion(this.beat.positions, this.pitch.ballPos, this.pitch.ballPos, this.beat.backsOff ? BACK_OFF.runS : OPENING_RUN_S, 0, undefined, () => this.beginDecision());
+      if (this.motion) this.motion.backsOff = this.beat.backsOff;
     } else {
       this.enterBeat(this.beat);
       this.beginDecision();
@@ -638,6 +640,13 @@ class Game {
       if (m.receiver?.trapping) moving.delete(m.receiver.id);
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
+      if (m.backsOff) {
+        const { id, watch } = m.backsOff;
+        const pose = backOffPose(t, this.positions[id], this.pitch.ballPos, this.positions[watch]);
+        this.facing[id] = pose.body;
+        moving.add(id);
+        this.pitch.turnHead(id, pose.look);
+      }
       if (m.carrier) {
         const pose = m.trap ? trapPose(m.trap, m.elapsed) : null;
         if (pose) {
@@ -718,7 +727,7 @@ class Game {
       const pos = this.positions[p.id];
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
       const face = moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y };
-      this.pitch.placePlayer(p.id, pos, face, dt);
+      this.pitch.placePlayer(p.id, pos, face, dt, this.motion?.backsOff?.id === p.id);
     }
   }
 

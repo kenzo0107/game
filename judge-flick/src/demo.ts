@@ -1,9 +1,9 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, ballProgress, curvePoint, lerpVec, motionDuration, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type Trap } from './motion';
+import { BACK_OFF, SHOULDER_CHECK, backOffPose, ballProgress, curvePoint, lerpVec, motionDuration, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
-import type { ActionOption, Beat, Stage, Vec } from './types';
+import type { ActionOption, BackOff, Beat, Stage, Vec } from './types';
 
 type Positions = Record<string, Vec>;
 
@@ -23,6 +23,7 @@ export interface DemoCut {
   opening?: Beat['opening'];
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
+  backsOff?: BackOff;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
   duration: number;
@@ -64,7 +65,7 @@ export function buildDemo(stage: Stage): Demo {
   const cut = (c: Omit<DemoCut, 'duration' | 'curves'> & { curves?: Record<string, Vec> }) => {
     const farthest = Math.max(...Object.keys(c.to).map((id) => dist(c.from[id], c.to[id])));
     const base = Math.max(MIN_CUT_S, dist(c.ballFrom, c.ballTo) / BALL_MPS, farthest / RUN_MPS);
-    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(c.shoulderChecks ? Math.max(base, SHOULDER_CHECK.runS) : base, c.from, c.to) });
+    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.backsOff ? BACK_OFF.runS : 0), c.from, c.to) });
   };
 
   const showTrap = (id: string, at: Vec, next: Vec) => {
@@ -82,7 +83,7 @@ export function buildDemo(stage: Stage): Demo {
     const next = option.result.type === 'next' ? stage.beats[option.result.beat] : null;
     const shared = { step, say: DEMO_WORDS[stage.id][step], hero, opening: beat.opening };
     if (step === 0 && beat.from) {
-      cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball });
+      cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball, backsOff: beat.backsOff });
     }
     if (step === 0 && option.kind === 'touch' && stage.kickFrom) {
       cut({ ...shared, from: now, to: now, ballFrom: now[stage.kickFrom], ballTo: ball });
@@ -220,6 +221,12 @@ export class DemoPlayer {
     for (const id of cut.shoulderChecks ?? []) {
       const run = { x: cut.to[id].x - cut.from[id].x, y: cut.to[id].y - cut.from[id].y };
       this.drawNose(ctx, at(place(id)), turnVec(run, shoulderCheckYaw(t)), radius);
+    }
+
+    if (cut.backsOff) {
+      const p = place(cut.backsOff.id);
+      const pose = backOffPose(t, p, cut.ballFrom, place(cut.backsOff.watch));
+      this.drawNose(ctx, at(p), turnVec(pose.body, pose.look), radius);
     }
 
     for (const player of [...stage.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {
