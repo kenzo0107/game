@@ -33,7 +33,6 @@ header { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: ca
 #gauge .just { background: #ffe04a; }
 #gauge b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #0b2c3c; }
 .pad { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%; pointer-events: auto; font-size: 44px; font-weight: 900; line-height: 1; opacity: .62; border: 4px solid #ffffff90; box-shadow: 0 7px 0 #0b2c3c70; }
-.pad small { display: block; font-size: 12px; margin-top: 2px; }
 #a { left: calc(22px + env(safe-area-inset-left)); background: #ef5b4a; }
 #b { right: calc(22px + env(safe-area-inset-right)); background: #2c82d8; }
 .pad.next { opacity: 1; border-color: #fff; box-shadow: 0 0 0 7px #ffffff70, 0 0 34px #fff; }
