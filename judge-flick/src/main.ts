@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, shoulderCheckYaw, smooth, type Trap, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -609,7 +609,8 @@ class Game {
       const prevBall = { ...this.pitch.ballPos };
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
-        const next = via ? curvePoint(m.from[id], via, m.to[id], smooth(t)) : lerp(m.from[id], m.to[id], smooth(t));
+        const k = smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : t);
+        const next = via ? curvePoint(m.from[id], via, m.to[id], k) : lerp(m.from[id], m.to[id], k);
         const prev = this.positions[id];
         if (dist(prev, next) > 1e-3 && (!m.passing || id === m.carrier || turnsToRun(m.from[id], m.to[id]))) {
           moving.add(id);
@@ -628,7 +629,8 @@ class Game {
         }
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
-        const atFeet = { x: c.x + f.x * 0.7, y: c.y + f.y * 0.7 };
+        const reach = pose?.ballM ?? TRAP_BALL_M.feet;
+        const atFeet = { x: c.x + f.x * reach, y: c.y + f.y * reach };
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
       } else if (m.strike && m.elapsed < 0) {
@@ -1120,7 +1122,7 @@ class Game {
       this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
       if (trap && this.motion) {
         this.motion.trap = trap;
-        this.pitch.trap(holder);
+        this.pitch.trap(holder, trapFoot(trap));
       }
       return;
     }

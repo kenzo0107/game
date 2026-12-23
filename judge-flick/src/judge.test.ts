@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose, turnsToRun } from './motion';
+import { DASH, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1374,6 +1374,37 @@ describe('トラップと 同時の ターン', () => {
     const { dir } = trapPose(trap, s);
     expect(dir.y).toBeGreaterThan(-0.95);
     expect(dir.y).toBeLessThan(0.5);
+  });
+
+  it('ボールの 来る ほうから 遠い、回る ほうの 足で 受ける', () => {
+    const ballFrom = { x: 0, y: -10 };
+    expect(trapFoot(trapFor(ballFrom, at, { x: 5, y: 0 }))).toBe('left');
+    expect(trapFoot(trapFor(ballFrom, at, { x: -5, y: 0 }))).toBe('right');
+  });
+
+  it('ボールに ふれる 瞬間に、受ける 足も 軸足も 踏みこみも 形に なっている', () => {
+    for (const [part, weight] of Object.entries(trapMotion(TRAP_CATCH_S))) expect(weight, part).toBeCloseTo(1);
+  });
+
+  it('立ち姿から 始まって 立ち姿へ 戻り、途中で 姿勢が 飛ばない', () => {
+    const steps = Array.from({ length: Math.round(TRAP_S * 60) + 1 }, (_, i) => trapMotion(i / 60));
+    for (const part of ['receive', 'plant', 'step', 'balance'] as const) {
+      expect(steps[0][part], part).toBe(0);
+      expect(steps.at(-1)![part], part).toBeCloseTo(0);
+      const jumps = steps.slice(1).map((s, i) => Math.abs(s[part] - steps[i][part]));
+      expect(Math.max(...jumps), part).toBeLessThan(0.15);
+    }
+  });
+
+  it('前で ふれた ボールを、足を 引きながら 足元へ 寄せる', () => {
+    const trap = trapFor({ x: 0, y: -10 }, at, { x: 2, y: 5 });
+    expect(trapPose(trap, TRAP_CATCH_S).ballM).toBeCloseTo(TRAP_BALL_M.catch);
+    expect(trapPose(trap, TRAP_S).ballM).toBeCloseTo(TRAP_BALL_M.feet);
+  });
+
+  it('ボールに ふれるまで 走り出さず、時間内に 着く', () => {
+    expect(trapRunProgress(TRAP_CATCH_S, 1.3)).toBe(0);
+    expect(trapRunProgress(1.3, 1.3)).toBe(1);
   });
 
   it('その場で ピタッと 止める ときは、ボールの ほうを 向いた まま', () => {

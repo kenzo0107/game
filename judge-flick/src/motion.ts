@@ -71,8 +71,14 @@ const TURN_TO_RUN_M = 1;
 export const turnsToRun = (from: Vec, to: Vec): boolean => Math.hypot(to.x - from.x, to.y - from.y) >= TURN_TO_RUN_M;
 
 /** 受ける 足が ボールに ふれてから、体が 行く ほうへ 向ききるまで */
-export const TRAP_S = 0.6;
+export const TRAP_S = 0.8;
 const TRAP_CATCH = 0.35;
+/** 足が ボールに ふれる 時刻 */
+export const TRAP_CATCH_S = TRAP_S * TRAP_CATCH;
+/** ふれてから、足を 引いて 勢いを 吸収し終える まで */
+const TRAP_CUSHION_S = 0.14;
+/** 体から ボールまでの きょり（m）。ふれる ときは 前で むかえ、引いた 足と 一緒に 足元へ 寄せる */
+export const TRAP_BALL_M = { catch: 0.85, feet: 0.7 };
 /** これより 動かない トラップは、その場で 止める コントロールなので 体を 回さない */
 const TRAP_TURN_MIN_M = 0.8;
 
@@ -82,6 +88,8 @@ export interface Trap {
   /** ふれた あとに 向く、つぎへ 進む ほう */
   to: Vec;
 }
+
+const ramp = (v: number, from: number, to: number): number => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
 
 const unit = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y);
@@ -98,12 +106,29 @@ export function trapFor(ballFrom: Vec, at: Vec, next: Vec): Trap {
 }
 
 /** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
-export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number } {
+export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ballM: number } {
   const t = Math.min(1, Math.max(0, elapsed / TRAP_S));
   const start = Math.atan2(trap.from.y, trap.from.x);
   const turn = Math.atan2(trap.from.x * trap.to.y - trap.from.y * trap.to.x, trap.from.x * trap.to.x + trap.from.y * trap.to.y);
   const angle = start + turn * smooth(t);
-  return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH) };
+  return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH), ballM: TRAP_BALL_M.catch + (TRAP_BALL_M.feet - TRAP_BALL_M.catch) * ramp(elapsed, TRAP_CATCH_S, TRAP_CATCH_S + TRAP_CUSHION_S) };
+}
+
+/** 止める 前に 走り出すと ボールを 追い越すため、ふれてから 進み始める */
+export const trapRunProgress = (elapsed: number, duration: number): number => Math.min(1, Math.max(0, (elapsed - TRAP_CATCH_S) / (duration - TRAP_CATCH_S)));
+
+/** 回る ほうの 足は ボールの 来る ほうから 遠く、体を 開いた まま 受けられる */
+export const trapFoot = ({ from, to }: Trap): 'left' | 'right' => (from.x * to.y - from.y * to.x > 1e-6 ? 'left' : 'right');
+
+/** receive は 受ける 足、plant は 軸足、step は ボールへの 踏みこみ、balance は 上半身が、それぞれ 形に なっている 割合 */
+export function trapMotion(elapsed: number): { receive: number; plant: number; step: number; balance: number } {
+  const hold = (up: number, down: number, end: number) => ramp(elapsed, 0, up) * (1 - ramp(elapsed, down, end));
+  return {
+    receive: hold(TRAP_CATCH_S * 0.9, 0.46, 0.74),
+    plant: hold(TRAP_CATCH_S * 0.7, 0.42, 0.66),
+    step: hold(TRAP_CATCH_S, 0.42, TRAP_S),
+    balance: hold(TRAP_CATCH_S, 0.44, TRAP_S),
+  };
 }
 
 export const SHOULDER_CHECK = {

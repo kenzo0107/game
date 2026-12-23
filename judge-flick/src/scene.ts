@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { DASH, SHOULDER_CHECK, TRAP_S, dashCenters } from './motion';
+import { DASH, SHOULDER_CHECK, TRAP_S, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -417,9 +417,12 @@ interface DiveState {
   cheers: number;
 }
 
-interface TrapLeg {
-  thigh: THREE.Object3D;
-  calf: THREE.Object3D;
+interface TrapState {
+  side: number;
+  time: number;
+  /** 受け始めに 体が あった 所。ここから ボールへ 踏みこむ */
+  back: number;
+  ball: () => THREE.Vector3;
 }
 
 interface KickState {
@@ -478,12 +481,20 @@ function capsuleFigure(shirt: number): THREE.Mesh[] {
   return [body, legs, head];
 }
 
-/** 受ける 足を 前へ 出して むかえ、ボールと 一緒に 引く */
-function trapCurve(t: number): { thigh: number; calf: number } {
-  const lift = Math.sin(Math.PI * Math.sqrt(t));
-  return { thigh: -0.7 * lift, calf: 0.45 * lift };
-}
-
+/** 選手の 表示倍率を かける 前の 寸法。x は 受ける 足の ほうが プラス、z は 前が マイナス */
+const TRAP_POSE = {
+  back: 0.05,
+  drop: 0.09,
+  leanRad: 0.2,
+  headRad: 0.35,
+  ankleY: 0.15,
+  /** 足が ボールに ふれる 側（ボールの 中心から 見た 向き） */
+  touch: { x: 0.5, z: 0.85 },
+  ankleGap: 0.06,
+  /** ボールが まだ 遠い うちに 足を のばしきらない ための 前への 限り */
+  maxReach: 0.55,
+  plant: { x: -0.15, y: 0.08, z: 0 },
+};
 const GAZE = { radius: 4, halfRad: 0.95, opacity: 0.45 };
 /** 首だけで うしろまで 回すと 人の 首に 見えないため、肩から 順に 分けて ひねる */
 const LOOK_SHARES = [
@@ -505,18 +516,18 @@ class PlayerView {
   private readonly mixer: THREE.AnimationMixer | null = null;
   private readonly actions = new Map<Clip, THREE.AnimationAction>();
   private readonly restClip: Clip;
-  private readonly trapLeg: TrapLeg | null = null;
   private active: THREE.AnimationAction | null = null;
   private gait: Gait = 'Idle';
   private speed = 0;
   private last: Vec | null = null;
   private yaw = 0;
   private kicking: KickState | null = null;
-  private trapTime = -1;
-  private readonly legs: Limb[] = [];
+  private trapping: TrapState | null = null;
+  private readonly legs: Arm[] = [];
   private head: THREE.Object3D | null = null;
   private readonly twistBones: { bone: THREE.Object3D; share: number }[] = [];
-  private untwisted: THREE.Quaternion[] = [];
+  private spine: THREE.Object3D | null = null;
+  private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
@@ -550,16 +561,15 @@ class PlayerView {
         mesh.frustumCulled = false;
         this.meshes.push(mesh);
       });
-      const [thigh, calf] = ['thigh_r', 'calf_r'].map((name) => model.getObjectByName(name));
-      if (thigh && calf) this.trapLeg = { thigh, calf };
       for (const s of ['l', 'r']) {
         const [upper, lower, end] = ['upperarm', 'lowerarm', 'hand'].map((name) => model.getObjectByName(`${name}_${s}`));
         // モデルは 後ろ向きに 読み込んで 半回転させているので、左手が マイナス側に 来る
         if (upper && lower && end) this.arms.push({ upper, lower, end, side: s === 'l' ? -1 : 1 });
         const [hip, knee, foot] = ['thigh', 'calf', 'foot'].map((name) => model.getObjectByName(`${name}_${s}`));
-        if (hip && knee && foot) this.legs.push({ upper: hip, lower: knee, end: foot });
+        if (hip && knee && foot) this.legs.push({ upper: hip, lower: knee, end: foot, side: s === 'l' ? -1 : 1 });
       }
       this.head = model.getObjectByName('Head') ?? null;
+      this.spine = model.getObjectByName('spine_01') ?? null;
       for (const [name, share] of LOOK_SHARES) {
         const bone = model.getObjectByName(name);
         if (bone) this.twistBones.push({ bone, share });
@@ -656,7 +666,7 @@ class PlayerView {
 
   kick(style: KickStyle, dir: Vec | null): void {
     if (!this.mixer) return;
-    this.trapTime = -1;
+    this.trapping = null;
     this.busy = 0;
     this.jump = null;
     this.figure.position.y = 0;
@@ -667,7 +677,7 @@ class PlayerView {
 
   diveHeader(dir: Vec): void {
     if (!this.mixer) return;
-    this.trapTime = -1;
+    this.trapping = null;
     this.busy = 0;
     this.jump = null;
     this.kicking = null;
@@ -718,14 +728,20 @@ class PlayerView {
   }
 
   // mixer は 前の コマと 値が 同じ 骨を 書き直さないので、戻さずに 重ねると ひねりが たまって 回り続ける
-  private untwist(): void {
-    this.untwisted.forEach((q, i) => this.twistBones[i].bone.quaternion.copy(q));
-    this.untwisted = [];
+  private unpose(): void {
+    while (this.posed.length > 0) {
+      const { bone, rest } = this.posed.pop()!;
+      bone.quaternion.copy(rest);
+    }
+  }
+
+  private keepRest(...bones: THREE.Object3D[]): void {
+    for (const bone of bones) this.posed.push({ bone, rest: bone.quaternion.clone() });
   }
 
   private poseLook(): void {
     if (this.lookYaw === 0) return;
-    this.untwisted = this.twistBones.map(({ bone }) => bone.quaternion.clone());
+    this.keepRest(...this.twistBones.map(({ bone }) => bone));
     this.group.updateWorldMatrix(true, true);
     for (const { bone, share } of this.twistBones) {
       const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.lookYaw * share);
@@ -733,8 +749,56 @@ class PlayerView {
     }
   }
 
-  trap(): void {
-    this.trapTime = 0;
+  trap(foot: KickFoot, ball: () => THREE.Vector3): void {
+    if (!this.mixer) return;
+    this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, ball };
+  }
+
+  private stepToTrap(trap: TrapState, dt: number): void {
+    trap.time += dt;
+    const { step, plant } = trapMotion(trap.time);
+    const from = trap.time < TRAP_S / 2 ? trap.back : HOLDER_BACK_M;
+    this.figure.position.z = THREE.MathUtils.lerp(from, TRAP_POSE.back, step);
+    this.figure.position.y = -TRAP_POSE.drop * plant;
+    if (trap.time >= TRAP_S) this.trapping = null;
+  }
+
+  private poseTrap(): void {
+    if (!this.trapping) return;
+    const { side, time, ball } = this.trapping;
+    const { receive, plant, balance } = trapMotion(time);
+    this.group.updateWorldMatrix(true, true);
+    const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
+    const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(facing);
+    const pitch = (bone: THREE.Object3D | null, rad: number) => {
+      if (!bone) return;
+      this.keepRest(bone);
+      const turn = new THREE.Quaternion().setFromAxisAngle(dir(1, 0, 0), -rad * balance);
+      setWorldRotation(bone, turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion())), 1);
+    };
+    pitch(this.spine, TRAP_POSE.leanRad);
+    pitch(this.head, TRAP_POSE.headRad);
+    for (const arm of this.arms) {
+      this.keepRest(arm.upper, arm.lower);
+      const front = arm.side !== side;
+      aimBone(arm.upper, dir(arm.side * 0.8, -0.6, front ? -0.4 : 0.4), balance);
+      aimBone(arm.lower, dir(arm.side * 0.65, -0.35, front ? -0.7 : -0.25), balance);
+    }
+    for (const leg of this.legs) {
+      this.keepRest(leg.upper, leg.lower, leg.end);
+      if (leg.side !== side) {
+        const { x, y, z } = TRAP_POSE.plant;
+        reachLimb(leg, this.group.localToWorld(new THREE.Vector3(side * x, y, z)), dir(leg.side * 0.2, 0, -1), plant);
+        aimBone(leg.end, dir(leg.side * 0.25, -0.45, -1), plant);
+        continue;
+      }
+      const { touch, ankleGap, ankleY, maxReach } = TRAP_POSE;
+      const target = this.group.worldToLocal(ball());
+      const gap = (BALL_RADIUS / PLAYER_SCALE + ankleGap) / Math.hypot(touch.x, touch.z);
+      target.set(target.x + side * touch.x * gap, ankleY, Math.max(-maxReach, target.z + touch.z * gap));
+      reachLimb(leg, this.group.localToWorld(target), dir(side * 0.7, 0, -0.7), receive);
+      aimBone(leg.end, dir(side * 0.8, -0.1, -0.6), receive);
+    }
   }
 
   raiseBall(on: boolean): void {
@@ -769,6 +833,7 @@ class PlayerView {
     this.kicking = null;
     this.jump = null;
     this.figure.position.y = 0;
+    this.trapping = null;
     this.pending = { kind, delay };
   }
 
@@ -780,6 +845,7 @@ class PlayerView {
     this.pending = null;
     this.busy = 0;
     this.kicking = null;
+    this.trapping = null;
     this.jump = { phase: 'crouch', time: 0, left: jumps };
     this.play('JumpStart', 0.15, 0, true);
   }
@@ -889,17 +955,6 @@ class PlayerView {
       this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, timeScale);
     }
     this.mixer.update(dt);
-    if (this.trapTime >= 0 && this.trapLeg && !this.kicking) {
-      this.trapTime += dt;
-      const t = this.trapTime / TRAP_S;
-      if (t >= 1) {
-        this.trapTime = -1;
-        return;
-      }
-      const { thigh, calf } = trapCurve(t);
-      this.trapLeg.thigh.rotateX(thigh);
-      this.trapLeg.calf.rotateX(calf);
-    }
   }
 
   place(p: Vec, toward: Vec | null, dt: number): void {
@@ -921,11 +976,13 @@ class PlayerView {
       this.applyPresence();
     }
     const back = this.holding && !this.raised ? HOLDER_BACK_M : 0;
-    if (!this.kicking) this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
-    this.untwist();
+    if (this.trapping) this.stepToTrap(this.trapping, dt);
+    else if (!this.kicking) this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
+    this.unpose();
     this.animate(dt);
     this.group.position.copy(toWorld({ x: p.x + this.dived.x, y: p.y + this.dived.y }));
     this.poseThrow(dt);
+    this.poseTrap();
     this.poseDive();
     this.poseLook();
     if (this.alertTime > 0) {
@@ -1285,8 +1342,8 @@ export class Pitch {
     this.views.get(id)?.turnHead(yaw);
   }
 
-  trap(id: string): void {
-    this.views.get(id)?.trap();
+  trap(id: string, foot: KickFoot): void {
+    this.views.get(id)?.trap(foot, () => toWorld(this.ballPos, BALL_RADIUS));
   }
 
   /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */

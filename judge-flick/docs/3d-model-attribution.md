@@ -9,6 +9,7 @@ Quaternius の次の 2 つ（どちらも [CC0 (Public Domain)](https://creative
 - 生成スクリプト `tools/build-player-model.mjs` と作り直し方は、削除したサッカー作戦盤に残っている（`git show 20e9141:soccer-tactics-board/docs/3d-model-attribution.md`）
 
 - 使うモーション: Idle / Walk / Jog / Sprint。キックは素材に無いため、下の計測データを使う
+- トラップは無料の素材が見つからなかったため、`src/motion.ts` の `trapMotion` と `src/scene.ts` の `poseTrap` で骨を直接動かして作った
 - キーパーは立ち姿の代わりに Ready（構え）を使い、シュートを止めるときは Roll で跳びつく
 - ボールを奪われた選手は Hit でよろけ、ゴール・ロンド クリアでは JumpStart と JumpLand をつないでジャンプして喜ぶ
 
