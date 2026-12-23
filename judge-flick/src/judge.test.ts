@@ -2163,3 +2163,22 @@ describe('4人目で 前へ の 最初の 判断', () => {
     expect(turnsToRun(b.positions.h11, b.options.find((o) => o.through)!.spot!)).toBe(true);
   });
 });
+
+describe('パスを くり返して 動かす', () => {
+  const s = stage('repeat');
+  const lane = (b: Beat) => distanceToSegment(b.positions.a4, b.positions[b.holder], b.positions.h9);
+
+  it('MF へ とどくまでは、うしろから FW への 長い パスを DF が カットする', () => {
+    for (const id of ['rp-1', 'rp-2', 'rp-3']) {
+      const b = s.beats[id];
+      expect(lane(b), id).toBeLessThan(1);
+      expect(b.options.find((o) => o.to === 'h9'), id).toMatchObject({ grade: 'risky', result: { type: 'lost' } });
+    }
+  });
+
+  it('MF が 前を 向くと、FW が DF の かげから 出て パスが 通る', () => {
+    const b = s.beats['rp-4'];
+    expect(lane(b)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(b.options.find((o) => o.to === 'h9')).toMatchObject({ grade: 'cool', result: { type: 'clear' } });
+  });
+});
