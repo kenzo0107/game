@@ -994,12 +994,14 @@ class Game {
     if (result.type === 'next') {
       this.goTo(this.stage.beats[result.beat], from, { speed, arc });
     } else {
-      this.startMotion({ ...this.positions, [option.to!]: target }, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
-        this.pitch.setHolder(option.to!);
-        this.pitch.celebrate(option.to!);
-        this.finish(true, this.stage.clearHeadline ?? 'クリア！');
-      });
+      this.startMotion({ ...this.positions, [option.to!]: target }, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => this.clearWith(option.to!));
     }
+  }
+
+  private clearWith(receiver: string): void {
+    this.pitch.setHolder(receiver);
+    this.pitch.celebrate(receiver);
+    this.finish(true, this.stage.clearHeadline ?? 'クリア！');
   }
 
   private doSupport(option: ActionOption): void {
@@ -1012,9 +1014,15 @@ class Game {
     const escapedTo = option.result.type === 'lost' && option.result.how === 'escaped' ? [option.result.by, option.result.via].flatMap((id) => (id ? [this.positions[id]] : [])) : [];
     if (moved || escapedTo.length > 0) this.runFocus = [{ ...this.positions[mover] }, spot, ...escapedTo];
     const movesAgain = option.result.type === 'next' && this.stage.beats[option.result.beat].mover === mover;
-    const supportOutcome = option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
+    const supportOutcome = option.through ? 'つながった！' : option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
     this.tell(supportOutcome, option.note, option.result.type !== 'lost');
     this.sfx.hey(voicePitch(mover));
+    if (option.through) {
+      this.runFocus = [ballAt, { ...this.positions[mover] }, spot];
+      this.sendBall(2, dist(ballAt, spot));
+      this.startMotion({ ...this.positions, ...option.through, [mover]: spot }, ballAt, spot, dist(ballAt, spot) / SUPPORT_PASS_SPEED, 0, undefined, () => this.clearWith(mover));
+      return;
+    }
     const run = Math.max(0.6, dist(this.positions[mover], spot) / SUPPORT_RUN_SPEED);
     const result = option.result;
     if (result.type === 'next' && this.stage.beats[result.beat].holder === holder) {
@@ -1034,11 +1042,7 @@ class Game {
       } else if (result.type === 'next') {
         this.goTo(this.stage.beats[result.beat], ballAt, { speed: SUPPORT_PASS_SPEED });
       } else {
-        this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => {
-          this.pitch.setHolder(mover);
-          this.pitch.celebrate(mover);
-          this.finish(true, this.stage.clearHeadline ?? 'クリア！');
-        });
+        this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => this.clearWith(mover));
       }
     });
   }

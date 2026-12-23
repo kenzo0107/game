@@ -32,6 +32,8 @@ export interface ActionOption {
   implicit?: boolean;
   /** ドリブルで、タイミングよく タップして ぬく 相手 */
   duel?: string;
+  /** support で、走りだすと 同時に spot へ パスが 出て つながる ときの、ほかの 選手が 動く 先 */
+  through?: Record<string, Vec>;
 }
 
 export interface Beat {

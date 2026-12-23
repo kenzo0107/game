@@ -199,7 +199,7 @@ function fourthManStage(): Stage {
       id: 'bd4-1',
       caption: 'いまは フリー。パスの 道が あいて いるのは だれ？',
       holder: 'h4',
-      positions: at({ h4: [-8, -18], h9: [-8, 0], h6: [6, -10], h11: [-24, 4], a5: [-8, 3.5], a6: [0, -13], a3: [-19.5, -2] }),
+      positions: at({ h4: [-8, -18], h9: [-8, 0], h6: [6, -10], h11: [-24, 3], a5: [-8, 3.5], a6: [0, -13], a3: [-19.5, -2] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h9: { name: 'FW', role: 'いちばん 前' }, h6: { name: 'ボランチ', role: 'まん中の うしろより' }, h11: { name: 'WG', role: 'ウイング：サイドの 前' } },
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd4-2' }, note: 'まん中の 道が あいていた！ 相手の CB は FW の うしろに いるから、足元へ 通る' },
@@ -212,7 +212,7 @@ function fourthManStage(): Stage {
       id: 'bd4-1b',
       caption: '相手が 出てきた！ あいて いる 道は どこ？',
       holder: 'h4',
-      positions: at({ h4: [-8, -12], h9: [-8, 1], h6: [6, -9], h11: [-24, 5], a5: [-8, 4.5], a6: [-4, -11.5], a3: [-19.5, 0.5] }),
+      positions: at({ h4: [-8, -12], h9: [-8, 1], h6: [6, -9], h11: [-24, 4], a5: [-8, 4.5], a6: [-4, -11.5], a3: [-19.5, 0.5] }),
       timeLimit: 4,
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd4-2' }, note: '運んで 相手を 引きつけ、あいている まん中の FW へ 通した！' },
@@ -224,7 +224,7 @@ function fourthManStage(): Stage {
       id: 'bd4-2',
       caption: '背中に CB！ ボランチが 近い',
       holder: 'h9',
-      positions: at({ h4: [-8, -14], h9: [-8, 0.5], h6: [2, -6], h11: [-24, 6], a5: [-8, 3], a6: [-2, -10], a3: [-20, 3] }),
+      positions: at({ h4: [-8, -14], h9: [-8, 0.5], h6: [2, -6], h11: [-24, 2.5], a5: [-8, 3], a6: [-2, -10], a3: [-20, 1] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'bd4-3' }, note: '前を 向いた ボランチへ 落とした。これで 3人目まで つながった' },
@@ -236,20 +236,12 @@ function fourthManStage(): Stage {
       caption: 'CB の うしろが あいた。WG は どこへ？',
       holder: 'h6',
       mover: 'h11',
-      positions: at({ h4: [-8, -14], h9: [-8, 1], h6: [2, -5], h11: [-24, 6], a5: [-8, 3.5], a6: [-1, -9.5], a3: [-20, 3] }),
+      positions: at({ h4: [-8, -14], h9: [-8, 1], h6: [2, -5], h11: [-24, 3], a5: [-8, 3.5], a6: [-1, -9.5], a3: [-20, 1] }),
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h11', spot: { x: -8, y: 15 }, grade: 'cool', result: { type: 'next', beat: 'bd4-4' }, note: '4人目の 動き！ FW が CB を 連れ出して あけた 場所へ 走りこんだ' },
-        { kind: 'support', to: 'h11', spot: { x: -21, y: 2 }, grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: '足もとへ 寄ると、相手の SB に つかまった。あいた 場所が あった' },
+        { kind: 'support', to: 'h11', spot: { x: -8, y: 15 }, grade: 'cool', result: { type: 'clear' }, through: at({ h4: [-6, -14], h9: [-11, 0], a5: [-7, 6], a6: [0, -9], a3: [-14, 8] }), note: '4人目の 動き！ 走りだすと 同時に パスが 出た。FW が CB を 連れ出して あけた 場所で 受けて、前進！' },
+        { kind: 'support', to: 'h11', spot: { x: -21.5, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a3', how: 'pressed' }, note: '足もとへ 寄ると、相手の SB に つかまった。あいた 場所が あった' },
       ],
-    },
-    {
-      id: 'bd4-4',
-      caption: 'WG が 走りこんだ！',
-      holder: 'h6',
-      positions: at({ h4: [-6, -14], h9: [-11, 0], h6: [2, -5], h11: [-8, 15], a5: [-7, 6], a6: [0, -9], a3: [-19, 15.5] }),
-      timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'clear' }, note: 'CB → FW → ボランチ → WG。ボールに さわらず 場所を 作った FW と、そこを 使う 4人目で 前進！' }],
     },
   ];
   return {

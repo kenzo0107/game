@@ -1699,18 +1699,27 @@ describe('4人目で 前へ の 最初の 判断', () => {
     expect(dist(after.a6, before.h4)).toBeLessThan(dist(before.a6, before.h4) - 1);
   });
 
-  it('最後の パスを 出す とき、WG は オフサイドに ならない', () => {
-    const b = s.beats['bd4-4'];
+  it('WG の 行き先を 決めると、それだけで パスが 出て クリアに なる', () => {
+    const best = matchOption(s.beats['bd4-3'], { dir: { x: 16, y: 12 }, power: 2, dribble: false })!;
+    expect(best).toMatchObject({ kind: 'support', to: 'h11', grade: 'cool', result: { type: 'clear' } });
+    const last = buildDemo(s).cuts.at(-1)!;
+    expect(last.from.h11).toEqual(s.beats['bd4-3'].positions.h11);
+    expect(last.to.h11).toEqual(best.spot);
+    expect(last.ballTo).toEqual(best.spot);
+  });
+
+  it('パスが 出る しゅん間、WG は オフサイドに ならない', () => {
+    const b = s.beats['bd4-3'];
     expect(b.positions.h11.y).toBeLessThanOrEqual(Math.max(...fieldDefenders(s, b).map((d) => d.y)));
   });
 
-  it('走りこむ WG が、相手の 体を すりぬけない', () => {
+  it('走りこむ WG も 出た パスも、相手に ふれない', () => {
     const from = s.beats['bd4-3'].positions;
-    const to = s.beats['bd4-4'].positions;
-    const at = (id: string, t: number) => lerpVec(from[id], to[id], t);
-    for (const rival of s.players.filter((p) => p.team === 'away' && from[p.id])) {
-      const closest = Math.min(...Array.from({ length: 101 }, (_, i) => dist(at('h11', i / 100), at(rival.id, i / 100))));
-      expect(closest, rival.id).toBeGreaterThan(BODY_GAP_M);
+    const best = s.beats['bd4-3'].options.find((o) => o.through)!;
+    const to: Record<string, Vec> = { ...from, ...best.through, h11: best.spot! };
+    for (const { id } of s.players.filter((p) => p.team === 'away')) {
+      expect(Math.min(...Array.from({ length: 101 }, (_, i) => dist(lerpVec(from.h11, to.h11, i / 100), lerpVec(from[id], to[id], i / 100)))), id).toBeGreaterThan(BODY_GAP_M);
+      expect(closestApproach(from.h6, best.spot!, from[id], to[id]), id).toBeGreaterThan(PASS_CLEARANCE_M);
     }
   });
 });

@@ -90,6 +90,10 @@ export function buildDemo(stage: Stage): Demo {
         cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder });
         return;
       }
+      if (option.through) {
+        cut({ ...shared, from: now, to: { ...now, ...option.through, [hero]: option.spot! }, ballFrom: ball, ballTo: option.spot! });
+        return;
+      }
       const moved = { ...now, [hero]: option.spot! };
       cut({ ...shared, from: now, to: moved, ballFrom: ball, ballTo: ball });
       const after = next?.positions ?? moved;
