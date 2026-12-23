@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { BACK_STEP, DASH, SIDE_ON, backStepFoot, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFoot, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1994,10 +1994,15 @@ describe('ライン上で 受けて ターン', () => {
       for (const at of onGround) expect(at).toBeCloseTo(onGround[0]);
     });
 
-    it('左右の 足を 交互に 上げ、両足が 同時に うく ことは ない', () => {
-      const lifted = phases.map((p) => [backStepFoot(p, 2).lift > 0.01, backStepFoot(p + 0.5, 2).lift > 0.01]);
-      expect(lifted.some(([a]) => a) && lifted.some(([, b]) => b)).toBe(true);
-      expect(lifted.some(([a, b]) => a && b)).toBe(false);
+    it('左右の 足で 交互に 踏み、踏みかえる あいだは 両足が うく', () => {
+      const landed = phases.map((p) => [p, p + 0.5].filter((foot) => backStepFoot(foot, 2).lift === 0).length);
+      expect(new Set(landed)).toEqual(new Set([0, 1]));
+    });
+
+    it('体は 両足が うく ときに いちばん 高く、片足で 踏む ときに いちばん しずむ', () => {
+      const landed = (p: number) => [p, p + 0.5].some((foot) => backStepFoot(foot, 2).lift === 0);
+      const byHeight = [...phases].sort((a, b) => backStepBounce(a) - backStepBounce(b));
+      expect([landed(byHeight[0]), landed(byHeight.at(-1)!)]).toEqual([true, false]);
     });
 
     it('その場で 待つ あいだも 足ぶみを 続ける', () => {

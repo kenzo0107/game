@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepFoot, curveDashes, dashCenters, trapMotion } from './motion';
+import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFoot, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -408,7 +408,7 @@ const THROW_HAND_X = 0.2;
 const KICK_FADE_S = 0.12;
 
 /** 選手の 表示倍率を かける 前の 寸法 */
-const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.17, drop: 0.06, bob: 0.025, fadeS: 0.2 };
+const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.34, rise: 0.05, bounce: 0.17, fadeS: 0.2 };
 
 interface Limb {
   upper: THREE.Object3D;
@@ -793,8 +793,8 @@ class PlayerView {
     }
     const weight = this.stepWeight;
     this.stepPhase += dt / BACK_STEP.periodS;
-    const { width, ankleY, lift, drop, bob } = BACK_STEP_POSE;
-    this.figure.position.y = -weight * (drop + bob * Math.cos(4 * Math.PI * this.stepPhase));
+    const { width, ankleY, lift, rise, bounce } = BACK_STEP_POSE;
+    this.figure.position.y = weight * (bounce * backStepBounce(this.stepPhase) + rise);
     this.group.updateWorldMatrix(true, true);
     const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
     const speed = Math.hypot(this.velocity.x, this.velocity.y);
@@ -809,7 +809,7 @@ class PlayerView {
     }
     for (const arm of this.arms) {
       this.keepRest(arm.upper, arm.lower);
-      const swing = 0.25 * Math.sin(2 * Math.PI * this.stepPhase) * arm.side;
+      const swing = 0.45 * Math.sin(2 * Math.PI * this.stepPhase) * arm.side;
       aimBone(arm.upper, new THREE.Vector3(arm.side * 0.45, -1, 0.15 + swing).normalize().applyQuaternion(facing), weight);
       aimBone(arm.lower, new THREE.Vector3(arm.side * 0.3, -0.35, -0.9 + swing).normalize().applyQuaternion(facing), weight);
     }

@@ -238,12 +238,17 @@ export function sideOnPose(at: Vec, ball: Vec, turn: number): { body: Vec; look:
 
 export const BACK_STEP = {
   /** 片足が ふみ出して から、次に 同じ 足を ふみ出す まで */
-  periodS: 0.46,
-  /** そのうち 足が 地面に ついて いる 割合。半分を こえると、両足が 同時に うく ことが ない */
-  planted: 0.56,
+  periodS: 0.54,
+  /** そのうち 足が 地面に ついて いる 割合。半分 以上に すると 両足が うく 時間が なくなり、忍び足に 見える */
+  planted: 0.34,
 };
 
-/** 小さく ステップする 片足の、体から 見た 進む 向きの ずれ（m）と 上げ具合（0〜1）。phase は 1 で 1歩 */
+/** はねる 体の 高さ（-1〜1）。両足が うく まん中で いちばん 高く、片足で 踏んだ まん中で いちばん しずむ */
+export function backStepBounce(phase: number): number {
+  return -Math.cos(4 * Math.PI * (phase - BACK_STEP.planted / 2));
+}
+
+/** はねながら ステップする 片足の、体から 見た 進む 向きの ずれ（m）と 上げ具合（0〜1）。phase は 1 で 1歩 */
 export function backStepFoot(phase: number, speed: number): { along: number; lift: number } {
   const { periodS, planted } = BACK_STEP;
   const reach = (speed * periodS * planted) / 2;
