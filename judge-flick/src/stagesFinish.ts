@@ -638,19 +638,21 @@ function oneVsOneStage(): Stage {
     },
     {
       id: 'fn12-2',
-      caption: 'サイドは 1対1 の まま',
+      caption: '1対1 の まま。相手は 中に いる',
       holder: 'h11',
       positions: at({ h11: [-24, 32.5], h9: [-2, 43], a2: [-22, 36], a4: [-5, 44], a5: [3, 45], gk: [0, 50] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'dribble', dir: { x: 0.15, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: '1対1 を しかけて ぬいた！ まわりに 相手が いないから 勝負できた' },
+        { kind: 'dribble', dir: { x: -0.35, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'fn12-3' }, note: 'あいている 外から ぬいた！ まわりに 相手が いないから 勝負できた' },
+        { kind: 'dribble', dir: { x: 0.7, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '相手の いる ほうへ つっこんで 取られた。あいている 外から ぬこう' },
       ],
     },
     {
       id: 'fn12-3',
       caption: 'ぬいた！ FW が 待っている',
       holder: 'h11',
-      positions: at({ h11: [-20, 44.5], h9: [-1, 45], a2: [-21.5, 40], a4: [-7, 47.8], a5: [3.5, 46.5], gk: [-1, 49.5] }),
+      positions: at({ h11: [-26, 44.5], h9: [-1, 45], a2: [-23.5, 40.5], a4: [-7, 47.8], a5: [3.5, 46.5], gk: [-1, 49.5] }),
+      curves: { h11: { x: -28, y: 36 }, a2: { x: -27, y: 33 } },
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'fn12-4' }, note: 'ゴール前へ！ FW は クロスに 合わせる 準備が できていた' },
@@ -660,7 +662,7 @@ function oneVsOneStage(): Stage {
       id: 'fn12-4',
       caption: '合わせた！ 決めよう',
       holder: 'h9',
-      positions: at({ h11: [-20, 45], h9: [-0.5, 46], a2: [-21, 42], a4: [-7, 48], a5: [3.5, 47], gk: [-2, 49.5] }),
+      positions: at({ h11: [-26, 45], h9: [-0.5, 46], a2: [-23.5, 42], a4: [-7, 48], a5: [3.5, 47], gk: [-2, 49.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'FW が 寄らなかったから、サイドの 1対1 が 生きた' }],
     },
   ];

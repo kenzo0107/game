@@ -290,6 +290,7 @@ export function dribblerStage(): Stage {
       caption: '深くまで 来た！ みんな 下がった',
       holder: 'h7',
       positions: at({ h7: [25, 45], h8: [12, 37], h9: [3, 45], a3: [25, 41.5], a6: [7, 31], a5: [5, 47], a4: [-2, 46], gk: [3, 49.5] }),
+      curves: { h7: { x: 29, y: 37 } },
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'db-3' }, note: 'ななめ うしろへ マイナスの パス！ 下がった 相手の 前に あいた 場所' },

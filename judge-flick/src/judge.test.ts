@@ -8,7 +8,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
+import { DASH, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, closestApproach, curvePoint, fallHeight, lerpVec, motionDuration, smooth, TRAP_S, trapFor, trapPose } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -482,6 +482,43 @@ describe('ボールを 奪う 相手', () => {
       expect(far).toEqual([]);
     });
   }
+});
+
+describe('ドリブルで 相手を かわす', () => {
+  /** 体どうしが ふれずに すれちがえる きょり */
+  const BODY_GAP_M = 1.2;
+
+  for (const s of STAGES) {
+    it(`${s.title}：運ぶ 選手が 相手の 体を すりぬけない`, () => {
+      const through: string[] = [];
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind !== 'dribble' || o.result.type !== 'next') continue;
+          const next = s.beats[o.result.beat];
+          const at = (id: string, t: number) => {
+            const via = next.curves?.[id];
+            return via ? curvePoint(b.positions[id], via, next.positions[id], smooth(t)) : lerpVec(b.positions[id], next.positions[id], smooth(t));
+          };
+          for (const rival of s.players.filter((p) => p.team === 'away')) {
+            const closest = Math.min(...Array.from({ length: 101 }, (_, i) => dist(at(b.holder, i / 100), at(rival.id, i / 100))));
+            if (closest < BODY_GAP_M) through.push(`${b.id}：${rival.id} ${closest.toFixed(2)}m`);
+          }
+        }
+      }
+      expect(through).toEqual([]);
+    });
+  }
+
+  it('1対1 では、相手の いる ほうへ つっこむと 取られ、あいている 外からは ぬける', () => {
+    for (const [stageId, beatId] of [['bd-solo', 'bd2-2'], ['fn-one-v-one', 'fn12-2']]) {
+      const b = beat(stageId, beatId);
+      const holder = b.positions[b.holder];
+      const rival = b.positions[b.holder === 'h7' ? 'a3' : 'a2'];
+      const toward = { x: rival.x - holder.x, y: rival.y - holder.y };
+      expect(matchOption(b, { dir: toward, power: 1, dribble: true })?.result.type, beatId).toBe('lost');
+      expect(matchOption(b, { dir: { x: -toward.x * 0.6, y: toward.y }, power: 1, dribble: true })?.result.type, beatId).toBe('next');
+    }
+  });
 });
 
 describe('選手の 位置', () => {

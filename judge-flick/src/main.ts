@@ -510,6 +510,10 @@ class Game {
     box.style.transform = `translate(${place.x}px, ${place.y}px)`;
   }
 
+  private isHome(id: string): boolean {
+    return this.stage.players.some((p) => p.id === id && p.team === 'home');
+  }
+
   private leaveTrail(id: string, at: Vec): void {
     const last = this.trailFrom[id];
     if (last && dist(last, at) < TRAIL_STEP_M) return;
@@ -558,7 +562,7 @@ class Game {
           this.facing[id] = { x: next.x - prev.x, y: next.y - prev.y };
         }
         this.positions[id] = next;
-        if (via) this.leaveTrail(id, next);
+        if (via && this.isHome(id)) this.leaveTrail(id, next);
       }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       if (m.carrier) {
@@ -853,7 +857,7 @@ class Game {
     if (option?.result.type !== 'next') return {};
     const next = this.stage.beats[option.result.beat];
     const actor = actorOf(this.beat);
-    const runs = Object.entries(next.curves ?? {}).map(([id, via]) => ({ id, from: { ...this.positions[id] }, via, to: next.positions[id] }));
+    const runs = Object.entries(next.curves ?? {}).filter(([id]) => this.isHome(id)).map(([id, via]) => ({ id, from: { ...this.positions[id] }, via, to: next.positions[id] }));
     const own = runs.find((r) => r.id === actor);
     const others = runs.filter((r) => r !== own).map(({ from, via, to }) => ({ from, via, to }));
     return { ...(own ? { via: own.via } : {}), ...(others.length > 0 ? { runs: others } : {}) };

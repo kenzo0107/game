@@ -954,7 +954,7 @@ function scanStage(): Stage {
         { kind: 'pass', to: 'h9', space: { x: 9, y: 34 }, grade: 'cool', result: { type: 'next', beat: 's2-4' }, note: 'DF の 間から スペースへ スルーパス！ 中の 相手が 出てきたのを 見ていたから 通せた' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '足元への コースには 相手がいた。走りこむ スペースへ 出そう' },
         { kind: 'dribble', dir: { x: -1, y: 0.5 }, grade: 'risky', result: { type: 'lost', by: 'a5' }, note: '中から寄せてきた相手に つかまった' },
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 's2-3b' }, note: 'たて突破。でも 中を使えば もっと簡単だった' },
+        { kind: 'dribble', dir: { x: 0.3, y: 1 }, grade: 'ok', result: { type: 'next', beat: 's2-3b' }, note: 'たて突破。でも 中を使えば もっと簡単だった' },
       ],
     },
     {
@@ -962,6 +962,7 @@ function scanStage(): Stage {
       caption: '深くまで 運んだ。ゴール前は？',
       holder: 'h7',
       positions: at({ h4: [-4, 0], h2: [20, 14], h8: [12, 38], h9: [4, 44], h7: [25, 36], h11: [-10, 40], a10: [6, 16], a6: [8, 30], a4: [3, 45.5], a5: [19, 32], a2: [23, 26], gk: [3, 51] }),
+      curves: { h7: { x: 30, y: 22 } },
       options: [
         { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 's2-4c' }, note: 'マイナスの折り返しは、守る側が いちばん苦しいパス' },
         { kind: 'pass', to: 'h9', grade: 'risky', result: { type: 'lost', by: 'a4' }, note: 'マークされている味方へのパスは カットされやすい' },
