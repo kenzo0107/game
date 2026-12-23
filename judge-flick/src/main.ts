@@ -42,7 +42,7 @@ const DIVE_SLOWMO = { rate: 0.4, untilS: 0.12 };
 const SUPPORT_RUN_SPEED = 6;
 const SUPPORT_PASS_SPEED = 14;
 /** 走り続ける FW が 追いつける 中で、CB に 戻られない 速さ */
-const THROUGH_PASS_SPEED = 17;
+const THROUGH_PASS_SPEED = 16;
 /** ひきつけた 相手を 見せて おく 時間と、そこから 次に 動かす 選手へ カメラが 移る 時間 */
 const DRAWN_SHOW_S = 1.8;
 const DRAWN_RETURN_S = 0.9;
@@ -1146,6 +1146,8 @@ class Game {
     const style = passStyleFor(dist(ballAt, receiveAt));
     const holder = this.beat.holder;
     const bendS = bendDuration(this.positions[mover], via, spot);
+    const points = [{ ...this.positions[mover] }, receiveAt, ballAt];
+    this.cameraShot = { points, overview: { actor: lerp(points[0], receiveAt, 0.5), points } };
     this.startMotion({ ...this.positions, ...positions, [mover]: spot }, ballAt, ballAt, bendS, 0, undefined, () => {
       this.sfx.kick(2);
       this.goTo(next, ballAt, { speed: THROUGH_PASS_SPEED });

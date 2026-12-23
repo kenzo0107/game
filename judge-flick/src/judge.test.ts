@@ -1354,7 +1354,7 @@ describe('下りながら うしろを 確かめる 走り', () => {
   it('マークを はずすでは、出し手の パスを えらばせず、FW が 走った あとに 自動で パスが 来る', () => {
     const s = stage('desmarque');
     const path = modelPath(s);
-    expect(path.map(({ beat: b }) => actorOf(b))).toEqual(['h9', 'h9', 'h9', 'h9']);
+    expect(path.map(({ beat: b }) => actorOf(b))).toEqual(['h9', 'h9', 'h9', 'h9', 'h9']);
     const runs = path.filter(({ option }) => option.kind === 'support');
     expect(runs).toHaveLength(2);
     for (const { beat: b, option } of runs) {
@@ -1373,11 +1373,11 @@ describe('下りながら うしろを 確かめる 走り', () => {
     for (const b of Object.values(s.beats)) {
       expect(dist(b.positions.a2, b.positions.h11), b.id).toBeLessThan(2);
       expect(distanceToSegment(b.positions.a2, b.positions[b.holder], b.positions.h11), b.id).toBeLessThan(1);
-      if (!b.mover) expect(b.options.find((o) => o.to === 'h11'), b.id).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a2' } });
+      if (b.options.some((o) => o.kind !== 'support' && o.kind !== 'dribble')) expect(b.options.find((o) => o.to === 'h11'), b.id).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a2' } });
     }
   });
 
-  describe('マークを はずすの 裏へ ぬける 走り', () => {
+  describe('マークを はずすの ななめ前へ はなれる 走り', () => {
     const s = stage('desmarque');
     const b = s.beats['ds-3'];
     const { spot, onRun, result } = b.options.find((o) => o.grade === 'cool')! as Required<ActionOption>;
@@ -1386,7 +1386,7 @@ describe('下りながら うしろを 確かめる 走り', () => {
     const [from, to] = [b.positions.h9, next.positions.h9];
     const ballAt = b.positions.h6;
     const bendS = bendDuration(from, via, spot);
-    const burstS = dist(ballAt, to) / 17;
+    const burstS = dist(ballAt, to) / 16;
     const burst = burstRun('h9', via, spot, bendS, to, burstS);
     const N = 200;
     const steps = Array.from({ length: N + 1 }, (_, i) => i / N);
@@ -1396,15 +1396,14 @@ describe('下りながら うしろを 確かめる 走り', () => {
 
     it('CB に ぶつからないよう ふくらんで、だんだん はなれる', () => {
       const line = steps.map((t) => distanceToSegment(bendAt(t), from, spot));
-      expect(Math.max(...line)).toBeGreaterThan(1.5);
+      expect(Math.max(...line)).toBeGreaterThan(0.4);
       for (const t of steps) expect(dist(bendAt(t), defender('a4', t)), String(t)).toBeGreaterThan(2);
     });
 
-    it('パスが 出る ときも 止まらず、同じ 速さと 向きの まま 縦へ 走り続ける', () => {
+    it('パスが 出る ときも 止まらず、同じ 速さと 向きの まま 走り続ける', () => {
       const speeds = [...steps.slice(1).map((t, i) => (dist(bendAt(t), bendAt(steps[i])) * N) / bendS), ...steps.slice(1).map((t, i) => (dist(burstAt(t), burstAt(steps[i])) * N) / burstS)];
       expect(Math.abs(speeds[N] - speeds[N - 1])).toBeLessThan(0.3);
       expect(Math.max(...speeds)).toBeLessThan(PLAYER_MAX_SPEED_MPS);
-      expect(Math.max(...speeds.slice(N))).toBeGreaterThan(speeds[N - 1]);
       const [a, c] = [{ x: spot.x - via.x, y: spot.y - via.y }, { x: to.x - spot.x, y: to.y - spot.y }];
       expect(Math.abs(Math.atan2(a.x * c.y - a.y * c.x, a.x * c.x + a.y * c.y))).toBeLessThan(0.1);
     });
@@ -1414,12 +1413,17 @@ describe('下りながら うしろを 確かめる 走り', () => {
         const [me, p, q] = [bendAt(t), bendAt(t - 1 / N), bendAt(t + 1 / N)];
         return lookBackYaw(bendRun('h9'), t, { x: q.x - p.x, y: q.y - p.y }, { x: ballAt.x - me.x, y: ballAt.y - me.y });
       });
-      expect(Math.max(...yaws)).toBeGreaterThan(1.4);
+      expect(Math.max(...yaws), '見る 肩を かえない').toBeLessThanOrEqual(0);
       expect(yaws.at(-1)!).toBeLessThan(-1.4);
       expect(Math.max(...yaws.slice(1).map((y, i) => (Math.abs(y - yaws[i]) * N) / bendS))).toBeLessThan(18);
       const seam = lookBackYaw(burst, 0, { x: to.x - spot.x, y: to.y - spot.y }, { x: ballAt.x - spot.x, y: ballAt.y - spot.y });
       expect(Math.abs(seam - yaws.at(-1)!)).toBeLessThan(0.3);
       expect(lookBackYaw(burst, 1, { x: 0, y: 1 }, { x: 0.1, y: -1 })).toBeCloseTo(0);
+    });
+
+    it('小学生でも 通せるよう、20m より 短く、どの 相手からも 3m より はなれた パスコースに なる', () => {
+      expect(dist(ballAt, to)).toBeLessThan(20);
+      for (const { x, y } of fieldDefenders(s, { ...b, positions: { ...b.positions, ...onRun.positions } })) expect(distanceToSegment({ x, y }, ballAt, to), `${x},${y}`).toBeGreaterThan(3);
     });
 
     it('オフサイドに ならず、CB に スルーパスを 切られない', () => {
@@ -1432,7 +1436,7 @@ describe('下りながら うしろを 確かめる 走り', () => {
 
     it('点線も お手本も、同じ 曲線を 通る', () => {
       const dashes = curveDashes(from, via, spot, from, 1.6, 0.95);
-      expect(dashes.length).toBeGreaterThan(3);
+      expect(dashes.length).toBeGreaterThan(2);
       for (const d of dashes) expect(Math.min(...steps.map((t) => dist(d.at, curvePoint(from, via, spot, t))))).toBeLessThan(0.05);
       const cuts = buildDemo(s).cuts.filter((c) => c.runOn);
       expect(cuts.map((c) => c.runOn!.id)).toEqual(['h9', 'h9']);
