@@ -596,12 +596,12 @@ function wallPassStage(): Stage {
     },
     {
       id: 'ro13-2',
-      caption: '背中へ 走った！',
+      caption: '背中へ 走っている！ どこへ 返す？',
       holder: 'h2',
-      positions: at({ h1: [-6, 6], h2: [1, -2], h3: [0, 11], h4: [0, -11], h5: [9, 1], a1: [-4, -0.5], a2: [1.5, 3] }),
+      positions: at({ h1: [-7.5, 1], h2: [1, -2], h3: [0, 11], h4: [0, -11], h5: [9, 1], a1: [-4, -0.5], a2: [1.5, 3] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h1', grade: 'cool', result: { type: 'next', beat: 'ro13-3' }, note: '走る 前の スペースへ 返した（壁パス）！ 相手は ボールを 見ていて、ついていけない' },
+        { kind: 'pass', to: 'h1', space: { x: -6, y: 6 }, grade: 'cool', result: { type: 'next', beat: 'ro13-3' }, note: '走る 前の スペースへ 返した（壁パス）！ 相手は ボールを 見ていて、ついていけない' },
         { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'まっすぐ 前は 相手が いて カットされた' },
       ],
     },

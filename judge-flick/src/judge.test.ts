@@ -365,6 +365,23 @@ describe('同じ 人数を 壁パスで くずす', () => {
   });
 });
 
+describe('壁パスの 返し', () => {
+  it.each([
+    ['bd-wall3', 'bd1-3', 'h8'],
+    ['pass-and-go', 'pg-3', 'h4'],
+    ['ro-wall', 'ro13-2', 'h1'],
+    ['fn-wall-pass', 'fn5-2', 'h11'],
+  ])('%s：走る 選手の 前の スペースへ 出し、足元へ 出すより 良い', (id, beatId, runner) => {
+    const b = beat(id, beatId);
+    const returns = b.options.filter((o) => o.kind === 'pass' && o.to === runner);
+    const cool = returns.find((o) => o.grade === 'cool')!;
+    expect(cool.space!.y).toBeGreaterThan(b.positions[runner].y + 4);
+    const feet = returns.filter((o) => !o.space);
+    expect(feet).toHaveLength(1);
+    expect(['ok', 'risky']).toContain(feet[0].grade);
+  });
+});
+
 describe('オフサイド', () => {
   for (const s of STAGES.filter((st) => st.players.some((p) => p.keeper))) {
     it(`${s.title}：つながる パスの 受け手は オフサイドの位置に いない`, () => {

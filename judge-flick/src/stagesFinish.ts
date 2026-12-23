@@ -266,10 +266,10 @@ function wallPassStage(): Stage {
       id: 'fn5-2',
       caption: 'SB は ボールを 見た！ 走ったのは その 背中',
       holder: 'h10',
-      positions: at({ h11: [-24, 40], h10: [-19, 30.5], h9: [-2, 42.5], h8: [2, 35], a2: [-25.5, 36.5], a8: [-16.5, 28], a4: [-10, 42], a5: [0, 43], gk: [-2, 50] }),
+      positions: at({ h11: [-26.5, 38], h10: [-19, 30.5], h9: [-2, 42.5], h8: [2, 35], a2: [-25.5, 36.5], a8: [-16.5, 28], a4: [-10, 42], a5: [0, 43], gk: [-2, 50] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h11', grade: 'cool', result: { type: 'next', beat: 'fn5-3' }, note: 'ダイレクトで 返す！ 2人で SB を こえた' },
+        { kind: 'pass', to: 'h11', space: { x: -23, y: 45 }, grade: 'cool', result: { type: 'next', beat: 'fn5-3' }, note: 'ダイレクトで 前の スペースへ！ WG が 走って 追いついた。2人で SB を こえた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '持って 前を 向こうとして、うしろの 相手に つかまった' },
       ],
     },
