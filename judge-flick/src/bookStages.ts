@@ -951,7 +951,7 @@ export function fixWidthStage(): Stage {
       tags: { h11: { name: 'WG', role: 'ウイング：サイドの いちばん 前' }, h10: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h11', spot: { x: -30, y: 35 }, grade: 'cool', draws: 'a2', result: { type: 'next', beat: 'fx-2' }, note: 'SB が 大外まで ついてきて、中が あいた！ 高く 止まった ウイング（固定役）から はなれられない' },
+        { kind: 'support', to: 'h11', spot: { x: -30, y: 35 }, grade: 'cool', draws: { ids: ['a2'], headline: 'DF を ひきつけた！' }, result: { type: 'next', beat: 'fx-2' }, note: 'SB が 大外まで ついてきて、中が あいた！ 高く 止まった ウイング（固定役）から はなれられない' },
         { kind: 'support', to: 'h11', spot: { x: -18, y: 22 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: '寄って もらいに 行くと、相手の MF の 前で 受ける ことに なった。SB も ついてきて 味方の 場所も なくなった' },
       ],
     },

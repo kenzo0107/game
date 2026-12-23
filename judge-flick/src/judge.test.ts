@@ -1935,9 +1935,20 @@ describe('ひきつける 走り', () => {
     expect(drawing.length).toBeGreaterThan(0);
     for (const { s, b, o } of drawing) {
       expect(o.kind, b.id).toBe('support');
-      expect(s.players.find((p) => p.id === o.draws)?.team, b.id).toBe('away');
+      expect(o.draws!.ids.length, b.id).toBeGreaterThan(0);
+      for (const id of o.draws!.ids) expect(s.players.find((p) => p.id === id)?.team, `${b.id} ${id}`).toBe('away');
       expect(o.result.type === 'next' && s.beats[o.result.beat].holder, b.id).toBe(b.holder);
     }
+  });
+});
+
+describe('ライン上で 受けて ターン', () => {
+  it('FW の 間に 立つと、FW 2人が 中へ ひきつけられて 寄る', () => {
+    const s = stage('bd-online');
+    const support = s.beats['bd6-1'].options.find((o) => o.draws)!;
+    expect(support).toMatchObject({ to: 'h6', grade: 'cool', draws: { ids: ['a9', 'a10'] }, result: { beat: 'bd6-2' } });
+    const [before, after] = ['bd6-1', 'bd6-2'].map((id) => s.beats[id].positions);
+    for (const id of ['a9', 'a10']) expect(Math.abs(before[id].x - support.spot!.x) - Math.abs(after[id].x - support.spot!.x), id).toBeGreaterThan(2);
   });
 });
 
@@ -1956,7 +1967,7 @@ describe('大外で 止まる の 守り方', () => {
 
   it('ウイングが 大外で 止まると、SB が 外へ ひきつけられて ついてくる', () => {
     const support = s.beats['fx-1'].options.find((o) => o.draws)!;
-    expect(support).toMatchObject({ to: 'h11', grade: 'cool', draws: 'a2', result: { beat: 'fx-2' } });
+    expect(support).toMatchObject({ to: 'h11', grade: 'cool', draws: { ids: ['a2'] }, result: { beat: 'fx-2' } });
     const before = s.beats['fx-1'].positions.a2;
     const after = s.beats['fx-2'].positions;
     expect(before.x - after.a2.x).toBeGreaterThan(4);

@@ -1142,19 +1142,21 @@ class Game {
     return Math.max(run, SHOULDER_CHECK.runS);
   }
 
-  private showDrawn(option: ActionOption, drawn: string, next: Beat, run: number): void {
+  private showDrawn(option: ActionOption, { ids, headline }: NonNullable<ActionOption['draws']>, next: Beat, run: number): void {
     const mover = option.to!;
-    const from = { ...this.positions[drawn] };
-    const pair = [next.positions[mover], next.positions[drawn]];
-    this.cameraShot = { points: [...pair, from], overview: { actor: lerp(pair[0], pair[1], 0.5), points: [...pair, from] } };
+    const pulls = ids.map((id) => ({ from: { ...this.positions[id] }, to: next.positions[id] }));
+    const spot = next.positions[mover];
+    const points = [spot, ...pulls.flatMap(({ from, to }) => [to, from])];
+    const drawnCenter = { x: pulls.reduce((sum, { to }) => sum + to.x, 0) / pulls.length, y: pulls.reduce((sum, { to }) => sum + to.y, 0) / pulls.length };
+    this.cameraShot = { points, overview: { actor: lerp(spot, drawnCenter, 0.5), points } };
     const ball = next.positions[next.holder];
     const wait = (seconds: number, onDone: () => void) => this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
     this.startMotion(next.positions, this.positions[next.holder], ball, run, 0, undefined, () => {
       this.showCaption('');
-      this.pitch.setMarks({ [drawn]: 'ひきつけた！' }, [{ from, to: next.positions[drawn] }]);
-      this.pitch.alert(drawn);
+      this.pitch.setMarks(Object.fromEntries(ids.map((id) => [id, 'ひきつけた！'])), pulls);
+      for (const id of ids) this.pitch.alert(id);
       this.sfx.opened();
-      this.tell('DF を ひきつけた！', option.note, true);
+      this.tell(headline, option.note, true);
       wait(DRAWN_SHOW_S, () => {
         this.enterBeat(next);
         this.cameraShot = this.decisionShot();
