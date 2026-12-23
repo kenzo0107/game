@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, sideOnOpening, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -23,6 +23,8 @@ export interface DemoCut {
   opening?: Beat['opening'];
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
+  /** ボールを 見ながら 半身で 下がる 選手 */
+  sideOn?: string;
   runOn?: RunOn;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
@@ -65,7 +67,7 @@ export function buildDemo(stage: Stage): Demo {
   const cut = (c: Omit<DemoCut, 'duration' | 'curves'> & { curves?: Record<string, Vec> }) => {
     const farthest = Math.max(...Object.keys(c.to).map((id) => dist(c.from[id], c.to[id])));
     const base = Math.max(MIN_CUT_S, dist(c.ballFrom, c.ballTo) / BALL_MPS, farthest / RUN_MPS);
-    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0), c.from, c.to) });
+    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.sideOn ? SIDE_ON.runS : 0), c.from, c.to) });
   };
 
   const showTrap = (id: string, at: Vec, next: Vec) => {
@@ -90,7 +92,7 @@ export function buildDemo(stage: Stage): Demo {
     }
     if (option.kind === 'support') {
       if (next?.holder === beat.holder) {
-        cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder, shoulderChecks: next.shoulderChecks });
+        cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder, shoulderChecks: next.shoulderChecks, sideOn: option.draws?.sideOn && hero });
         return;
       }
       if (option.through) {
@@ -228,6 +230,18 @@ export class DemoPlayer {
     for (const id of cut.shoulderChecks ?? []) {
       const run = { x: cut.to[id].x - cut.from[id].x, y: cut.to[id].y - cut.from[id].y };
       this.drawNose(ctx, at(place(id)), turnVec(run, shoulderCheckYaw(t)), radius);
+    }
+
+    if (cut.sideOn) {
+      const p = place(cut.sideOn);
+      const { body, look } = sideOnPose(p, cut.ballFrom, sideOnOpening(t));
+      const center = Math.atan2(-body.y, body.x);
+      ctx.beginPath();
+      ctx.moveTo(at(p).x, at(p).y);
+      ctx.arc(at(p).x, at(p).y, radius * 4, center - SIDE_ON.sightRad, center + SIDE_ON.sightRad);
+      ctx.fillStyle = 'rgba(143,247,255,0.35)';
+      ctx.fill();
+      this.drawNose(ctx, at(p), turnVec(body, look), radius);
     }
 
     if (cut.runOn) {

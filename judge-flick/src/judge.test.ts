@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { DASH, SIDE_ON, sideOnOpening, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1949,6 +1949,25 @@ describe('ライン上で 受けて ターン', () => {
     expect(support).toMatchObject({ to: 'h6', grade: 'cool', draws: { ids: ['a9', 'a10'] }, result: { beat: 'bd6-2' } });
     const [before, after] = ['bd6-1', 'bd6-2'].map((id) => s.beats[id].positions);
     for (const id of ['a9', 'a10']) expect(Math.abs(before[id].x - support.spot!.x) - Math.abs(after[id].x - support.spot!.x), id).toBeGreaterThan(2);
+  });
+
+  it('FW の 間へ 下がる あいだ、顔は ボールを 向いた まま、体を 開いた 側の FW と うしろの MF が 目の はしに 入る', () => {
+    const s = stage('bd-online');
+    const { h4: ball, h6: me, a9, a8 } = s.beats['bd6-2'].positions;
+    const angle = (a: Vec, b: Vec) => Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));
+    const from = (p: Vec) => ({ x: p.x - me.x, y: p.y - me.y });
+    for (const t of [0, 0.1, 0.5, 1]) {
+      const { body, look } = sideOnPose(me, ball, sideOnOpening(t));
+      expect(angle(turnVec(body, look), from(ball)), `t=${t}`).toBeCloseTo(0);
+    }
+    const { body } = sideOnPose(me, ball, 1);
+    for (const p of [ball, a9, a8]) expect(angle(body, from(p))).toBeLessThan(SIDE_ON.sightRad);
+  });
+
+  it('お手本でも、半身で 下がる 長さを とって 間に 立つ', () => {
+    const cut = buildDemo(stage('bd-online')).cuts.find((c) => c.sideOn)!;
+    expect(cut.sideOn).toBe('h6');
+    expect(cut.duration).toBeGreaterThanOrEqual(SIDE_ON.runS);
   });
 });
 

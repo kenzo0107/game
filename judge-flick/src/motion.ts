@@ -221,6 +221,26 @@ export function lookBackYaw(run: RunOn, t: number, facing: Vec, toBall: Vec): nu
 
 export const turnVec = (v: Vec, rad: number): Vec => ({ x: v.x * Math.cos(rad) - v.y * Math.sin(rad), y: v.x * Math.sin(rad) + v.y * Math.cos(rad) });
 
+export const SIDE_ON = {
+  /** 下がり歩きに 見える 速さに おさまる 長さ */
+  runS: 2.6,
+  /** ボールへ まっすぐ 向いた ところから 体を 開く 角度 */
+  openRad: Math.PI / 4,
+  /** 体の 正面から 片側に 見えている 角度。目は ボールに 置いたまま、うしろの 相手まで 入る */
+  sightRad: 1.8,
+};
+const OPEN_PHASE = 0.2;
+
+/** 半身に なって いく 走りの 進みぐあい t の ときの、体を 開いて いる 割合 */
+export const sideOnOpening = (t: number): number => smooth(Math.min(1, t / OPEN_PHASE));
+
+/** ボールを 見たまま、近い ほうの 回りで ゴールへ 体を 開いた 向きと、そこから 顔が それている 角度（左が プラス） */
+export function sideOnPose(at: Vec, ball: Vec, opened: number): { body: Vec; look: number } {
+  const toBall = { x: ball.x - at.x, y: ball.y - at.y };
+  const turn = (toBall.x < 0 ? -1 : 1) * SIDE_ON.openRad * opened;
+  return { body: turnVec(toBall, turn), look: -turn };
+}
+
 export const DASH = { length: 0.6, gap: 0.4 };
 
 /** 選手の 足元の 輪の ふちから 行き先の 輪の ふちまでを むすぶ 点線の、それぞれの 中心 */

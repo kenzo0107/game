@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFo
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnOpening, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -96,6 +96,8 @@ interface Motion {
   passing?: boolean;
   shoulderChecks?: string[];
   runOn?: RunOn;
+  /** ボールへ 半身で 立つ 選手と、進みぐあい t の ときに 体を 開いて いる 割合 */
+  sideOn?: { id: string; opened: (t: number) => number };
   /** 走りを 止めずに パスを 出せるよう、この 動きの 終わりに 足が ボールへ 当たるように 蹴り始める */
   windsUp?: { id: string; style: KickStyle; dir: Vec | null; started: boolean };
 }
@@ -651,6 +653,14 @@ class Game {
         const me = this.positions[m.runOn.id];
         this.pitch.turnHead(m.runOn.id, lookBackYaw(m.runOn, t, this.facing[m.runOn.id], { x: prevBall.x - me.x, y: prevBall.y - me.y }));
       }
+      if (m.sideOn) {
+        const { id } = m.sideOn;
+        const opened = m.sideOn.opened(t);
+        const pose = sideOnPose(this.positions[id], prevBall, opened);
+        this.facing[id] = pose.body;
+        moving.add(id);
+        this.pitch.standSideOn(id, pose.look, opened);
+      }
       if (m.carrier) {
         const pose = m.trap ? trapPose(m.trap, m.elapsed) : null;
         if (pose) {
@@ -1142,7 +1152,7 @@ class Game {
     return Math.max(run, SHOULDER_CHECK.runS);
   }
 
-  private showDrawn(option: ActionOption, { ids, headline }: NonNullable<ActionOption['draws']>, next: Beat, run: number): void {
+  private showDrawn(option: ActionOption, { ids, headline, sideOn }: NonNullable<ActionOption['draws']>, next: Beat, run: number): void {
     const mover = option.to!;
     const pulls = ids.map((id) => ({ from: { ...this.positions[id] }, to: next.positions[id] }));
     const spot = next.positions[mover];
@@ -1150,19 +1160,27 @@ class Game {
     const drawnCenter = { x: pulls.reduce((sum, { to }) => sum + to.x, 0) / pulls.length, y: pulls.reduce((sum, { to }) => sum + to.y, 0) / pulls.length };
     this.cameraShot = { points, overview: { actor: lerp(spot, drawnCenter, 0.5), points } };
     const ball = next.positions[next.holder];
-    const wait = (seconds: number, onDone: () => void) => this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
-    this.startMotion(next.positions, this.positions[next.holder], ball, run, 0, undefined, () => {
+    const open = (opened: (t: number) => number) => {
+      if (sideOn && this.motion) this.motion.sideOn = { id: mover, opened };
+    };
+    const wait = (seconds: number, opened: (t: number) => number, onDone: () => void) => {
+      this.startMotion(next.positions, ball, ball, seconds, 0, undefined, onDone);
+      open(opened);
+    };
+    if (sideOn) this.showCaption(sideOn);
+    this.startMotion(next.positions, this.positions[next.holder], ball, sideOn ? Math.max(run, SIDE_ON.runS) : run, 0, undefined, () => {
       this.showCaption('');
       this.pitch.setMarks(Object.fromEntries(ids.map((id) => [id, 'ひきつけた！'])), pulls);
       for (const id of ids) this.pitch.alert(id);
       this.sfx.opened();
       this.tell(headline, option.note, true);
-      wait(DRAWN_SHOW_S, () => {
+      wait(DRAWN_SHOW_S, () => 1, () => {
         this.enterBeat(next);
         this.cameraShot = this.decisionShot();
-        wait(DRAWN_RETURN_S, () => this.beginDecision());
+        wait(DRAWN_RETURN_S, (t) => 1 - smooth(t), () => this.beginDecision());
       });
     }, next.curves);
+    open(sideOnOpening);
   }
 
   private defendersAt(positions: Record<string, Vec>): Vec[] {

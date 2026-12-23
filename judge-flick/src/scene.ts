@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { DASH, SHOULDER_CHECK, TRAP_S, curveDashes, dashCenters, trapMotion } from './motion';
+import { DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -505,6 +505,7 @@ const TRAP_POSE = {
   plant: { x: -0.15, y: 0.08, z: 0 },
 };
 const GAZE = { radius: 4, halfRad: 0.95, opacity: 0.45 };
+const PERIPHERY = { radius: 6, opacity: 0.3 };
 /** 首だけで うしろまで 回すと 人の 首に 見えないため、肩から 順に 分けて ひねる */
 const LOOK_SHARES = [
   ['spine_03', 0.25],
@@ -518,6 +519,7 @@ class PlayerView {
   private readonly base: THREE.Mesh;
   private readonly alert: THREE.Mesh;
   private readonly gaze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly periphery: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly meshes: THREE.Mesh[] = [];
   private readonly materials: THREE.MeshStandardMaterial[] = [];
   private readonly ownsGeometry: boolean;
@@ -538,6 +540,7 @@ class PlayerView {
   private spine: THREE.Object3D | null = null;
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
+  private backward = false;
   private readonly showsGaze: boolean;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
@@ -630,13 +633,18 @@ class PlayerView {
     );
     this.alert.rotation.x = -Math.PI / 2;
     this.alert.position.y = 0.04;
-    this.gaze = new THREE.Mesh(
-      new THREE.CircleGeometry(GAZE.radius, 24, Math.PI / 2 - GAZE.halfRad, GAZE.halfRad * 2).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: 0x8ff7ff, transparent: true, opacity: 0, depthWrite: false }),
-    );
-    this.gaze.position.y = 0.05;
-    this.gaze.visible = false;
-    this.group.add(this.base, this.ring, this.alert, this.gaze);
+    const sector = (radius: number, halfRad: number) => {
+      const mesh = new THREE.Mesh(
+        new THREE.CircleGeometry(radius, 24, Math.PI / 2 - halfRad, halfRad * 2).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({ color: 0x8ff7ff, transparent: true, opacity: 0, depthWrite: false }),
+      );
+      mesh.position.y = 0.05;
+      mesh.visible = false;
+      return mesh;
+    };
+    this.gaze = sector(GAZE.radius, GAZE.halfRad);
+    this.periphery = sector(PERIPHERY.radius, SIDE_ON.sightRad);
+    this.group.add(this.base, this.ring, this.alert, this.gaze, this.periphery);
     this.group.scale.setScalar(PLAYER_SCALE);
   }
 
@@ -736,6 +744,13 @@ class PlayerView {
     this.gaze.visible = this.showsGaze && yaw !== 0;
     this.gaze.rotation.y = yaw;
     this.gaze.material.opacity = GAZE.opacity * Math.min(1, Math.abs(yaw) / SHOULDER_CHECK.maxRad);
+  }
+
+  standSideOn(look: number, opened: number): void {
+    this.lookYaw = look;
+    this.backward = opened > 0;
+    this.periphery.visible = opened > 0;
+    this.periphery.material.opacity = PERIPHERY.opacity * opened;
   }
 
   // mixer は 前の コマと 値が 同じ 骨を 書き直さないので、戻さずに 重ねると ひねりが たまって 回り続ける
@@ -870,7 +885,7 @@ class PlayerView {
     });
     for (const mat of this.materials) mat.dispose();
     if (this.ownsGeometry) for (const mesh of this.meshes) mesh.geometry.dispose();
-    for (const mark of [this.ring, this.base, this.alert, this.gaze]) {
+    for (const mark of [this.ring, this.base, this.alert, this.gaze, this.periphery]) {
       mark.geometry.dispose();
       (mark.material as THREE.Material).dispose();
     }
@@ -962,8 +977,10 @@ class PlayerView {
       this.updateKick(this.kicking, dt);
     } else {
       this.gait = this.nextGait();
-      const timeScale = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
-      this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, timeScale);
+      // 速さどおりに Jog や Sprint を 逆に 回すと、前かがみの ままで 前へ 走って 見える
+      const steps = this.backward && this.gait !== 'Idle' ? 'Walk' : this.gait;
+      const rate = steps === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[steps] * PLAYER_SCALE), 0.6, 1.8);
+      this.play(steps === 'Idle' ? this.restClip : steps, CROSS_FADE_S, this.backward && steps !== 'Idle' ? -rate : rate);
     }
     this.mixer.update(dt);
   }
@@ -1353,6 +1370,11 @@ export class Pitch {
   /** id の 選手の 顔を、体の 向きから yaw だけ そらす */
   turnHead(id: string, yaw: number): void {
     this.views.get(id)?.turnHead(yaw);
+  }
+
+  /** 半身で 下がる id の 選手の 顔を 体の 向きから look だけ そらし、目の はしで 見えている 範囲を opened の 割合の 濃さで 出す */
+  standSideOn(id: string, look: number, opened: number): void {
+    this.views.get(id)?.standSideOn(look, opened);
   }
 
   /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */

@@ -327,7 +327,7 @@ function onLineStage(): Stage {
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h6: { name: 'ボランチ', role: 'まん中の うしろより' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h6', spot: { x: -1, y: -14 }, grade: 'cool', draws: { ids: ['a9', 'a10'], headline: 'FW 2人を ひきつけた！' }, result: { type: 'next', beat: 'bd6-2' }, note: '間に 立つと、FW が 中へ 寄って 外が あく！ FW 2人と 同じ 線の 上（ライン上）なら、うしろの MF とは まだ はなれていて、前を 向く 場所が ある' },
+        { kind: 'support', to: 'h6', spot: { x: -1, y: -14 }, grade: 'cool', draws: { ids: ['a9', 'a10'], headline: 'FW 2人を ひきつけた！', sideOn: 'ボールを 見ながら、うしろも 目の はしで' }, result: { type: 'next', beat: 'bd6-2' }, note: '間に 立つと、FW が 中へ 寄って 外が あく！ FW 2人と 同じ 線の 上（ライン上）なら、うしろの MF とは まだ はなれていて、前を 向く 場所が ある' },
         { kind: 'support', to: 'h6', spot: { x: 0, y: -8 }, grade: 'risky', result: { type: 'lost', by: 'a8', how: 'pressed' }, note: 'MF の すぐ 前まで 行きすぎた。受けた しゅん間に 寄せられた' },
       ],
     },
@@ -377,7 +377,7 @@ function onLineStage(): Stage {
     id: 'bd-online',
     title: 'ライン上で 受けて ターン',
     theme: '前進サポート',
-    tip: '相手の FW と 同じ 線の 上（ライン上）で 受けよう。FW 2人の 間に 立つだけで、2人を 中へ ひきつけられる。うしろの MF から はなれているので、前を 向ける。前を 向いたら 運ぶ。相手の 目の 前に 出ると、相手は 気に なって 寄ってくる。',
+    tip: '相手の FW と 同じ 線の 上（ライン上）で 受けよう。FW 2人の 間に 立つだけで、2人を 中へ ひきつけられる。体は 半身に して、ボールを 見ながら うしろも 目の はしに 入れておこう。うしろの MF から はなれているので、前を 向ける。前を 向いたら 運ぶ。相手の 目の 前に 出ると、相手は 気に なって 寄ってくる。',
     mission: { goal: 'ライン上で ターンして、外へ！', key: 'うしろの 相手と、きょりを 取る' },
     book: [
       { pages: '38-39', title: '前進サポートと 超えるサポート', text: 'ライン上の 前進サポートは、2列目の 相手と きょりが あるので ターンして 前へ 運べる。相手の 目の 前に 出ることで、相手を 内側に 固定する 効果も ある。' },
