@@ -34,17 +34,9 @@ function wallThreeStage(): Stage {
       positions: at({ h8: [-7.5, 3], h6: [6, -4], h9: [3, 8], a8: [-4.5, 1], a6: [4, -1], a4: [3, 10.5] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h8', space: { x: -6, y: 11 }, grade: 'cool', result: { type: 'next', beat: 'bd1-4' }, note: '走る 先の スペースへ 返した！ MF は 止まらずに 追いついた。人数が 同じでも、2人の 連けいで 1人 多い ように なった' },
+        { kind: 'pass', to: 'h8', space: { x: -6, y: 11 }, grade: 'cool', result: { type: 'clear' }, note: '走る 先の スペースへ 返した！ MF は 止まらずに 追いついた。人数は 同じでも、2人の 連けいで 1人を こえた' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '持ちすぎた。優位には 寿命が ある。相手が 戻って、2対1 が 消えた' },
       ],
-    },
-    {
-      id: 'bd1-4',
-      caption: '前を 向いた。DF が 出てくる。FW は 裏へ',
-      holder: 'h8',
-      positions: at({ h8: [-6, 11], h6: [5, 1], h9: [4, 20], a8: [-5, 5], a6: [2, 2], a4: [3, 14] }),
-      timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'clear' }, note: '壁パスで 相手を こえ、すぐ 裏へ。人数は 同じでも、2人の 連けいで くずせた！' }],
     },
   ];
   return {
@@ -52,7 +44,7 @@ function wallThreeStage(): Stage {
     title: '同じ 人数を 壁パスで くずす',
     theme: '人数が 同じでも 優位は 作れる',
     tip: '3対3 は 人数が 同じで、味方が あまらない。それでも 2人の 連けい（壁パス）なら 1人を こえられる。ただし 優位には 寿命が ある。持ちすぎると 相手が 戻って 消えるので、すぐ 使おう。',
-    mission: { goal: '壁パスで MF を こえて、FW へ！', key: '出して 走る、返すのは 前の スペース' },
+    mission: { goal: '壁パスで 相手の MF を こえろ！', key: '出して 走る、返すのは 前の スペース' },
     book: [
       { pages: '20-21', title: 'かけ算で 見る 5つの 優位性', text: '3対3 の 同じ 人数でも、3人の 連けい（グループ優位）が 上なら 優位に なる。作った 優位には「寿命」が あり、早く 見つけて 使わないと 消えてしまう。' },
     ],

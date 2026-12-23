@@ -907,7 +907,7 @@ class Game {
 
   private doPass(option: ActionOption, flick: Flick, from: Vec): void {
     const result = option.result;
-    const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : this.positions[option.to!];
+    const target = result.type === 'next' ? this.stage.beats[result.beat].positions[option.to!] : passTarget(option, this.positions);
     this.sendBall(flick.power, dist(from, target));
     this.sfx.hey(voicePitch(option.to!));
     if (result.type === 'lost') {
@@ -949,7 +949,7 @@ class Game {
     if (result.type === 'next') {
       this.goTo(this.stage.beats[result.beat], from, { speed, arc });
     } else {
-      this.startMotion(this.positions, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
+      this.startMotion({ ...this.positions, [option.to!]: target }, from, target, Math.max(0.6, dist(from, target) / speed), arc, undefined, () => {
         this.pitch.setHolder(option.to!);
         this.pitch.celebrate(option.to!);
         this.finish(true, this.stage.clearHeadline ?? 'クリア！');

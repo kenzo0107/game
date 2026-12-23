@@ -382,6 +382,15 @@ describe('壁パスの 返し', () => {
   });
 });
 
+describe('スペースへの パスで クリアする お手本', () => {
+  it('受け手が スペースまで 走り、ボールに 追いついて 終わる', () => {
+    const last = buildDemo(stage('bd-wall3')).cuts.at(-1)!;
+    const space = { x: -6, y: 11 };
+    expect(last.to.h8).toEqual(space);
+    expect(last.ballTo).toEqual(space);
+  });
+});
+
 describe('オフサイド', () => {
   for (const s of STAGES.filter((st) => st.players.some((p) => p.keeper))) {
     it(`${s.title}：つながる パスの 受け手は オフサイドの位置に いない`, () => {
@@ -405,7 +414,7 @@ describe('パスの間の 相手の動き', () => {
           const next = o.result.type === 'next' ? s.beats[o.result.beat] : b;
           if (o.result.type === 'next' && next.holder === b.holder) continue;
           if (isDefending(s, b) || isDefending(s, next)) continue;
-          const to = o.result.type === 'clear' && o.spot ? o.spot : next.positions[o.to!];
+          const to = o.result.type === 'clear' && (o.spot ?? o.space) ? (o.spot ?? o.space)! : next.positions[o.to!];
           for (const id of away) {
             const closest = closestApproach(b.positions[b.holder], to, b.positions[id], next.positions[id]);
             if (closest <= PASS_CLEARANCE_M) tooClose.push(`${b.id} → ${o.to}：${id} ${closest.toFixed(1)}m`);

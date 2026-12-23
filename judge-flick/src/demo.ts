@@ -99,7 +99,7 @@ export function buildDemo(stage: Stage): Demo {
       cut({ ...shared, from: now, to: now, ballFrom: ball, ballTo: { x: ball.x + aim.x * k, y: GOAL.y } });
       return;
     }
-    const to = next?.positions ?? now;
+    const to = next?.positions ?? (option.space ? { ...now, [option.to!]: option.space } : now);
     const carrier = option.kind === 'pass' ? undefined : beat.holder;
     const turned = cuts.at(-1);
     const body =
