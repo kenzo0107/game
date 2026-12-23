@@ -10,8 +10,8 @@ import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
-import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, BUMP, SHOULDER_CHECK, backOffDuration, backOffPose, backOffProgress, bumpPoint, ballProgress, curvePoint, cutPoint, fallHeight, meetsBall, motionDuration, receivePass, shoulderCheckYaw, smooth, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
+import { ARRIVAL_SPEED_RATIO, BUMP, SHOULDER_CHECK, backOffDuration, backOffPose, backOffProgress, bumpPoint, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -41,6 +41,8 @@ const HEADER_ARC_M = 1.6;
 const DIVE_SLOWMO = { rate: 0.4, untilS: 0.12 };
 const SUPPORT_RUN_SPEED = 6;
 const SUPPORT_PASS_SPEED = 14;
+/** 走り続ける FW が 追いつける 中で、CB に 戻られない 速さ */
+const THROUGH_PASS_SPEED = 17;
 /** ひきつけた 相手を 見せて おく 時間と、そこから 次に 動かす 選手へ カメラが 移る 時間 */
 const DRAWN_SHOW_S = 1.8;
 const DRAWN_RETURN_S = 0.9;
@@ -95,6 +97,9 @@ interface Motion {
   shoulderChecks?: string[];
   backsOff?: BackOff[];
   bump?: Bump;
+  runOn?: RunOn;
+  /** 走りを 止めずに パスを 出せるよう、この 動きの 終わりに 足が ボールへ 当たるように 蹴り始める */
+  windsUp?: { id: string; style: KickStyle; dir: Vec | null; started: boolean };
 }
 
 interface Shot {
@@ -409,7 +414,7 @@ class Game {
     this.pitch.setRuns(
       beat.options.flatMap((o) => {
         const to = o.space ?? o.spot;
-        return to ? [{ id: o.space ? o.to! : actorOf(beat), to }] : [];
+        return to ? [{ id: o.space ? o.to! : actorOf(beat), to, bend: o.onRun?.via && { from: beat.positions[actorOf(beat)], via: o.onRun.via } }] : [];
       }),
     );
     this.pitch.pointAt(actorOf(beat));
@@ -633,6 +638,10 @@ class Game {
         this.pitch.react(m.bump.hit, 'Hit');
         this.sfx.bump();
       }
+      if (m.windsUp && !m.windsUp.started && m.elapsed >= m.duration - impactOf(m.windsUp.style)) {
+        m.windsUp.started = true;
+        this.pitch.kick(m.windsUp.id, m.windsUp.style, m.windsUp.dir);
+      }
       const prevBall = { ...this.pitch.ballPos };
       const received = m.receiver ? receivePass(m.ballFrom, m.ballTo, m.elapsed, m.duration) : null;
       const rolled = received?.travel ?? t;
@@ -642,7 +651,7 @@ class Game {
       }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
-        const k = smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
+        const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
         const contact = m.bump?.contact[id];
         const next = via ? curvePoint(m.from[id], via, m.to[id], k) : contact ? bumpPoint(m.from[id], contact, m.to[id], t) : lerp(m.from[id], m.to[id], k);
         const prev = this.positions[id];
@@ -656,6 +665,10 @@ class Game {
       if (m.receiver?.trapping) moving.delete(m.receiver.id);
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
+      if (m.runOn) {
+        const me = this.positions[m.runOn.id];
+        this.pitch.turnHead(m.runOn.id, lookBackYaw(m.runOn, t, this.facing[m.runOn.id], { x: prevBall.x - me.x, y: prevBall.y - me.y }));
+      }
       for (const { id, watch, glances } of m.backsOff ?? []) {
         const pose = backOffPose(backOffProgress(t, !!m.bump), this.positions[id], this.pitch.ballPos, this.positions[watch], glances);
         this.facing[id] = pose.body;
@@ -961,6 +974,7 @@ class Game {
 
   private curvedRuns(option: ActionOption | null, origin: Record<string, Vec>): Pick<DecisionRecord, 'via' | 'runs'> {
     if (option?.result.type !== 'next') return {};
+    if (option.onRun?.via) return { via: option.onRun.via };
     const next = this.stage.beats[option.result.beat];
     const actor = actorOf(this.beat);
     const runs = Object.entries(next.curves ?? {}).filter(([id]) => this.isHome(id)).map(([id, via]) => ({ id, from: { ...origin[id] }, via, to: next.positions[id] }));
@@ -1104,6 +1118,10 @@ class Game {
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }
+    if (option.onRun?.via && result.type === 'next') {
+      this.runOnToPass(mover, spot, { ...option.onRun, via: option.onRun.via }, this.stage.beats[result.beat], ballAt);
+      return;
+    }
     const seconds = this.frameLookBack(mover, spot, option.onRun?.shoulderChecks, run);
     this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
       this.cameraShot = null;
@@ -1121,6 +1139,21 @@ class Game {
       }
     });
     if (this.motion) this.motion.shoulderChecks = option.onRun?.shoulderChecks;
+  }
+
+  private runOnToPass(mover: string, spot: Vec, { via, positions }: { via: Vec; positions: Record<string, Vec> }, next: Beat, ballAt: Vec): void {
+    const receiveAt = next.positions[mover];
+    const style = passStyleFor(dist(ballAt, receiveAt));
+    const holder = this.beat.holder;
+    const bendS = bendDuration(this.positions[mover], via, spot);
+    this.startMotion({ ...this.positions, ...positions, [mover]: spot }, ballAt, ballAt, bendS, 0, undefined, () => {
+      this.sfx.kick(2);
+      this.goTo(next, ballAt, { speed: THROUGH_PASS_SPEED });
+      if (this.motion) this.motion.runOn = burstRun(mover, via, spot, bendS, receiveAt, this.motion.duration);
+    }, { [mover]: via });
+    if (!this.motion) return;
+    this.motion.runOn = bendRun(mover);
+    this.motion.windsUp = { id: holder, style, dir: kickDirection(ballAt, receiveAt), started: false };
   }
 
   /** 首を 振る 走りなら、その 走りを 大きく 写し、振り終えられる 長さに のばす */

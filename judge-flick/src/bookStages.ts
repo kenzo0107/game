@@ -478,7 +478,7 @@ export function desmarqueStage(): Stage {
       positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a2: [-14.9, 21.9], a6: [6, 11], a8: [-5, 12], a4: [3, 19.5], a5: [-7, 31.5], gk: [0, 51] }),
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h9', spot: { x: -2, y: 30 }, onRun: { positions: at({ h11: [-16, 25], a2: [-14.9, 23.8], a4: [2, 22] }) }, grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: '寄ってから、出てきた CB の 背中へ ぬけた（ルプトゥーラ）！ 走る 前へ スルーパスが 来た' },
+        { kind: 'support', to: 'h9', spot: { x: -3.5, y: 25 }, onRun: { via: { x: -4.5, y: 19 }, positions: at({ h11: [-16, 25], a2: [-14.9, 23.8], a4: [2, 22] }) }, grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: '外へ ふくらんで、出てきた CB の 背中へ ぬけた（ルプトゥーラ）！ 出し手を 見ながら 走ったから、走る 前へ スルーパスが 来た' },
         { kind: 'support', to: 'h9', spot: { x: 3, y: 12 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: 'また 寄ると、CB と MF に はさまれた。CB が 出てきたら 背中が あいている' },
       ],
     },

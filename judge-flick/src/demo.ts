@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, backOffDuration, backOffPose, backOffProgress, bumpPoint, ballProgress, curvePoint, lerpVec, motionDuration, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type Trap } from './motion';
+import { SHOULDER_CHECK, backOffDuration, backOffPose, backOffProgress, bumpPoint, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, BackOff, Beat, Bump, Stage, Vec } from './types';
 
@@ -24,6 +24,7 @@ export interface DemoCut {
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
   backsOff?: BackOff[];
+  runOn?: RunOn;
   bump?: Bump;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
@@ -98,10 +99,15 @@ export function buildDemo(stage: Stage): Demo {
         cut({ ...shared, from: now, to: { ...now, ...option.through, [hero]: option.spot! }, ballFrom: ball, ballTo: option.spot! });
         return;
       }
+      const via = option.onRun?.via;
       const moved = { ...now, ...option.onRun?.positions, [hero]: option.spot! };
-      cut({ ...shared, from: now, to: moved, ballFrom: ball, ballTo: ball, shoulderChecks: option.onRun?.shoulderChecks });
+      cut({ ...shared, from: now, to: moved, ballFrom: ball, ballTo: ball, shoulderChecks: option.onRun?.shoulderChecks, curves: via && { [hero]: via }, runOn: via && bendRun(hero) });
+      const run = cuts.at(-1)!;
+      if (via) run.duration = bendDuration(now[hero], via, option.spot!);
       const after = next?.positions ?? moved;
       cut({ ...shared, from: moved, to: after, curves: next?.curves, ballFrom: ball, ballTo: after[next?.holder ?? hero] });
+      const pass = cuts.at(-1)!;
+      if (via) pass.runOn = burstRun(hero, via, option.spot!, run.duration, after[hero], pass.duration);
       return;
     }
     if (option.kind === 'shoot') {
@@ -200,10 +206,10 @@ export class DemoPlayer {
 
     this.drawPitch(ctx, w, h, at, scale, stage);
 
-    const k = smooth(t);
-    const place = (id: string): Vec => {
+    const place = (id: string, time = t): Vec => {
       const contact = cut.bump?.contact[id];
-      if (contact) return bumpPoint(cut.from[id], contact, cut.to[id], t);
+      if (contact) return bumpPoint(cut.from[id], contact, cut.to[id], time);
+      const k = cut.runOn?.id === id ? runOnProgress(cut.runOn, time) : smooth(time);
       return cut.curves[id] ? curvePoint(cut.from[id], cut.curves[id], cut.to[id], k) : lerpVec(cut.from[id], cut.to[id], k);
     };
     const circle = (p: Vec, r: number) => {
@@ -226,6 +232,14 @@ export class DemoPlayer {
     for (const id of cut.shoulderChecks ?? []) {
       const run = { x: cut.to[id].x - cut.from[id].x, y: cut.to[id].y - cut.from[id].y };
       this.drawNose(ctx, at(place(id)), turnVec(run, shoulderCheckYaw(t)), radius);
+    }
+
+    if (cut.runOn) {
+      const { id } = cut.runOn;
+      const [before, me, after] = [Math.max(0, t - 0.01), t, Math.min(1, t + 0.01)].map((time) => place(id, time));
+      const facing = { x: after.x - before.x, y: after.y - before.y };
+      const ball = lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t));
+      this.drawNose(ctx, at(me), turnVec(facing, lookBackYaw(cut.runOn, t, facing, { x: ball.x - me.x, y: ball.y - me.y })), radius);
     }
 
     for (const { id, watch, glances } of cut.backsOff ?? []) {

@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { DASH, SHOULDER_CHECK, TRAP_S, dashCenters, trapMotion } from './motion';
+import { DASH, SHOULDER_CHECK, TRAP_S, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -43,6 +43,13 @@ const TIMING_COLOR = { wait: 0xffffff, now: 0xffd23f };
 const SPOT_RING_RADIUS = 0.95;
 const PATH_WIDTH = 0.28;
 const MAX_PATH_DASHES = 80;
+
+interface PlannedRun {
+  id: string;
+  to: Vec;
+  /** まっすぐ ではなく、via に 引かれて 曲がって 走る */
+  bend?: { from: Vec; via: Vec };
+}
 const MARKER_COLOR = 0xffb020;
 const POINTER_HEIGHT = 3.9;
 const POINTER_BOB = 0.35;
@@ -1044,7 +1051,7 @@ export class Pitch {
   private readonly spotRings = [0, 1].map(() => new THREE.Mesh(new THREE.RingGeometry(0.6, SPOT_RING_RADIUS, 32), this.spotMaterial));
   private readonly pathMaterial = new THREE.MeshBasicMaterial({ color: SPOT_COLOR, transparent: true, opacity: 0.75, depthWrite: false });
   private readonly pathDashes = new THREE.InstancedMesh(new THREE.PlaneGeometry(PATH_WIDTH, DASH.length).rotateX(-Math.PI / 2), this.pathMaterial, MAX_PATH_DASHES);
-  private runs: { id: string; to: Vec }[] = [];
+  private runs: PlannedRun[] = [];
   private readonly sights = [-1, 1].map((yaw) => ({
     yaw,
     mesh: new THREE.Mesh(
@@ -1308,7 +1315,7 @@ export class Pitch {
   }
 
   /** 走る 選手から 行き先への 点線と、行き先の 輪を 出す */
-  setRuns(runs: { id: string; to: Vec }[]): void {
+  setRuns(runs: PlannedRun[]): void {
     this.runs = runs;
     this.spotRings.forEach((ring, i) => {
       ring.visible = i < runs.length;
@@ -1319,15 +1326,17 @@ export class Pitch {
   private renderPaths(): void {
     const matrix = new THREE.Matrix4();
     let n = 0;
-    for (const { id, to } of this.runs) {
+    const dash = (p: Vec, dir: Vec) => {
+      if (n >= MAX_PATH_DASHES) return;
+      matrix.makeRotationY(Math.atan2(-dir.x, dir.y));
+      this.pathDashes.setMatrixAt(n++, matrix.setPosition(toWorld(p, 0.045)));
+    };
+    for (const { id, to, bend } of this.runs) {
       const view = this.views.get(id);
       if (!view) continue;
       const from = { x: view.group.position.x, y: -view.group.position.z };
-      matrix.makeRotationY(Math.atan2(from.x - to.x, to.y - from.y));
-      for (const p of dashCenters(from, to, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) {
-        if (n >= MAX_PATH_DASHES) break;
-        this.pathDashes.setMatrixAt(n++, matrix.setPosition(toWorld(p, 0.045)));
-      }
+      if (bend) for (const d of curveDashes(bend.from, bend.via, to, from, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) dash(d.at, d.dir);
+      else for (const p of dashCenters(from, to, ACTOR_RING_RADIUS, SPOT_RING_RADIUS)) dash(p, { x: to.x - from.x, y: to.y - from.y });
     }
     this.pathDashes.count = n;
     this.pathDashes.instanceMatrix.needsUpdate = true;

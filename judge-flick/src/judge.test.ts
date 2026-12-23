@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene } fr
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { BACK_OFF, BUMP, DASH, backOffDuration, backOffProgress, bumpPoint, SHOULDER_CHECK, backOffPose, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_OFF, BUMP, DASH, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, backOffDuration, backOffProgress, bumpPoint, SHOULDER_CHECK, backOffPose, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1375,6 +1375,70 @@ describe('下りながら うしろを 確かめる 走り', () => {
       expect(distanceToSegment(b.positions.a2, b.positions[b.holder], b.positions.h11), b.id).toBeLessThan(1);
       if (!b.mover) expect(b.options.find((o) => o.to === 'h11'), b.id).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a2' } });
     }
+  });
+
+  describe('マークを はずすの 裏へ ぬける 走り', () => {
+    const s = stage('desmarque');
+    const b = s.beats['ds-3'];
+    const { spot, onRun, result } = b.options.find((o) => o.grade === 'cool')! as Required<ActionOption>;
+    const via = onRun.via!;
+    const next = s.beats[(result as { beat: string }).beat];
+    const [from, to] = [b.positions.h9, next.positions.h9];
+    const ballAt = b.positions.h6;
+    const bendS = bendDuration(from, via, spot);
+    const burstS = dist(ballAt, to) / 17;
+    const burst = burstRun('h9', via, spot, bendS, to, burstS);
+    const N = 200;
+    const steps = Array.from({ length: N + 1 }, (_, i) => i / N);
+    const bendAt = (t: number) => curvePoint(from, via, spot, runOnProgress(bendRun('h9'), t));
+    const burstAt = (t: number) => lerpVec(spot, to, runOnProgress(burst, t));
+    const defender = (id: string, t: number) => lerpVec(b.positions[id], onRun.positions[id] ?? b.positions[id], smooth(t));
+
+    it('CB に ぶつからないよう ふくらんで、だんだん はなれる', () => {
+      const line = steps.map((t) => distanceToSegment(bendAt(t), from, spot));
+      expect(Math.max(...line)).toBeGreaterThan(1.5);
+      for (const t of steps) expect(dist(bendAt(t), defender('a4', t)), String(t)).toBeGreaterThan(2);
+    });
+
+    it('パスが 出る ときも 止まらず、同じ 速さと 向きの まま 縦へ 走り続ける', () => {
+      const speeds = [...steps.slice(1).map((t, i) => (dist(bendAt(t), bendAt(steps[i])) * N) / bendS), ...steps.slice(1).map((t, i) => (dist(burstAt(t), burstAt(steps[i])) * N) / burstS)];
+      expect(Math.abs(speeds[N] - speeds[N - 1])).toBeLessThan(0.3);
+      expect(Math.max(...speeds)).toBeLessThan(PLAYER_MAX_SPEED_MPS);
+      expect(Math.max(...speeds.slice(N))).toBeGreaterThan(speeds[N - 1]);
+      const [a, c] = [{ x: spot.x - via.x, y: spot.y - via.y }, { x: to.x - spot.x, y: to.y - spot.y }];
+      expect(Math.abs(Math.atan2(a.x * c.y - a.y * c.x, a.x * c.x + a.y * c.y))).toBeLessThan(0.1);
+    });
+
+    it('走りながら 出し手を 見て、首が 一しゅんで 向きを 変えない', () => {
+      const yaws = steps.slice(1, -1).map((t) => {
+        const [me, p, q] = [bendAt(t), bendAt(t - 1 / N), bendAt(t + 1 / N)];
+        return lookBackYaw(bendRun('h9'), t, { x: q.x - p.x, y: q.y - p.y }, { x: ballAt.x - me.x, y: ballAt.y - me.y });
+      });
+      expect(Math.max(...yaws)).toBeGreaterThan(1.4);
+      expect(yaws.at(-1)!).toBeLessThan(-1.4);
+      expect(Math.max(...yaws.slice(1).map((y, i) => (Math.abs(y - yaws[i]) * N) / bendS))).toBeLessThan(18);
+      const seam = lookBackYaw(burst, 0, { x: to.x - spot.x, y: to.y - spot.y }, { x: ballAt.x - spot.x, y: ballAt.y - spot.y });
+      expect(Math.abs(seam - yaws.at(-1)!)).toBeLessThan(0.3);
+      expect(lookBackYaw(burst, 1, { x: 0, y: 1 }, { x: 0.1, y: -1 })).toBeCloseTo(0);
+    });
+
+    it('オフサイドに ならず、CB に スルーパスを 切られない', () => {
+      expect(spot.y).toBeLessThan(b.positions.a5.y);
+      for (const id of ['a4', 'a5']) {
+        const start = onRun.positions[id] ?? b.positions[id];
+        expect(closestApproach(ballAt, to, start, next.positions[id]), id).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+    });
+
+    it('点線も お手本も、同じ 曲線を 通る', () => {
+      const dashes = curveDashes(from, via, spot, from, 1.6, 0.95);
+      expect(dashes.length).toBeGreaterThan(3);
+      for (const d of dashes) expect(Math.min(...steps.map((t) => dist(d.at, curvePoint(from, via, spot, t))))).toBeLessThan(0.05);
+      const cuts = buildDemo(s).cuts.filter((c) => c.runOn);
+      expect(cuts.map((c) => c.runOn!.id)).toEqual(['h9', 'h9']);
+      expect(cuts[0].curves).toEqual({ h9: via });
+      expect(cuts[1].from.h9).toEqual(spot);
+    });
   });
 
   it('マークを はずすの FW は、CB より 速く 下がって 体を あて、CB だけを 突きはなして スペースを つくる', () => {

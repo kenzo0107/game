@@ -34,8 +34,8 @@ export interface ActionOption {
   duel?: string;
   /** support で、走りだすと 同時に spot へ パスが 出て つながる ときの、ほかの 選手が 動く 先 */
   through?: Record<string, Vec>;
-  /** support で、走った あと 自動で パスが 出る とき、走りの あいだの ほかの 選手の 行き先と 首を 振る 選手 */
-  onRun?: { positions: Record<string, Vec>; shoulderChecks?: string[] };
+  /** support で、走った あと 自動で パスが 出る とき、走りの あいだの ほかの 選手の 行き先と 首を 振る 選手。via が あれば、ふくらんで spot を 通り、止まらずに パスを 受ける 所まで 走る */
+  onRun?: { positions: Record<string, Vec>; shoulderChecks?: string[]; via?: Vec };
   /** support で、走った 選手に ついてきて 中を あける 相手。つぎの 場面へ 移る 前に 大きく 写して 知らせる */
   draws?: string;
 }

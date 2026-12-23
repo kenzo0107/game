@@ -48,6 +48,38 @@ export function curvePoint(a: Vec, via: Vec, b: Vec, t: number): Vec {
   return { x: u * u * a.x + 2 * u * t * via.x + t * t * b.x, y: u * u * a.y + 2 * u * t * via.y + t * t * b.y };
 }
 
+/** 曲線の 上を、端から すきまなく 測れる 細かさで たどった 点 */
+const curveSamples = (a: Vec, via: Vec, b: Vec): Vec[] => Array.from({ length: SAMPLES + 1 }, (_, i) => curvePoint(a, via, b, i / SAMPLES));
+
+export const BEND_RUN = {
+  mps: 5.5,
+  /** ふくらみ終わる ときの、曲線の 進みぐあいの 速さ。0 だと パスを 待って 止まって しまう */
+  leave: 1,
+  arrive: 0.6,
+};
+
+/** 止まらずに つぎの 動きへ つなぐ 走り。start と end は、はじめと おわりの 進みぐあいの 速さ */
+export interface RunOn {
+  id: string;
+  start: number;
+  end: number;
+}
+
+export function bendDuration(from: Vec, via: Vec, spot: Vec): number {
+  const points = curveSamples(from, via, spot);
+  return points.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - points[i].x, p.y - points[i].y), 0) / BEND_RUN.mps;
+}
+
+export const bendRun = (id: string): RunOn => ({ id, start: 0, end: BEND_RUN.leave });
+
+/** ふくらんだ 走りの 終わりの 速さの まま、spot から to へ 走り続ける */
+export function burstRun(id: string, via: Vec, spot: Vec, bendS: number, to: Vec, burstS: number): RunOn {
+  const mps = (BEND_RUN.leave * 2 * Math.hypot(spot.x - via.x, spot.y - via.y)) / bendS;
+  return { id, start: (mps * burstS) / Math.hypot(to.x - spot.x, to.y - spot.y), end: BEND_RUN.arrive };
+}
+
+export const runOnProgress = ({ start, end }: RunOn, t: number): number => smooth(t) + start * t * (1 - t) * (1 - t) - end * t * t * (1 - t);
+
 /** 手から はなれた ボールが、はじめは ゆるく、だんだん 速く 落ちる 高さ */
 export const fallHeight = (from: number, t: number) => from * (1 - t * t);
 
@@ -175,6 +207,18 @@ export function shoulderCheckYaw(t: number): number {
   return look.side * SHOULDER_CHECK.maxRad * smooth(Math.min(1, Math.min(k, 1 - k) / LOOK_TURN_PHASE));
 }
 
+/** ボールが 真うしろに 近いと、見る 肩を かえる あいだ いったん 前を 向く 角度 */
+const SWITCH_SHOULDER_RAD = 0.3;
+const RUN_LOOK_PHASE = 0.15;
+
+/** 走りながら 肩ごしに ボールを 見る 顔が、進む ほうから それている 角度。左が プラス */
+export function lookBackYaw(run: RunOn, t: number, facing: Vec, toBall: Vec): number {
+  const apart = Math.atan2(facing.x * toBall.y - facing.y * toBall.x, facing.x * toBall.x + facing.y * toBall.y);
+  const seen = smooth(Math.min(1, (Math.PI - Math.abs(apart)) / SWITCH_SHOULDER_RAD));
+  const phase = run.start === 0 ? t : 1 - t;
+  return Math.max(-SHOULDER_CHECK.maxRad, Math.min(SHOULDER_CHECK.maxRad, apart)) * seen * smooth(Math.min(1, phase / RUN_LOOK_PHASE));
+}
+
 export const turnVec = (v: Vec, rad: number): Vec => ({ x: v.x * Math.cos(rad) - v.y * Math.sin(rad), y: v.x * Math.sin(rad) + v.y * Math.cos(rad) });
 
 export const BACK_OFF = {
@@ -238,4 +282,21 @@ export function dashCenters(from: Vec, to: Vec, fromRadius: number, toRadius: nu
     const k = (start + i * (DASH.length + DASH.gap)) / total;
     return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
   });
+}
+
+/** 曲がって 走る 道の うち、at より 先に のこった 点線の 中心と 向き */
+export function curveDashes(from: Vec, via: Vec, to: Vec, at: Vec, fromRadius: number, toRadius: number): { at: Vec; dir: Vec }[] {
+  const gap = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+  const points = curveSamples(from, via, to);
+  const passed = points.reduce((best, p, i) => (gap(p, at) < gap(points[best], at) ? i : best), 0);
+  const dashes: { at: Vec; dir: Vec }[] = [];
+  let since = 0;
+  for (let i = passed + 1; i < points.length; i++) {
+    since += gap(points[i], points[i - 1]);
+    if (gap(points[i], to) < toRadius + DASH.length / 2) break;
+    if (gap(points[i], at) < fromRadius + DASH.length / 2 || (dashes.length > 0 && since < DASH.length + DASH.gap)) continue;
+    dashes.push({ at: points[i], dir: { x: points[i].x - points[i - 1].x, y: points[i].y - points[i - 1].y } });
+    since = 0;
+  }
+  return dashes;
 }
