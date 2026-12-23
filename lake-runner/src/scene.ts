@@ -9,13 +9,16 @@ import { MOODS, buildScenery } from './scenery';
 interface View { from: [number, number, number]; to: [number, number, number] }
 const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
     leap: { from: [-4.4, 2.6, 4.6], to: [1.6, 0.9, 0] },
-    steps: { from: [-4.6, 3, 2.8], to: [1.6, 0.6, 0] },
+    steps: { from: [-4.8, 3, 1], to: [1.6, 0.6, 0] },
     beam: { from: [-4.4, 2.3, 0.7], to: [2, 0.8, 0] },
     swing: { from: [-0.6, 1.8, 6.8], to: [1, 1.5, 0] },
     bars: { from: [-3.4, 1.7, 2.9], to: [1, 1.2, 0] },
     bags: { from: [-5.2, 2.8, 0.6], to: [2, 0.8, 0] },
     wall: { from: [-2.6, 2, 7.2], to: [1.4, 1.5, 0] },
     climb: { from: [-4.6, 0.6, 4.6], to: [0.4, 1.4, 0] },
+    ladder: { from: [-3.6, 1.5, 4.8], to: [0.4, 1.7, 0] },
+    cliff: { from: [-1.6, 1.7, 5.4], to: [0.7, 1.5, 0] },
+    spider: { from: [-4.4, 1.9, 0.35], to: [1, 1, 0] },
     goal: { from: [-4, 2.4, 4.6], to: [1.6, 1.2, 0] },
     cheer: { from: [-0.8, 1.5, 4.4], to: [0.5, 1.5, 0] },
 };
@@ -124,6 +127,8 @@ export class Scene {
         const floor = Math.max(y, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
         const look = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.to));
+        // 落ちる 体に 合わせて 下げると、高い 面では 手前の デッキを 突き抜けて 床下から 写る
+        eye.y = Math.max(eye.y, (sectionOf(w)?.y ?? y) + view.from[1]);
         if (w.status === 'ready') {
             const back = 1 - THREE.MathUtils.smoothstep((READY_SEC - w.wait) / 2.6, 0, 1);
             const { goalX, goalY } = stageOf(w);

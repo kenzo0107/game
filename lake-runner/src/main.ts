@@ -55,7 +55,7 @@ for (const button of ['A', 'B'] as const) {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) pad.addEventListener(type, (e) => release(button, `p${e.pointerId}`));
 }
 
-const KEYS: Record<string, Button> = { KeyA: 'A', ArrowRight: 'A', KeyB: 'B', ArrowLeft: 'B' };
+const KEYS: Record<string, Button> = { KeyA: 'A', ArrowLeft: 'A', KeyB: 'B', ArrowRight: 'B' };
 addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
@@ -116,7 +116,7 @@ function title(scene: Scene) {
     scene.setStage(world);
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
-    panel('レイクランナー', 'A・B の 2つの ボタンで、みずうみの アスレチックを わたりきろう。\nひかった ボタンを おせば OK！', STAGES.slice(0, open + 1).map((s, i) => [`${i + 1}. ${s.name}`, () => start(scene, i)]));
+    panel('レイクランナー', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', STAGES.slice(0, open + 1).map((s, i) => [s.name, () => start(scene, i)]));
 }
 
 function finish(scene: Scene, cleared: boolean) {

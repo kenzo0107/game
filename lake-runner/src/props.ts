@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BAG_LEN, REACH, ROPE_LEN, RUNG_GAP, STEP_GAP, WALL_DEPTH, WALL_H, bagOf, pivotOf, rungOf, wallHeight } from './course';
+import { BAG_LEN, REACH, ROPE_LEN, RUNG_GAP, SPIDER_HALF, WALL_DEPTH, WALL_H, bagOf, barOf, HOLDS, holdOf, pivotOf, plateOf, rungOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { bagAngle, stageOf, swingAngle } from './logic';
+import { HOP_UP_SEC, PLATE_SLOPE, bagAngle, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -9,37 +9,50 @@ type Updater = (w: World, dt: number) => void;
 type Of<K extends Section['kind']> = Section & { kind: K };
 
 const DECK_W = 3.2;
-const TEAL = 0x1fa99b;
-const SUN = 0xffb62e;
-const CORAL = 0xff6f59;
+const DARK = 0x272d36;
+const RED = 0xd3202c;
+const YELLOW = 0xf6c519;
+const UP = new THREE.Vector3(0, 1, 0);
+const ARCH = 9;
 
-const planks = canvasTexture(256, (ctx, size) => {
-    for (let i = 0; i < 4; i++) {
-        ctx.fillStyle = ['#d9ae78', '#cfa06a', '#deb684', '#c99a63'][i];
-        ctx.fillRect((i * size) / 4, 0, size / 4, size);
-        ctx.fillStyle = 'rgba(90,55,25,.55)';
-        ctx.fillRect((i * size) / 4, 0, 4, size);
-        ctx.fillStyle = 'rgba(110,70,35,.16)';
-        for (let j = 0; j < 7; j++) ctx.fillRect((i * size) / 4 + 6 + ((j * 23) % 50), (j * 71) % size, 2, 90);
+const mat = canvasTexture(256, (ctx, size) => {
+    ctx.fillStyle = '#3b424d';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#2a3039';
+    ctx.fillRect(0, 0, 5, size);
+    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    for (let i = 0; i < 90; i++) ctx.fillRect((i * 67) % size, (i * 131) % size, 3, 3);
+});
+const hazard = canvasTexture(64, (ctx, size) => {
+    ctx.fillStyle = '#f6c519';
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = '#1b1f26';
+    for (const x of [-64, 0, 64]) {
+        ctx.beginPath();
+        ctx.moveTo(x, size);
+        ctx.lineTo(x + 32, size);
+        ctx.lineTo(x + 96, 0);
+        ctx.lineTo(x + 64, 0);
+        ctx.fill();
     }
 });
 const stripes = canvasTexture(64, (ctx, size) => {
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#e9ecef';
     ctx.fillRect(0, 0, size, size);
-    ctx.fillStyle = '#1fa99b';
+    ctx.fillStyle = '#d3202c';
     ctx.fillRect(0, 0, size, size / 2);
 });
 
 const paint = (color: number, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
-const steel = new THREE.MeshStandardMaterial({ color: 0xe9eef2, roughness: 0.35, metalness: 0.3 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xc3cad2, roughness: 0.4, metalness: 0.35 });
+const glow = (color: number) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 const ropeMat = paint(0xe8d3a2, 0.95);
-const wood = paint(0x9a6b3f, 0.9);
 
 export class Course {
     readonly group = new THREE.Group();
     private readonly updaters: Updater[] = [];
-    private bell!: THREE.Group;
-    private rung = 0;
+    private readonly struts: THREE.Matrix4[] = [];
+    private cleared = 0;
 
     constructor(readonly stage: Stage) {
         let from = -7;
@@ -50,12 +63,13 @@ export class Course {
         }
         this.deck(from, stage.goalX + 4, stage.goalY);
         this.goal();
+        this.gantry();
+        this.weld();
     }
 
     update(w: World, dt: number) {
         for (const run of this.updaters) run(w, dt);
-        this.rung = w.status === 'clear' ? this.rung + dt : 0;
-        this.bell.rotation.x = Math.sin(this.rung * 9) * 0.5 * Math.exp(-this.rung * 0.5);
+        this.cleared = w.status === 'clear' ? this.cleared + dt : 0;
     }
 
     private add<T extends THREE.Object3D>(object: T, x: number, y: number, z = 0): T {
@@ -78,15 +92,72 @@ export class Course {
         return this.add(mesh, (x0 + x1) / 2, y, z);
     }
 
+    private strut(a: [number, number, number], b: [number, number, number], r = 0.03) {
+        const from = new THREE.Vector3(...a);
+        const line = new THREE.Vector3(...b).sub(from);
+        const turn = new THREE.Quaternion().setFromUnitVectors(UP, line.clone().normalize());
+        this.struts.push(new THREE.Matrix4().compose(from.addScaledVector(line, 0.5), turn, new THREE.Vector3(r, line.length(), r)));
+    }
+
+    private truss(a: [number, number, number], b: [number, number, number], size = 0.32) {
+        const upright = Math.abs(b[1] - a[1]) > Math.abs(b[0] - a[0]) + Math.abs(b[2] - a[2]);
+        const alongX = !upright && Math.abs(b[0] - a[0]) > Math.abs(b[2] - a[2]);
+        const h = size / 2;
+        const corners = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([p, q]): [number, number, number] => (upright ? [p, 0, q] : alongX ? [0, p, q] : [p, q, 0]));
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+        const parts = Math.max(1, Math.round(len / (size * 1.8)));
+        const at = (k: number, c: [number, number, number]): [number, number, number] => [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * k + c[i]) as [number, number, number];
+        for (const [i, corner] of corners.entries()) {
+            this.strut(at(0, corner), at(1, corner), 0.028);
+            for (let j = 0; j < parts; j++) this.strut(at(j / parts, corners[(i + (j % 2)) % 4]), at((j + 1) / parts, corners[(i + 1 - (j % 2)) % 4]), 0.014);
+        }
+    }
+
+    private weld() {
+        const mesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 6), steel, this.struts.length);
+        for (const [i, matrix] of this.struts.entries()) mesh.setMatrixAt(i, matrix);
+        mesh.castShadow = true;
+        mesh.frustumCulled = false;
+        this.group.add(mesh);
+    }
+
+    // 手前がわに 柱を 立てると カメラを ふさぐので、奥だけで 支える
+    private gantry() {
+        const { sections, goalX, goalY } = this.stage;
+        const height = (x: number) => sections.find((sec) => x < sec.end)?.y ?? goalY;
+        const back = -3.6;
+        for (let x = -5; x < goalX + 4; x += ARCH) {
+            const top = height(x) + 6.6;
+            this.truss([x, -1, back], [x, top, back]);
+            this.truss([x, top, back], [x, top, back + 2.4]);
+            if (x + ARCH < goalX + 4 && height(x + ARCH) === height(x)) this.truss([x, top, back], [x + ARCH, top, back]);
+            for (const z of [back + 0.9, back + 2]) {
+                const lamp = this.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), paint(DARK)), x, top - 0.36, z);
+                const face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 16).rotateX(Math.PI / 2), glow(0xfff6d8));
+                face.position.y = -0.16;
+                lamp.add(face);
+                const beam = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.15, 1.5, 6, 20, 1, true).translate(0, -3.1, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xcfe2ff, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+                );
+                lamp.add(beam);
+            }
+        }
+    }
+
     private deck(x0: number, x1: number, y: number) {
         const len = x1 - x0;
-        const map = planks.clone();
+        const map = mat.clone();
         map.repeat.set(len / 1.4, 1);
-        this.box(len, 0.22, DECK_W, new THREE.MeshStandardMaterial({ map, roughness: 0.85 }), (x0 + x1) / 2, y - 0.11);
-        for (const side of [-1, 1]) this.box(len, 0.3, 0.12, paint(TEAL), (x0 + x1) / 2, y - 0.13, side * (DECK_W / 2 + 0.06));
-        for (const x of [x0 + 0.08, x1 - 0.08]) this.box(0.16, 0.03, DECK_W, paint(SUN), x, y + 0.005);
-        const posts = Math.max(2, Math.round(len / 4) + 1);
-        for (let i = 0; i < posts; i++) for (const side of [-1, 1]) this.pole(x0 + 0.3 + ((len - 0.6) * i) / (posts - 1), -1, y - 0.2, side * 1.35, wood, 0.13);
+        this.box(len, 0.24, DECK_W, new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), (x0 + x1) / 2, y - 0.12);
+        for (const side of [-1, 1]) this.box(len, 0.26, 0.14, paint(RED, 0.5), (x0 + x1) / 2, y - 0.13, side * (DECK_W / 2 + 0.07));
+        for (const x of [x0 + 0.14, x1 - 0.14]) {
+            const edge = hazard.clone();
+            edge.repeat.set(1, 8);
+            this.box(0.28, 0.02, DECK_W, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.7 }), x, y + 0.004);
+        }
+        const posts = y > 4 ? 2 : Math.max(2, Math.round(len / 4) + 1);
+        for (let i = 0; i < posts; i++) for (const side of [-1, 1]) this.truss([x0 + 0.3 + ((len - 0.6) * i) / (posts - 1), -1, side * 1.3], [x0 + 0.3 + ((len - 0.6) * i) / (posts - 1), y - 0.25, side * 1.3], 0.26);
     }
 
     private flag(x: number, y: number, z: number, color: number) {
@@ -97,24 +168,24 @@ export class Course {
     }
 
     private leap(sec: Of<'leap'>) {
-        this.flag(sec.start - 0.3, sec.y, -1.45, CORAL);
-        this.flag(sec.end + 0.3, sec.y, -1.45, SUN);
-        this.box(1.4, 0.02, DECK_W - 0.2, paint(CORAL), sec.start - 0.85, sec.y + 0.012);
+        this.flag(sec.start - 0.3, sec.y, -1.45, RED);
+        this.flag(sec.end + 0.3, sec.y, -1.45, YELLOW);
+        this.box(1.4, 0.02, DECK_W - 0.2, paint(RED), sec.start - 0.85, sec.y + 0.012);
     }
 
     private steps(sec: Of<'steps'>) {
         for (let i = 1; i <= sec.n; i++) {
-            const float = new THREE.Group();
-            float.add(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 28).translate(0, -0.08, 0), paint(0xffffff)));
-            float.add(new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.17, 28).translate(0, -0.08, 0), paint(i % 2 ? CORAL : SUN)));
-            float.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.72, 1.5, 28).translate(0, -0.9, 0), paint(TEAL)));
-            const y = sec.y - 0.12;
-            this.add(float, sec.start + STEP_GAP * i, y);
-            this.updaters.push((w, dt) => {
-                const on = stageOf(w).sections[w.index] === sec && w.n === i && w.phase === 'stand';
-                const goal = on ? w.body.y : y;
-                float.position.y = on ? goal : float.position.y + (goal - float.position.y) * Math.min(1, dt * 4);
-            });
+            const { x, z } = plateOf(sec, i);
+            const way = Math.sign(z);
+            const face = z > 0 ? 0x2c82d8 : RED;
+            const plate = this.box(1.15, 0.14, 1.5, paint(face, 0.55), x, sec.y - 0.2, z);
+            plate.rotation.x = -way * Math.atan(PLATE_SLOPE);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.02, 1.2), paint(DARK, 0.9));
+            pad.position.y = 0.075;
+            pad.receiveShadow = true;
+            plate.add(pad);
+            this.truss([x, -1, z + way * 0.45], [x, sec.y - 0.15, z + way * 0.45], 0.24);
+            this.strut([x, -1, z - way * 0.4], [x, sec.y - 0.6, z - way * 0.4], 0.05);
         }
     }
 
@@ -130,13 +201,13 @@ export class Course {
     private swing(sec: Of<'swing'>) {
         const top = pivotOf(sec, 0).y + 0.12;
         const posts = [sec.start - 0.5, sec.end + 0.5];
-        for (const x of posts) for (const side of [-1, 1]) this.pole(x, sec.y, top, side * 1.45, paint(CORAL), 0.1);
-        for (const x of posts) this.box(0.18, 0.18, 3.1, paint(CORAL), x, top);
+        for (const x of posts) for (const side of [-1, 1]) this.pole(x, sec.y, top, side * 1.45, paint(RED), 0.1);
+        for (const x of posts) this.box(0.18, 0.18, 3.1, paint(RED), x, top);
         this.box(posts[1] - posts[0], 0.2, 0.2, steel, (posts[0] + posts[1]) / 2, top);
         for (let i = 0; i < sec.n; i++) {
             const rope = new THREE.Group();
             rope.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, ROPE_LEN + 0.7, 8).translate(0, -(ROPE_LEN + 0.7) / 2, 0), ropeMat));
-            rope.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8).translate(0, -ROPE_LEN - 0.7, 0), paint(CORAL)));
+            rope.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8).translate(0, -ROPE_LEN - 0.7, 0), paint(RED)));
             const pivot = pivotOf(sec, i);
             this.add(rope, pivot.x, pivot.y);
             this.updaters.push((w, dt) => {
@@ -158,24 +229,75 @@ export class Course {
         const x1 = sec.end + 0.5;
         for (const side of [-1, 1]) {
             this.rail(x0, x1, first.y, side * 0.62);
-            for (const x of [x0, x1]) this.pole(x, sec.y, first.y + 0.05, side * 0.62, paint(TEAL), 0.08);
+            for (const x of [x0, x1]) this.pole(x, sec.y, first.y + 0.05, side * 0.62, paint(DARK), 0.08);
         }
         for (let i = 0; i < sec.n; i++) {
-            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.24, 10).rotateX(Math.PI / 2), paint(i % 2 ? CORAL : SUN, 0.35));
+            const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.24, 10).rotateX(Math.PI / 2), paint(i % 2 ? RED : YELLOW, 0.35));
             this.add(bar, first.x + RUNG_GAP * i, first.y);
         }
     }
 
+    private ladder(sec: Of<'ladder'>) {
+        const { x, y } = barOf(sec, 0);
+        const top = barOf(sec, sec.n).y + 0.5;
+        for (const side of [-1, 1]) {
+            this.truss([x + 0.25, -1, side * 0.78], [x + 0.25, top, side * 0.78], 0.22);
+            for (let i = 0; i <= sec.n; i++) {
+                const hook = this.box(0.3, 0.05, 0.1, paint(YELLOW), x + 0.03, barOf(sec, i).y - 0.07, side * 0.62);
+                hook.rotation.z = -0.35;
+            }
+        }
+        this.box(0.2, 0.2, 1.8, paint(RED), x + 0.25, top);
+        const bar = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 12).rotateX(Math.PI / 2), paint(RED, 0.3)), x, y);
+        this.updaters.push((w) => {
+            const here = stageOf(w).sections[w.index] === sec;
+            const on = here && w.phase === 'hang';
+            if (on) {
+                const hop = w.n ? Math.min(1, w.pt / HOP_UP_SEC) : 1;
+                bar.position.set(x - Math.sin(hop * Math.PI) * 0.12, w.body.y + REACH, 0);
+            } else if (!here || w.phase === 'approach') bar.position.set(x, barOf(sec, w.index > this.stage.sections.indexOf(sec) ? sec.n : 0).y, 0);
+        });
+    }
+
+    private cliff(sec: Of<'cliff'>) {
+        const x0 = sec.start + 0.1;
+        const x1 = sec.end - 0.1;
+        const y = sec.y + REACH;
+        this.box(x1 - x0, 3, 0.16, paint(0x4a525e, 0.8), (x0 + x1) / 2, y - 0.2, -0.34);
+        for (const edge of [y + 1.36, y - 1.76]) this.box(x1 - x0, 0.12, 0.24, paint(RED), (x0 + x1) / 2, edge, -0.34);
+        for (const x of [x0, (x0 + x1) / 2, x1]) this.truss([x, -1, -0.6], [x, y + 1.4, -0.6], 0.26);
+        for (let i = 0; i < sec.n; i++) {
+            const a = holdOf(sec, i * HOLDS);
+            const b = holdOf(sec, i * HOLDS + HOLDS - 1);
+            this.box(b.x - a.x + 0.66, 0.07, 0.1, paint(YELLOW, 0.6), (a.x + b.x) / 2, a.y - 0.05, -0.21);
+        }
+    }
+
+    private spider(sec: Of<'spider'>) {
+        const x0 = sec.start + 0.2;
+        const x1 = sec.end - 0.2;
+        const low = sec.y - 0.5;
+        const high = sec.up ? sec.endY + 0.4 : sec.y + 2.3;
+        const glass = new THREE.MeshStandardMaterial({ color: 0x9fd0ff, roughness: 0.15, transparent: true, opacity: 0.26, depthWrite: false });
+        for (const side of [-1, 1]) {
+            const z = side * (SPIDER_HALF + 0.05);
+            this.box(x1 - x0, high - low, 0.06, glass, (x0 + x1) / 2, (high + low) / 2, z).castShadow = false;
+            for (const x of [x0, x1]) this.truss([x, -1, z + side * 0.16], [x, high, z + side * 0.16], 0.2);
+            for (const y of [low, high]) this.box(x1 - x0, 0.1, 0.14, paint(RED), (x0 + x1) / 2, y, z);
+            if (sec.up) for (let y = low + 2; y < high - 1; y += 2) this.box(x1 - x0, 0.05, 0.1, paint(YELLOW), (x0 + x1) / 2, y, z);
+        }
+    }
+
     private bags(sec: Of<'bags'>) {
-        this.box(sec.end - sec.start, 0.2, 0.9, wood, (sec.start + sec.end) / 2, sec.y - 0.1);
-        for (let i = 1; i < sec.n; i++) this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.2, 24), paint(SUN)), sec.start + ((sec.end - sec.start) * i) / sec.n, sec.y - 0.095);
+        this.box(sec.end - sec.start, 0.2, 0.9, paint(DARK), (sec.start + sec.end) / 2, sec.y - 0.1);
+        for (let i = 1; i < sec.n; i++) this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.2, 24), paint(YELLOW)), sec.start + ((sec.end - sec.start) * i) / sec.n, sec.y - 0.095);
         for (let i = 0; i < sec.n; i++) {
             const at = bagOf(sec, i);
-            for (const side of [-1, 1]) this.pole(at.x, -1, at.y + 0.1, side * 3.6, paint(TEAL), 0.1);
-            this.box(0.18, 0.18, 7.3, paint(TEAL), at.x, at.y + 0.1);
+            for (const side of [-1, 1]) this.pole(at.x, -1, at.y + 0.1, side * 3.6, paint(DARK), 0.1);
+            this.box(0.18, 0.18, 7.3, paint(DARK), at.x, at.y + 0.1);
             const bag = new THREE.Group();
             bag.add(new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, BAG_LEN - 0.7, 6).translate(0, -(BAG_LEN - 0.7) / 2, 0), steel));
-            bag.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.85, 6, 20).translate(0, -BAG_LEN, 0), paint(CORAL, 0.5)));
+            bag.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.85, 6, 20).translate(0, -BAG_LEN, 0), paint(RED, 0.5)));
             bag.add(new THREE.Mesh(new THREE.CylinderGeometry(0.368, 0.368, 0.2, 24).translate(0, -BAG_LEN, 0), paint(0xffffff)));
             this.add(bag, at.x, at.y);
             this.updaters.push((w) => { bag.rotation.x = -bagAngle(sec, i, w.t); });
@@ -187,37 +309,52 @@ export class Course {
         for (let i = 0; i <= 28; i++) shape.lineTo((i / 28) * WALL_DEPTH, wallHeight((i / 28) * WALL_DEPTH));
         shape.lineTo(WALL_DEPTH, -0.2);
         const geometry = new THREE.ExtrudeGeometry(shape, { depth: DECK_W, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -DECK_W / 2);
-        this.add(new THREE.Mesh(geometry, [paint(TEAL), paint(0xf5f1e6, 0.5)]), sec.start, sec.y);
-        this.box(0.14, 0.14, DECK_W, paint(SUN), sec.end + 0.02, sec.y + WALL_H - 0.06);
+        this.add(new THREE.Mesh(geometry, [paint(DARK), paint(0xf5f1e6, 0.5)]), sec.start, sec.y);
+        this.box(0.14, 0.14, DECK_W, paint(YELLOW), sec.end + 0.02, sec.y + WALL_H - 0.06);
         this.box(1.8, 0.02, DECK_W - 0.3, paint(0xffffff), sec.start - 0.9, sec.y + 0.012);
-        this.pole(sec.end + 0.3, -1, sec.y + WALL_H - 0.2, 0, wood, 0.3);
+        this.pole(sec.end + 0.3, -1, sec.y + WALL_H - 0.2, 0, paint(DARK), 0.3);
     }
 
     private climb(sec: Of<'climb'>) {
-        const width = sec.x1 - sec.end;
-        const map = stripes.clone();
-        map.repeat.set(1, 3);
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.6, sec.endY + 0.8, 32), new THREE.MeshStandardMaterial({ map, roughness: 0.7 }));
-        this.add(tower, sec.end + width / 2 + 0.4, (sec.endY - 1.2) / 2);
         const x = sec.start + 0.65;
         const top = sec.endY + REACH + 0.6;
         this.pole(x, sec.y - 1, top, 0, ropeMat, 0.045);
-        for (const side of [-1, 1]) this.pole(sec.end + 0.4, sec.endY, top, side * 1.2, paint(CORAL), 0.09);
-        this.box(0.16, 0.16, 2.6, paint(CORAL), sec.end + 0.4, top);
-        this.box(1.2, 0.16, 0.16, paint(CORAL), sec.end - 0.15, top);
+        const far = sec.end + 3;
+        for (const side of [-1, 1]) {
+            for (const at of [sec.end + 0.3, far]) this.truss([at, -1, side * 1.45], [at, at === far ? sec.endY - 0.2 : top, side * 1.45], 0.34);
+            for (let y = sec.y; y < sec.endY - 1; y += 2.4) {
+                this.strut([sec.end + 0.3, y, side * 1.45], [far, y + 2.4, side * 1.45], 0.045);
+                this.strut([far, y, side * 1.45], [sec.end + 0.3, y + 2.4, side * 1.45], 0.045);
+            }
+        }
+        for (let y = sec.y; y < sec.endY - 1; y += 2.4) this.box(0.1, 0.1, 2.9, glow(0xff3b3b), sec.end + 0.3, y + 1.2);
+        this.box(0.2, 0.2, 3.1, paint(RED), sec.end + 0.3, top);
+        this.box(1.2, 0.16, 0.16, paint(RED), sec.end - 0.15, top);
     }
 
     private goal() {
         const { goalX, goalY } = this.stage;
-        const x = goalX + 1.4;
-        for (const side of [-1, 1]) this.pole(x, goalY, goalY + 3.4, side * 1.3, paint(CORAL), 0.1);
-        this.box(0.2, 0.2, 2.9, paint(CORAL), x, goalY + 3.4);
-        this.bell = new THREE.Group();
-        const gold = new THREE.MeshStandardMaterial({ color: 0xffc940, roughness: 0.3, metalness: 0.1 });
-        const profile = [[0.02, 0], [0.16, -0.03], [0.24, -0.2], [0.28, -0.5], [0.42, -0.72]].map(([r, y]) => new THREE.Vector2(r, y));
-        gold.side = THREE.DoubleSide;
-        this.bell.add(new THREE.Mesh(new THREE.LatheGeometry(profile, 24), gold), new THREE.Mesh(new THREE.SphereGeometry(0.09).translate(0, -0.72, 0), gold));
-        this.add(this.bell, x, goalY + 3.25);
-        for (const side of [-1, 1]) this.flag(x + 1.2, goalY, side * 1.4, SUN);
+        const x = goalX + 0.75;
+        this.box(0.42, 0.95, 0.42, paint(DARK), x, goalY + 0.475);
+        this.box(0.52, 0.06, 0.52, paint(YELLOW), x, goalY + 0.97);
+        const button = this.add(new THREE.Mesh(new THREE.SphereGeometry(0.19, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: RED, emissive: 0xff2020, emissiveIntensity: 0.5, roughness: 0.3 })), x, goalY + 1);
+        const jets = [-1, 1].map((side) => {
+            const jet = new THREE.Mesh(new THREE.ConeGeometry(0.5, 4, 20, 1, true).rotateX(Math.PI).translate(0, 2, 0), new THREE.MeshBasicMaterial({ color: 0xe8f0ff, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
+            this.group.add(jet);
+            jet.position.set(goalX + 2.4, goalY, side * 1.35);
+            return jet;
+        });
+        this.truss([goalX + 3, goalY, -1.4], [goalX + 3, goalY + 3.6, -1.4]);
+        this.truss([goalX + 3, goalY, 1.4], [goalX + 3, goalY + 3.6, 1.4]);
+        this.truss([goalX + 3, goalY + 3.6, -1.4], [goalX + 3, goalY + 3.6, 1.4]);
+        this.updaters.push((w) => {
+            const t = this.cleared;
+            button.scale.y = t > 0 ? 0.45 : 1;
+            button.material.emissiveIntensity = t > 0 ? 2 + 2 * Math.sin(t * 22) : 0.5 + 0.3 * Math.sin(w.t * 5);
+            for (const [i, jet] of jets.entries()) {
+                jet.visible = t > 0;
+                jet.scale.set(1 + 0.15 * Math.sin(t * 31 + i), Math.min(1, t * 5) * (0.9 + 0.1 * Math.sin(t * 43)), 1);
+            }
+        });
     }
 }

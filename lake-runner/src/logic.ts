@@ -1,8 +1,8 @@
-import { BAG_GAP, BAG_LEN, REACH, ROPE_LEN, RUNG_GAP, STAGES, STEP_GAP, WALL_DEPTH, WALL_H, bagOf, pivotOf, rungOf, wallHeight } from './course';
+import { BAG_GAP, BAG_LEN, HOLDS, REACH, ROPE_LEN, RUNG_GAP, SPIDER_STEP, STAGES, WALL_DEPTH, WALL_H, bagOf, barOf, holdOf, pivotOf, plateOf, rungOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
 export interface Input {
     a: boolean;
     b: boolean;
@@ -22,7 +22,7 @@ export interface Prompt {
     gauge?: { at: number; from: number; to: number; just?: number };
 }
 
-interface Arc { x0: number; y0: number; x1: number; y1: number; h: number; t: number; T: number; then: string }
+interface Arc { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; h: number; t: number; T: number; then: string }
 
 export interface Body { x: number; y: number; z: number; speed: number; pose: Pose; since: number; tilt: number }
 
@@ -63,9 +63,15 @@ const LEAP = { listen: 2.8, good: 1.45, just: 0.6 };
 const HOP_SEC = 0.55;
 const REACH_SEC = 0.3;
 const DASH_SEC = 0.6;
+export const HOP_UP_SEC = 0.28;
+export const HOLD_SEC = 0.34;
+export const LEDGE_SEC = 0.5;
+export const SPIDER_SEC = 0.2;
+const KIP = { period: 1.3, good: 0.7, just: 0.9 };
 export const SWING_PERIOD = 2.5;
 const SWING_MAX = 0.75;
 export const SWING_NEED = 0.5;
+export const PLATE_SLOPE = 0.45;
 const PULL_COUNT = 9;
 const WALL_NEED = 0.55;
 const WALL_LINE = 1.8;
@@ -74,6 +80,10 @@ export const stageOf = (w: World): Stage => STAGES[w.stage];
 export const sectionOf = (w: World): Section | undefined => stageOf(w).sections[w.index];
 export const swingAngle = (w: World) => w.amp * Math.sin((w.swingT / SWING_PERIOD) * Math.PI * 2);
 export const bagAngle = (sec: Section & { kind: 'bags' }, i: number, t: number) => 0.85 * Math.sin((t / sec.period + i * 0.37) * Math.PI * 2);
+
+export const kip = (sec: number) => (1 - Math.cos((Math.max(0, sec) / KIP.period) * Math.PI * 2)) / 2;
+export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
+export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
 export function createWorld(stage = 0, random: () => number = Math.random, score = 0): World {
     const w = { stage, score, lives: 3, time: STAGES[stage].time, t: 0, random, timedOut: false } as World;
@@ -88,7 +98,7 @@ function enter(w: World, index: number) {
     const sec = stage.sections[index];
     Object.assign(w, {
         index, phase: 'approach', pt: 0, n: 0, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0,
-        letters: Array.from({ length: 40 }, (): Button => (w.random() < 0.5 ? 'A' : 'B')),
+        letters: Array.from({ length: 40 }, (_, i): Button => (sec && plateOf(sec, i + 1).z > 0 ? 'B' : 'A')),
         body: { x: (sec?.x0 ?? stage.goalX) + 0.4, y: sec?.y ?? stage.goalY, z: 0, speed: 0, pose: 'idle', since: 0, tilt: 0 },
     });
 }
@@ -111,8 +121,8 @@ function runTo(w: World, x: number, dt: number, speed = RUN): boolean {
     return w.body.x >= x;
 }
 
-function jump(w: World, x1: number, y1: number, T: number, h: number, then: string, events: GameEvent[]) {
-    w.arc = { x0: w.body.x, y0: w.body.y, x1, y1, h, t: 0, T, then };
+function jump(w: World, x1: number, y1: number, T: number, h: number, then: string, events: GameEvent[], z1 = 0) {
+    w.arc = { x0: w.body.x, y0: w.body.y, z0: w.body.z, x1, y1, z1, h, t: 0, T, then };
     w.body.since = 0;
     setPose(w, 'air');
     go(w, 'air');
@@ -147,7 +157,8 @@ const wrong = (events: GameEvent[]) => events.push({ type: 'slip' });
 function expected(w: World): Button | null {
     const kind = sectionOf(w)?.kind;
     if (kind === 'steps') return w.letters[w.n];
-    return kind === 'bars' ? nextHand(w) : null;
+    if (kind === 'cliff' && crossesLedge(w.n + 1)) return null;
+    return kind === 'bars' || kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
 }
 
 // 最後の 1打で 上書きすると、速い 交互押しで 正しい 1打が 消えて 誤入力に なる
@@ -187,7 +198,11 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         if (w.phase !== 'stand') return;
         setPose(w, 'idle');
         const ground = w.n === 0;
-        if (!ground) w.body.y = sec.y - 0.12 - 0.25 * (w.pt / sec.hold) ** 2;
+        if (!ground) {
+            const slid = 0.45 * (w.pt / sec.hold) ** 2;
+            w.body.z = plateOf(sec, w.n).z * (1 - slid / 0.6);
+            w.body.y = sec.y - 0.12 - slid * PLATE_SLOPE;
+        }
         const press = take(w, input, true);
         if (press && press !== w.letters[w.n]) {
             wrong(events);
@@ -196,7 +211,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (!ground) rate(w, w.pt < 0.3, events);
             const last = w.n === sec.n;
             w.n += 1;
-            jump(w, last ? sec.end + 0.6 : sec.start + STEP_GAP * w.n, last ? sec.endY : sec.y - 0.12, HOP_SEC, 0.55, last ? 'leave' : 'stand', events);
+            jump(w, last ? sec.end + 0.6 : plateOf(sec, w.n).x, last ? sec.endY : sec.y - 0.12, HOP_SEC, 0.55, last ? 'leave' : 'stand', events, last ? 0 : plateOf(sec, w.n).z);
             return;
         }
         if (!ground && w.pt > sec.hold) drop(w, 0.4, 0);
@@ -211,7 +226,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         setPose(w, 'balance');
         w.body.speed = WALK;
-        const push = (input.a ? 1 : 0) - (input.b ? 1 : 0);
+        const push = (input.b ? 1 : 0) - (input.a ? 1 : 0);
         const sway = Math.sin(w.pt * 2.1 + w.stage) + 0.6 * Math.sin(w.pt * 3.7);
         w.tiltV += (2.2 * w.body.tilt + sec.roll * sway + 3.4 * push - 1.6 * w.tiltV) * dt;
         w.body.tilt += w.tiltV * dt;
@@ -301,6 +316,110 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         w.body.y = rungOf(sec, 0).y - REACH;
         if (w.grip <= 0) drop(w, 0.3, 0);
         else if (last && w.pt >= REACH_SEC) jump(w, sec.end + 0.7, sec.endY, 0.45, 0.1, 'leave', events);
+    },
+    ladder(w, sec, input, dt, events) {
+        const bar = barOf(sec, w.n);
+        if (w.phase === 'approach') {
+            if (runTo(w, sec.start - 0.3, dt)) jump(w, bar.x, bar.y - REACH, 0.5, 0.35, 'hang', events);
+            return;
+        }
+        if (w.phase !== 'hang') return;
+        if (w.pt === 0 && w.n === 0) events.push({ type: 'grab' });
+        setPose(w, 'ladder');
+        w.grip -= dt / 22;
+        const rest = w.n ? HOP_UP_SEC : 0;
+        w.body.x = bar.x;
+        w.body.y = bar.y - REACH - (w.n ? barOf(sec, 1).y - barOf(sec, 0).y : 0) * (1 - Math.min(1, w.pt / HOP_UP_SEC));
+        if (w.grip <= 0) return drop(w, -0.3, 0);
+        if (w.n >= sec.n) {
+            if (w.pt >= rest) jump(w, sec.end + 0.7, sec.endY, 0.55, 0.3, 'leave', events);
+            return;
+        }
+        if (w.pt < rest || !input.pressed.includes('A')) return;
+        const power = kip(w.pt - rest);
+        if (power < KIP.good) {
+            w.grip -= 0.1;
+            return wrong(events);
+        }
+        rate(w, power > KIP.just, events);
+        w.n += 1;
+        go(w, 'hang');
+        events.push({ type: 'grab' });
+    },
+    cliff(w, sec, input, dt, events) {
+        if (w.phase === 'approach') {
+            const hold = holdOf(sec, 0);
+            if (runTo(w, sec.start - 0.3, dt)) jump(w, hold.x, hold.y - REACH, 0.45, 0.15, 'hang', events);
+            return;
+        }
+        if (w.phase !== 'hang') return;
+        if (w.pt === 0 && w.n === 0) events.push({ type: 'grab' });
+        setPose(w, 'cliff');
+        w.grip -= dt / 20;
+        const span = cliffSec(w);
+        const k = w.n ? Math.min(1, w.pt / span) : 1;
+        const from = holdOf(sec, Math.max(0, w.n - 1));
+        const to = holdOf(sec, w.n);
+        w.body.x = from.x + (to.x - from.x) * k;
+        w.body.y = from.y + (to.y - from.y) * k - REACH + (crossesLedge(w.n) ? 0.8 * k * (1 - k) : 0);
+        if (w.grip <= 0) return drop(w, 0, 0);
+        const last = w.n >= sec.n * HOLDS - 1;
+        if (last) {
+            if (k >= 1) jump(w, sec.end + 0.7, sec.endY, 0.5, 0.15, 'leave', events);
+            return;
+        }
+        if (crossesLedge(w.n + 1)) {
+            if (k < 1 || !input.pressed.includes('B')) return;
+            const power = kip(w.pt - span);
+            if (power < KIP.good) {
+                w.grip -= 0.12;
+                return wrong(events);
+            }
+            rate(w, power > KIP.just, events);
+            w.n += 1;
+            go(w, 'hang');
+            events.push({ type: 'jump' });
+            return;
+        }
+        const press = take(w, input, k >= 1);
+        if (press && press !== nextHand(w)) {
+            w.grip -= 0.08;
+            wrong(events);
+        } else if (press) {
+            w.score += 20;
+            w.n += 1;
+            go(w, 'hang');
+            events.push({ type: 'step' });
+        }
+    },
+    spider(w, sec, input, dt, events) {
+        if (w.phase === 'approach') {
+            if (runTo(w, sec.start - 0.3, dt)) jump(w, sec.start + 0.8, sec.y + 0.15, 0.45, 0.35, 'hang', events);
+            return;
+        }
+        if (w.phase !== 'hang') return;
+        if (w.pt === 0 && w.n === 0) events.push({ type: 'grab' });
+        setPose(w, 'spider');
+        w.grip -= dt / 15;
+        const k = w.n ? Math.min(1, w.pt / SPIDER_SEC) : 1;
+        const gone = SPIDER_STEP * Math.max(0, w.n - 1 + k);
+        w.body.x = sec.start + 0.8 + (sec.up ? 0 : gone);
+        w.body.y = sec.y + 0.15 + (sec.up ? gone : 0);
+        if (w.grip <= 0) return drop(w, 0, 0);
+        if (w.n >= sec.n) {
+            if (k >= 1) jump(w, sec.end + 0.7, sec.endY, 0.5, 0.3, 'leave', events);
+            return;
+        }
+        const press = take(w, input, k >= 1);
+        if (press && press !== nextHand(w)) {
+            w.grip -= 0.08;
+            wrong(events);
+        } else if (press) {
+            w.score += 20;
+            w.n += 1;
+            go(w, 'hang');
+            events.push({ type: 'step' });
+        }
     },
     bags(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -395,7 +514,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         if (w.phase !== 'hang') return;
         if (w.pt === 0) events.push({ type: 'grab' });
         setPose(w, 'climb');
-        w.grip -= dt / 24;
+        w.grip -= dt / 30;
         for (const press of input.pressed) {
             if (press === nextHand(w)) {
                 w.n += 1;
@@ -412,12 +531,12 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         w.power = Math.max(0, w.power - 0.22 * dt);
         const goal = sec.y + 0.6 + w.power;
         w.body.y += (goal - w.body.y) * Math.min(1, dt * 10);
-        if (w.grip <= 0) drop(w, -0.6, 0);
+        if (w.grip <= 0) drop(w, 0, 0);
         else if (w.body.y > sec.endY - 0.7) jump(w, sec.end + 0.7, sec.endY, 0.6, 0.5, 'leave', events);
     },
 };
 
-/** 右手が A、左手が B。画面の ボタンの 左右と そろえる */
+/** 左手が A、右手が B。画面の ボタンの 左右と そろえる */
 export const nextHand = (w: World): Button => (w.n % 2 === 0 ? 'A' : 'B');
 
 function fly(w: World, dt: number, events: GameEvent[]) {
@@ -425,6 +544,7 @@ function fly(w: World, dt: number, events: GameEvent[]) {
     arc.t += dt;
     const k = Math.min(1, arc.t / arc.T);
     w.body.x = arc.x0 + (arc.x1 - arc.x0) * k;
+    w.body.z = arc.z0 + (arc.z1 - arc.z0) * k;
     w.body.y = arc.y0 + (arc.y1 - arc.y0) * k + arc.h * 4 * k * (1 - k);
     w.body.tilt *= Math.max(0, 1 - dt * 6);
     if (k < 1) return;
@@ -528,8 +648,8 @@ export function promptOf(w: World): Prompt | null {
             const at = (d: number) => 1 - d / 7;
             return { text: 'はしの てまえで ジャンプ！', button: 'B', gauge: { at: at(sec.start - x), from: at(LEAP.good), to: 1, just: at(LEAP.just) } };
         }
-        case 'steps': return { text: 'でた ボタンを おして つぎの ふねへ', button: w.phase === 'approach' ? null : w.letters[w.n] };
-        case 'beam': return { text: 'B ひだり ／ A みぎ で バランス', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
+        case 'steps': return { text: 'つぎの いたの がわを おして とべ！', button: w.phase === 'approach' ? null : w.letters[w.n] };
+        case 'beam': return { text: 'A ひだり ／ B みぎ で バランス', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
         case 'swing': {
             if (w.phase !== 'hang') return { text: 'ロープへ とびつけ！', button: null };
             const turn = (w.swingT / SWING_PERIOD) * Math.PI * 2;
@@ -537,16 +657,28 @@ export function promptOf(w: World): Prompt | null {
             if (w.amp < SWING_MAX) return { text: 'まえへ ゆれるとき A で いきおい', button: Math.cos(turn) > 0.55 ? 'A' : null, gauge };
             return { text: 'みどりで B！ とびうつれ', button: swingAngle(w) >= SWING_NEED ? 'B' : null, gauge };
         }
-        case 'bars': return { text: 'A みぎて ・ B ひだりて を こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
-        case 'bags': return { text: 'サンドバッグが はなれたら A で ダッシュ', button: w.phase === 'watch' ? 'A' : null };
+        case 'bars': return { text: 'A ひだりて ・ B みぎて を こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
+        case 'bags': return { text: 'ハンマーが はなれたら A で ダッシュ', button: w.phase === 'watch' ? 'A' : null };
         case 'wall': {
             if (w.phase === 'ledge') return { text: 'A れんだで よじのぼれ！', button: 'A', mash: true };
             if (w.phase !== 'sprint' && w.phase !== 'approach') return null;
             const near = sec.start - x < WALL_LINE;
             return { text: near ? 'いま！ B で とびつけ' : 'A れんだで かそく → しろい せんで B', button: near ? 'B' : 'A', mash: !near, gauge: { at: w.power, from: WALL_NEED, to: 1 } };
         }
+        case 'ladder': {
+            if (w.phase !== 'hang') return { text: 'バーへ とびつけ！', button: null };
+            const power = kip(w.pt - (w.n ? HOP_UP_SEC : 0));
+            return { text: 'みどりで A！ バーごと とびあがれ', button: w.n < sec.n && power >= KIP.good ? 'A' : null, gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+        }
+        case 'cliff': {
+            if (w.phase !== 'hang') return { text: 'ゆびさきで つかまれ！', button: null };
+            if (!crossesLedge(w.n + 1)) return { text: 'A・B こうごに ゆびを はこべ', button: nextHand(w) };
+            const power = kip(w.pt - cliffSec(w));
+            return { text: 'みどりで B！ つぎの でっぱりへ', button: w.n + 1 < sec.n * HOLDS && power >= KIP.good ? 'B' : null, gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+        }
+        case 'spider': return { text: 'てと あしを つっぱって A・B こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
         case 'climb': return w.phase === 'air' ? null : { text: 'A・B こうごに れんだ！', button: w.phase === 'hang' ? nextHand(w) : null, mash: true };
     }
 }
 
-export const usesGrip = (w: World) => w.phase === 'hang' && ['bars', 'swing', 'climb'].includes(sectionOf(w)?.kind ?? '');
+export const usesGrip = (w: World) => w.phase === 'hang' && ['bars', 'swing', 'climb', 'ladder', 'cliff', 'spider'].includes(sectionOf(w)?.kind ?? '');

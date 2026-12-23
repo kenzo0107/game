@@ -16,7 +16,7 @@ export function player() {
         if (!prompt || !sec) return none;
         const { gauge } = prompt;
         if (sec.kind === 'beam') {
-            seen.push(w.body.tilt + w.tiltV * 0.25 > 0.08 ? 'B' : w.body.tilt + w.tiltV * 0.25 < -0.08 ? 'A' : null);
+            seen.push(w.body.tilt + w.tiltV * 0.25 > 0.08 ? 'A' : w.body.tilt + w.tiltV * 0.25 < -0.08 ? 'B' : null);
             const hold = seen.at(-REACTION_TICKS) ?? null;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }

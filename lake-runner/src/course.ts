@@ -6,9 +6,15 @@ export const STEP_GAP = 2.1;
 export const RUNG_GAP = 0.55;
 export const BAG_GAP = 2.8;
 export const BAG_LEN = 3.2;
-export const WALL_H = 3.6;
+export const WALL_H = 4.2;
 export const WALL_DEPTH = 2.4;
-export const TOWER_H = 8;
+export const TOWER_H = 10;
+export const LADDER_STEP = 0.5;
+export const SPIDER_STEP = 0.42;
+export const SPIDER_HALF = 0.78;
+export const HOLDS = 3;
+const HOLD_GAP = 0.42;
+const LEDGE_GAP = 1.15;
 
 export type Spec =
     | { kind: 'leap'; gap: number }
@@ -17,6 +23,9 @@ export type Spec =
     | { kind: 'swing'; n: number }
     | { kind: 'bars'; n: number }
     | { kind: 'bags'; n: number; period: number }
+    | { kind: 'ladder'; n: number }
+    | { kind: 'cliff'; n: number }
+    | { kind: 'spider'; n: number; up: boolean }
     | { kind: 'wall' }
     | { kind: 'climb' };
 
@@ -32,8 +41,9 @@ export interface Stage {
 }
 
 const NAMES: Record<Spec['kind'], string> = {
-    leap: 'さんばし ジャンプ', steps: 'うきぶね わたり', beam: 'まるた ころがし', swing: 'ロープ スイング',
-    bars: 'みずの うえの うんてい', bags: 'ゆれる サンドバッグ', wall: 'カーブ ウォール', climb: 'とうだい のぼり',
+    leap: 'じょそう ジャンプ', steps: 'ななめいた とび', beam: 'まるた ころがし', swing: 'ロープ スイング',
+    bars: 'てつぼう うんてい', bags: 'ゆれる ハンマー', ladder: 'バー とびのぼり', cliff: 'ゆびさき わたり',
+    spider: 'りょうかべ つっぱり', wall: 'そそりたつ カーブ', climb: 'てっとう つなのぼり',
 };
 
 function spanOf(spec: Spec): { before: number; gap: number; after: number; rise: number } {
@@ -44,15 +54,25 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'swing': return { before: 4, gap: 2.8 + ropeSpacing * (spec.n - 1) + 3.6, after: 3, rise: 0 };
         case 'bars': return { before: 3, gap: RUNG_GAP * (spec.n + 1), after: 3, rise: 0 };
         case 'bags': return { before: 3, gap: BAG_GAP * spec.n, after: 3, rise: 0 };
+        case 'ladder': return { before: 4, gap: 3, after: 3, rise: LADDER_STEP * spec.n };
+        case 'cliff': return { before: 4, gap: 1.6 + ledgeSpan * spec.n - LEDGE_GAP, after: 3, rise: 0 };
+        case 'spider': return spec.up ? { before: 4, gap: 1.8, after: 3, rise: SPIDER_STEP * spec.n } : { before: 4, gap: SPIDER_STEP * spec.n + 1.6, after: 3, rise: 0 };
         case 'wall': return { before: 11, gap: WALL_DEPTH, after: 3, rise: WALL_H };
         case 'climb': return { before: 4, gap: 1.4, after: 3, rise: TOWER_H };
     }
 }
 
 const ropeSpacing = 4.8;
+const ledgeSpan = HOLD_GAP * (HOLDS - 1) + LEDGE_GAP;
 export const pivotOf = (sec: Section, i: number) => ({ x: sec.start + 2.8 + ropeSpacing * i, y: sec.y + 1.9 + ROPE_LEN });
 export const rungOf = (sec: Section, i: number) => ({ x: sec.start + RUNG_GAP * (i + 1), y: sec.y + REACH + 0.15 });
 export const bagOf = (sec: Section, i: number) => ({ x: sec.start + BAG_GAP * (i + 0.5), y: sec.y + 1 + BAG_LEN });
+export const barOf = (sec: Section, i: number) => ({ x: sec.start + 1.5, y: sec.y + REACH + 0.3 + LADDER_STEP * i });
+export const holdOf = (sec: Section, i: number) => {
+    const ledge = Math.floor(i / HOLDS);
+    return { x: sec.start + 0.8 + ledge * ledgeSpan + (i % HOLDS) * HOLD_GAP, y: sec.y + REACH + 0.2 + (ledge % 2) * 0.35 };
+};
+export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
 export const wallHeight = (d: number) => WALL_H * Math.max(0, Math.min(1, d / WALL_DEPTH)) ** 2.4;
 
 function build(name: string, time: number, specs: Spec[]): Stage {
@@ -70,7 +90,8 @@ function build(name: string, time: number, specs: Spec[]): Stage {
 }
 
 export const STAGES: Stage[] = [
-    build('あさもやの さんばし', 60, [{ kind: 'leap', gap: 2.6 }, { kind: 'steps', n: 5, hold: 1.1 }, { kind: 'beam', len: 7, roll: 0.7 }, { kind: 'swing', n: 1 }]),
-    build('まひるの いりえ', 80, [{ kind: 'leap', gap: 3.2 }, { kind: 'bags', n: 3, period: 2.6 }, { kind: 'bars', n: 14 }, { kind: 'swing', n: 2 }, { kind: 'wall' }]),
-    build('ゆうやけの とうだい', 95, [{ kind: 'steps', n: 8, hold: 0.8 }, { kind: 'beam', len: 9, roll: 1.05 }, { kind: 'bags', n: 4, period: 2.1 }, { kind: 'bars', n: 20 }, { kind: 'swing', n: 3 }, { kind: 'climb' }]),
+    build('1st みなもの とりで', 90, [{ kind: 'leap', gap: 2.6 }, { kind: 'steps', n: 5, hold: 1.1 }, { kind: 'beam', len: 7, roll: 0.7 }, { kind: 'bags', n: 3, period: 2.6 }, { kind: 'swing', n: 1 }, { kind: 'wall' }]),
+    build('2nd はがねの かいろう', 90, [{ kind: 'steps', n: 7, hold: 0.8 }, { kind: 'ladder', n: 5 }, { kind: 'spider', n: 12, up: false }, { kind: 'bags', n: 4, period: 2.1 }, { kind: 'wall' }]),
+    build('3rd うでだけの たに', 110, [{ kind: 'bars', n: 14 }, { kind: 'cliff', n: 3 }, { kind: 'swing', n: 3 }, { kind: 'ladder', n: 7 }, { kind: 'cliff', n: 4 }]),
+    build('FINAL てんくうの てっとう', 45, [{ kind: 'spider', n: 16, up: true }, { kind: 'climb' }]),
 ];

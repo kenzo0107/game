@@ -39,9 +39,9 @@ describe('コース', () => {
 });
 
 describe('何も しないと', () => {
-    test.each(['leap', 'beam', 'swing', 'bars', 'climb'] as const)('%s では 水に 落ちる', (kind) => {
+    test.each(['leap', 'beam', 'swing', 'bars', 'ladder', 'cliff', 'spider', 'climb'] as const)('%s では 水に 落ちる', (kind) => {
         const w = at(kind);
-        run(w, () => none, lost, 30);
+        run(w, () => none, lost, 40);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
@@ -53,7 +53,7 @@ describe('何も しないと', () => {
     });
 });
 
-test('うきぶねは 乗ったまま 待つと しずむ', () => {
+test('ななめいたは 乗ったまま 待つと すべり落ちる', () => {
     const w = at('steps');
     const auto = player();
     run(w, auto, () => w.n === 2 && w.phase === 'stand');
@@ -95,7 +95,7 @@ test('助走が 足りないと 壁を すべり落ちるが、ライフは 減�
 
 test('落ちると ライフが 減り、同じ 障害の 手前から 始まる', () => {
     const w = at('bars');
-    run(w, () => none, lost, 30);
+    run(w, () => none, lost, 40);
     run(w, () => none, () => w.status === 'play');
     expect(w.lives).toBe(2);
     expect(sectionOf(w)?.kind).toBe('bars');
@@ -114,19 +114,19 @@ test('時間切れで ミスになり、3回で 終わる', () => {
     expect(run(timed, () => none, lost, 1).some((e) => e.type === 'timeup')).toBe(true);
 });
 
-test('まるたの 上では 右の A で 右へ、左の B で 左へ かたむく', () => {
+test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむく', () => {
     const right = at('beam');
     run(right, player(), () => right.phase === 'cross');
     const left = structuredClone({ ...right, random: undefined }) as unknown as World;
-    run(right, () => ({ a: true, b: false, pressed: [] }), () => right.pt > 0.5);
-    run(left, () => ({ a: false, b: true, pressed: [] }), () => left.pt > 0.5);
+    run(right, () => ({ a: false, b: true, pressed: [] }), () => right.pt > 0.5);
+    run(left, () => ({ a: true, b: false, pressed: [] }), () => left.pt > 0.5);
     expect(right.body.tilt).toBeGreaterThan(0.1);
     expect(left.body.tilt).toBeLessThan(-0.1);
 });
 
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
-test.each([3, 8, 15, 25, 32])('うきぶねは 跳んで %i コマ後に 1回 押すだけで つぎへ 渡れる', (delay) => {
+test.each([3, 8, 15, 25, 32])('ななめいたは 跳んで %i コマ後に 1回 押すだけで つぎへ 渡れる', (delay) => {
     const w = at('steps');
     run(w, player(), () => w.n === 1);
     let ticks = 0;
@@ -134,7 +134,7 @@ test.each([3, 8, 15, 25, 32])('うきぶねは 跳んで %i コマ後に 1回 �
     expect(w.n).toBe(2);
 });
 
-test.each([[1, 7], [1, 9], [1, 14], [2, 7], [2, 9], [2, 14]])('うんていは %i 面で %i コマごとの 速い 交互押しでも 渡れる', (stage, every) => {
+test.each([[2, 7], [2, 9], [2, 14]])('うんていは %i 面で %i コマごとの 速い 交互押しでも 渡れる', (stage, every) => {
     const w = createWorld(stage, seeded(7));
     const target = STAGES[stage].sections.findIndex((sec) => sec.kind === 'bars');
     run(w, player(), () => w.index === target && w.phase === 'hang');
@@ -149,4 +149,29 @@ test('カーブウォールは 失敗しても はじめと 同じ 長さの 助
     run(w, () => none, () => w.phase === 'back', 20);
     run(w, () => none, () => w.phase === 'sprint', 20);
     expect(w.body.x).toBeCloseTo(from, 0);
+});
+
+test('ななめいたは 光った ボタンの がわに ある', () => {
+    const w = at('steps');
+    const auto = player();
+    for (const n of [1, 2, 3]) {
+        const button = w.letters[n - 1];
+        run(w, auto, () => w.n === n && w.phase === 'stand');
+        expect(Math.sign(w.body.z)).toBe(button === 'B' ? 1 : -1);
+    }
+});
+
+test.each([['ladder', 'A'], ['cliff', 'B']] as const)('%s は 反動が つく前に とぶと 握力だけ 減る', (kind, button) => {
+    const w = at(kind);
+    run(w, player(), () => w.phase === 'hang' && w.n === (kind === 'cliff' ? 2 : 0) && w.pt > 0);
+    if (kind === 'cliff') run(w, () => none, () => w.pt > 0.4);
+    const { grip, n } = w;
+    step(w, pressing(button), DT);
+    expect(w.n).toBe(n);
+    expect(w.grip).toBeLessThan(grip - 0.08);
+});
+
+test('最後の 面は 塔の 上で 終わる', () => {
+    const last = STAGES.at(-1)!;
+    expect(last.goalY - last.sections[0].y).toBeGreaterThan(15);
 });

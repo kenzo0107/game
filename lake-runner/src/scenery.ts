@@ -2,10 +2,12 @@ import * as THREE from 'three';
 
 export interface Mood { top: number; low: number; sun: number; sunDir: [number, number, number]; water: number; hill: number; light: number; ambient: number }
 
+const FLOOD: [number, number, number] = [-0.35, 0.8, 0.6];
 export const MOODS: Mood[] = [
-    { top: 0x5fa8d8, low: 0xffe3c2, sun: 0xfff0d6, sunDir: [-0.5, 0.55, 0.65], water: 0x2b7a90, hill: 0x5d8f73, light: 2.8, ambient: 1.3 },
-    { top: 0x2f86d6, low: 0xcdeeff, sun: 0xffffff, sunDir: [-0.35, 0.9, 0.5], water: 0x1583a6, hill: 0x4f9a58, light: 3.2, ambient: 1.4 },
-    { top: 0x3b3f7f, low: 0xffa66b, sun: 0xffc48a, sunDir: [0.75, 0.3, 0.6], water: 0x2c4f7c, hill: 0x4b5478, light: 3, ambient: 1.2 },
+    { top: 0x0a1836, low: 0x41406e, sun: 0xfff3dc, sunDir: FLOOD, water: 0x0c2a38, hill: 0x1a2a3c, light: 3.1, ambient: 1.15 },
+    { top: 0x050c1e, low: 0x1d3358, sun: 0xf0f5ff, sunDir: FLOOD, water: 0x08222f, hill: 0x121f30, light: 3.1, ambient: 1.1 },
+    { top: 0x0b0716, low: 0x3d1c3c, sun: 0xffeadb, sunDir: FLOOD, water: 0x1a1730, hill: 0x1c1428, light: 3, ambient: 1.1 },
+    { top: 0x03050d, low: 0x14213f, sun: 0xffffff, sunDir: FLOOD, water: 0x061522, hill: 0x0c1424, light: 3.3, ambient: 1.15 },
 ];
 
 export function canvasTexture(size: number, paint: (ctx: CanvasRenderingContext2D, size: number) => void) {
@@ -29,7 +31,7 @@ void main(){
   vec3 n = normalize(vec3(-g.x*calm, 1., -g.y*calm)); vec3 v = normalize(cameraPosition - vPos);
   float fres = .06 + .94*pow(1. - max(dot(n,v),0.), 4.);
   vec3 c = mix(deep*(.75 + .5*n.x + .35*n.z), sky, clamp(fres,0.,.85));
-  c += sunColor * pow(max(dot(reflect(-sunDir,n),v),0.), 220.) * 1.6;
+  c += sunColor * pow(max(dot(reflect(-sunDir,n),v),0.), 70.) * .5;
   c = mix(c, haze, smoothstep(30., 260., far));
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
@@ -37,10 +39,11 @@ void main(){
 }`;
 
 const SKY_FRAG = `
-uniform vec3 top, low, sunColor, sunDir; varying vec3 vPos;
+uniform vec3 top, low; varying vec3 vPos;
 void main(){ vec3 d = normalize(vPos - cameraPosition); float h = max(d.y,0.);
-  vec3 c = mix(low, top, pow(min(h*1.7,1.), .65)); float s = max(dot(d,sunDir),0.);
-  c += sunColor*(pow(s,900.)*3. + pow(s,12.)*.22);
+  vec3 c = mix(low, top, pow(min(h*1.7,1.), .65));
+  vec2 grid = vec2(atan(d.z,d.x)*60., d.y*70.); vec2 cell = floor(grid); float star = fract(sin(dot(cell, vec2(12.9898,78.233)))*43758.5453);
+  c += step(.985, star) * smoothstep(.14,.02,length(fract(grid)-.5)) * smoothstep(.05,.4,h) * (.4 + .9*fract(star*7919.));
   gl_FragColor = vec4(c,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -58,7 +61,7 @@ export function buildScenery(mood: Mood, length: number) {
     const colors = { sunColor: { value: new THREE.Color(mood.sun) }, sunDir: { value: sunDir } };
     const sky = new THREE.Mesh(
         new THREE.SphereGeometry(700, 32, 16),
-        new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: WATER_VERT, fragmentShader: SKY_FRAG, uniforms: { top: { value: new THREE.Color(mood.top) }, low: { value: new THREE.Color(mood.low) }, ...colors } }),
+        new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: WATER_VERT, fragmentShader: SKY_FRAG, uniforms: { top: { value: new THREE.Color(mood.top) }, low: { value: new THREE.Color(mood.low) } } }),
     );
     const time = { value: 0 };
     const sheen = new THREE.Color(mood.low).lerp(new THREE.Color(mood.top), 0.55);
@@ -88,7 +91,7 @@ export function buildScenery(mood: Mood, length: number) {
     }
     const shore = new THREE.Mesh(new THREE.BoxGeometry(length + 260, 1.2, 60), new THREE.MeshLambertMaterial({ color: new THREE.Color(mood.hill).lerp(new THREE.Color(0xe9d8a6), 0.35) }));
     shore.position.set(length / 2, 0, -88);
-    group.add(trees, shore, buildCrowd(length, random));
+    group.add(trees, shore, buildCrowd(length, random), buildTowers(length));
     return { group, update: (t: number) => { time.value = t; } };
 }
 
@@ -97,7 +100,7 @@ function buildCrowd(length: number, random: () => number) {
     const count = Math.round(length * 1.6);
     const bodies = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.24, 0.55, 3, 8), new THREE.MeshLambertMaterial(), count);
     const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf0c39c }), count);
-    const palette = [0x2ec4b6, 0xffbf69, 0xffffff, 0xe76f51, 0x8ecae6, 0xb8d8ba].map((c) => new THREE.Color(c));
+    const palette = [0xd3202c, 0xf6c519, 0xffffff, 0x3a4658, 0x5b8fd0, 0xb9c2cc].map((c) => new THREE.Color(c));
     for (let i = 0; i < count; i++) {
         const row = i % 3;
         const x = random() * length;
@@ -109,9 +112,42 @@ function buildCrowd(length: number, random: () => number) {
     }
     group.add(bodies, heads);
     for (let row = 0; row < 3; row++) {
-        const bench = new THREE.Mesh(new THREE.BoxGeometry(length + 4, 1 + row * 0.55, 1.1), new THREE.MeshLambertMaterial({ color: row % 2 ? 0xc9d6df : 0xe8eef2 }));
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(length + 4, 1 + row * 0.55, 1.1), new THREE.MeshLambertMaterial({ color: row % 2 ? 0x2b333f : 0x39434f }));
         bench.position.set(length / 2, (1 + row * 0.55) / 2, -14 - row * 1.1);
         group.add(bench);
+    }
+    return group;
+}
+
+function buildTowers(length: number) {
+    const group = new THREE.Group();
+    const pole = new THREE.MeshLambertMaterial({ color: 0x2a313b });
+    const lamp = new THREE.MeshBasicMaterial({ color: 0xfffbe8, toneMapped: false, fog: false });
+    const halo = new THREE.SpriteMaterial({
+        map: canvasTexture(128, (ctx, size) => {
+            const fade = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+            fade.addColorStop(0, 'rgba(255,248,220,.75)');
+            fade.addColorStop(0.3, 'rgba(210,225,255,.2)');
+            fade.addColorStop(1, 'rgba(180,205,255,0)');
+            ctx.fillStyle = fade;
+            ctx.fillRect(0, 0, size, size);
+        }),
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+    });
+    for (let x = -4; x < length + 20; x += 15) {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 13, 8), pole);
+        mast.position.set(x, 6.5, -19);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(3, 1.7, 0.2), pole);
+        panel.position.set(x, 13, -19);
+        for (let i = 0; i < 8; i++) {
+            const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.28, 14), lamp);
+            bulb.position.set(((i % 4) - 1.5) * 0.7, i < 4 ? 0.4 : -0.4, 0.12);
+            panel.add(bulb);
+        }
+        const light = new THREE.Sprite(halo);
+        light.position.set(x, 13, -18.5);
+        light.scale.setScalar(11);
+        group.add(mast, panel, light);
     }
     return group;
 }
