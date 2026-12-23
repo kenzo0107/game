@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, curveDashes, dashCenters, trapMotion } from './motion';
+import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepFoot, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -407,6 +407,9 @@ const THROW_HAND_X = 0.2;
 
 const KICK_FADE_S = 0.12;
 
+/** 選手の 表示倍率を かける 前の 寸法 */
+const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.17, drop: 0.06, bob: 0.025, fadeS: 0.2 };
+
 interface Limb {
   upper: THREE.Object3D;
   lower: THREE.Object3D;
@@ -541,6 +544,9 @@ class PlayerView {
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
   private backward = false;
+  private velocity: Vec = { x: 0, y: 0 };
+  private stepPhase = 0;
+  private stepWeight = 0;
   private readonly showsGaze: boolean;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
@@ -775,6 +781,40 @@ class PlayerView {
     }
   }
 
+  private poseBackStep(dt: number): void {
+    const change = dt / BACK_STEP_POSE.fadeS;
+    const before = this.stepWeight;
+    this.stepWeight = THREE.MathUtils.clamp(before + (this.backward ? change : -change), 0, 1);
+    if (before === 0 && this.stepWeight === 0) return;
+    if (this.trapping || this.kicking || this.jump || this.dive) {
+      this.stepWeight = 0;
+      if (this.kicking) this.figure.position.y = 0;
+      return;
+    }
+    const weight = this.stepWeight;
+    this.stepPhase += dt / BACK_STEP.periodS;
+    const { width, ankleY, lift, drop, bob } = BACK_STEP_POSE;
+    this.figure.position.y = -weight * (drop + bob * Math.cos(4 * Math.PI * this.stepPhase));
+    this.group.updateWorldMatrix(true, true);
+    const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
+    const speed = Math.hypot(this.velocity.x, this.velocity.y);
+    const heading = speed > 0 ? toWorld({ x: this.velocity.x / speed, y: this.velocity.y / speed }) : new THREE.Vector3();
+    for (const leg of this.legs) {
+      this.keepRest(leg.upper, leg.lower, leg.end);
+      const sole = leg.end.getWorldQuaternion(new THREE.Quaternion());
+      const foot = backStepFoot(this.stepPhase + (leg.side < 0 ? 0 : 0.5), speed);
+      const target = this.group.localToWorld(new THREE.Vector3(leg.side * width, ankleY + lift * foot.lift, this.figure.position.z)).addScaledVector(heading, foot.along);
+      reachLimb(leg, target, new THREE.Vector3(leg.side * 0.25, 0, -1).applyQuaternion(facing), weight);
+      setWorldRotation(leg.end, sole, weight);
+    }
+    for (const arm of this.arms) {
+      this.keepRest(arm.upper, arm.lower);
+      const swing = 0.25 * Math.sin(2 * Math.PI * this.stepPhase) * arm.side;
+      aimBone(arm.upper, new THREE.Vector3(arm.side * 0.45, -1, 0.15 + swing).normalize().applyQuaternion(facing), weight);
+      aimBone(arm.lower, new THREE.Vector3(arm.side * 0.3, -0.35, -0.9 + swing).normalize().applyQuaternion(facing), weight);
+    }
+  }
+
   trap(foot: KickFoot, standOff: number, ball: () => THREE.Vector3): void {
     if (!this.mixer) return;
     this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, shift: standOff / PLAYER_SCALE, ball };
@@ -977,10 +1017,10 @@ class PlayerView {
       this.updateKick(this.kicking, dt);
     } else {
       this.gait = this.nextGait();
-      // 速さどおりに Jog や Sprint を 逆に 回すと、前かがみの ままで 前へ 走って 見える
-      const steps = this.backward && this.gait !== 'Idle' ? 'Walk' : this.gait;
-      const rate = steps === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[steps] * PLAYER_SCALE), 0.6, 1.8);
-      this.play(steps === 'Idle' ? this.restClip : steps, CROSS_FADE_S, this.backward && steps !== 'Idle' ? -rate : rate);
+      const rate = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
+      // Walk を 逆に 回すと 棒立ちで 歩いて 見え、横へ 開いた ときに 足も すべるため、足は poseBackStep で 動かす
+      if (this.backward) this.play(this.restClip, CROSS_FADE_S, 1);
+      else this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, rate);
     }
     this.mixer.update(dt);
   }
@@ -991,6 +1031,11 @@ class PlayerView {
     const teleported = jump > TELEPORT_M;
     if (!teleported && dt > 0) this.speed += (jump / dt - this.speed) * Math.min(1, dt * 10);
     if (teleported) this.speed = 0;
+    if (this.last && !teleported && dt > 0) {
+      const k = Math.min(1, dt * 10);
+      this.velocity.x += ((p.x - this.last.x) / dt - this.velocity.x) * k;
+      this.velocity.y += ((p.y - this.last.y) / dt - this.velocity.y) * k;
+    } else this.velocity = { x: 0, y: 0 };
     this.last = { ...p };
     if (facing && Math.hypot(facing.x, facing.y) > 1e-3) {
       const target = Math.atan2(-facing.x, facing.y);
@@ -1010,6 +1055,7 @@ class PlayerView {
     this.animate(dt);
     this.group.position.copy(toWorld({ x: p.x + this.dived.x, y: p.y + this.dived.y }));
     this.poseThrow(dt);
+    this.poseBackStep(dt);
     this.poseTrap();
     this.poseDive();
     this.poseLook();

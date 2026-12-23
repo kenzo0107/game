@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { DASH, SIDE_ON, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_STEP, DASH, SIDE_ON, backStepFoot, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1982,6 +1982,27 @@ describe('ライン上で 受けて ターン', () => {
 
     it('お手本では、左、右の 順に 体を 開いてから ボールへ 向き直る', () => {
       expect([0, 0.3, 0.66, 1].map(demoGlance)).toEqual([0, -1, 1, 0]);
+    });
+  });
+
+  describe('下がる ときの ステップ', () => {
+    const phases = Array.from({ length: 100 }, (_, i) => i / 100);
+
+    it('ついて いる 足は 地面の 同じ 所に とどまり、すべらない', () => {
+      const speed = 2;
+      const onGround = phases.filter((p) => p < BACK_STEP.planted).map((p) => backStepFoot(p, speed).along + speed * p * BACK_STEP.periodS);
+      for (const at of onGround) expect(at).toBeCloseTo(onGround[0]);
+    });
+
+    it('左右の 足を 交互に 上げ、両足が 同時に うく ことは ない', () => {
+      const lifted = phases.map((p) => [backStepFoot(p, 2).lift > 0.01, backStepFoot(p + 0.5, 2).lift > 0.01]);
+      expect(lifted.some(([a]) => a) && lifted.some(([, b]) => b)).toBe(true);
+      expect(lifted.some(([a, b]) => a && b)).toBe(false);
+    });
+
+    it('その場で 待つ あいだも 足ぶみを 続ける', () => {
+      expect(phases.every((p) => Math.abs(backStepFoot(p, 0).along) === 0)).toBe(true);
+      expect(Math.max(...phases.map((p) => backStepFoot(p, 0).lift))).toBeCloseTo(1, 1);
     });
   });
 

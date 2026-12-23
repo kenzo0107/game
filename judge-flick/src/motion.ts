@@ -236,6 +236,23 @@ export function sideOnPose(at: Vec, ball: Vec, turn: number): { body: Vec; look:
   return { body: turnVec({ x: ball.x - at.x, y: ball.y - at.y }, opened), look: -opened };
 }
 
+export const BACK_STEP = {
+  /** 片足が ふみ出して から、次に 同じ 足を ふみ出す まで */
+  periodS: 0.46,
+  /** そのうち 足が 地面に ついて いる 割合。半分を こえると、両足が 同時に うく ことが ない */
+  planted: 0.56,
+};
+
+/** 小さく ステップする 片足の、体から 見た 進む 向きの ずれ（m）と 上げ具合（0〜1）。phase は 1 で 1歩 */
+export function backStepFoot(phase: number, speed: number): { along: number; lift: number } {
+  const { periodS, planted } = BACK_STEP;
+  const reach = (speed * periodS * planted) / 2;
+  const p = phase - Math.floor(phase);
+  if (p < planted) return { along: reach * (1 - (2 * p) / planted), lift: 0 };
+  const swing = (p - planted) / (1 - planted);
+  return { along: reach * (2 * smooth(swing) - 1), lift: Math.sin(Math.PI * swing) };
+}
+
 const DEMO_GLANCES = [
   { from: 0.12, to: 0.48, side: -1 },
   { from: 0.48, to: 0.84, side: 1 },
