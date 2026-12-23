@@ -531,6 +531,7 @@ class PlayerView {
   private spine: THREE.Object3D | null = null;
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
+  private readonly showsGaze: boolean;
   private backward = false;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
@@ -549,6 +550,7 @@ class PlayerView {
   constructor(def: PlayerDef, asset: PlayerAsset | null) {
     const shirt = def.keeper ? COLORS.keeper : COLORS[def.team];
     this.ownsGeometry = !asset;
+    this.showsGaze = def.team === 'home';
     this.restClip = def.keeper ? 'Ready' : 'Idle';
     if (asset) {
       const model = SkeletonUtils.clone(asset.scene);
@@ -725,7 +727,7 @@ class PlayerView {
 
   turnHead(yaw: number): void {
     this.lookYaw = yaw;
-    this.gaze.visible = yaw !== 0;
+    this.gaze.visible = this.showsGaze && yaw !== 0;
     this.gaze.rotation.y = yaw;
     this.gaze.material.opacity = GAZE.opacity * Math.min(1, Math.abs(yaw) / SHOULDER_CHECK.maxRad);
   }

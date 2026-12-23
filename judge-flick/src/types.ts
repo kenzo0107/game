@@ -41,6 +41,7 @@ export interface ActionOption {
 export interface BackOff {
   id: string;
   watch: string;
+  glances: 'once' | 'twice';
 }
 
 export interface Beat {
@@ -64,8 +65,8 @@ export interface Beat {
   shoulderChecks?: string[];
   /** ステージの 最初の 場面で、キックオフの 前に いる 位置。ここから 走ってきた 道を 矢印で 残す */
   from?: Record<string, Vec>;
-  /** from からの 走りで、半身に なって ボールと watch の 相手を かわるがわる 見ながら 下がる 選手 */
-  backsOff?: BackOff;
+  /** from からの 走りで、半身に なって ボールと watch の 選手を かわるがわる 見ながら 下がる 選手 */
+  backsOff?: BackOff[];
   /** 選手の そばに 名札を、画面の すみに 小学生にも わかる ことばで 役割を 出す */
   tags?: Record<string, { name: string; role: string }>;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */

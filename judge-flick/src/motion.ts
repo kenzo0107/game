@@ -178,29 +178,32 @@ export function shoulderCheckYaw(t: number): number {
 export const turnVec = (v: Vec, rad: number): Vec => ({ x: v.x * Math.cos(rad) - v.y * Math.sin(rad), y: v.x * Math.sin(rad) + v.y * Math.cos(rad) });
 
 export const BACK_OFF = {
-  /** 相手を 2回 見て、そのたびに ボールへ 目を もどすのが 目で 追える 長さ */
+  /** watch の 選手を 2回 見て、そのたびに ボールへ 目を もどすのが 目で 追える 長さ */
   runS: 2.8,
   /** ボールへ まっすぐ 向いた ところから 体を 開く 角度 */
   openRad: Math.PI / 4,
-  glances: [
-    { from: 0.14, to: 0.44 },
-    { from: 0.52, to: 0.82 },
-  ],
+  glances: {
+    once: [{ from: 0.32, to: 0.66 }],
+    twice: [
+      { from: 0.14, to: 0.44 },
+      { from: 0.52, to: 0.82 },
+    ],
+  },
 };
 /** 走りの はじめと おわりで、体を 開く・もどすのに 使う 進みぐあい */
 const OPEN_PHASE = 0.14;
 
 /** 半身で 下がる 走りの 進みぐあい t の ときの、体の 向きと、そこから 顔が それている 角度（左が プラス） */
-export function backOffPose(t: number, at: Vec, ball: Vec, rival: Vec): { body: Vec; look: number } {
+export function backOffPose(t: number, at: Vec, ball: Vec, watched: Vec, glances: keyof typeof BACK_OFF.glances): { body: Vec; look: number } {
   const toBall = { x: ball.x - at.x, y: ball.y - at.y };
-  const toRival = { x: rival.x - at.x, y: rival.y - at.y };
-  const apart = Math.atan2(toBall.x * toRival.y - toBall.y * toRival.x, toBall.x * toRival.x + toBall.y * toRival.y);
+  const toWatched = { x: watched.x - at.x, y: watched.y - at.y };
+  const apart = Math.atan2(toBall.x * toWatched.y - toBall.y * toWatched.x, toBall.x * toWatched.x + toBall.y * toWatched.y);
   const opened = Math.sign(apart) * Math.min(BACK_OFF.openRad, Math.abs(apart) / 2) * smooth(Math.min(1, Math.min(t, 1 - t) / OPEN_PHASE));
-  const glance = BACK_OFF.glances.find(({ from, to }) => t > from && t < to);
+  const glance = BACK_OFF.glances[glances].find(({ from, to }) => t > from && t < to);
   const k = glance ? (t - glance.from) / (glance.to - glance.from) : 0;
   const toward = smooth(Math.min(1, Math.min(k, 1 - k) / LOOK_TURN_PHASE));
-  const rivalLook = Math.max(-SHOULDER_CHECK.maxRad, Math.min(SHOULDER_CHECK.maxRad, apart - opened));
-  return { body: turnVec(toBall, opened), look: -opened + (rivalLook + opened) * toward };
+  const watchedLook = Math.max(-SHOULDER_CHECK.maxRad, Math.min(SHOULDER_CHECK.maxRad, apart - opened));
+  return { body: turnVec(toBall, opened), look: -opened + (watchedLook + opened) * toward };
 }
 
 export const DASH = { length: 0.6, gap: 0.4 };

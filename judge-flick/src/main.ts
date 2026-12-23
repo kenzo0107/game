@@ -93,7 +93,7 @@ interface Motion {
   /** つぎの 場面へ つなぐ 動き。横へ 飛ぶ キーパーや ボールを 取られる 選手は、短い 動きでも 進む ほうを 向くので 含めない */
   passing?: boolean;
   shoulderChecks?: string[];
-  backsOff?: BackOff;
+  backsOff?: BackOff[];
 }
 
 interface Shot {
@@ -378,7 +378,12 @@ class Game {
     } else if (this.beat.from) {
       this.enterBeat(this.beat);
       this.phase = 'moving';
-      this.startMotion(this.beat.positions, this.pitch.ballPos, this.pitch.ballPos, this.beat.backsOff ? BACK_OFF.runS : OPENING_RUN_S, 0, undefined, () => this.beginDecision());
+      // 頭の 上の 三角が、すぐ うしろを 下がる 相手の 上半身に 重なり、体の 向きや 首振りが 見えない
+      if (this.beat.backsOff) this.pitch.pointAt(null);
+      this.startMotion(this.beat.positions, this.pitch.ballPos, this.pitch.ballPos, this.beat.backsOff ? BACK_OFF.runS : OPENING_RUN_S, 0, undefined, () => {
+        this.pitch.pointAt(actorOf(this.beat));
+        this.beginDecision();
+      });
       if (this.motion) this.motion.backsOff = this.beat.backsOff;
     } else {
       this.enterBeat(this.beat);
@@ -640,9 +645,8 @@ class Game {
       if (m.receiver?.trapping) moving.delete(m.receiver.id);
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
-      if (m.backsOff) {
-        const { id, watch } = m.backsOff;
-        const pose = backOffPose(t, this.positions[id], this.pitch.ballPos, this.positions[watch]);
+      for (const { id, watch, glances } of m.backsOff ?? []) {
+        const pose = backOffPose(t, this.positions[id], this.pitch.ballPos, this.positions[watch], glances);
         this.facing[id] = pose.body;
         moving.add(id);
         this.pitch.turnHead(id, pose.look);
@@ -727,7 +731,7 @@ class Game {
       const pos = this.positions[p.id];
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
       const face = moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y };
-      this.pitch.placePlayer(p.id, pos, face, dt, this.motion?.backsOff?.id === p.id);
+      this.pitch.placePlayer(p.id, pos, face, dt, this.motion?.backsOff?.some((b) => b.id === p.id));
     }
   }
 

@@ -23,7 +23,7 @@ export interface DemoCut {
   opening?: Beat['opening'];
   /** 走りながら 首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];
-  backsOff?: BackOff;
+  backsOff?: BackOff[];
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
   duration: number;
@@ -223,9 +223,9 @@ export class DemoPlayer {
       this.drawNose(ctx, at(place(id)), turnVec(run, shoulderCheckYaw(t)), radius);
     }
 
-    if (cut.backsOff) {
-      const p = place(cut.backsOff.id);
-      const pose = backOffPose(t, p, cut.ballFrom, place(cut.backsOff.watch));
+    for (const { id, watch, glances } of cut.backsOff ?? []) {
+      const p = place(id);
+      const pose = backOffPose(t, p, cut.ballFrom, place(watch), glances);
       this.drawNose(ctx, at(p), turnVec(pose.body, pose.look), radius);
     }
 

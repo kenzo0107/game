@@ -1367,26 +1367,29 @@ describe('下りながら うしろを 確かめる 走り', () => {
     expect(dist(b.options.find((o) => o.grade === 'cool')!.spot!, ball)).toBeLessThan(dist(b.positions.h9, ball));
   });
 
-  it('マークを はずすの FW は、半身で ボールと CB を 2回ずつ 見ながら はなれ、ボールへ 向き直って 止まる', () => {
+  it.each([
+    ['FW は、半身で ボールと CB を', 'h9', 'a4', ['ball', 'watched', 'ball', 'watched', 'ball']],
+    ['CB は、半身で ボールと となりの CB を', 'a4', 'a5', ['ball', 'watched', 'ball']],
+  ])('マークを はずすの %s 見ながら 下がり、ボールへ 向き直って 止まる', (_, id, watch, order) => {
     const b = beat('desmarque', 'ds-1');
-    const { id, watch } = b.backsOff!;
+    const { glances } = b.backsOff!.find((o) => o.id === id && o.watch === watch)!;
     const ball = b.positions[b.holder];
     const poses = Array.from({ length: 101 }, (_, i) => {
       const t = i / 100;
-      const [me, rival] = [id, watch].map((p) => lerpVec(b.from![p], b.positions[p], smooth(t)));
-      const { body, look } = backOffPose(t, me, ball, rival);
+      const [me, watched] = [id, watch].map((p) => lerpVec(b.from![p] ?? b.positions[p], b.positions[p], smooth(t)));
+      const { body, look } = backOffPose(t, me, ball, watched, glances);
       const angle = (v: { x: number; y: number }, w: { x: number; y: number }) => Math.abs(Math.atan2(v.x * w.y - v.y * w.x, v.x * w.x + v.y * w.y));
       const face = turnVec(body, look);
       const to = (p: { x: number; y: number }) => ({ x: p.x - me.x, y: p.y - me.y });
-      return { look, open: angle(body, to(ball)), ball: angle(face, to(ball)), rival: angle(face, to(rival)) };
+      return { look, open: angle(body, to(ball)), ball: angle(face, to(ball)), watched: angle(face, to(watched)) };
     });
-    const seen = poses.map((p) => (p.ball < 0.1 ? 'ball' : p.rival < 0.95 ? 'rival' : '')).filter((s, i, all) => s && s !== all.slice(0, i).filter(Boolean).at(-1));
-    expect(seen).toEqual(['ball', 'rival', 'ball', 'rival', 'ball']);
+    const seen = poses.map((p) => (p.ball < 0.1 ? 'ball' : p.watched < 0.95 ? 'watched' : '')).filter((s, i, all) => s && s !== all.slice(0, i).filter(Boolean).at(-1));
+    expect(seen).toEqual(order);
     expect(Math.max(...poses.map((p) => p.open))).toBeCloseTo(BACK_OFF.openRad);
     expect(poses[100].open).toBeCloseTo(0);
     expect(poses[100].look === 0).toBe(true);
     expect(Math.max(...poses.slice(1).map((p, i) => Math.abs(p.look - poses[i].look)))).toBeLessThan(0.5);
-    expect(buildDemo(stage('desmarque')).cuts[0]).toMatchObject({ backsOff: { id, watch } });
+    expect(buildDemo(stage('desmarque')).cuts[0]).toMatchObject({ backsOff: b.backsOff });
     expect(buildDemo(stage('desmarque')).cuts[0].duration).toBeGreaterThanOrEqual(BACK_OFF.runS);
   });
 
