@@ -1376,10 +1376,38 @@ describe('トラップと 同時の ターン', () => {
     expect(dir.y).toBeLessThan(0.5);
   });
 
-  it('ボールの 来る ほうから 遠い、回る ほうの 足で 受ける', () => {
+  it('いちばん 近い 相手から 遠い ほうの 足で 受ける', () => {
+    const stop = trapFor({ x: 0, y: 10 }, at, at);
+    expect(trapFoot(stop, at, [{ x: -3, y: 1 }, { x: 8, y: 0 }])).toBe('right');
+    expect(trapFoot(stop, at, [{ x: 3, y: 1 }, { x: -8, y: 0 }])).toBe('left');
+  });
+
+  it('相手が 真うしろに いるか、だれも いない ときは、回る ほうの 足で 受ける', () => {
     const ballFrom = { x: 0, y: -10 };
-    expect(trapFoot(trapFor(ballFrom, at, { x: 5, y: 0 }))).toBe('left');
-    expect(trapFoot(trapFor(ballFrom, at, { x: -5, y: 0 }))).toBe('right');
+    const left = trapFor(ballFrom, at, { x: 5, y: 0 });
+    const { dir } = trapPose(left, TRAP_CATCH_S);
+    expect(trapFoot(left, at, [{ x: -dir.x * 3, y: -dir.y * 3 }])).toBe('left');
+    expect(trapFoot(left, at, [])).toBe('left');
+    expect(trapFoot(trapFor(ballFrom, at, { x: -5, y: 0 }), at, [])).toBe('right');
+  });
+
+  it('どの ステージの トラップも、相手の いる 側の 足では 受けない', () => {
+    for (const s of STAGES) {
+      for (const b of Object.values(s.beats)) {
+        for (const o of b.options) {
+          if (o.kind !== 'touch' || o.result.type !== 'next') continue;
+          const here = b.positions[b.holder];
+          const from = Object.values(s.beats).flatMap((prev) => prev.options.filter((p) => p.kind === 'pass' && p.result.type === 'next' && p.result.beat === b.id).map(() => prev.positions[prev.holder]))[0] ?? b.positions[s.kickFrom!];
+          const trap = trapFor(from, here, s.beats[o.result.beat].positions[b.holder]);
+          const defenders = fieldDefenders(s, b);
+          const near = [...defenders].sort((p, q) => dist(p, here) - dist(q, here))[0];
+          const { dir } = trapPose(trap, TRAP_CATCH_S);
+          const side = (dir.x * (near.y - here.y) - dir.y * (near.x - here.x)) / dist(near, here);
+          const foot = trapFoot(trap, here, defenders);
+          if (Math.abs(side) > 0.2) expect(foot, `${s.id} ${b.id}`).toBe(side > 0 ? 'right' : 'left');
+        }
+      }
+    }
   });
 
   it('ボールに ふれる 瞬間に、受ける 足も 軸足も 踏みこみも 形に なっている', () => {

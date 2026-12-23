@@ -117,8 +117,19 @@ export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: numbe
 /** 止める 前に 走り出すと ボールを 追い越すため、ふれてから 進み始める */
 export const trapRunProgress = (elapsed: number, duration: number): number => Math.min(1, Math.max(0, (elapsed - TRAP_CATCH_S) / (duration - TRAP_CATCH_S)));
 
-/** 回る ほうの 足は ボールの 来る ほうから 遠く、体を 開いた まま 受けられる */
-export const trapFoot = ({ from, to }: Trap): 'left' | 'right' => (from.x * to.y - from.y * to.x > 1e-6 ? 'left' : 'right');
+/** 相手が 体の 正面か 真うしろに いて、どちらの 足も 遠いとは いえない 角度 */
+const TRAP_INLINE_RAD = Math.PI / 18;
+
+const leftOf = (dir: Vec, v: Vec): number => dir.x * v.y - dir.y * v.x;
+
+/** いちばん 近い 相手から 遠い ほうの 足。相手が 左右の どちらでも ない ときは、体を 開ける 回る ほうの 足 */
+export function trapFoot(trap: Trap, at: Vec, defenders: Vec[]): 'left' | 'right' {
+  const facing = trapPose(trap, TRAP_CATCH_S).dir;
+  const near = defenders.map((d) => ({ x: d.x - at.x, y: d.y - at.y })).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+  const side = near ? leftOf(facing, unit(near)) : 0;
+  if (Math.abs(side) > Math.sin(TRAP_INLINE_RAD)) return side > 0 ? 'right' : 'left';
+  return leftOf(trap.from, trap.to) > 1e-6 ? 'left' : 'right';
+}
 
 /** receive は 受ける 足、plant は 軸足、step は ボールへの 踏みこみ、balance は 上半身が、それぞれ 形に なっている 割合 */
 export function trapMotion(elapsed: number): { receive: number; plant: number; step: number; balance: number } {

@@ -1122,7 +1122,8 @@ class Game {
       this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
       if (trap && this.motion) {
         this.motion.trap = trap;
-        this.pitch.trap(holder, trapFoot(trap));
+        const defenders = this.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => this.positions[p.id]);
+        this.pitch.trap(holder, trapFoot(trap, from, defenders));
       }
       return;
     }
