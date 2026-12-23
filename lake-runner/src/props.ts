@@ -100,7 +100,7 @@ export class Course {
     constructor(readonly stage: Stage) {
         let from = -7;
         for (const [i, sec] of stage.sections.entries()) {
-            this.deck(from, sec.start, sec.y);
+            if (sec.start > from) this.deck(from, sec.start, sec.y);
             (this[sec.kind] as (s: Section, i: number) => void)(sec, i);
             from = sec.end;
         }
@@ -245,7 +245,7 @@ export class Course {
         }
         let tilt = 0;
         this.updaters.push((w, dt) => {
-            const loaded = this.here(w, sec) && (['near', 'far', 'falling'].includes(w.phase) || w.arc?.then === 'drown');
+            const loaded = this.here(w, sec) && (['near', 'far', 'edge', 'falling'].includes(w.phase) || w.arc?.then === 'drown');
             tilt = loaded ? seesawTilt(w) : tilt * Math.exp(-dt * 3);
             prism.rotation.z = -tilt;
         });

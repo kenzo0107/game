@@ -8,7 +8,7 @@ import { MOODS, buildScenery } from './scenery';
 
 interface View { from: [number, number, number]; to: [number, number, number] }
 const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
-    seesaw: { from: [-1.8, 2, 7.6], to: [1.4, 0.7, 0] },
+    seesaw: { from: [0.8, 1.3, 8.6], to: [0.8, 0.9, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     screw: { from: [0, 1.6, 9], to: [1.4, 1.8, 0] },
     tackle: { from: [-3, 2.1, 5.4], to: [1.5, 1, 0] },
@@ -135,7 +135,7 @@ export class Scene {
         const { x, y, z } = w.body;
         const goal = sectionOf(w)?.kind ?? 'goal';
         const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : goal];
-        const base = goal === 'diamond' && w.phase !== 'leave' ? sectionOf(w)!.y : y;
+        const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
         const look = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.to));

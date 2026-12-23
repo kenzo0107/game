@@ -170,46 +170,114 @@ describe('あたらしい 障害', () => {
         expect(kinds[kinds.indexOf('steps') + 1]).toBe('seesaw');
     });
 
-    test.each([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5])('プリズム シーソーは 手前で %f秒 まよっても、はしに 着いてから とべる ときが 2回 くる', (wait) => {
+    const toEdge = () => {
         const w = at('seesaw');
-        run(w, () => none, () => w.phase === 'near' && w.pt >= wait, 10);
+        run(w, player(), () => w.phase === 'edge' || lost(w), 15);
+        expect(w.phase).toBe('edge');
+        return w;
+    };
+
+    test('プリズム シーソーは A で 手前、B で むこうへ かたむく', () => {
+        const near = at('seesaw');
+        run(near, () => none, () => near.phase === 'near');
+        const far = structuredClone({ ...near, random: undefined }) as unknown as World;
+        run(near, () => ({ a: true, b: false, pressed: [] }), () => near.pt > 0.5);
+        run(far, () => holdB, () => far.pt > 0.5);
+        expect(near.reach).toBeLessThan(-0.1);
+        expect(far.reach).toBeGreaterThan(0.1);
+    });
+
+    test.each(['A', 'B'] as const)('プリズム シーソーは %s を 押しっぱなしだと バランスを くずして 落ちる', (button) => {
+        const w = at('seesaw');
+        run(w, () => ({ a: button === 'A', b: button === 'B', pressed: [] }), lost, 10);
+        expect(w.status).toBe('down');
+    });
+
+    test('プリズム シーソーは バランスを とる 間、ボタンを 押さなくても 少しずつ 前へ 進む', () => {
+        const w = at('seesaw');
+        const auto = player();
+        run(w, auto, () => w.phase === 'near');
+        let lead = w.lead;
+        run(w, (now) => {
+            expect(now.lead).toBeGreaterThanOrEqual(lead);
+            lead = now.lead;
+            return auto(now);
+        }, () => w.phase === 'edge' || lost(w), 15);
+        expect(w.phase).toBe('edge');
+    });
+
+    test('プリズム シーソーの はしでは みどりの ときが 0.5秒より 長く、なんども くる', () => {
+        const w = toEdge();
         const windows: number[] = [];
         let open = 0;
         run(w, () => {
-            const button = promptOf(w)?.button;
-            if (button === 'A') open += DT;
+            if (promptOf(w)?.button === 'B') open += DT;
             else if (open) {
                 windows.push(open);
                 open = 0;
             }
-            return button === 'B' ? holdB : none;
-        }, lost, 20);
-        expect(windows).toHaveLength(2);
+            return none;
+        }, () => windows.length === 3 || lost(w), 20);
+        expect(windows).toHaveLength(3);
         expect(Math.min(...windows)).toBeGreaterThan(0.5);
     });
 
-    test('プリズム シーソーは 頂上を こえると むこう側へ かたむく', () => {
-        const w = at('seesaw');
-        run(w, () => (w.phase === 'near' ? holdB : none), () => w.phase === 'near' && w.lead > -0.6, 10);
-        expect(w.reach).toBeLessThan(0);
-        run(w, () => holdB, () => w.phase === 'far' && w.pt > 0.6, 10);
-        expect(w.reach).toBeGreaterThan(0.1);
+    test('プリズム シーソーは みどりで B を 押すと まるたの おかに 着く', () => {
+        const w = toEdge();
+        let [x, y] = [w.body.x, w.body.y];
+        let widest = 0;
+        const track = () => {
+            widest = Math.max(widest, Math.hypot(w.body.x - x, w.body.y - y));
+            [x, y] = [w.body.x, w.body.y];
+        };
+        const jump = press(() => promptOf(w)?.button === 'B', 'B');
+        run(w, () => { track(); return jump(w); }, () => sectionOf(w)?.kind === 'hill' || lost(w), 10);
+        run(w, () => { track(); return none; }, () => w.pt > 0.2, 1);
+        expect([sectionOf(w)?.kind, w.phase]).toEqual(['hill', 'up']);
+        expect(widest).toBeLessThan(0.15);
     });
 
-    test('プリズム シーソーは はしが 下がった ときに とぶと とどかずに 落ちる', () => {
+    test('プリズム シーソーと まるたの おかの 間に 足場は ない', () => {
         const w = at('seesaw');
-        run(w, () => (promptOf(w)?.button === 'B' ? holdB : none), () => w.phase === 'far' && w.lead >= 1.9 && promptOf(w)?.button === null, 15);
-        step(w, pressing('A'), DT);
-        run(w, () => none, () => w.phase === 'leave' || lost(w), 6);
+        const next = STAGES[w.stage].sections[w.index + 1];
+        expect(next.kind).toBe('hill');
+        expect(next.start).toBe(sectionOf(w)!.end);
+    });
+
+    test('まるたの おかで 落ちると、まるたの 上から 始まる', () => {
+        const w = at('hill');
+        run(w, () => (w.phase === 'up' && Math.round(w.t * 60) % 9 === 0 ? pressing(nextHand(w)) : none), lost, 20);
+        run(w, () => none, () => w.status === 'play', 5);
+        expect(w.phase).toBe('up');
+        expect(w.body.y).toBeGreaterThan(sectionOf(w)!.y);
+        expect(w.body.x).toBeGreaterThan(sectionOf(w)!.start);
+    });
+
+    test('プリズム シーソーは みどりの 外で B を 押すと とどかずに 落ちる', () => {
+        const w = toEdge();
+        const events = run(w, press(() => w.phase === 'edge' && w.pt > 1.6 && promptOf(w)?.button === null, 'B'), () => w.phase === 'leave' || lost(w), 10);
         expect(w.status).toBe('down');
+        expect(events.some((e) => e.type === 'slide')).toBe(true);
     });
 
-    test('プリズム シーソーは のぼる とちゅうで A を 押しても 落ちない', () => {
+    test('プリズム シーソーは はしに 着いた とたんの、バランスの はずみの B では とばない', () => {
+        const w = toEdge();
+        step(w, pressing('B'), DT);
+        expect(w.phase).toBe('edge');
+    });
+
+    test('プリズム シーソーは はしに 着いても かたむきが とばない', () => {
         const w = at('seesaw');
-        run(w, () => none, () => w.phase === 'near', 10);
-        const events = step(w, pressing('A'), DT);
-        expect(w.phase).toBe('near');
-        expect(events.some((e) => e.type === 'slip')).toBe(true);
+        const auto = player();
+        let tilt = 0;
+        let widest = 0;
+        run(w, (now) => {
+            widest = Math.max(widest, Math.abs(now.reach - tilt));
+            tilt = now.reach;
+            return auto(now);
+        }, () => (w.phase === 'edge' && w.pt > 0.6) || lost(w), 15);
+        expect(w.phase).toBe('edge');
+        expect(widest).toBeLessThan(0.12);
     });
 
     test.each([6, 10, 24])('まるたの おかは のぼりの 交互押し（%i コマごと）が 頂上の あとまで 続いても 落ちない', (every) => {

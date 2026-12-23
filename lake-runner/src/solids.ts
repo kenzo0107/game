@@ -1,4 +1,4 @@
-import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, PRISM, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, plateOf, trampolineOf } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, HILL, PRISM, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -69,8 +69,10 @@ function solidsNear(w: World): Solid[] {
     const { sections } = STAGES[w.stage];
     const sec = sections[w.index];
     const before = sections[w.index - 1]?.end ?? -7;
-    const deck = (x0: number, x1: number, y: number) => box(x0, x1, y - 0.26, y, 0, 1.74);
-    return [deck(before, sec.start, sec.y), deck(sec.end, sec.x1, sec.endY), ...solidsIn(sec, w)];
+    const next = sections[w.index + 1];
+    const deck = (x0: number, x1: number, y: number) => (x1 > x0 ? [box(x0, x1, y - 0.26, y, 0, 1.74)] : []);
+    const foot = next?.kind === 'hill' ? [box(next.start, next.start + HILL.up, next.y - 0.7, next.y, 0, 1.55)] : [];
+    return [...deck(before, sec.start, sec.y), ...deck(sec.end, sec.x1, sec.endY), ...foot, ...solidsIn(sec, w)];
 }
 
 /** めりこみの 深さと、外へ 押す 向き。当たって いなければ null */

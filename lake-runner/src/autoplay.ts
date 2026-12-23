@@ -15,12 +15,12 @@ export function player() {
         cool -= 1;
         if (!prompt || !sec) return none;
         const { gauge } = prompt;
-        if (sec.kind === 'beam') {
-            seen.push(w.body.tilt + w.tiltV * 0.25 > 0.08 ? 'A' : w.body.tilt + w.tiltV * 0.25 < -0.08 ? 'B' : null);
+        if (prompt.button === 'AB') {
+            const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
+            seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);
             const hold = seen.at(-REACTION_TICKS) ?? null;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }
-        if (sec.kind === 'seesaw' && prompt.button === 'B') return { a: false, b: true, pressed: [] };
         if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         const press = (button: Button, wait: number): Input => {
             cool = wait;

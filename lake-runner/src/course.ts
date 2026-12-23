@@ -15,7 +15,8 @@ export const LADDER_STEP = 0.5;
 export const SPIDER_STEP = 0.42;
 export const SPIDER_HALF = 0.78;
 const SPIDER_DROP = 1.4;
-export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6 };
+/** land は、とびうつって 立つ のぼりの 位置（m） */
+export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
 export const SCREW_R = 2.2;
@@ -93,8 +94,8 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'swing': return { before: 4, gap: 2.8 + ropeSpacing * (spec.n - 1) + 3.6, after: 3, rise: 0 };
         case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 + DIAMOND_GAP * (spec.n - 1), after: 3, rise: 0 };
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
-        case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 3, rise: 0 };
-        case 'hill': return { before: 4, gap: HILL.len + 1.6, after: 3, rise: 0 };
+        case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
+        case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
         case 'screw': return { before: 4, gap: SCREW_R * 2 + 1.8, after: 3, rise: 0 };
         case 'bones': return { before: 3, gap: BONE_GAP * spec.n, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
@@ -117,6 +118,7 @@ const ropeSpacing = 4.8;
 const ledgeSpan = HOLD_GAP * (HOLDS - 1) + LEDGE_GAP;
 export const pivotOf = (sec: Section, i: number) => ({ x: sec.start + 2.8 + ropeSpacing * i, y: sec.y + 1.9 + ROPE_LEN });
 export const hillHeight = (d: number) => HILL.high * Math.max(0, Math.min(1, d / HILL.up, (HILL.len - d) / (HILL.len - HILL.flat)));
+export const onHill = (sec: Section, d: number) => ({ x: sec.start + d, y: sec.y + hillHeight(d) });
 export const prismOf = (sec: Section) => ({ x: sec.start + 1 + PRISM.half, y: sec.y });
 /** 三角柱の 上の 面で、まんなかから 前へ lead 進んだ ところ。tilt は むこう側が 下がる 向きが 正（rad） */
 export const onPrism = (sec: Section, lead: number, tilt: number) => {

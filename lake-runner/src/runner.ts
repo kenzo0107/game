@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, holdOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -55,6 +55,7 @@ function reachLimb({ upper, lower, end }: Limb, target: THREE.Vector3, outward: 
 const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathUtils.clamp((y - sec.y) / WALL_H, 0, 1) ** (1 / 2.4);
 
 const onPlate = (w: World, sec: Section | undefined) => sec?.kind === 'steps' && w.phase === 'stand' && w.n > 0;
+const onSeesaw = (w: World, sec: Section | undefined) => sec?.kind === 'seesaw' && ['near', 'far', 'edge'].includes(w.phase);
 const leadsRight = (sec: Section, n: number) => plateOf(sec, n).z > 0;
 
 function strideAt(w: World, sec: Section) {
@@ -234,6 +235,7 @@ export class Runner {
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (sec.endY - REACH)) / REACH));
         } else if (pose === 'scramble' && sec) pitch = slopeOf(w, sec) + 0.55 - Math.PI / 2;
+        else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
         const facing = sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
@@ -256,13 +258,23 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk') || (sec?.kind === 'seesaw' && ['near', 'far'].includes(w.phase))) {
+        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk')) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;
                 const wave = Math.sin(w.pt * 6 + arm.side) * 0.06;
                 aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side), 0.95);
                 aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side), 0.95);
+            }
+            return;
+        }
+        if (onSeesaw(w, sec)) {
+            // 真横から 写すので、横へ 広げた 腕は 重なって 見えない
+            this.keep(this.arms);
+            for (const arm of this.arms) {
+                const lift = Math.sin(w.t * 6 + arm.side) * 0.06 - w.reach * arm.side * 0.5;
+                aimBone(arm.upper, v(arm.side, lift - 0.05, arm.side * 0.35), 0.95);
+                aimBone(arm.lower, v(arm.side, lift + 0.1, arm.side * 0.2), 0.95);
             }
             return;
         }
