@@ -445,7 +445,7 @@ export function desmarqueStage(): Stage {
       caption: 'うしろで CB が 待っている。FW は どこで 受ける？',
       holder: 'h6',
       mover: 'h9',
-      positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
+      positions: at({ h6: [0, 4], h9: [2, 24], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 10], a8: [-6, 12], a4: [2, 28], a5: [-7, 29], gk: [0, 51] }),
       tags: { h9: { name: 'FW', role: 'いちばん 前' } },
       timeLimit: 4.5,
       options: [
@@ -458,7 +458,7 @@ export function desmarqueStage(): Stage {
       caption: 'FW が 寄った。CB が 出てくる',
       holder: 'h6',
       shoulderChecks: ['h9'],
-      positions: at({ h6: [0, 4], h9: [3, 17], h11: [-16, 22], a6: [6, 9], a8: [-6, 11], a4: [3, 22], a5: [-7, 29], gk: [0, 51] }),
+      positions: at({ h6: [0, 4], h9: [3, 17], h11: [-16, 22], a2: [-14.9, 20.8], a6: [6, 9], a8: [-6, 11], a4: [3, 22], a5: [-7, 29], gk: [0, 51] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h9', grade: 'good', result: { type: 'next', beat: 'ds-3' }, note: '寄った FW の 足元へ' }],
     },
@@ -466,7 +466,7 @@ export function desmarqueStage(): Stage {
       id: 'ds-3',
       caption: '背中に ぴったり つかれた！',
       holder: 'h9',
-      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a6: [6, 10], a8: [-6, 12], a4: [3, 19.5], a5: [-7, 30], gk: [0, 51] }),
+      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a2: [-14.5, 22.5], a6: [6, 10], a8: [-6, 12], a4: [3, 19.5], a5: [-7, 30], gk: [0, 51] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'ds-4' }, note: '止めて、すぐ 落とした！ CB を 前に 引き出したまま' },
@@ -478,7 +478,7 @@ export function desmarqueStage(): Stage {
       caption: 'CB が 前に 出た。FW は どこへ？',
       holder: 'h6',
       mover: 'h9',
-      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a6: [6, 11], a8: [-5, 12], a4: [3, 19.5], a5: [-7, 31.5], gk: [0, 51] }),
+      positions: at({ h6: [0, 7], h9: [3, 17], h11: [-16, 23], a2: [-14.9, 21.9], a6: [6, 11], a8: [-5, 12], a4: [3, 19.5], a5: [-7, 31.5], gk: [0, 51] }),
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h9', spot: { x: -2, y: 30 }, grade: 'cool', result: { type: 'next', beat: 'ds-5' }, note: '寄ってから、出てきた CB の 背中へ ぬけた（ルプトゥーラ）！' },
@@ -489,7 +489,7 @@ export function desmarqueStage(): Stage {
       id: 'ds-5',
       caption: 'CB の 背中へ ぬけた！',
       holder: 'h6',
-      positions: at({ h6: [0, 7], h9: [-2, 30], h11: [-16, 25], a6: [6, 11], a8: [-5, 12], a4: [2, 22], a5: [-7, 31.5], gk: [0, 51] }),
+      positions: at({ h6: [0, 7], h9: [-2, 30], h11: [-16, 25], a2: [-14.9, 23.8], a6: [6, 11], a8: [-5, 12], a4: [2, 22], a5: [-7, 31.5], gk: [0, 51] }),
       timeLimit: 3,
       opening: { at: { x: -2, y: 37 }, radius: 3 },
       options: [{ kind: 'pass', to: 'h9', space: { x: -2, y: 37 }, grade: 'cool', result: { type: 'next', beat: 'ds-6' }, note: 'ぬけた FW へ スルーパス！ 相手が 前に 出た ぶん、うしろは 広い' }],
@@ -498,7 +498,7 @@ export function desmarqueStage(): Stage {
       id: 'ds-6',
       caption: '1対1！ 決めよう',
       holder: 'h9',
-      positions: at({ h6: [0, 12], h9: [-2, 37], h11: [-16, 30], a6: [6, 15], a8: [-5, 16], a4: [1, 31], a5: [-7, 34], gk: [-1, 48.5] }),
+      positions: at({ h6: [0, 12], h9: [-2, 37], h11: [-16, 30], a2: [-14.5, 30.8], a6: [6, 15], a8: [-5, 16], a4: [1, 31], a5: [-7, 34], gk: [-1, 48.5] }),
       options: [{ kind: 'shoot', grade: 'good', result: { type: 'shot' }, note: 'はなれて 寄り、寄ってから ぬける。マークを はずす 動きで ゴール' }],
     },
   ];
@@ -512,7 +512,7 @@ export function desmarqueStage(): Stage {
       { pages: '30-31', title: '「サポート」と「デスマルケ」の 差別化', text: 'マークされている ときに はずす 動きが デスマルケ。相手の 背中へ ぬける ルプトゥーラと、ボールへ 寄る アポージョが ある。' },
       { pages: '34-35', title: '戦術意図から 見る 6つの サポートタイプ', text: '安全・継続・前進・超える・背後を 取る・固定。ボールの 味方の ようすで、どの サポートが いいかは 変わる。' },
     ],
-    players: roster(['h6', 'h9', 'h11'], ['a6', 'a8', 'a4', 'a5', 'gk'], 'gk'),
+    players: roster(['h6', 'h9', 'h11'], ['a2', 'a6', 'a8', 'a4', 'a5', 'gk'], 'gk'),
     start: 'ds-1',
     beats: byId(beats),
   };

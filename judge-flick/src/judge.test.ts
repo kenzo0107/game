@@ -1350,6 +1350,16 @@ describe('下りながら うしろを 確かめる 走り', () => {
     for (const d of fieldDefenders(stage('desmarque'), next)) expect(canCut(d, next.positions.h6, spot), JSON.stringify(d)).toBe(false);
   });
 
+  it('マークを はずすの 左の ウイングには いつも 相手が ぴったり つき、パスを 出すと カットされる', () => {
+    const s = stage('desmarque');
+    expect(Object.values(s.beats).map((b) => b.holder)).not.toContain('h11');
+    for (const b of Object.values(s.beats)) {
+      expect(dist(b.positions.a2, b.positions.h11), b.id).toBeLessThan(2);
+      expect(distanceToSegment(b.positions.a2, b.positions[b.holder], b.positions.h11), b.id).toBeLessThan(1);
+      if (!b.mover) expect(b.options.find((o) => o.to === 'h11'), b.id).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'a2' } });
+    }
+  });
+
   it('お手本でも、首を 振り終える 長さを とって 下りる', () => {
     const cut = buildDemo(stage('desmarque')).cuts[0];
     expect(cut.shoulderChecks).toEqual(['h9']);
