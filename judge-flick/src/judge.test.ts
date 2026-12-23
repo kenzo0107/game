@@ -16,7 +16,7 @@ import kickShortLeft from './clips/kick-short-left.json';
 import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
-import { FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
+import { DIVE, FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, divePose, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
 import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
@@ -1645,5 +1645,30 @@ describe('キックの 体の 動き', () => {
       expect(kickEnded(style, soon, false), style).toBe(false);
       expect(kickEnded(style, KICKS[style].impact, true), style).toBe(false);
     }
+  });
+});
+
+describe('ダイビングヘッド', () => {
+  const headers = STAGES.flatMap((s) => Object.values(s.beats).filter((b) => b.header).map((b) => ({ s, b })));
+
+  it('1対1 で ぬいた あとの スルーパスは、どちらの 道でも 頭で 決める', () => {
+    expect(headers.map(({ b }) => b.id).sort()).toEqual(['bd2-5', 'bd2-6']);
+    for (const { b } of headers) expect(promptFor(b, null)?.act, b.id).toBe('飛びこめ！');
+  });
+
+  it('頭が ボールに 当たる 所は、ゴールより 手前に ある', () => {
+    for (const { b } of headers) expect(b.positions[b.holder].y + DIVE.reach, b.id).toBeLessThan(GOAL.y);
+  });
+
+  it('飛びこみは 前へだけ 進み、起き上がる 終わりで 倒れた 姿勢へ 戻らない', () => {
+    let before = divePose(0);
+    for (let time = 0; time < DIVE.end + 0.5; time += 1 / 60) {
+      const pose = divePose(time);
+      expect(pose.travel, time.toFixed(2)).toBeGreaterThanOrEqual(before.travel);
+      expect(Math.abs(pose.pitch - before.pitch), time.toFixed(2)).toBeLessThan(0.1);
+      before = pose;
+    }
+    expect(before.pitch).toBe(0);
+    expect(before.lift).toBe(0);
   });
 });

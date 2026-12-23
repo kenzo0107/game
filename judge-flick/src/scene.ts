@@ -9,7 +9,7 @@ import kickShortLeft from './clips/kick-short-left.json';
 import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
-import { KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
+import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
 import { DASH, TRAP_S, dashCenters } from './motion';
 
 const FIELD = { width: 68, length: 105 };
@@ -410,6 +410,13 @@ interface Arm extends Limb {
   side: number;
 }
 
+interface DiveState {
+  dir: Vec;
+  time: number;
+  /** 起き上がってから 喜んで とぶ 回数 */
+  cheers: number;
+}
+
 interface TrapLeg {
   thigh: THREE.Object3D;
   calf: THREE.Object3D;
@@ -497,6 +504,11 @@ class PlayerView {
   private yaw = 0;
   private kicking: KickState | null = null;
   private trapTime = -1;
+  private readonly legs: Limb[] = [];
+  private head: THREE.Object3D | null = null;
+  private dive: DiveState | null = null;
+  /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
+  private dived: Vec = { x: 0, y: 0 };
   private readonly arms: Arm[] = [];
   private raised = false;
   private throwTime = -1;
@@ -532,7 +544,10 @@ class PlayerView {
         const [upper, lower, end] = ['upperarm', 'lowerarm', 'hand'].map((name) => model.getObjectByName(`${name}_${s}`));
         // モデルは 後ろ向きに 読み込んで 半回転させているので、左手が マイナス側に 来る
         if (upper && lower && end) this.arms.push({ upper, lower, end, side: s === 'l' ? -1 : 1 });
+        const [hip, knee, foot] = ['thigh', 'calf', 'foot'].map((name) => model.getObjectByName(`${name}_${s}`));
+        if (hip && knee && foot) this.legs.push({ upper: hip, lower: knee, end: foot });
       }
+      this.head = model.getObjectByName('Head') ?? null;
       const mixer = new THREE.AnimationMixer(model);
       for (const name of CLIPS) {
         const clip = THREE.AnimationClip.findByName(asset.animations, name);
@@ -628,6 +643,51 @@ class PlayerView {
     this.play(`Kick-${style}-${foot}`, KICK_FADE_S, 1, true);
   }
 
+  diveHeader(dir: Vec): void {
+    if (!this.mixer) return;
+    this.trapTime = -1;
+    this.busy = 0;
+    this.jump = null;
+    this.kicking = null;
+    const length = Math.hypot(dir.x, dir.y);
+    this.dive = { dir: { x: dir.x / length, y: dir.y / length }, time: 0, cheers: 0 };
+    this.play(this.restClip, 0.1, 1);
+  }
+
+  private updateDive(dive: DiveState, dt: number): void {
+    const rising = dive.time >= DIVE.rise;
+    dive.time += dt;
+    const { pitch, lift, travel } = divePose(dive.time);
+    this.figure.rotation.x = -pitch;
+    this.figure.position.y = lift / PLAYER_SCALE;
+    this.dived = { x: dive.dir.x * travel, y: dive.dir.y * travel };
+    if (!rising && dive.time >= DIVE.rise) this.play('JumpLand', 0.2, 1, true);
+    if (dive.time < DIVE.end) return;
+    this.dive = null;
+    this.gait = 'Idle';
+    if (dive.cheers > 0) this.celebrate(dive.cheers);
+    else this.play(this.restClip, 0.3, 1);
+  }
+
+  private poseDive(): void {
+    if (!this.dive) return;
+    const { time } = this.dive;
+    const weight = THREE.MathUtils.smoothstep(time, 0, DIVE.impact * 0.7) * (1 - THREE.MathUtils.smoothstep(time, DIVE.rise, DIVE.end - 0.2));
+    this.group.updateWorldMatrix(true, true);
+    const facing = this.figure.getWorldQuaternion(new THREE.Quaternion());
+    const aim = (bone: THREE.Object3D, x: number, y: number, z: number) => aimBone(bone, new THREE.Vector3(x, y, z).normalize().applyQuaternion(facing), weight);
+    for (const arm of this.arms) {
+      aim(arm.upper, arm.side * 0.9, -0.15, 0.25);
+      aim(arm.lower, arm.side * 0.5, 0.8, 0.1);
+    }
+    this.legs.forEach((leg, i) => {
+      aim(leg.upper, 0, -1, i === 0 ? 0.25 : -0.05);
+      aim(leg.lower, 0, -0.8, i === 0 ? 0.7 : 0.35);
+    });
+    // 体と 同じ 向きの ままだと 地面を 見て つむじで 打つ ことに なるため、あごを 上げて 前を 見せる
+    if (this.head) aim(this.head, 0, 0.75, 0.65);
+  }
+
   trap(): void {
     this.trapTime = 0;
   }
@@ -668,6 +728,10 @@ class PlayerView {
   }
 
   celebrate(jumps: number): void {
+    if (this.dive) {
+      this.dive.cheers = jumps;
+      return;
+    }
     this.pending = null;
     this.busy = 0;
     this.kicking = null;
@@ -765,7 +829,9 @@ class PlayerView {
       this.startReaction(this.pending.kind);
       this.pending = null;
     }
-    if (this.jump) {
+    if (this.dive) {
+      this.updateDive(this.dive, dt);
+    } else if (this.jump) {
       this.updateJump(this.jump, dt);
     } else if (this.busy > 0) {
       this.busy -= dt;
@@ -792,8 +858,7 @@ class PlayerView {
   }
 
   place(p: Vec, toward: Vec | null, dt: number): void {
-    const facing = this.kicking?.dir ?? toward;
-    this.group.position.copy(toWorld(p));
+    const facing = this.dive?.dir ?? this.kicking?.dir ?? toward;
     const jump = this.last ? Math.hypot(p.x - this.last.x, p.y - this.last.y) : Infinity;
     const teleported = jump > TELEPORT_M;
     if (!teleported && dt > 0) this.speed += (jump / dt - this.speed) * Math.min(1, dt * 10);
@@ -813,7 +878,9 @@ class PlayerView {
     const back = this.holding && !this.raised ? HOLDER_BACK_M : 0;
     if (!this.kicking) this.figure.position.z += (back - this.figure.position.z) * Math.min(1, dt * 8);
     this.animate(dt);
+    this.group.position.copy(toWorld({ x: p.x + this.dived.x, y: p.y + this.dived.y }));
     this.poseThrow(dt);
+    this.poseDive();
     if (this.alertTime > 0) {
       this.alertTime = Math.max(0, this.alertTime - dt);
       const mat = this.alert.material as THREE.MeshBasicMaterial;
@@ -1160,6 +1227,10 @@ export class Pitch {
 
   kick(id: string, style: KickStyle, dir: Vec | null): void {
     this.views.get(id)?.kick(style, dir);
+  }
+
+  diveHeader(id: string, dir: Vec): void {
+    this.views.get(id)?.diveHeader(dir);
   }
 
   trap(id: string): void {

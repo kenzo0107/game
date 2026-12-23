@@ -10,7 +10,7 @@ import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
-import { KICKS, kickDirection, passStyleFor, type KickStyle } from './kick';
+import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type StrikeStyle } from './kick';
 import { ARRIVAL_SPEED_RATIO, ballProgress, curvePoint, cutPoint, fallHeight, motionDuration, smooth, type Trap, TRAP_S, trapFor, trapPose } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
@@ -34,6 +34,10 @@ const MAX_PASS_SPEED = 30;
 /** トラップの 向きは ボールが 足元に 着く 前に 決めるので、届く 手前から ゆっくり 転がして 待つ */
 const TRAP_WAIT_M = { from: 3, to: 1.2 };
 const TRAP_WAIT_SPEED = 1.2;
+const HEADER_WAIT_SPEED = 0.6;
+const HEADER_ARC_M = 1.6;
+/** 飛びこんでから 頭に 当たった 直後までは 1秒も なく、そのままの 速さでは 何が 起きたか 見えない */
+const DIVE_SLOWMO = { rate: 0.4, untilS: 0.12 };
 const SUPPORT_RUN_SPEED = 6;
 const SUPPORT_PASS_SPEED = 14;
 /** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
@@ -77,7 +81,7 @@ interface Motion {
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
-  strike?: { windup: number; /** 前の 場面で ボールが 止まった 所。ここから ballFrom へ 寄せる */ ballRest: Vec; onHit: () => void };
+  strike?: { windup: number; /** 前の 場面で ボールが 止まった 所。ここから ballFrom へ 寄せる */ ballRest: Vec; restHeight: number; dive: boolean; onHit: () => void };
   /** 練習中は、する ことが 終わるまで この 進みぐあいで 止めて 待つ */
   hold?: { at: number; done: () => boolean };
 }
@@ -103,6 +107,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const traps = (beat: Beat) => beat.options.some((o) => o.kind === 'touch');
+/** ボールが 届く 前に 判断する 場面で、ボールが 向かって くる 先 */
+const meetingPoint = (beat: Beat, receiver: Vec): Vec => (beat.header ? { x: receiver.x, y: receiver.y + DIVE.reach } : receiver);
 const norm = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y) || 1;
   return { x: v.x / l, y: v.y / l };
@@ -132,7 +138,7 @@ class Game {
   private phase: Phase = 'menu';
   private motion: Motion | null = null;
   private duel: Duel | null = null;
-  private nextKick: { id: string; style: KickStyle; power: number } | null = null;
+  private nextKick: { id: string; style: StrikeStyle; power: number } | null = null;
   private goalBall: GoalBall | null = null;
   private records: DecisionRecord[] = [];
   private trailFrom: Record<string, Vec> = {};
@@ -415,7 +421,8 @@ class Game {
   private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
     this.enterBeat(beat);
     const receiveAt = beat.positions[beat.holder];
-    const ballTo = traps(beat) ? lerp(receiveAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(receiveAt, ballFrom))) : receiveAt;
+    const meetAt = meetingPoint(beat, receiveAt);
+    const ballTo = traps(beat) || beat.header ? lerp(meetAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(meetAt, ballFrom))) : receiveAt;
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
@@ -428,7 +435,7 @@ class Game {
       ballFrom,
       ballTo,
       duration,
-      opts.arc ?? 0,
+      beat.header ? HEADER_ARC_M : (opts.arc ?? 0),
       opts.carrier,
       () => {
         document.body.classList.remove('slowmo');
@@ -436,22 +443,28 @@ class Game {
       },
       beat.curves,
     );
+    if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
-    const heightFrom = this.pitch.ballHeight;
-    const heightTo = dist(ballFrom, ballTo) < 1e-3 ? heightFrom : 0;
+    const restHeight = this.pitch.ballHeight;
     const kick = this.nextKick;
     this.nextKick = null;
-    if (kick) this.pitch.kick(kick.id, kick.style, kickDirection(ballFrom, ballTo));
-    const windup = kick ? KICKS[kick.style].impact : 0;
-    const strike = kick ? { windup, ballRest: { ...this.pitch.ballPos }, onHit: () => this.sfx.kick(kick.power) } : undefined;
+    // 足で 蹴る ときは、ういている ボールも 地面に 下ろして から 蹴る
+    const heightFrom = kick && kick.style !== 'header' ? 0 : restHeight;
+    const heightTo = dist(ballFrom, ballTo) < 1e-3 ? heightFrom : 0;
+    const dir = kickDirection(ballFrom, ballTo);
+    if (kick?.style === 'header') {
+      if (dir) this.pitch.diveHeader(kick.id, dir);
+    } else if (kick) this.pitch.kick(kick.id, kick.style, dir);
+    const windup = kick ? impactOf(kick.style) : 0;
+    const strike = kick ? { windup, ballRest: { ...this.pitch.ballPos }, restHeight, dive: kick.style === 'header', onHit: () => this.sfx.kick(kick.power) } : undefined;
     this.motion = { strike, duration: motionDuration(duration, this.positions, to), elapsed: -windup, from: { ...this.positions }, to: { ...to }, ballFrom: { ...ballFrom }, ballTo: { ...ballTo }, arc, heightFrom, heightTo, carrier, curves, onDone };
   }
 
   /** つぎの startMotion で、id の 選手が ボールを 蹴り出す */
-  private kickNext(id: string, power: number, style: KickStyle): void {
+  private kickNext(id: string, power: number, style: StrikeStyle): void {
     this.nextKick = { id, power, style };
   }
 
@@ -473,6 +486,8 @@ class Game {
   private beginDecision(): void {
     this.pitch.showSight(null);
     this.phase = 'decide';
+    // ボールが 宙で 待つのを、故障ではなく 決定的な しゅん間の スローに 見せる
+    if (this.beat.header) document.body.classList.add('slowmo');
     this.runFocus = [];
     if (this.beat.opening) {
       this.pitch.growOpening(1);
@@ -556,7 +571,8 @@ class Game {
   }
 
   private frame(now: number): void {
-    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+    const diving = this.motion?.strike?.dive && this.motion.elapsed < DIVE_SLOWMO.untilS;
+    const dt = Math.min(0.05, (now - this.lastFrame) / 1000) * (diving ? DIVE_SLOWMO.rate : 1);
     this.lastFrame = now;
     let rolling = 0;
     const moving = new Set<string>();
@@ -592,7 +608,9 @@ class Game {
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
       } else if (m.strike && m.elapsed < 0) {
-        this.pitch.ballPos = lerp(m.strike.ballRest, m.ballFrom, 1 + m.elapsed / m.strike.windup);
+        const k = 1 + m.elapsed / m.strike.windup;
+        this.pitch.ballPos = lerp(m.strike.ballRest, m.ballFrom, k);
+        this.pitch.ballHeight = m.strike.restHeight + (m.heightFrom - m.strike.restHeight) * k;
       } else {
         this.pitch.ballPos = lerp(m.ballFrom, m.ballTo, Math.min(1, Math.max(0, ballProgress(t))));
         this.pitch.ballHeight = m.heightTo + fallHeight(m.heightFrom - m.heightTo, t) + m.arc * 4 * t * (1 - t);
@@ -604,7 +622,7 @@ class Game {
       }
     } else if (this.goalBall) rolling = this.moveInGoal(this.goalBall, dt);
     if (this.duel) this.tickDuel(this.duel);
-    if (this.phase === 'decide' && traps(this.beat)) rolling = this.rollToReceiver(dt);
+    if (this.phase === 'decide' && (traps(this.beat) || this.beat.header)) rolling = this.rollToReceiver(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
       this.tickDecision(dt);
@@ -637,9 +655,9 @@ class Game {
 
   private rollToReceiver(dt: number): number {
     const ball = this.pitch.ballPos;
-    const receiver = this.positions[this.beat.holder];
+    const receiver = meetingPoint(this.beat, this.positions[this.beat.holder]);
     const gap = dist(ball, receiver);
-    const step = Math.min(TRAP_WAIT_SPEED * dt, gap - TRAP_WAIT_M.to);
+    const step = Math.min((this.beat.header ? HEADER_WAIT_SPEED : TRAP_WAIT_SPEED) * dt, gap - TRAP_WAIT_M.to);
     if (step <= 0) return 0;
     this.pitch.ballPos = lerp(ball, receiver, step / gap);
     return step;
@@ -886,6 +904,7 @@ class Game {
 
   private act(flick: Flick): void {
     this.phase = 'moving';
+    document.body.classList.remove('slowmo');
     this.pitch.showGuide(null, null);
     this.setTimer(null);
     this.setPrompt(null);
@@ -1128,9 +1147,12 @@ class Game {
     document.body.classList.remove('slowmo');
   }
 
-  private doShoot(option: ActionOption, flick: Flick, from: Vec): void {
+  private doShoot(option: ActionOption, flick: Flick, feet: Vec): void {
+    const dir = norm(flick.dir);
+    const header = this.beat.header === true;
+    const from = header ? { x: feet.x + dir.x * DIVE.reach, y: feet.y + dir.y * DIVE.reach } : feet;
     this.record(option, { x: 0, y: GOAL.y }, option.note);
-    this.kickNext(this.beat.holder, flick.power + 1, 'shot');
+    this.kickNext(this.beat.holder, flick.power + 1, header ? 'header' : 'shot');
     const keeper = this.opposingKeeper();
     const keeperPos = this.keeperPos() ?? { x: 0, y: GOAL.y };
     const defenders = fieldDefenders(this.stage, this.beat);
@@ -1138,7 +1160,6 @@ class Game {
     const rebound = option.result.type === 'next' && (shot === 'goal' || shot === 'saved') ? this.stage.beats[option.result.beat] : null;
     const outcome = rebound ? 'saved' : shot;
     const blocker = shotBlocker(from, flick.dir, defenders);
-    const dir = norm(flick.dir);
     const t = dir.y > 0 ? (GOAL.y - from.y) / dir.y : 20;
     const lineX = from.x + dir.x * t;
     const to = { ...this.positions };
@@ -1150,9 +1171,10 @@ class Game {
       ballTo = { x: (lineX + keeperPos.x) / 2, y: GOAL.y - 1 };
       if (keeper) to[keeper.id] = { x: ballTo.x, y: ballTo.y - 0.3 };
     }
+    if (header) this.runFocus = [feet, ballTo];
     const speed = Math.max(14, flick.power * 9);
     const duration = Math.max(0.45, dist(from, ballTo) / speed);
-    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', KICKS.shot.impact + Math.max(0, duration - KEEPER_DIVE_LEAD_S));
+    if (outcome === 'saved' && keeper) this.pitch.react(keeper.id, 'Roll', impactOf(header ? 'header' : 'shot') + Math.max(0, duration - KEEPER_DIVE_LEAD_S));
     const shooter = this.beat.holder;
     const height = outcome === 'goal' ? shotHeight(flick.power) : 0;
     // 弧の 高さを 半分に すると、ラインの 上が 頂点に なり、網へ まっすぐ 刺さる
@@ -1162,7 +1184,7 @@ class Game {
         this.goTo(rebound, ballTo, { speed: MIN_PASS_SPEED });
         return;
       }
-      this.tell(SHOT_EFFECT[outcome], outcome === 'goal' ? option.note : SHOT_ADVICE[outcome], outcome === 'goal');
+      this.tell(header && outcome === 'goal' ? 'ダイビングヘッド！' : SHOT_EFFECT[outcome], outcome === 'goal' ? option.note : SHOT_ADVICE[outcome], outcome === 'goal');
       if (outcome === 'goal') {
         const arrival = (dist(from, ballTo) / duration) * ARRIVAL_SPEED_RATIO;
         this.goalBall = enterGoal(lineX, height, dir, arrival);
@@ -1227,6 +1249,7 @@ class Game {
 
   private timeout(): void {
     this.phase = 'moving';
+    document.body.classList.remove('slowmo');
     this.pitch.showGuide(null, null);
     this.setTimer(null);
     this.setPrompt(null);
@@ -1256,7 +1279,7 @@ class Game {
     const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 行き先を 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
     this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.tell('相手に つめられた', note, false);
-    this.loseBall(traps(this.beat) ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
+    this.loseBall(traps(this.beat) || this.beat.header ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
   }
 
   private finish(success: boolean, headline: string, delay = RESULT_DELAY_MS): void {

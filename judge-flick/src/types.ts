@@ -41,6 +41,8 @@ export interface Beat {
   mover?: string;
   /** holder が タッチラインの 外から、両手で 頭の 上から 投げ入れる 場面 */
   throwIn?: boolean;
+  /** ういて 飛んで くる ボールに holder が 飛びこみ、頭で シュートする 場面 */
+  header?: boolean;
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;

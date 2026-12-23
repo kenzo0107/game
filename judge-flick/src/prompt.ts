@@ -21,6 +21,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt | null {
   const authored = beat.options.filter((o) => !o.implicit);
   const kinds = new Set((authored.length > 0 ? authored : beat.options).map((o) => o.kind));
   if (kinds.has('touch')) return { act: 'どっちへ 止める？', how: '止めたい ほうへ フリック' };
+  if (beat.header) return { act: '飛びこめ！', how: 'ゴールへ なぞる' };
   if (shotOnly(beat)) return { act: 'シュート！', how: 'ゴールへ なぞる' };
   if (beat.throwIn) return { act: 'だれに 投げる？', how: '味方へ なぞって はなす' };
   const names = ([['pass', 'パス？'], ['dribble', 'ドリブル？'], ['shoot', 'シュート？']] as const).filter(([kind]) => kinds.has(kind)).map(([, name]) => name);
