@@ -11,23 +11,35 @@ function wallThreeStage(): Stage {
       holder: 'h8',
       positions: at({ h8: [-8, -4], h6: [6, -8], h9: [3, 8], a8: [-8, 0], a6: [5, -4], a4: [3, 11.5] }),
       options: [
-        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd1-2' }, note: 'FW に 当てて、すぐ 前へ 走った。2人で 1人を こえる 壁パスの 始まり' },
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'next', beat: 'bd1-2' }, note: 'FW に 当てた。2人で 1人を こえる 壁パスの 始まり' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '1人で 前の 相手に ぶつかった。3対3 では 1人で こえるのは むずかしい' },
       ],
     },
     {
       id: 'bd1-2',
+      caption: 'FW に 入った。出した MF は 走る？ 残る？',
+      holder: 'h9',
+      mover: 'h8',
+      positions: at({ h8: [-8, -4], h6: [6, -6], h9: [3, 8], a8: [-4.5, -1], a6: [4.5, -2.5], a4: [3, 11] }),
+      timeLimit: 4.5,
+      options: [
+        { kind: 'support', to: 'h8', spot: { x: -6, y: 9 }, grade: 'cool', result: { type: 'next', beat: 'bd1-3' }, note: '出して すぐ 前へ！ 相手が ボールを 見た すきに、背中を ぬけた' },
+        { kind: 'support', to: 'h8', spot: { x: -8.5, y: -8 }, grade: 'risky', result: { type: 'lost', by: 'a8' }, note: '出した あと うしろに 残った。相手の かげに かくれて、返しの パスが 通らない' },
+      ],
+    },
+    {
+      id: 'bd1-3',
       caption: 'MF を こえて 走った！ うしろも 寄ってくる',
       holder: 'h9',
       positions: at({ h8: [-6, 9], h6: [6, -4], h9: [3, 8], a8: [-5, 3], a6: [4, -1], a4: [3, 10.5] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'bd1-3' }, note: 'すぐ 返した！ 人数が 同じでも、2人の 連けいで 1人 多い ように なった' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'next', beat: 'bd1-4' }, note: 'すぐ 返した！ 人数が 同じでも、2人の 連けいで 1人 多い ように なった' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a4' }, note: '持ちすぎた。優位には 寿命が ある。相手が 戻って、2対1 が 消えた' },
       ],
     },
     {
-      id: 'bd1-3',
+      id: 'bd1-4',
       caption: '前を 向いた。DF が 出てくる。FW は 裏へ',
       holder: 'h8',
       positions: at({ h8: [-6, 10], h6: [5, 1], h9: [4, 20], a8: [-5, 5], a6: [2, 2], a4: [3, 14] }),

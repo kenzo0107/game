@@ -1148,7 +1148,7 @@ class Game {
       this.escape(escaped, '時間切れ！');
       return;
     }
-    const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 高さを 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
+    const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 行き先を 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
     this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.tell('相手に つめられた', note, false);
     this.loseBall(traps(this.beat) ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);

@@ -355,6 +355,16 @@ describe('間を通すパス', () => {
   });
 });
 
+describe('同じ 人数を 壁パスで くずす', () => {
+  it('FW に 出した 選手が、つぎに 走るか 残るかを 選び、走った ときだけ 先へ 進む', () => {
+    const first = beat('bd-wall3', 'bd1-1');
+    const after = beat('bd-wall3', 'bd1-2');
+    expect(after.mover).toBe(first.holder);
+    const forward = (o: ActionOption) => o.spot!.y > after.positions[after.mover!].y;
+    expect(after.options.map((o) => [forward(o), o.result.type])).toEqual([[true, 'next'], [false, 'lost']]);
+  });
+});
+
 describe('オフサイド', () => {
   for (const s of STAGES.filter((st) => st.players.some((p) => p.keeper))) {
     it(`${s.title}：つながる パスの 受け手は オフサイドの位置に いない`, () => {
