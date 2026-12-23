@@ -1,6 +1,6 @@
 declare module '*/shared/chiptune.js' {
     export interface Song { tempo: number; melody: number[]; bass: number[] }
-    export function createChiptune(options: { on: boolean; song: Song }): {
+    export function createChiptune(options: { on: boolean; song?: Song; volume?: number }): {
         unlock(): void;
         setOn(value: boolean): void;
         play(song?: Song): void;

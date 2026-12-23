@@ -21,7 +21,7 @@ const SFX = {
 
 const midi = (note) => 440 * 2 ** ((note - 69) / 12);
 
-export function createChiptune({ on, song }) {
+export function createChiptune({ on, song, volume = 1 }) {
     let audio = null;
     let master = null;
     let timer = null;
@@ -69,14 +69,14 @@ export function createChiptune({ on, song }) {
             if (!audio) {
                 audio = new AudioContext();
                 master = audio.createGain();
-                master.gain.value = enabled ? 1 : 0;
+                master.gain.value = enabled ? volume : 0;
                 master.connect(audio.destination);
             }
             if (audio.state !== 'running') audio.resume();
         },
         setOn(value) {
             enabled = value;
-            if (master) master.gain.value = enabled ? 1 : 0;
+            if (master) master.gain.value = enabled ? volume : 0;
         },
         play(nextSong = current) {
             const changed = nextSong !== current;

@@ -6,6 +6,7 @@ import './style.css';
 import { STAGES } from './course';
 import { createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
+import { createMusic } from './music';
 import { Runner } from './runner';
 import { Scene } from './scene';
 
@@ -14,14 +15,9 @@ const SLOW = 0.4;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const number = (key: string) => Number(store.get(key, '0')) || 0;
 
-const SONG = {
-    tempo: 138,
-    melody: [67, 0, 71, 74, 0, 74, 76, 74, 71, 0, 67, 69, 71, 0, 0, 0, 64, 0, 67, 72, 0, 72, 74, 72, 69, 0, 66, 69, 74, 0, 0, 0],
-    bass: [43, 43, 48, 50],
-};
-
 let sound = store.get('lake-runner-sound', '1') === '1';
-const audio = createChiptune({ on: sound, song: SONG });
+const audio = createChiptune({ on: sound, volume: 2.5 });
+const music = createMusic(sound);
 let world: World = createWorld();
 let mode: 'title' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
@@ -76,6 +72,7 @@ function panel(title: string, lead: string, choices: [string, () => void][]) {
         button.textContent = label;
         button.onclick = () => {
             audio.unlock();
+            music.unlock();
             run();
         };
         return button;
@@ -93,20 +90,20 @@ function start(scene: Scene, stage: number, score = 0) {
     $('hud').hidden = false;
     $('rate').className = '';
     audio.sfx('start');
-    audio.play();
+    void music.play();
 }
 
 function pause() {
     if (mode !== 'play') return;
     mode = 'pause';
-    audio.stop();
+    music.pause();
     panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ['タイトルへ', () => location.reload()]]);
 }
 
 function resume() {
     mode = 'play';
     $('panel').hidden = true;
-    audio.play();
+    void music.play();
 }
 
 function title(scene: Scene) {
@@ -121,7 +118,7 @@ function title(scene: Scene) {
 
 function finish(scene: Scene, cleared: boolean) {
     mode = 'end';
-    audio.stop();
+    music.stop();
     audio.sfx(cleared ? 'clear' : 'over');
     if (world.score > number('lake-runner-best')) store.set('lake-runner-best', world.score);
     const { stage, score } = world;
@@ -210,6 +207,7 @@ $('mute').onclick = () => {
     sound = !sound;
     store.set('lake-runner-sound', sound ? '1' : '0');
     audio.setOn(sound);
+    music.setOn(sound);
     drawMute();
 };
 $('pause').onclick = pause;
