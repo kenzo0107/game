@@ -1,5 +1,8 @@
-import { LENGTH, MARGIN } from '../song/score';
 import url from './rock.mp3';
+
+// mp3 は 前後に 無音が 入るので、曲の 終わりと 始まりを のりしろに 足した ファイルの 内側だけを くり返す
+const MARGIN = 0.1;
+const LENGTH = 108;
 
 export function createMusic(on: boolean) {
     const file = fetch(url).then((res) => {
