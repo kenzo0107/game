@@ -450,7 +450,7 @@ function carryGapStage(): Stage {
       id: 'bd8-1',
       caption: 'SB への 道が ふさがれた。前には 2人の 間',
       holder: 'h4',
-      positions: at({ h4: [-6, -24], h2: [-26, -16], h8: [-12, 0], h5: [10, -28], a9: [-17, -18.5], a10: [2, -17], a8: [-10, -3], a11: [7.6, -26.6] }),
+      positions: at({ h4: [-6, -24], h2: [-26, -16], h8: [-12, 0], a9: [-17, -18.5], a10: [2, -17], a8: [-10, -3] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h2: { name: 'SB', role: 'サイド' } },
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd8-2' }, note: '人では なく、相手と 相手の 間へ 運んだ。2人とも ボールが 気に なって 中へ しぼる' },
@@ -461,7 +461,7 @@ function carryGapStage(): Stage {
       id: 'bd8-2',
       caption: '2人とも 中へ しぼった！ 外は？',
       holder: 'h4',
-      positions: at({ h4: [-6, -19], h2: [-26, -14], h8: [-12, 0], h5: [10, -26], a9: [-9, -15.5], a10: [-2, -15], a8: [-10, -3], a11: [7.4, -24.6] }),
+      positions: at({ h4: [-6, -19], h2: [-26, -14], h8: [-12, 0], a9: [-9, -15.5], a10: [-2, -15], a8: [-10, -3] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '間へ 運んで 相手を 中へ 集め、あいた 外の SB へ！ 運ぶ ドリブルで 外を あけた' },
@@ -478,7 +478,7 @@ function carryGapStage(): Stage {
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ③ 相手の 間（縦）', text: '人に 向かうのでは なく、相手と 相手の 間に 向かって 運ぶ。相手は 内側に しぼり、守りが 分かれる。' },
     ],
-    players: roster(['h4', 'h2', 'h8', 'h5'], ['a9', 'a10', 'a8', 'a11']),
+    players: roster(['h4', 'h2', 'h8'], ['a9', 'a10', 'a8']),
     start: 'bd8-1',
     beats: byId(beats),
   };
