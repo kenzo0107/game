@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, openTrap, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -278,7 +278,7 @@ describe('評価', () => {
     expect(gradeWithScan('good', beat('scan', 's2-2'), false)).toBe('good');
   });
   it('影で 受ける 場面では、受ける 前に 逆サイドを 見ないと 評価が 下がる', () => {
-    const b = beat('shadow', 'sg-4');
+    const b = beat('shadow', 'sg-6');
     expect(guideFor(b, null)?.lookSides).toEqual(['left']);
     expect(gradeWithScan('good', b, false)).toBe('ok');
     expect(gradeWithScan('good', b, true)).toBe('good');
@@ -1541,10 +1541,10 @@ describe('トラップと 同時の ターン', () => {
           if (o.kind !== 'touch' || o.result.type !== 'next') continue;
           const here = b.positions[b.holder];
           const from = Object.values(s.beats).flatMap((prev) => prev.options.filter((p) => p.kind === 'pass' && p.result.type === 'next' && p.result.beat === b.id).map(() => prev.positions[prev.holder]))[0] ?? b.positions[s.kickFrom!];
-          const trap = trapFor(from, here, s.beats[o.result.beat].positions[b.holder]);
+          const trap = trapFor(from, here, s.beats[o.result.beat].positions[b.holder], b.opensTo);
           const defenders = fieldDefenders(s, b);
           const near = [...defenders].sort((p, q) => dist(p, here) - dist(q, here))[0];
-          const { dir } = trapPose(trap, TRAP_CATCH_S);
+          const dir = trap.opened ? trap.from : trapPose(trap, TRAP_CATCH_S).dir;
           const side = (dir.x * (near.y - here.y) - dir.y * (near.x - here.x)) / dist(near, here);
           const foot = trapFoot(trap, here, defenders);
           if (Math.abs(side) > 0.2) expect(foot, `${s.id} ${b.id}`).toBe(side > 0 ? 'right' : 'left');
@@ -2284,49 +2284,75 @@ describe('遠い 足で 受ける', () => {
   });
 });
 
-describe('影を 突く の 外で 受ける 2人の トラップ', () => {
-  const left = (dir: Vec, at: Vec, p: Vec) => dir.x * (p.y - at.y) - dir.y * (p.x - at.x);
+describe('影を 突く の トラップ', () => {
+  const s = stage('shadow');
+  const defenders = (b: Beat) => fieldDefenders(s, b);
+  const nearest = (b: Beat, at: Vec) => [...defenders(b)].sort((p, q) => dist(p, at) - dist(q, at))[0];
+  const flick = (b: Beat, dir: Vec) => matchOption(b, { dir, power: 1, dribble: false });
+  const after = (b: Beat, dir: Vec) => {
+    const result = flick(b, dir)!.result;
+    return s.beats[(result as { beat: string }).beat];
+  };
+  const received = [['sg-2', 'sg-1'], ['sg-4', 'sg-3'], ['sg-6', 'sg-5']] as const;
 
-  it.each(['sg-2', 'sg-3'])('%s: 寄せる 相手から 遠い 右足で 止める', (id) => {
-    const b = beat('shadow', id);
-    expect(trapFoot(openTrap(b.opensTo!), b.positions[b.holder], ['d1', 'd2', 'd3'].map((d) => b.positions[d]))).toBe('right');
+  it('パスを 受ける 3人とも、止める 向きを フリックで 決めてから、つぎの パスを えらぶ', () => {
+    for (const [id, from] of received) {
+      expect(s.beats[from].options.some((o) => o.result.type === 'next' && o.result.beat === id), id).toBe(true);
+      expect(s.beats[id].options.every((o) => o.kind === 'touch'), id).toBe(true);
+    }
   });
 
-  it.each([
-    ['sg-2', 'r0', 'r2'],
-    ['sg-3', 'r1', 'r3'],
-  ])('%s: 半身の 左に %s、右に %s が 見えていて、どちらへも 通る', (id, leftId, rightId) => {
-    const b = beat('shadow', id);
-    const at = b.positions[b.holder];
-    expect(left(b.opensTo!, at, b.positions[leftId])).toBeGreaterThan(0);
-    expect(left(b.opensTo!, at, b.positions[rightId])).toBeLessThan(0);
-    for (const to of [leftId, rightId]) expect(b.options.find((o) => o.to === to)!.result.type, to).toBe('next');
-  });
-});
-
-describe('影を 突く の まん中での トラップ', () => {
-  const b = beat('shadow', 'sg-4');
-  const at = b.receivesAt!;
-  const to = b.positions[b.holder];
-  const defenders = ['d1', 'd2', 'd3'].map((id) => b.positions[id]);
-
-  it('走りこんだ 点で パスを 受ける', () => {
-    expect(at).toEqual(beat('shadow', 'sg-3').positions.r3);
+  it('とられない 向きなら どちらへ 止めても、相手から 遠い 右足を 使い、相手から はなれて 止まる', () => {
+    for (const [id, from] of received) {
+      const b = s.beats[id];
+      const here = b.positions[b.holder];
+      for (const o of b.options) {
+        if (o.result.type !== 'next') continue;
+        const next = s.beats[o.result.beat];
+        const to = next.positions[b.holder];
+        expect(trapFoot(trapFor(s.beats[from].positions[s.beats[from].holder], here, to, b.opensTo), here, defenders(b)), `${id} ${next.id}`).toBe('right');
+        const moved = { x: to.x - here.x, y: to.y - here.y };
+        expect((moved.x * o.dir!.x + moved.y * o.dir!.y) / Math.hypot(moved.x, moved.y) / Math.hypot(o.dir!.x, o.dir!.y), `${id} ${next.id}`).toBeGreaterThan(0.95);
+        expect(dist(nearest(next, to), to), `${id} ${next.id}`).toBeGreaterThan(2.4);
+      }
+    }
   });
 
-  it('後ろから 詰める 相手から 遠い 右足で 止め、時計回りに 相手から はなれる ほうへ 持ち出す', () => {
-    const trap = trapFor(beat('shadow', 'sg-3').positions.r2, at, to);
-    const near = [...defenders].sort((p, q) => dist(p, at) - dist(q, at))[0];
-    expect(near).toEqual(b.positions.d3);
-    expect(dist(near, at)).toBeLessThan(2.5);
-    expect(trap.from.x * (near.x - at.x) + trap.from.y * (near.y - at.y)).toBeLessThan(0);
-    expect(trapFoot(trap, at, defenders)).toBe('right');
+  it('外の 2人は、前や 中へ 止めると 先へ 進め、うしろへ 止めると 戻す コースだけが 残る', () => {
+    const passes = (b: Beat) => Object.fromEntries(b.options.filter((o) => o.to).map((o) => [o.to, o.result.type]));
+    expect(passes(after(s.beats['sg-2'], { x: 0, y: 1 }))).toMatchObject({ r2: 'next' });
+    expect(passes(after(s.beats['sg-2'], { x: 0, y: -1 }))).toMatchObject({ r0: 'next', r2: 'lost' });
+    expect(passes(after(s.beats['sg-4'], { x: -1, y: 0 }))).toMatchObject({ r3: 'next', r1: 'next' });
+    expect(passes(after(s.beats['sg-4'], { x: 0, y: -1 }))).toMatchObject({ r1: 'next', r3: 'lost' });
+  });
+
+  it('寄せてきた 相手の ほうへ 止めると とられる', () => {
+    expect(flick(s.beats['sg-2'], { x: -1, y: 0 })?.result).toMatchObject({ type: 'lost', by: 'd1' });
+    expect(flick(s.beats['sg-6'], { x: -1, y: 1 })?.result).toMatchObject({ type: 'lost', by: 'd3' });
+  });
+
+  it('どの 止める 向きからも 外れた フリックは、ボールを 失わず やり直しに なる', () => {
+    expect(missesRun(s.beats['sg-4'], { dir: { x: 1, y: 1 }, power: 1, dribble: false })).toBe(true);
+  });
+
+  it('つながる パスの コースは あいている', () => {
+    for (const b of Object.values(s.beats)) {
+      for (const o of b.options.filter((x) => x.to && x.result.type !== 'lost')) {
+        for (const d of defenders(b)) expect(distanceToSegment(d, b.positions[b.holder], b.positions[o.to!]), `${b.id} ${o.to}`).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+    }
+  });
+
+  it('まん中で 時計回りに 持ち出すと、反対側の フリーの 味方へ 通り、寄せた 相手の いる 味方へは 通らない', () => {
+    const b = s.beats['sg-6'];
+    const next = after(b, { x: 0, y: -1 });
+    const here = b.positions.r3;
+    const to = next.positions.r3;
+    const trap = trapFor(b.positions.r2, here, to, b.opensTo);
+    expect(nearest(b, here)).toEqual(b.positions.d3);
+    expect(dist(b.positions.d3, here)).toBeLessThan(2.5);
     expect(trap.from.x * trap.to.y - trap.from.y * trap.to.x).toBeLessThan(0);
-    expect(dist(near, to)).toBeGreaterThan(dist(near, at) + 0.8);
-  });
-
-  it('持ち出した あと、反対側の フリーの 味方へ 通り、寄せた 相手の いる 味方へは 通らない', () => {
-    expect(Math.min(...defenders.map((d) => distanceToSegment(d, to, b.positions.r5)))).toBeGreaterThan(PASS_CLEARANCE_M);
-    expect(distanceToSegment(b.positions.d3, to, b.positions.r4)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(next.options.find((o) => o.to === 'r5')!.result.type).toBe('clear');
+    expect(distanceToSegment(next.positions.d3, to, next.positions.r4)).toBeLessThan(PASS_CLEARANCE_M);
   });
 });

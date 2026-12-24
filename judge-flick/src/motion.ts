@@ -119,6 +119,8 @@ export interface Trap {
   from: Vec;
   /** ふれた あとに 向く、つぎへ 進む ほう */
   to: Vec;
+  /** 先に 体を 開いて 待って いた。どちらへ 止めても、待って いた 向きで 決めた 足を 使う */
+  opened?: boolean;
 }
 
 const ramp = (v: number, from: number, to: number): number => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
@@ -128,17 +130,15 @@ const unit = (v: Vec): Vec => {
   return { x: v.x / l, y: v.y / l };
 };
 
-export function trapFor(ballFrom: Vec, at: Vec, next: Vec): Trap {
+export function trapFor(ballFrom: Vec, at: Vec, next: Vec, opensTo?: Vec): Trap {
   const move = { x: next.x - at.x, y: next.y - at.y };
   const come = { x: ballFrom.x - at.x, y: ballFrom.y - at.y };
   const moves = Math.hypot(move.x, move.y) >= TRAP_TURN_MIN_M;
   const incoming = Math.hypot(come.x, come.y) > 0.1;
   const to = moves ? unit(move) : incoming ? unit(come) : { x: 0, y: 1 };
+  if (opensTo) return { from: unit(opensTo), to, opened: true };
   return { from: incoming ? unit(come) : to, to };
 }
-
-/** 先に 体を 開いて 待ち、向きを 変えずに その場で 止める トラップ */
-export const openTrap = (dir: Vec): Trap => ({ from: unit(dir), to: unit(dir) });
 
 /** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
 export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ballM: number } {
@@ -172,7 +172,7 @@ const leftOf = (dir: Vec, v: Vec): number => dir.x * v.y - dir.y * v.x;
 
 /** いちばん 近い 相手から 遠い ほうの 足。相手が 左右の どちらでも ない ときは、体を 開ける 回る ほうの 足 */
 export function trapFoot(trap: Trap, at: Vec, defenders: Vec[]): 'left' | 'right' {
-  const facing = trapPose(trap, TRAP_CATCH_S).dir;
+  const facing = trap.opened ? trap.from : trapPose(trap, TRAP_CATCH_S).dir;
   const near = defenders.map((d) => ({ x: d.x - at.x, y: d.y - at.y })).sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
   const side = near ? leftOf(facing, unit(near)) : 0;
   if (Math.abs(side) > Math.sin(TRAP_INLINE_RAD)) return side > 0 ? 'right' : 'left';

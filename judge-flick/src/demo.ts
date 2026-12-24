@@ -71,10 +71,10 @@ export function buildDemo(stage: Stage): Demo {
     cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.sideOn ? SIDE_ON.runS : 0, backStepDuration(c.backSteps ?? [], c.from, c.to)), c.from, c.to) });
   };
 
-  const showTrap = (id: string, at: Vec, next: Vec) => {
+  const showTrap = (id: string, at: Vec, next: Vec, opensTo?: Vec) => {
     const pass = cuts.at(-1);
     const received = pass && !pass.carrier && dist(pass.ballFrom, pass.ballTo) > 1;
-    const trap = trapFor(received ? pass.ballFrom : at, at, next);
+    const trap = trapFor(received ? pass.ballFrom : at, at, next, opensTo);
     if (received) pass.body = { id, trap: { from: trap.from, to: trap.from } };
     return { id, trap };
   };
@@ -124,7 +124,7 @@ export function buildDemo(stage: Stage): Demo {
     const turned = cuts.at(-1);
     const body =
       option.kind === 'touch'
-        ? showTrap(beat.holder, ball, to[beat.holder])
+        ? showTrap(beat.holder, ball, to[beat.holder], beat.opensTo)
         : turned?.carrier === beat.holder && turned.body
           ? { id: beat.holder, trap: { from: turned.body.trap.to, to: turned.body.trap.to } }
           : undefined;
