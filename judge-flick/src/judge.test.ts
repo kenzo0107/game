@@ -834,6 +834,16 @@ describe('本から 足した ステージ', () => {
     expect(dist(receive.positions.a1, receive.positions.h2)).toBeGreaterThan(dist(choose.positions.a1, choose.positions.h2) + 2);
   });
 
+  it('いまは 待って：影への パスの 道は、はじめは 寄せた 相手が ふさぎ、下へ 落とすと だれにも ふさがれない', () => {
+    const [early, drop, now] = ['ro8-1', 'ro8-2', 'ro8-3'].map((id) => beat('ro-notyet', id));
+    const blockers = (b: Beat, to: Vec) => ['a1', 'a2', 'a3'].filter((id) => distanceToSegment(b.positions[id], b.positions[b.holder], to) <= PASS_CLEARANCE_M);
+    const risky = early.options.find((o) => o.grade === 'risky')!;
+    expect(risky.result).toEqual({ type: 'lost', by: 'a1' });
+    expect(blockers(early, risky.spot!)).toEqual(['a1']);
+    expect(blockers(drop, drop.positions.h2)).toEqual([]);
+    expect(blockers(now, spotOf(now, 'cool'))).toEqual([]);
+  });
+
   it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
     const connected = ['dy-1', 'dy-2', 'dy-3'].map((id) => beat('dynamic-rondo', id).options.filter((o) => o.grade !== 'risky').map((o) => o.to));
     expect(connected).toEqual([['l2'], ['c'], ['r1', 'r2']]);
