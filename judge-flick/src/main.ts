@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
-import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
+import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
 import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
@@ -50,6 +50,10 @@ const THROUGH_PASS_SPEED = 16;
 /** ひきつけた 相手を 見せて おく 時間と、そこから 次に 動かす 選手へ カメラが 移る 時間 */
 const DRAWN_SHOW_S = 1.8;
 const DRAWN_RETURN_S = 0.9;
+/** トラップの 向きに 気づいた 相手が、「！」を 出してから 走り出すまで */
+const NOTICE_S = 0.45;
+/** 頭の 上の「！」が 画面 上の 見出しに かくれないよう、相手の 奥に 空ける 広さ */
+const NOTICE_HEADROOM_M = 9;
 /** 素材の Roll は踏み切りから 0.25 秒ほどで体が最も伸びる。ボールが届く瞬間に手が伸びるよう、その分だけ早く跳ばせる */
 const KEEPER_DIVE_LEAD_S = 0.25;
 const LOOK_SWIPE_PX = 30;
@@ -1339,7 +1343,14 @@ class Game {
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions));
       const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo) : undefined;
-      this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
+      const reacts = option.kind === 'touch' ? (next.reacts ?? []) : [];
+      if (reacts.length > 0) {
+        const points = [holder, ...reacts].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
+        for (const id of reacts) points.push({ x: this.positions[id].x, y: this.positions[id].y + NOTICE_HEADROOM_M });
+        this.cameraShot = { points, overview: { actor: next.positions[holder], points } };
+        this.showCaption('');
+      }
+      this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       return;
@@ -1351,6 +1362,21 @@ class Game {
     this.tell('とられた', option.note, false);
     if (result.type === 'lost') this.loseBall(option.kind === 'touch' ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
     if (option.foot) this.pitch.trap(holder, option.foot);
+  }
+
+  private lure(ids: string[], next: Beat): void {
+    const ball = { ...this.pitch.ballPos };
+    const run = Math.max(...ids.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED;
+    this.pitch.setMarks(Object.fromEntries(ids.map((id) => [id, NOTICE_MARK])), []);
+    for (const id of ids) this.pitch.alert(id);
+    this.sfx.opened();
+    this.startMotion(this.positions, ball, ball, NOTICE_S, 0, undefined, () => {
+      this.showCaption(next.caption);
+      this.startMotion(next.positions, ball, ball, Math.max(0.6, run), 0, undefined, () => {
+        this.pitch.setMarks({}, []);
+        this.beginDecision();
+      });
+    });
   }
 
   private startDuel(option: ActionOption, rival: string, next: Beat): void {

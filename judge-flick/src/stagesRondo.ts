@@ -200,7 +200,7 @@ function hiddenPassStage(): Stage {
       tags: { h2: { name: '奥', role: '間の 向こう' }, h3: { name: '外', role: '右' } },
       timeLimit: 3.5,
       options: [
-        { kind: 'touch', dir: { x: 1, y: 0.3 }, grade: 'cool', result: { type: 'next', beat: 'ro5-2' }, note: '体を 外へ 向けて 止めた！ 相手は 外への パスを 読んで 広がる' },
+        { kind: 'touch', dir: { x: 1, y: 0.3 }, grade: 'cool', result: { type: 'next', beat: 'ro5-2' }, note: '体を 外へ 向けて 止めた！ 右の 相手は それを 見て、外への パスだと 思って つられる' },
         { kind: 'touch', dir: { x: 0, y: 1 }, grade: 'ok', result: { type: 'next', beat: 'ro5-2b' }, note: 'まっすぐ 前へ。ねらいが 相手に 読まれて、間を しめられた' },
       ],
     },
@@ -209,6 +209,7 @@ function hiddenPassStage(): Stage {
       caption: '外へ 広がった！ 間が あいた',
       holder: 'h1',
       positions: at({ h1: [1, -11], h2: [0, 11], h3: [11, -1], h4: [-11, 0], a1: [-2.2, -8], a2: [5, -5.5] }),
+      reacts: ['a2'],
       timeLimit: 3,
       options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '外を 見せてから 間へ（かくしパス）！ 広がった すきまを 通した' }],
     },

@@ -61,6 +61,9 @@ const HEAD_HEIGHT = 2.5;
 /** 画面の 高さに 対する 割合だと 縦画面で 大きく 横画面で 小さく なりすぎるため、px で 決める */
 export const TAG_HEIGHT_PX = 26;
 const TAG_RING_OPACITY = 0.75;
+/** 相手が 気づいた しるし。名札より 大きく、黄色で 出す */
+export const NOTICE_MARK = '！';
+const NOTICE_SCALE = 2.2;
 export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const FOOT_MARK_COLOR = 0x3ee08f;
 const FOOT_MARK_RADIUS = 0.55;
@@ -95,13 +98,14 @@ function tagSprite(text: string, above: boolean): THREE.Sprite {
   ctx.lineWidth = 12;
   ctx.strokeStyle = 'rgba(0,0,0,0.65)';
   ctx.strokeText(text, canvas.width / 2, canvas.height / 2 + 2);
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = text === NOTICE_MARK ? '#ffd23f' : '#ffffff';
   ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, sizeAttenuation: false }));
   sprite.userData.aspect = canvas.width / canvas.height;
-  sprite.center.set(0.5, above ? TAG_ABOVE : TAG_BELOW);
+  sprite.userData.size = text === NOTICE_MARK ? NOTICE_SCALE : 1;
+  sprite.center.set(0.5, above ? TAG_ABOVE / sprite.userData.size : TAG_BELOW);
   sprite.renderOrder = 10;
   return sprite;
 }
@@ -1570,7 +1574,8 @@ export class Pitch {
     for (const { id, above, sprite, ring } of this.tags) {
       const view = this.views.get(id);
       if (!view) continue;
-      sprite.scale.set(tagScale * sprite.userData.aspect, tagScale, 1);
+      const size = tagScale * sprite.userData.size;
+      sprite.scale.set(size * sprite.userData.aspect, size, 1);
       sprite.position.set(view.group.position.x, above ? HEAD_HEIGHT : 0, view.group.position.z);
       ring.position.set(view.group.position.x, 0.05, view.group.position.z);
       ring.material.opacity = TAG_RING_OPACITY + 0.2 * Math.sin(this.guidePulse * 6);

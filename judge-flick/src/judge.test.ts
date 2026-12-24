@@ -1658,6 +1658,22 @@ describe('トラップと 同時の ターン', () => {
     expect(pass.ballTo).toEqual(positions.h1);
   });
 
+  it('「かくして 通す」は、右へ 止めたのを 見てから 右の 相手が つられ、それまで 間は あかない', () => {
+    const [before, after] = ['ro5-1', 'ro5-2'].map((id) => beat('ro-hide', id));
+    expect(after.reacts).toEqual(['a2']);
+    const cuts = buildDemo(stage('ro-hide')).cuts;
+    const at = cuts.findIndex((c) => c.lured);
+    const [touch, lure] = [cuts[at - 1], cuts[at]];
+    expect(touch.to.h1).toEqual(after.positions.h1);
+    expect(touch.to.a2).toEqual(before.positions.a2);
+    expect(lure.lured).toEqual(['a2']);
+    expect(lure.from.a2).toEqual(before.positions.a2);
+    expect(lure.to.a2).toEqual(after.positions.a2);
+    const gap = (a2: Vec) => distanceToSegment(a2, after.positions.h1, after.positions.h2);
+    expect(gap(before.positions.a2)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(gap(after.positions.a2)).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
   it('体の向きの お手本は、うしろからの パスで 始まり、受けながら 前へ 向きを 変える', () => {
     const [pass, touch, next] = buildDemo(stage('body')).cuts;
     expect(pass.ballFrom).toEqual(beat('body', 's3-1').positions.h4);

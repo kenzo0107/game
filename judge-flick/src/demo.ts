@@ -29,6 +29,8 @@ export interface DemoCut {
   runOn?: RunOn;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
+  /** 頭の 上に「！」を 出して、つられる 選手 */
+  lured?: string[];
   duration: number;
 }
 
@@ -135,7 +137,10 @@ export function buildDemo(stage: Stage): Demo {
           : undefined;
     const path = (id: string) => ({ from: now[id], via: next?.curves?.[id], to: to[id] });
     const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
-    cut({ ...shared, from: now, to, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps });
+    const lured = option.kind === 'touch' ? next?.reacts : undefined;
+    const settled = beforeReaction(now, to, lured ?? []);
+    cut({ ...shared, from: now, to: settled, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps });
+    if (lured && body) cut({ ...shared, from: settled, to, ballFrom: to[beat.holder], ballTo: to[beat.holder], carrier, body: { id: body.id, trap: { from: body.trap.to, to: body.trap.to } }, lured });
   });
 
   const focus = [...path.flatMap(({ beat }) => lessonPoints(stage, beat, () => true)), ...cuts.flatMap((c) => [c.ballFrom, c.ballTo, c.from[c.hero], c.to[c.hero]])];
@@ -282,6 +287,8 @@ export class DemoPlayer {
       ctx.stroke();
       this.drawSign(ctx, 'タップ！', p, radius);
     }
+
+    for (const id of cut.lured ?? []) this.drawSign(ctx, '！', at(place(id)), radius);
 
     const glance = cut.sideOn ? demoGlance(t) : 0;
     if (glance !== 0) this.drawSign(ctx, glance < 0 ? '◀ フリック' : 'フリック ▶', at(place(cut.sideOn!)), radius);
