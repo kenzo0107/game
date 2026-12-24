@@ -383,6 +383,18 @@ describe('同じ 人数を 壁パスで くずす', () => {
   });
 });
 
+describe('サイドラインの 近くで ちょっと 待つ', () => {
+  it('相手は 左への コースを 切りながら 寄ってきて、運んで 待つと 相手より 奥の 左へ 通る', () => {
+    const [before, after] = [beat('ro-wait', 'ro4-1'), beat('ro-wait', 'ro4-2')].map((b) => b.positions);
+    const gap = (p: Record<string, Vec>) => distanceToSegment(p.a1, p.h1, p.h2);
+    const reach = (p: Record<string, Vec>) => Math.hypot(p.a1.x - p.h1.x, p.a1.y - p.h1.y);
+    expect(gap(before)).toBeLessThan(1.4);
+    expect(gap(after)).toBeGreaterThan(1.4);
+    expect(reach(after)).toBeLessThan(reach(before));
+    expect(after.h2.y).toBeGreaterThan(after.a1.y);
+  });
+});
+
 describe('壁パスの 返し', () => {
   it.each([
     ['bd-wall3', 'bd1-3', 'h8'],
