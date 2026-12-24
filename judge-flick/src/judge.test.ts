@@ -391,7 +391,7 @@ describe('サイドラインの 近くで ちょっと 待つ', () => {
     expect(gap(before)).toBeLessThan(1.4);
     expect(gap(after)).toBeGreaterThan(1.4);
     expect(reach(after)).toBeLessThan(reach(before));
-    expect(before.h2.y).toBeLessThan(before.a1.y);
+    expect(before.h2.y).toBeLessThan(Math.min(before.h1.y, before.a1.y) - 3);
     expect(after.h2.y).toBeGreaterThan(after.a1.y);
   });
 });

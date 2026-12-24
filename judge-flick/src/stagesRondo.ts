@@ -155,14 +155,14 @@ function waitStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro4-1',
-      caption: '相手が 内側を 切って 来る。左は まだ 手前',
+      caption: '相手が 内側を 切って 来る。左は まだ うしろ',
       holder: 'h1',
-      positions: at({ h1: [31, -10], h2: [15, -11], h4: [31, 10], a1: [23.5, -9.3], a2: [30, 1] }),
-      tags: { h2: { name: '左', role: 'これから 上がる' } },
+      positions: at({ h1: [31, -10], h2: [15, -15], h4: [31, 10], a1: [23.5, -11.2], a2: [30, 1] }),
+      tags: { h2: { name: '左', role: 'おくれて 上がって くる' } },
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro4-2' }, note: 'ライン ぞいに 1タッチ 運んで ちょっと 待った！ 相手が 寄って くる あいだに、味方が 上がる 時間が できた' },
-        { kind: 'pass', to: 'h2', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '味方が まだ 手前に いる うちに 出した。内側を 切って 来た 相手に カットされた' },
+        { kind: 'pass', to: 'h2', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '味方が まだ うしろに いる うちに 出した。内側を 切って 来た 相手に カットされた' },
         { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'いきなり 遠くへ。まっすぐ 前は 相手が いて カットされた' },
       ],
     },
@@ -170,7 +170,7 @@ function waitStage(): Stage {
       id: 'ro4-2',
       caption: '左が 相手より 奥へ 上がった！',
       holder: 'h1',
-      positions: at({ h1: [31, -6], h2: [15, 0], h4: [31, 10], a1: [26.5, -7], a2: [30, 0] }),
+      positions: at({ h1: [31, -6], h2: [15, -1], h4: [31, 10], a1: [26.5, -7], a2: [30, 0] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '相手を こえた 高さの 味方へ！ ちょっと 待つ あいだに、味方が 上がって きた' }],
     },
@@ -179,13 +179,13 @@ function waitStage(): Stage {
     id: 'ro-wait',
     title: 'ちょっと 待つ',
     theme: '運んで 時間を あげる',
-    tip: 'サイドラインの 近くで、相手が 内側を 切りながら 向かって きた。味方が まだ 手前に いる ときは、すぐ 出さない。ライン ぞいに 1タッチ 運んで ちょっと 待とう。味方が 相手を こえた 高さに 着いたら、そこへ パス。',
+    tip: 'サイドラインの 近くで、相手が 内側を 切りながら 向かって きた。味方の 上がりが おくれて、まだ うしろに いる ときは、すぐ 出さない。ライン ぞいに 1タッチ 運んで ちょっと 待とう。味方が 相手を こえた 高さに 着いたら、そこへ パス。',
     mission: { goal: '待ってから 奥の 味方へ！', key: '前が あいたら 運んで、味方を 待つ' },
     clearHeadline: CLEAR,
     book: [{ pages: '164-165', title: '「サポートの高さ調整」ロンド', text: 'ボールを 持つ 人は、前に スペースが あれば その場で 止まるか 1タッチ 運んで、味方が いい 高さを 取る 時間を あげる。' }],
     players: roster(['h1', 'h2', 'h4'], ['a1', 'a2']),
     start: 'ro4-1',
-    cones: grid(11, 11).map(({ x, y }) => ({ x: x + 23, y })),
+    cones: grid(11, 13.5).map(({ x, y }) => ({ x: x + 23, y: y - 2.5 })),
     beats: byId(beats),
   };
 }
