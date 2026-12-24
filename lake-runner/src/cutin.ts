@@ -13,7 +13,7 @@ const ended = (els: Iterable<Element>) => Promise.all([...els].flatMap((el) => e
 function faceOf(stage: Stage) {
     const [no, ...name] = stage.name.split(' ');
     return `<div class="face"><i class="rays"></i><span class="ghost">${no}</span><div class="caption">
-        <b class="no">${no}<small>STAGE</small></b>
+        <b class="no${no.length > 3 ? ' long' : ''}">${no}<small>STAGE</small></b>
         <span class="name"><em>${name.join(' ')}</em></span>
         <span class="facts"><em>せいげん ${stage.time}びょう</em><em>しょうがい ${stage.sections.length}こ</em></span>
     </div></div>`;

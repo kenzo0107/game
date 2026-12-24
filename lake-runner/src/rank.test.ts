@@ -9,3 +9,7 @@ test.each(STAGES.map((stage) => stage.name.split(' ')[0]))('ステージの じ�
 test('ロゴ文字の ない 字は エラーに する', () => {
     expect(() => rankSvg('9')).toThrow('ロゴ文字が ない: 9');
 });
+
+test.each(STAGES.map((stage) => stage.name.split(' ').slice(1).join(' ')))('ステージ名「%s」は タイトル用フォントに ある かなだけで できている', (name) => {
+    expect(name).toMatch(/^[ぁ-ゖァ-ー ]+$/);
+});

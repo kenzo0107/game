@@ -81,8 +81,11 @@ function stageLabel(name: string) {
     badge.role = 'img';
     badge.ariaLabel = rank;
     badge.innerHTML = rankSvg(rank);
+    const title = document.createElement('span');
+    title.className = 'stage';
+    title.textContent = rest.join(' ');
     const label = document.createDocumentFragment();
-    label.append(badge, rest.join(' '));
+    label.append(badge, title);
     return label;
 }
 
