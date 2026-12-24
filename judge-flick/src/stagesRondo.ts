@@ -259,7 +259,7 @@ function openSpotStage(): Stage {
       id: 'ro6-2',
       caption: 'あいた 場所に 着いた！',
       holder: 'h3',
-      positions: at({ h3: [11, 0], h5: [0, -11], h6: [-11, 0], a1: [-1, 3], a2: [7, -4] }),
+      positions: at({ h3: [11, 0], h5: [0, -11], h6: [-11, 0], a1: [-2, 2], a2: [7, -4] }),
       closes: at({ a2: [9.3, -1.7] }),
       timeLimit: 3.5,
       options: [
@@ -271,17 +271,27 @@ function openSpotStage(): Stage {
       id: 'ro6-3',
       caption: '受けた！ 前が あいている',
       holder: 'h6',
-      positions: at({ h3: [11, 3], h5: [0, -9], h6: [-11, 0], a1: [-3.5, 1], a2: [4, -2] }),
+      positions: at({ h3: [11, 3], h5: [0, -9], h6: [-11, 0], a1: [-6.5, -3.7], a2: [3, 1] }),
+      reacts: ['a1'],
+      closes: at({ a1: [-9.2, -1.5], a2: [0, 1] }),
       timeLimit: 3.5,
-      options: [{ kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro6-4' }, note: '前へ 運んだ！ だれも いない 場所で 受けたから、そのまま 前へ 進めた' }],
+      options: [
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro6-4' }, note: '前へ 運んだ！ 相手が まん中と 下を しめに きたから、前が あいた' },
+        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '下への コースは、寄せて きた 相手が 切って いた。あいて いるのは 前' },
+        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'まん中は もう 1人の 相手が しめて いた。あいて いるのは 前' },
+      ],
     },
     {
       id: 'ro6-4',
       caption: '右の 味方も 前へ 走った！',
       holder: 'h6',
-      positions: at({ h3: [6, 11], h5: [-3, -4], h6: [-10, 5], a1: [-5, 2.5], a2: [1, 1] }),
+      positions: at({ h3: [6, 11], h5: [-3, -4], h6: [-10, 5], a1: [-7.5, 1.8], a2: [1, 1] }),
+      closes: at({ a1: [-8.9, 3.6] }),
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '前へ 走った 味方へ！ 相手 2人を うしろに 置いて、みんなで 前へ 進めた' }],
+      options: [
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '前へ 走った 味方へ！ 相手 2人を うしろに 置いて、みんなで 前へ 進めた' },
+        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '下への コースは、追って きた 相手が 切って いた。前の 味方が あいて いる' },
+      ],
     },
   ];
   return {

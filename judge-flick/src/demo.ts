@@ -137,10 +137,11 @@ export function buildDemo(stage: Stage): Demo {
           : undefined;
     const path = (id: string) => ({ from: now[id], via: next?.curves?.[id], to: to[id] });
     const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
-    const lured = option.kind === 'touch' ? next?.reacts : undefined;
-    const settled = beforeReaction(now, to, lured ?? []);
+    const reacts = option.kind === 'touch' || option.kind === 'pass' ? next?.reacts : undefined;
+    const settled = beforeReaction(now, to, reacts ?? []);
     cut({ ...shared, from: now, to: settled, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps });
-    if (lured && body) cut({ ...shared, from: settled, to, ballFrom: to[beat.holder], ballTo: to[beat.holder], carrier, body: { id: body.id, trap: { from: body.trap.to, to: body.trap.to } }, lured });
+    if (option.kind === 'touch' && reacts && body) cut({ ...shared, from: settled, to, ballFrom: to[beat.holder], ballTo: to[beat.holder], carrier, body: { id: body.id, trap: { from: body.trap.to, to: body.trap.to } }, lured: reacts });
+    if (option.kind === 'pass' && next && reacts) cut({ ...shared, from: settled, to, ballFrom: to[next.holder], ballTo: to[next.holder], carrier: next.holder });
   });
 
   const focus = [...path.flatMap(({ beat }) => lessonPoints(stage, beat, () => true)), ...cuts.flatMap((c) => [c.ballFrom, c.ballTo, c.from[c.hero], c.to[c.hero]])];

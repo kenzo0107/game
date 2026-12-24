@@ -1673,6 +1673,29 @@ describe('トラップと 同時の ターン', () => {
     expect(pass.options.find((o) => o.to === 'h5')!.result).toEqual({ type: 'lost', by: 'a2' });
   });
 
+  it('「あいてる 場所へ」は、左で 受けた あと、相手が まん中を しめ、下への コースを 切りながら 寄せて くる', () => {
+    const [pass, receive, carry] = ['ro6-2', 'ro6-3', 'ro6-4'].map((id) => beat('ro-space', id));
+    const gap = (b: Beat, by: string, to: string, t: number) => distanceToSegment(lerpVec(b.positions[by], b.closes?.[by] ?? b.positions[by], t), b.positions.h6, b.positions[to]);
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      expect(gap(receive, 'a1', 'h5', t), `下 ${t}`).toBeLessThan(SHOT_BLOCK_M);
+      expect(gap(receive, 'a2', 'h3', t), `まん中 ${t}`).toBeLessThan(SHOT_BLOCK_M);
+      expect(gap(carry, 'a1', 'h5', t), `運んだ あとの 下 ${t}`).toBeLessThan(SHOT_BLOCK_M);
+      for (const by of ['a1', 'a2']) expect(gap(carry, by, 'h3', t), `前 ${by} ${t}`).toBeGreaterThan(PASS_CLEARANCE_M);
+    }
+    const cuts = buildDemo(stage('ro-space')).cuts;
+    const at = cuts.findIndex((c) => c.to.a1 === receive.positions.a1);
+    expect(cuts[at - 1].to).toEqual({ ...receive.positions, a1: pass.positions.a1 });
+    expect(cuts[at].ballFrom).toEqual(receive.positions.h6);
+  });
+
+  it('「あいてる 場所へ」は、パスを 選べる どの 場面でも、だれへ 出しても 結果が 決まっている', () => {
+    for (const id of ['ro6-2', 'ro6-3', 'ro6-4']) {
+      const b = beat('ro-space', id);
+      const mates = ['h3', 'h5', 'h6'].filter((p) => p !== b.holder);
+      expect(b.options.flatMap((o) => (o.kind === 'pass' ? [o.to] : [])).sort(), id).toEqual(mates);
+    }
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const [run, pass] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
     const settle = (a2: Vec) => keepClosing({ ...run.positions, a2 }, pass.positions, ['a2'], run.positions.h3).a2;

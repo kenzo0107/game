@@ -63,7 +63,7 @@ export interface Beat {
   opensTo?: Vec;
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
   curves?: Record<string, Vec>;
-  /** この 場面へ support か touch で 移る とき、ほかの 選手が 動き終わるのを 見てから 動き出す 選手 */
+  /** この 場面へ support か touch か pass で 移る とき、ほかの 選手が 動き終わるのを 見てから 動き出す 選手 */
   reacts?: string[];
   /** この 場面へ 走って 移る あいだ、首を 振って うしろを 確かめる 選手 */
   shoulderChecks?: string[];

@@ -518,8 +518,9 @@ class Game {
     if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
     this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
     this.phase = 'moving';
+    const reacts = beat.reacts ?? [];
     this.startMotion(
-      beat.positions,
+      beforeReaction(this.positions, beat.positions, reacts),
       ballFrom,
       ballTo,
       duration,
@@ -527,7 +528,11 @@ class Game {
       opts.carrier,
       () => {
         document.body.classList.remove('slowmo');
-        this.beginDecision();
+        if (reacts.length === 0) {
+          this.beginDecision();
+          return;
+        }
+        this.startMotion(beat.positions, ballTo, ballTo, this.reactSeconds(reacts, beat), 0, undefined, () => this.beginDecision());
       },
       beat.curves,
     );
@@ -535,6 +540,10 @@ class Game {
     if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt, beat.opensTo), receiveAt, this.defendersAt(beat.positions)), trapping: false, opensTo: beat.opensTo };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
+  }
+
+  private reactSeconds(ids: string[], next: Beat): number {
+    return Math.max(0.6, Math.max(...ids.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED);
   }
 
   private trapWith(id: string, trap: Trap, foot: 'left' | 'right'): void {
@@ -1221,8 +1230,7 @@ class Game {
         this.cameraShot = { points, overview: { actor: spot, points } };
       }
       const react = () => {
-        const slide = Math.max(...reacts.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED;
-        this.startMotion(settled, ballAt, ballAt, Math.max(0.6, slide), 0, undefined, () => this.beginDecision());
+        this.startMotion(settled, ballAt, ballAt, this.reactSeconds(reacts, next), 0, undefined, () => this.beginDecision());
       };
       this.startMotion(beforeReaction(this.positions, settled, reacts), ballAt, ballAt, seconds, 0, undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
@@ -1385,13 +1393,13 @@ class Game {
 
   private lure(ids: string[], next: Beat): void {
     const ball = { ...this.pitch.ballPos };
-    const run = Math.max(...ids.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED;
+    const run = this.reactSeconds(ids, next);
     this.pitch.setMarks(Object.fromEntries(ids.map((id) => [id, NOTICE_MARK])), []);
     for (const id of ids) this.pitch.alert(id);
     this.sfx.opened();
     this.startMotion(this.positions, ball, ball, NOTICE_S, 0, undefined, () => {
       this.showCaption(next.caption);
-      this.startMotion(next.positions, ball, ball, Math.max(0.6, run), 0, undefined, () => {
+      this.startMotion(next.positions, ball, ball, run, 0, undefined, () => {
         this.pitch.setMarks({}, []);
         this.beginDecision();
       });
