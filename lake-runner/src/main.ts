@@ -71,7 +71,19 @@ addEventListener('blur', leave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-type Choice = [string, () => void];
+type Choice = [string | DocumentFragment, () => void];
+
+function stageLabel(name: string) {
+    const [rank, ...rest] = name.split(' ');
+    const label = document.createDocumentFragment();
+    for (const [className, text] of [['rank', rank], ['stage', rest.join(' ')]]) {
+        const part = document.createElement('span');
+        part.className = className;
+        part.textContent = text;
+        label.append(part, ' ');
+    }
+    return label;
+}
 
 function panel(title: string, lead: string, choices: Choice[]) {
     releaseAll();
@@ -82,7 +94,7 @@ function panel(title: string, lead: string, choices: Choice[]) {
     $('choices').replaceChildren(...choices.map(([label, run]) => {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = label;
+        button.append(label);
         button.onclick = () => {
             audio.unlock();
             music.unlock();
@@ -161,7 +173,7 @@ function title(scene: Scene) {
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
     panel('SHINOBI', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
-        ...STAGES.slice(0, open + 1).map((s, i): Choice => [s.name, () => void start(scene, i)]),
+        ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => void start(scene, i)]),
         ['デバッグ モード', openDebug],
     ]);
     $('panel').className = 'opening';
