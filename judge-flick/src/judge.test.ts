@@ -2446,3 +2446,27 @@ describe('横へ 運んで 迷わせる', () => {
     expect(lane(to)).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 });
+
+describe('下がって 選ばせる', () => {
+  const stage = STAGES.find((s) => s.id === 'ro-drop')!;
+  const before = stage.beats['ro2-1'];
+  const after = stage.beats['ro2-2'];
+  const blockers = (beat: Beat, receiver: Vec) =>
+    ['a1', 'a2'].filter((id) => distanceToSegment(beat.positions[id], beat.positions.h1, receiver) <= PASS_CLEARANCE_M);
+
+  it('最初は 相手 2人が 間を 閉じていて、遠くへの パスは 通らない', () => {
+    const { a1, a2, h3 } = before.positions;
+    expect(Math.hypot(a1.x - a2.x, a1.y - a2.y)).toBeLessThan(2 * PASS_CLEARANCE_M + 0.5);
+    expect(blockers(before, h3)).toEqual(['a1']);
+  });
+
+  it('下がった 味方に 相手が ついて いくと 間が 広がり、遠くへの パスが 通る', () => {
+    expect(after.positions.a2).toEqual(before.positions.a2);
+    expect(blockers(after, after.positions.h3)).toEqual([]);
+  });
+
+  it('ボールから はなれる 動きでは、相手の うしろに かくれる', () => {
+    const away = before.options.find((o) => o.grade === 'risky')!;
+    expect(blockers(before, away.spot!)).toEqual(['a1']);
+  });
+});
