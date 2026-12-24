@@ -1,6 +1,6 @@
 export const DECK_Y = 1.5;
 /** ふつうの 高さでは、回る ひしがたの 下半分が 水に しずんで 大きさが 見えない */
-const HIGH_DECK_Y = 6.2;
+const HIGH_DECK_Y = 7;
 /** 足元から ぶら下がった手まで（m） */
 export const REACH = 2.1;
 export const ROPE_LEN = 4;
@@ -26,8 +26,8 @@ const SPIDER_DROP = 1.4;
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
-/** 柱から よこに のびる 腕の 先に、たての ぼうが つく。hold は 柱から つかまった 体までの 距離、sink は 1周で 下がる 高さ（m） */
-export const DRIVER = { arm: 1.9, r: 0.25, len: 1.6, hold: 2.43, lift: 1.1, sink: 0.9 };
+/** 柱から よこに のびる ぼうに、両手で ぶら下がる。arm は ぼうの 長さ、hold は 柱から つかまった 体までの 距離、lift は つかまった 足の デッキからの 高さ、sink は 1周で 下がる 高さ、run は 坂までの 助走（m） */
+export const DRIVER = { arm: 3.2, r: 0.07, hold: 2.43, lift: 1.1, sink: 0.9, run: 3 };
 /** スクリュードライバーの 奥に ある、とびおりる しゃめん。柱に 近い low が 低く、奥の high が 高い。half は 横はばの 半分、path は 上の 通路の はば（m） */
 export const SLANT = { low: -2.6, high: -4.4, rise: 0.7, half: 1.3, path: 0.7, turn: 2 };
 /** とびつく 前に かけあがる、30° の 坂（m） */
@@ -48,8 +48,10 @@ export const HOLDS = 3;
 export const DIAMOND_SHARP = 4.4;
 export const DIAMOND_WIDE = 2.5;
 export const DIAMOND_W = 3;
-export const DIAMOND_GAP = 9.2;
 const DIAMOND_EDGE = 4.7;
+/** ひしがたの 間の 足場の 長さと、ひしがたを 1つ わたるごとに 足場が 低く なる 高さ（m） */
+const DIAMOND_REST = 1.8;
+const DIAMOND_DROP = 0.5;
 export const TRAMPOLINE_R = 0.8;
 const RAILS = [{ from: 2.7, len: 5.5, high: 1.2, low: 0.4 }, { from: 10.1, len: 4.5, high: 0.5, low: 0.05 }];
 export const RAIL_COUNT = RAILS.length;
@@ -106,11 +108,11 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'steps': return { before: 3, gap: STEP_GAP * (spec.n + 1), after: 3, rise: 0 };
         case 'beam': return { before: 3, gap: spec.len, after: 3, rise: 0 };
         case 'swing': return { before: 4, gap: 2.8 + ropeSpacing * (spec.n - 1) + 3.6, after: 3, rise: 0 };
-        case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 + DIAMOND_GAP * (spec.n - 1), after: 3, rise: 0 };
+        case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 * spec.n + DIAMOND_REST * (spec.n - 1), after: 3, rise: -DIAMOND_DROP * spec.n };
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
-        case 'screw': return { before: 4, gap: DRIVER.hold * 2 + 1.9, after: 3, rise: 0 };
+        case 'screw': return { before: RAMP.len + DRIVER.run + 1.9, gap: DRIVER.hold * 2 + 1.9, after: 3, rise: 0 };
         case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
@@ -171,7 +173,12 @@ export const GRIP_Z = 0.24;
 /** かべの i 番目の でっぱりの、足場からの 高さ */
 export const gripY = (i: number) => 0.3 + GRIP_STEP * (i + 1) + 1.5;
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_GAP * i, y: sec.y - 1.6 });
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - 1.9 - DIAMOND_DROP * i });
+/** ひしがたを n こ わたった あとの 足場。0 は 手前の デッキ */
+export const restOf = (sec: Section, n: number) => {
+    const from = n ? diamondOf(sec, n - 1).x + DIAMOND_EDGE : sec.x0;
+    return { from, to: n ? from + DIAMOND_REST : sec.start, y: sec.y - DIAMOND_DROP * n };
+};
 export const trampolineOf = (sec: Section) => ({ x: sec.start + 1.2, y: sec.y - 0.25 });
 /** バーを 握る 手の 通り道 */
 export const railOf = (sec: Section, i: number) => {
@@ -195,7 +202,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 0.85 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -74,13 +74,6 @@ function strideAt(w: World, sec: Section) {
     return (time + (leadsRight(sec, w.n) ? 0 : half)) % (half * 2);
 }
 
-const FACE = Math.hypot(DIAMOND_SHARP, DIAMOND_WIDE);
-const slopeOf = (w: World, sec: Section) => {
-    const tilt = sec.kind === 'diamond' ? diamondTilt(sec, w.n - 1, diamondClock(w)) : 0;
-    const [low, high] = [onFace(tilt, 0), onFace(tilt, 1)];
-    return Math.atan2(high.y - low.y, high.x - low.x);
-};
-
 /** はう 体の 下の 面の 高さ */
 const groundAt = (w: World, sec: Section | undefined, x: number) => (sec?.kind === 'hill' ? sec.y + hillHeight(x - sec.start) : w.body.y);
 const crawlSlope = (w: World, sec: Section | undefined) => Math.atan2(groundAt(w, sec, w.body.x + CRAWL_HALF) - groundAt(w, sec, w.body.x - CRAWL_HALF), CRAWL_HALF * 2);
@@ -103,8 +96,6 @@ export class Runner {
     private pitch = 0;
     private lying = 0;
     private sitting = 0;
-    private clinging = 0;
-    private readonly clingHip = new THREE.Vector3();
     private turn = 0;
     private dip = 0;
     private perching = 0;
@@ -264,23 +255,20 @@ export class Runner {
             pitch = -0.45;
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (sec.endY - REACH)) / REACH));
-        } else if (pose === 'scramble' && sec) pitch = slopeOf(w, sec) + 0.55 - Math.PI / 2;
+        } else if (this.onRhombus(w, sec)) pitch = -0.22;
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
         const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.high;
         const uphill = sec?.kind === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant');
-        const facing = uphill ? Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
+        const facing = uphill ? Math.PI / 2 : mounting ? -Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
+        if (pose === 'hang') f.rotation.y = this.turn = w.swingT - Math.PI / 2;
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
-        this.clinging += ((pose === 'scramble' ? 1 : 0) - this.clinging) * Math.min(1, dt * 10);
-        if (pose === 'scramble' && sec) {
-            const slope = slopeOf(w, sec);
-            this.clingHip.set(-Math.sin(slope) * 0.55, Math.cos(slope) * 0.55, 0);
-        }
         const prone = pose === 'swim' || pose === 'crawl';
         this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
         this.sitting += ((pose === 'sit' ? 1 : 0) - this.sitting) * Math.min(1, dt * 8);
@@ -290,13 +278,12 @@ export class Runner {
             const hip = this.seated(w, sec) ? THREE.MathUtils.lerp(up, SEAT, this.sitting) : up;
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
-        if (this.onRhombus(w, sec)) f.position.copy(v(0, 0.95, 0).lerp(this.clingHip, this.clinging).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
-        if (pose === 'fall') f.position.copy(v(0, 0.95, 0).lerp(this.clingHip, this.clinging).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+        if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
     }
 
     private onRhombus(w: World, sec: Section | undefined): boolean {
-        return sec?.kind === 'diamond' && (w.body.pose === 'walk' || w.body.pose === 'scramble');
+        return sec?.kind === 'diamond' && w.body.pose === 'walk';
     }
 
     /** まるたの おかで すわって いるか、腰を 上げきる 前か */
@@ -319,7 +306,6 @@ export class Runner {
                 aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side).applyAxisAngle(v(0, 1, 0), this.turn), 0.95);
                 aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side).applyAxisAngle(v(0, 1, 0), this.turn), 0.95);
             }
-            if (sec && ['climb', 'over'].includes(w.phase) && this.clinging > 0.02) this.scramble(w, sec, this.clinging);
             return;
         }
         if (sec && this.perching > 0) return this.stepOver(w, sec, smooth(this.perching));
@@ -350,6 +336,7 @@ export class Runner {
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
         if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
+        if (body.pose === 'hang') return this.hangOnArm(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
         if (body.pose === 'ledge' && sec) return this.pullUp(w, sec);
@@ -399,20 +386,6 @@ export class Runner {
             aimBone(arm.upper, v(ahead, sway - 0.2, arm.side), 0.95 * weight);
             aimBone(arm.lower, v(ahead, sway + 0.2, arm.side), 0.95 * weight);
         }
-    }
-
-    private scramble(w: World, sec: Section, weight: number) {
-        this.keep([...this.arms, ...this.legs]);
-        this.lookUp(0.4 * weight);
-        const slope = slopeOf(w, sec);
-        const along = v(Math.cos(slope), Math.sin(slope), 0);
-        const out = v(-Math.sin(slope), Math.cos(slope), 0);
-        const foot = v(w.body.x, w.body.y, 0);
-        const left = (1 - w.reach) * FACE;
-        const stride = Math.sin((w.reach / SCALE.pull) * Math.PI) * 0.2;
-        const on = (d: number, lift: number, z: number) => foot.clone().addScaledVector(along, Math.min(d, left)).addScaledVector(out, lift).setZ(z);
-        for (const arm of this.arms) reachLimb(arm, on(0.72 + stride * arm.side, 0.04, arm.side * 0.26), v(-0.2, 0.4, arm.side), weight);
-        for (const leg of this.legs) reachLimb(leg, on(-0.1 - stride * leg.side, ANKLE, leg.side * 0.2), along.clone().addScaledVector(out, 0.5).setZ(leg.side * 0.6), weight);
     }
 
     private lookUp(rad: number) {
@@ -477,6 +450,25 @@ export class Runner {
         for (const arm of this.arms) {
             reachLimb(arm, v(w.body.x + ahead, w.body.y + height, arm.side * (lifting ? 0.3 : 0.42)), v(-0.4, -0.4, arm.side), this.armBlend);
             aimBone(arm.end, lifting ? v(1, 0.1, 0) : v(0.3, 1, 0), this.armBlend);
+        }
+    }
+
+    private hangOnArm(w: World) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(0.15);
+        const { x, y, z } = w.body;
+        const ahead = v(Math.sin(w.swingT), 0, Math.cos(w.swingT));
+        const out = v(-Math.cos(w.swingT), 0, Math.sin(w.swingT));
+        for (const arm of this.arms) {
+            const hand = v(x, y + REACH + 0.02, z).addScaledVector(out, arm.side * 0.28);
+            reachLimb(arm, hand, out.clone().multiplyScalar(arm.side).addScaledVector(ahead, -0.3).setY(-0.5), this.armBlend);
+            aimBone(arm.end, ahead.clone().multiplyScalar(0.25).setY(1), this.armBlend);
+        }
+        const sway = Math.sin(w.pt * 5) * 0.08;
+        for (const leg of this.legs) {
+            const trail = (back: number) => ahead.clone().multiplyScalar(-back).addScaledVector(out, 0.2 + leg.side * 0.05).setY(-1);
+            aimBone(leg.upper, trail(0.1 + sway), 0.9);
+            aimBone(leg.lower, trail(0.5 + sway), 0.9);
         }
     }
 

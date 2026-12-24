@@ -1,9 +1,9 @@
-import { BELT_FROM, BONE, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, screwOf, shoveGoal, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, restOf, screwOf, shoveGoal, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'scramble' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
 export interface Input {
     a: boolean;
     b: boolean;
@@ -40,20 +40,18 @@ export interface World {
     phase: string;
     pt: number;
     n: number;
-    /** いまの ひしがたで のりかえた 角の 数。まるたの おかでは おりた 段の 数 */
+    /** まるたの おかで おりた 段の 数 */
     hops: number;
     /** ひしがたの 中心から 前へ 進んだ 距離（m）。手前の はしでは 負に なる */
     lead: number;
-    /** B を 1回 押した ぶんの、のこりの 歩く 時間 */
-    stride: number;
-    /** よじのぼりで ひしがたの 回転が 遅れた 時間 */
+    /** 乗った 体の 重みで ひしがたの 回転が 遅れた 時間 */
     lag: number;
-    /** 連打ごとの 段つきを ならした、よじのぼりの 進み（0〜1） */
+    /** 連打ごとの 段つきを ならした 進み（0〜1） */
     reach: number;
     /** バーとびのぼりと スクリュードライバーで B を 押しつづけて いる 時間と、はなして からの 時間 */
     charge: number;
     slack: number;
-    /** バーの、いま かけて いる 段からの 高さ（スクリュードライバーでは ぼうを ずり落ちた 長さ）と、フックから 手前へ はなれた 幅（m） */
+    /** バーの、いま かけて いる 段からの 高さ（スクリュードライバーでは ぼうの 先へ すべった 長さ）と、フックから 手前へ はなれた 幅（m） */
     lift: number;
     apart: number;
     /** スクリュードライバーの ボタンを 押した 時刻。押す 前は null */
@@ -93,12 +91,10 @@ const SWING_MAX = 0.75;
 export const SWING_NEED = 0.5;
 export const PLATE_SLOPE = 0.45;
 const DEG = Math.PI / 180;
-/** 角度は、広い角が 真上に 来た ときを 0 とした ひしがたの 回り（rad） */
-export const DIAMOND = { flight: 1.15, high: 2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, faster: 4 / 3 };
-/** ひしがたの 上の 立ち位置（m、m/s）。near より 手前からは つぎへ 届かず、brink を こえると すべり落ちる */
-export const LEAD = { land: -1.6, near: 0.9, brink: 2.4, settle: 3, walk: 2.2, stride: 0.2, back: 0.5, from: -60 * DEG };
-/** とがった角の よじのぼり。もとの 回転の ままだと 連打が 間に 合わないので、登る 間は slow 倍に 遅らせる。rush は 体が 面を 登る 速さの 上限（面の 長さ/秒） */
-export const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3, pull: 0.092, slide: 0.076, rush: 1.6 };
+/** 角度は、広い角が 真上に 来た ときを 0 とした ひしがたの 回り（rad）。early〜late は 乗れる 角度で、これより 早いと とがった角が とぶ 体に 当たる。slow は 乗って いる 間の 回る 速さの 倍率。spare は、光って いる 間に 押しても 判定までの 1コマで 外れないための ゆとり */
+export const DIAMOND = { flight: 0.62, high: 0.47, early: -12 * DEG, late: 14 * DEG, just: 6 * DEG, faster: 1.15, slow: 0.31, spare: 2 * DEG };
+/** ひしがたの 上の 立ち位置（m）。A 1回で stride 進み、回転に 1秒 back ずつ もどされる。奥の off まで 進むと とびおりる。steep（rad）より かたむくと すべり落ち、広い角を こえた 先では rear まで たえる */
+export const RIDE = { land: -2.6, off: 2.8, stride: 0.55, grip: 4, fast: 6, start: 1.5, back: 0.35, steep: 35 * DEG, rear: 54 * DEG };
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
@@ -116,8 +112,8 @@ const HILLING = { stride: 0.5, back: 0.15, period: 1.2, from: 0.2, to: 0.8 };
 const DESCENT = { top: 6, ready: 3, last: 4, scoot: 0.75, settle: 0.8, period: 1.8 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
-/** 角度は、手前の がわを 0、むこうぎしの がわを π と した、上から みて 左まわりの 腕の 回り（rad）。腕は rest から stop まで 回って 止まる。B を はなして いる 間は slip の 速さ（m/s）で ずり落ち、grip（m）を こえると ぼうから 落ちる */
-const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from: 1.32 * Math.PI, just: 1.44 * Math.PI, justTo: 1.57 * Math.PI, rest: -0.8 * Math.PI, stop: 1.7 * Math.PI };
+/** 角度は、手前の がわを 0、むこうぎしの がわを π と した、上から みて 左まわりの 腕の 回り（rad）。腕は rest から stop まで 回って 止まる。rest は、押して すぐ 走りだすと 坂の 上で ぼうが 目の前に 来る 角度。B を はなして いる 間は slip の 速さ（m/s）で ぼうの 先へ すべり、grip（m）を こえると すっぽぬける */
+const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 0.65, grip: 0.45, from: 1.32 * Math.PI, just: 1.44 * Math.PI, justTo: 1.57 * Math.PI, rest: -0.62 * Math.PI, stop: 1.7 * Math.PI };
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
 /** hit より ほねが 近づくと はじかれる（m）。lags は 案内を 出す とき 見こむ、押すまでの おくれ。early は 着く 前に 受けつける 時間 */
@@ -175,12 +171,14 @@ const boneOpen = (w: World, sec: Bones) => rested(w) && BONING.lags.every((lag) 
 type Screw = Section & { kind: 'screw' };
 export const screwAt = (sec: Screw, sincePush: number) => Math.min(SCREW.stop, SCREW.rest + (sincePush / sec.period) * Math.PI * 2);
 export const screwTurn = (w: World, sec: Screw, ahead = 0) => (w.pushed === null ? SCREW.rest : screwAt(sec, w.t - w.pushed + ahead));
-/** 腕は 回りながら ねじの ように 下がる。1周で 下がりきる までの わりあい（0〜1） */
+/** ぼうは 回りながら ねじの ように 下がる。1周で 下がりきる までの わりあい（0〜1） */
 export const screwSunk = (turn: number) => (turn - SCREW.rest) / (Math.PI * 2);
-const onScrew = (sec: Screw, turn: number) => {
+const onScrew = (sec: Screw, turn: number, slid = 0) => {
     const { x, y } = screwOf(sec);
-    return { x: x - Math.cos(turn) * DRIVER.hold, y: y - DRIVER.sink * screwSunk(turn), z: Math.sin(turn) * DRIVER.hold };
+    const out = DRIVER.hold + slid;
+    return { x: x - Math.cos(turn) * out, y: y - DRIVER.sink * screwSunk(turn), z: Math.sin(turn) * out };
 };
+const onRamp = (w: World, sec: Screw) => w.body.x >= sec.start - RAMP.len;
 const screwOpen = (turn: number) => turn >= SCREW.early && turn <= SCREW.late;
 const beltClock = (w: World) => w.swingT % BELT.cycle;
 export const beltSpeed = (w: World) => (beltClock(w) >= BELT.surge ? BELT.fast : BELT.slow);
@@ -188,9 +186,8 @@ export const pillarSpin = (i: number) => HUG.spin[i % HUG.spin.length];
 const soarOpen = (w: World) => w.phase === 'soar' && !w.lead && w.pt >= SOAR.from && w.pt <= SOAR.to;
 
 type Diamond = Section & { kind: 'diamond' };
-/** 2つめを 4/3 の 速さに すると、広い角どうしが そろうのは 3回に 1回に なる */
 const diamondSpin = (sec: Diamond, i: number) => sec.spin * DIAMOND.faster ** i;
-export const diamondTurn = (sec: Diamond, i: number, t: number) => diamondSpin(sec, i) * (t - i * DIAMOND.flight);
+export const diamondTurn = (sec: Diamond, i: number, t: number) => diamondSpin(sec, i) * t;
 const fromWide = (turn: number) => turn - Math.round(turn / Math.PI) * Math.PI;
 export const diamondClock = (w: World) => w.t - w.lag;
 export const diamondTilt = (sec: Diamond, i: number, t: number) => fromWide(diamondTurn(sec, i, t));
@@ -208,21 +205,9 @@ const onDiamond = (sec: Diamond, i: number, t: number, lead: number) => {
     return { x: x + lead, y: y + diamondTop(diamondTilt(sec, i, t), lead) };
 };
 
-/** 広い角から とがった角までの 面の 上で、u（0〜1）まで 登った ところ。ひしがたの 中心から はかる */
-export const onFace = (tilt: number, u: number) => ({
-    x: u * DIAMOND_SHARP * Math.cos(tilt) - (1 - u) * DIAMOND_WIDE * Math.sin(tilt),
-    y: u * DIAMOND_SHARP * Math.sin(tilt) + (1 - u) * DIAMOND_WIDE * Math.cos(tilt),
-});
-const underfoot = (tilt: number, lead: number) => Math.max(0, (lead + DIAMOND_WIDE * Math.sin(tilt)) / (DIAMOND_SHARP * Math.cos(tilt) + DIAMOND_WIDE * Math.sin(tilt)));
-
-/** いまの 広い角が 真上に 来た とき、つぎへ 跳べる めぐり合わせか */
-function diamondOpen(w: World, sec: Diamond): boolean {
-    if (!w.hops) return false;
-    if (w.n === sec.n) return true;
-    const now = diamondClock(w);
-    const top = now - diamondTilt(sec, w.n - 1, now) / diamondSpin(sec, w.n - 1);
-    return Math.abs(diamondTilt(sec, w.n, top + DIAMOND.flight)) < DIAMOND.land / 2;
-}
+/** いま とぶと、着く ときに つぎの ひしがたが どれだけ かたむいて いるか */
+const diamondLanding = (w: World, sec: Diamond) => diamondTilt(sec, w.n, diamondClock(w) + DIAMOND.flight);
+const boardable = (tilt: number, spare = 0) => tilt >= DIAMOND.early - spare && tilt <= DIAMOND.late + spare;
 
 export const kip = (sec: number, period = KIP.period) => (1 - Math.cos((Math.max(0, sec) / period) * Math.PI * 2)) / 2;
 const charged = (w: World) => (w.phase === 'charge' ? kip(w.pt, CHARGE.period) : 0);
@@ -282,7 +267,7 @@ function enter(w: World, index: number) {
     const stage = STAGES[w.stage];
     const sec = stage.sections[index];
     Object.assign(w, {
-        index, phase: 'approach', pt: 0, n: 0, hops: 0, lead: 0, stride: 0, reach: 0, charge: 0, slack: 0, lift: 0, apart: 0, pushed: null, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
+        index, phase: 'approach', pt: 0, n: 0, hops: 0, lead: 0, reach: 0, charge: 0, slack: 0, lift: 0, apart: 0, pushed: null, grip: 1, power: 0, amp: 0.45, swingT: 0, tiltV: 0, beat: 1, buffered: null, arc: null, vx: 0, vy: 0, vz: 0,
         letters: Array.from({ length: 40 }, (_, i): Button => ((sec?.kind === 'board' ? w.random() < 0.5 : sec && plateOf(sec, i + 1).z > 0) ? 'B' : 'A')),
         body: { x: (sec?.x0 ?? stage.goalX) + 0.4, y: sec?.y ?? stage.goalY, z: 0, speed: 0, pose: 'idle', since: 0, tilt: 0 },
     });
@@ -536,7 +521,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     screw(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - RAMP.len - 0.5, dt)) go(w, 'watch');
+            if (runTo(w, sec.start - RAMP.len - DRIVER.run, dt)) go(w, 'watch');
             return;
         }
         if (w.phase === 'watch') {
@@ -546,17 +531,15 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             events.push({ type: 'step' });
             return go(w, 'dash');
         }
-        if (w.phase === 'dash') {
-            const top = runTo(w, sec.start - 0.15, dt);
+        if (w.phase === 'dash' || w.phase === 'brink') {
+            if (w.phase === 'brink') setPose(w, 'idle');
+            else if (runTo(w, sec.start - 0.15, dt)) go(w, 'brink');
             w.body.y = sec.y + rampHeight(sec, w.body.x);
-            if (top) go(w, 'brink');
-            return;
-        }
-        if (w.phase === 'brink') {
-            setPose(w, 'idle');
             const landing = screwTurn(w, sec, SCREW.reach);
-            // 腕は 1周しか 回らず、のりおくれると 二度と とびつけないので、待たせずに とばせる
-            if (!input.pressed.includes('B') && landing <= SCREW.late) return;
+            const leaps = input.pressed.includes('B');
+            if (leaps && !onRamp(w, sec)) return wrong(events);
+            // ぼうは 1周しか 回らず、のりおくれると 二度と とびつけないので、待たせずに とばせる
+            if (!leaps && landing <= SCREW.late) return;
             if (screwOpen(landing)) {
                 const { x, y, z } = onScrew(sec, landing);
                 w.lift = 0;
@@ -578,19 +561,18 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         if (w.phase !== 'hang') return;
         if (w.pt === 0) events.push({ type: 'grab' });
-        setPose(w, 'hug');
+        setPose(w, 'hang');
         const released = !input.b && (w.charge > 0 || input.pressed.includes('B'));
         w.charge = input.b ? w.charge + dt : 0;
         w.swingT = screwTurn(w, sec);
         if (!input.b) w.lift += SCREW.slip * dt;
-        const { x: poleX, y: poleY, z: poleZ } = onScrew(sec, w.swingT);
-        Object.assign(w.body, { x: poleX, y: poleY - w.lift, z: poleZ });
+        Object.assign(w.body, onScrew(sec, w.swingT, w.lift));
         const thrown = w.swingT >= SCREW.stop;
         const landed = !thrown && released && w.swingT >= SCREW.from;
         if (!landed) {
             if (!thrown && w.lift < SCREW.grip) return;
             events.push({ type: thrown ? 'knock' : 'skid' });
-            drop(w, Math.sin(w.swingT) * 1.8, thrown ? 0.5 : -SCREW.slip);
+            drop(w, Math.sin(w.swingT) * 1.8, thrown ? 0.5 : 0);
             w.vz = Math.cos(w.swingT) * 1.8;
             return;
         }
@@ -973,96 +955,43 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     diamond(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - 0.35, dt)) go(w, 'stand');
+            if (runTo(w, restOf(sec, w.n).to - 0.35, dt)) go(w, 'stand');
             return;
         }
-        const leap = () => {
-            const last = w.n === sec.n;
-            const to = last ? { x: sec.end + 0.6, y: sec.endY } : onDiamond(sec, w.n, diamondClock(w) + DIAMOND.flight, LEAD.land);
-            w.n += 1;
-            w.hops = 0;
-            w.lead = LEAD.land;
-            jump(w, to.x, to.y, DIAMOND.flight, DIAMOND.high, last ? 'leave' : 'stand', events);
-        };
-        if (w.n === 0) {
+        if (w.phase === 'stand') {
             setPose(w, 'idle');
-            if (input.pressed.includes('B')) leap();
-            return;
+            if (!input.pressed.includes('B')) return;
+            const landing = diamondLanding(w, sec);
+            if (!boardable(landing, DIAMOND.spare)) {
+                events.push({ type: 'slide' });
+                return jump(w, diamondOf(sec, w.n).x + RIDE.land, w.body.y - 1, DIAMOND.flight, DIAMOND.high, 'drown', events);
+            }
+            rate(w, Math.abs(landing) <= DIAMOND.just, events);
+            const to = onDiamond(sec, w.n, diamondClock(w) + DIAMOND.flight, RIDE.land);
+            w.n += 1;
+            w.lead = RIDE.land;
+            w.power = RIDE.start;
+            return jump(w, to.x, to.y, DIAMOND.flight, DIAMOND.high, 'ride', events);
         }
         const i = w.n - 1;
-        const spin = diamondSpin(sec, i);
-        if (w.phase === 'climb') w.lag += dt * (1 - SCALE.slow);
-        const turn = diamondTurn(sec, i, diamondClock(w));
-        const tilt = fromWide(turn);
-        if (w.phase === 'climb' || w.phase === 'over') {
-            const taps = w.phase === 'climb' ? input.pressed.filter((b) => b === 'A').length : 0;
-            if (taps) events.push({ type: 'step' });
-            if (w.phase === 'climb') w.power = Math.max(0, w.power + taps * SCALE.pull - dt * SCALE.slide);
-            // 手前の はしに いる うちに 登り はじめると 差が 大きく、割合だけで 追うと 体が 一瞬で 飛ぶ
-            w.reach += Math.min(SCALE.rush * dt, (Math.min(1, w.power) - w.reach) * Math.min(1, dt * 18));
-            // とがった角が 真上を すぎると、tilt は つぎの 広い角から はかった 負の 値に 変わる
-            const passed = tilt < 0;
-            if (!passed) {
-                const { x, y } = diamondOf(sec, i);
-                const face = onFace(tilt, w.reach);
-                Object.assign(w.body, { x: x + face.x, y: y + face.y, speed: 0 });
-            }
-            if (w.phase === 'climb') {
-                setPose(w, 'scramble');
-                if (w.power >= 1) {
-                    rate(w, tilt < SCALE.just, events);
-                    events.push({ type: 'grab' });
-                    go(w, 'over');
-                } else if (passed || tilt > SCALE.slip) {
-                    wrong(events);
-                    drop(w, -2, 0.5);
-                }
-                return;
-            }
-            setPose(w, 'walk');
-            if (!passed) return;
-            w.hops += 1;
-            w.lead = w.stride = 0;
-            go(w, 'stand');
-        }
-        if (w.pt === 0 && w.hops === 0) {
-            if (Math.abs(tilt) > DIAMOND.caught) {
-                wrong(events);
-                return drop(w, -2.2, 1);
-            }
-            rate(w, Math.abs(tilt) < DIAMOND.land / 2, events);
-        }
+        w.lag += dt * (1 - DIAMOND.slow);
+        const taps = input.pressed.filter((b) => b === 'A').length;
+        if (taps) events.push({ type: 'step' });
+        w.power = Math.min(RIDE.fast, w.power + taps * RIDE.stride * RIDE.grip) * Math.exp(-RIDE.grip * dt);
+        const pace = w.power - RIDE.back;
+        w.lead += pace * dt;
+        const tilt = diamondTilt(sec, i, diamondClock(w));
         setPose(w, 'walk');
-        const before = w.lead;
-        // とがった角を こえた 直後は 前の 面が 急で、立って 歩けない
-        const walkable = w.hops > 0 && tilt >= LEAD.from && tilt <= DIAMOND.wide;
-        w.stride = walkable && input.pressed.includes('B') ? LEAD.stride : Math.max(0, w.stride - dt);
-        const walking = walkable && (input.b || w.stride > 0);
-        if (!w.hops) w.lead = Math.min(0, w.lead + LEAD.settle * dt);
-        else {
-            // まんなかまで もどすと、「とべ」が 光ってから 押すまでの 間に 跳べない 位置へ 下がって しまう
-            const floor = w.lead >= LEAD.near ? LEAD.near : 0;
-            w.lead = Math.max(floor, w.lead + (walking ? LEAD.walk : -LEAD.back) * spin * dt);
-        }
-        w.body.speed = spin * diamondTop(tilt, 0) + (w.lead - before) / dt;
+        w.body.speed = pace + diamondSpin(sec, i) * DIAMOND.slow * diamondTop(tilt, 0);
         Object.assign(w.body, onDiamond(sec, i, diamondClock(w), w.lead));
-        if (w.lead > LEAD.brink) {
+        const behind = w.lead < -DIAMOND_WIDE * Math.sin(tilt);
+        if (tilt > (behind ? RIDE.steep : RIDE.rear)) {
             events.push({ type: 'skid' });
-            return drop(w, 1.5, 0);
+            return drop(w, -2, 0.5);
         }
-        if (tilt >= SCALE.from) {
-            w.reach = underfoot(tilt, w.lead);
-            // 手前の はしから 登る ぶんまで 連打を 求めると、遅めに 乗った ときに 間に 合わない
-            w.power = underfoot(tilt, Math.max(0, w.lead));
-            go(w, 'climb');
-            return;
-        }
-        if (!w.hops && input.pressed.includes('B')) return wrong(events);
-        // よじのぼりの 連打の 残りや、つぎの 連打の 早押しで 跳ぶと、ねらって いないのに 落ちて しまう
-        if (!input.pressed.includes('A') || w.lead < LEAD.near || tilt > DIAMOND.wide) return;
-        if (tilt >= -DIAMOND.wide) return leap();
-        events.push({ type: 'slide' });
-        jump(w, w.body.x + DIAMOND_GAP / 2, -0.5, DIAMOND.flight, 0.5, 'drown', events);
+        if (w.lead < RIDE.off) return;
+        const { from, y } = restOf(sec, w.n);
+        jump(w, from + 0.4, y, DIAMOND.flight, DIAMOND.high, w.n === sec.n ? 'leave' : 'approach', events);
     },
     glider(w, sec, input, dt, events) {
         const pressed = input.pressed.includes('B');
@@ -1493,21 +1422,13 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'みどりで B！ とびうつれ', button: swingAngle(w) >= SWING_NEED ? 'B' : null, gauge };
         }
         case 'diamond': {
-            if (w.phase === 'climb') return { text: 'A れんだ！ とがった かどを よじのぼれ', button: 'A', mash: true, gauge: { at: w.power, from: 0.92, to: 1 } };
-            if (w.phase !== 'stand') return { text: w.phase === 'over' ? 'のりこえた！' : w.arc?.then === 'leave' ? 'むこうぎしへ！' : 'まわる ひしがたへ！', button: null };
-            const { land, wide } = DIAMOND;
-            const at = (tilt: number) => 0.5 + tilt / (132 * DEG);
-            if (w.n === 0) {
-                const landing = diamondTilt(sec, 0, diamondClock(w) + DIAMOND.flight);
-                return { text: 'ひろい かどへ B で とびのれ！', button: Math.abs(landing) <= land ? 'B' : null, gauge: { at: at(landing), from: at(-land), to: at(land) } };
-            }
-            const tilt = diamondTilt(sec, w.n - 1, diamondClock(w));
-            if (tilt <= wide && diamondOpen(w, sec)) {
-                const gauge = { at: w.lead / LEAD.brink, from: LEAD.near / LEAD.brink, to: 1 };
-                if (w.lead < LEAD.near) return { text: 'チャンス！ B で すこし まえへ あるけ', button: tilt >= LEAD.from ? 'B' : null, gauge };
-                return tilt < -wide ? { text: 'とまって まて！ いきすぎると おちる', button: null, gauge } : { text: 'いまだ！ A で とべ', button: 'A', gauge };
-            }
-            return { text: 'とがった かどが くるぞ！', button: null };
+            if (w.phase === 'ride') return { text: 'A れんだ！ かたむく まえに わたりきれ', button: 'A', mash: true, gauge: { at: (w.lead - RIDE.land) / (RIDE.off - RIDE.land), from: 0.92, to: 1 } };
+            if (w.arc?.then === 'drown') return { text: 'タイミングが あわない！', button: null };
+            if (w.phase !== 'stand') return { text: w.arc && w.arc.then !== 'ride' ? 'あしばへ！' : 'まわる ひしがたへ！', button: null };
+            const landing = diamondLanding(w, sec);
+            const at = (tilt: number) => 0.5 + tilt / (90 * DEG);
+            const { early, late, just } = DIAMOND;
+            return { text: 'たいらに なる ときに B で とびのれ！', button: boardable(landing) ? 'B' : null, gauge: { at: at(landing), from: at(early), to: at(late), just: at(-just), justTo: at(just) } };
         }
         case 'glider': {
             if (onTrampoline(w)) {
@@ -1542,19 +1463,19 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'B を ながおしして おおジャンプ！', button: w.phase === 'down' ? 'B' : null };
         }
         case 'screw': {
-            if (w.phase === 'approach' || w.phase === 'watch') return { text: 'A で ボタンを おして まわせ！', button: w.phase === 'watch' ? 'A' : null };
+            if (w.phase === 'approach' || w.phase === 'watch') return { text: 'A で ボタンを おすと まわる！ すぐに はしるぞ', button: w.phase === 'watch' ? 'A' : null };
             if (w.phase === 'dash' || w.phase === 'brink') {
                 const landing = screwTurn(w, sec, SCREW.reach);
                 const at = (turn: number) => (turn - SCREW.rest) / (1 - SCREW.rest);
-                return { text: 'ぼうが ちかづいたら B で とびつき、おしつづけろ！', button: w.phase === 'brink' && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
+                return { text: 'はしって B で ジャンプ！ よこぼうに つかまれ', button: onRamp(w, sec) && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
             }
             if (w.phase === 'slant') return { text: 'A れんだで ふんばれ！ すべり おちるぞ', button: 'A', mash: true, gauge: { at: w.power, from: 0.92, to: 1 } };
             if (w.phase === 'cross') return null;
-            if (w.phase !== 'hang') return { text: w.arc?.then === 'slant' ? 'おくの しゃめんへ！' : w.arc?.then === 'drown' ? 'ぼうに とどかない！' : 'B を おしたまま しがみつけ！', button: null };
+            if (w.phase !== 'hang') return { text: w.arc?.then === 'slant' ? 'おくの しゃめんへ！' : w.arc?.then === 'drown' ? 'ぼうに とどかない！' : 'B を おしたまま ぶらさがれ！', button: null };
             const at = (turn: number) => turn / SCREW.stop;
             const good = w.swingT >= SCREW.from;
             const holding = w.charge > 0;
-            const text = good ? (holding ? 'いまだ！ B を はなせ' : 'B を おして はなせ！') : holding ? 'まだ はなすな！ みどりまで まて' : 'ずりおちる！ B を おしつづけろ';
+            const text = good ? (holding ? 'いまだ！ B を はなせ' : 'B を おして はなせ！') : holding ? 'まだ はなすな！ みどりまで まて' : 'てが すべる！ B を おしつづけろ';
             return { text, button: holding ? null : 'B', gauge: { at: at(w.swingT), from: at(SCREW.from), to: 1, just: at(SCREW.just), justTo: at(SCREW.justTo) } };
         }
         case 'bones': {
