@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, plateOf } from './course';
+import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -20,9 +20,12 @@ const DIVE_AT = 0.2;
 const CROUCH_AT = 0.25;
 /** はう ときの 腰から 手・足までの 前後の 距離（m） */
 const CRAWL_HALF = 0.55;
+/** すわった ときの、まるたの 上から 腰の 骨までの 高さ（m） */
+const SEAT = 0.15;
 
 interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
 
+const LOG_STEP = logOf(1) - logOf(0);
 const UP = new THREE.Vector3(0, 1, 0);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
@@ -97,6 +100,7 @@ export class Runner {
     private armBlend = 0;
     private pitch = 0;
     private lying = 0;
+    private sitting = 0;
     private clinging = 0;
     private readonly clingHip = new THREE.Vector3();
     private turn = 0;
@@ -185,7 +189,7 @@ export class Runner {
         const { pose, speed, since } = w.body;
         if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
         if (sec?.kind === 'glider' && onTrampoline(w)) return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - sinking(w)));
-        if (w.phase === 'crouch') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - crouching(w)));
+        if (w.phase === 'crouch') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.12 * (1 - crouching(w)));
         switch (pose) {
             case 'run': {
                 const gait = speed > 4.4 ? 'Sprint' : 'Jog';
@@ -240,6 +244,8 @@ export class Runner {
             pitch = -Math.PI / 2;
         } else if (pose === 'crawl') {
             pitch = crawlSlope(w, sec) - 1.3;
+        } else if (pose === 'sit') {
+            pitch = 0.22 + Math.sin(w.t * 31) * 0.012;
         } else if (pose === 'shove') {
             pitch = -0.45;
         } else if (pose === 'ledge' && sec) {
@@ -261,9 +267,11 @@ export class Runner {
         }
         const prone = pose === 'swim' || pose === 'crawl';
         this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
-        if (prone || this.gettingUp(w, sec)) {
+        this.sitting += ((pose === 'sit' ? 1 : 0) - this.sitting) * Math.min(1, dt * 8);
+        if (prone || this.gettingUp(w, sec) || this.seated(w, sec)) {
             const slope = pose === 'swim' ? 0 : crawlSlope(w, sec) * this.lying;
-            const hip = THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, this.lying);
+            const up = THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, this.lying);
+            const hip = this.seated(w, sec) ? THREE.MathUtils.lerp(up, SEAT, this.sitting) : up;
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
         if (this.onRhombus(w, sec)) f.position.copy(v(0, 0.95, 0).lerp(this.clingHip, this.clinging).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
@@ -275,7 +283,12 @@ export class Runner {
         return sec?.kind === 'diamond' && (w.body.pose === 'walk' || w.body.pose === 'scramble');
     }
 
-    /** まるたの おかの 頂上で、はった 姿勢から 立ち上がる 間か */
+    /** まるたの おかで すわって いるか、腰を 上げきる 前か */
+    private seated(w: World, sec: Section | undefined): boolean {
+        return sec?.kind === 'hill' && w.body.pose !== 'crawl' && this.sitting > 0.02;
+    }
+
+    /** まるたの おかの 頂上で、はった 姿勢から すわりなおす 間か */
     private gettingUp(w: World, sec: Section | undefined): boolean {
         return sec?.kind === 'hill' && w.body.pose !== 'crawl' && this.lying > 0.02;
     }
@@ -317,7 +330,8 @@ export class Runner {
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w);
         if (body.pose === 'swim') return this.swim(w);
         if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
-        if (this.gettingUp(w, sec)) return this.crawl(w, sec, this.lying);
+        if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
+        if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
         if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
@@ -396,6 +410,20 @@ export class Runner {
                 reachLimb(limb, v(reach, groundAt(w, sec, reach) + height + lift, limb.side * 0.22), limbs === this.arms ? v(-0.4, 0, limb.side) : v(1, -0.6, limb.side * 0.5), weight);
             }
         }
+    }
+
+    private scoot(w: World, sec: Section, weight: number) {
+        this.keep([...this.arms, ...this.legs]);
+        this.lookUp(-0.45 * weight);
+        const { probe, rest, hand } = scootOf(w);
+        const on = (d: number, height: number, z: number) => v(sec.start + d, sec.y + hillHeight(d) + height, z);
+        const probing = w.hops % 2 ? 1 : -1;
+        for (const leg of this.legs) {
+            const d = leg.side === probing ? probe : rest;
+            const next = Math.abs(d - Math.round((d - logOf(0)) / LOG_STEP) * LOG_STEP - logOf(0)) / LOG_STEP;
+            reachLimb(leg, on(d, ANKLE + next * 0.18, leg.side * 0.17), v(0.5, 1, leg.side * 0.25), weight);
+        }
+        for (const arm of this.arms) reachLimb(arm, on(hand, 0.04, arm.side * 0.34), v(-1, 0.1, arm.side * 0.6), weight);
     }
 
     private push(w: World) {

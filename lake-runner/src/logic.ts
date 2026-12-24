@@ -3,7 +3,7 @@ import type { Section, Stage } from './course';
 import { collide } from './solids';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'shove' | 'heave' | 'glide' | 'scramble' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'scramble' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
 export interface Input {
     a: boolean;
     b: boolean;
@@ -111,8 +111,8 @@ const BUMP = 2;
 const FALL_LIMIT = 5;
 /** period は のぼりの ゲージの 目印が 1往復する 時間（1歩は その 半分）、from〜to は その みどりの 範囲 */
 const HILLING = { stride: 0.5, back: 0.15, period: 1.2, from: 0.2, to: 0.8 };
-/** top は くだりはじめの まるた。ready 段 おりると 大ジャンプを ためられ、last 段より 下へは おりない */
-const DESCENT = { top: 6, ready: 3, last: 4, hop: 0.26, period: 1.8 };
+/** top は くだりはじめの まるた。ready 段 おりると 大ジャンプを ためられ、last 段より 下へは おりない。scoot は おしりを つけたまま 1段 おりる 時間 */
+const DESCENT = { top: 6, ready: 3, last: 4, scoot: 0.75, settle: 0.8, period: 1.8 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
@@ -216,6 +216,20 @@ export function cancelCharge(w: World) {
 }
 /** まるたの おかで 大ジャンプを ためた ぐあい（0〜1） */
 export const crouching = (w: World) => (w.phase === 'crouch' ? kip(w.pt, DESCENT.period) : 0);
+const ease = (k: number, from: number, to: number) => {
+    const t = Math.max(0, Math.min(1, (k - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+};
+/** おしりを つけて おりる 体の、おしり・さぐる 足・のこる 足・手の のぼりくちからの 距離（m）。足で さぐってから おしりを ずらし、手は さいごに はなす */
+export function scootOf(w: World) {
+    const to = DESCENT.top + w.hops;
+    const k = w.phase === 'scoot' ? w.pt / DESCENT.scoot : 1;
+    const slide = (ahead: number, from: number, end: number) => {
+        const [x0, x1] = [logOf(to - 1 + ahead), logOf(to + ahead)];
+        return x0 + (x1 - x0) * ease(k, from, end);
+    };
+    return { hip: slide(0, 0.3, 1), probe: slide(1, 0, 0.6), rest: slide(1, 0.45, 0.95), hand: slide(0, 0.6, 1) - 0.22 };
+}
 export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
 export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
@@ -305,7 +319,7 @@ function expected(w: World): Button | null {
         return w.n === 0 || early || w.phase === 'skid' || w.arc?.then === 'skid' ? null : w.letters[w.n - 1];
     }
     if (kind === 'cliff' && crossesLedge(w.n + 1)) return null;
-    if (kind === 'hill') return w.arc?.then === 'down' ? 'A' : null;
+    if (kind === 'hill') return w.phase === 'scoot' ? 'A' : null;
     if (kind === 'board') return w.letters[w.n];
     return kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
 }
@@ -417,25 +431,24 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.power = Math.max(HILL.land, w.power - HILLING.back * dt);
             w.lead += (w.power - w.lead) * Math.min(1, dt * 10);
             if (w.lead >= (HILL.up + HILL.flat) / 2) go(w, 'down');
+        } else if (w.phase === 'scoot') {
+            take(w, input, false);
+            w.lead = scootOf(w).hip;
+            if (w.pt >= DESCENT.scoot) go(w, 'down');
         } else if (w.lead < logOf(DESCENT.top)) {
-            setPose(w, 'walk');
-            w.body.speed = WALK;
-            w.lead = Math.min(logOf(DESCENT.top), w.lead + WALK * dt);
+            setPose(w, 'sit');
+            w.lead = Math.min(logOf(DESCENT.top), w.lead + DESCENT.settle * dt);
         } else if (w.phase === 'down') {
-            setPose(w, 'idle');
+            setPose(w, 'sit');
             w.body.speed = 0;
             const press = take(w, input, true);
-            if (input.b && w.hops >= DESCENT.ready) go(w, 'crouch');
-            else if (press === 'A' && w.hops < DESCENT.last) {
+            if (input.b && w.hops >= DESCENT.ready) {
+                setPose(w, 'idle');
+                go(w, 'crouch');
+            } else if (press === 'A' && w.hops < DESCENT.last) {
                 w.hops += 1;
-                w.lead = logOf(DESCENT.top + w.hops);
-                const { x, y } = onHill(sec, w.lead);
+                go(w, 'scoot');
                 events.push({ type: 'step' });
-                // jump だと 1段ごとに かけ声が 出て、さいごの 大ジャンプが 目立たない
-                w.arc = { x0: w.body.x, y0: w.body.y, z0: 0, x1: x, y1: y, z1: 0, h: 0.22, t: 0, T: DESCENT.hop, then: 'down' };
-                w.body.since = 0;
-                setPose(w, 'air');
-                return go(w, 'air');
             }
         } else if (!input.b) {
             const power = crouching(w);
@@ -1428,8 +1441,8 @@ export function promptOf(w: World): Prompt | null {
                 const enough = power >= KIP.good;
                 return { text: enough ? 'いまだ！ B を はなせ' : 'まだ はなすな！ みどりまで ためろ', button: enough ? null : 'B', gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
             }
-            if (w.phase !== 'down' && w.arc?.then !== 'down') return null;
-            if (w.hops < DESCENT.ready) return { text: `A で 1だんずつ おりろ！ あと ${DESCENT.ready - w.hops}だん`, button: w.phase === 'down' ? 'A' : null };
+            if (w.phase !== 'down' && w.phase !== 'scoot') return null;
+            if (w.hops < DESCENT.ready) return { text: `すわって A で 1だんずつ… あと ${DESCENT.ready - w.hops}だん`, button: w.phase === 'down' && w.lead >= logOf(DESCENT.top) ? 'A' : null };
             return { text: 'B を ながおしして おおジャンプ！', button: w.phase === 'down' ? 'B' : null };
         }
         case 'screw': {

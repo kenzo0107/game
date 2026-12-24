@@ -267,8 +267,9 @@ export class Course {
             return this.add(log, sec.start + d, sec.y + hillHeight(d) - r);
         });
         this.updaters.push((w, dt) => {
-            const moving = this.here(w, sec) && w.phase === 'up';
-            for (const log of logs) log.rotation.z += dt * (moving && Math.abs(log.position.x - w.body.x) < 0.9 ? 5 : 0.8);
+            const here = this.here(w, sec);
+            const ridden = w.phase === 'up' ? 5 : ['down', 'scoot', 'crouch'].includes(w.phase) ? 0 : 0.8;
+            for (const log of logs) log.rotation.z += dt * (here && Math.abs(log.position.x - w.body.x) < 0.9 ? ridden : 0.8);
         });
     }
 

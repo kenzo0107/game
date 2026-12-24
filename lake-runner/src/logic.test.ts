@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { STAGES, plateOf, trampolineOf } from './course';
+import { STAGES, onHill, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { DIAMOND, LEAD, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
@@ -374,19 +374,25 @@ describe('あたらしい 障害', () => {
         expect(Math.min(...gaps)).toBeGreaterThan(0.55);
     });
 
-    test('まるたの おかの くだりは A 1回で 1段だけ、なめらかに おりる', () => {
+    test('まるたの おかの くだりは A 1回で 1段だけ、おしりを つけたまま おりる', () => {
         const w = at('hill');
         run(w, climbing, () => w.phase === 'down', 20);
-        run(w, () => none, () => promptOf(w)?.button === 'A' && w.body.pose === 'idle', 2);
+        run(w, () => none, () => promptOf(w)?.button === 'A', 2);
         const { x, y } = w.body;
         let last = x;
         let widest = 0;
+        const poses = new Set<string>();
+        const lifts: number[] = [];
         step(w, pressing('A'), DT);
         run(w, () => {
             widest = Math.max(widest, Math.abs(w.body.x - last));
             last = w.body.x;
+            poses.add(w.body.pose);
+            lifts.push(Math.abs(w.body.y - onHill(sectionOf(w)!, w.lead).y));
             return none;
         }, () => false, 2);
+        expect([...poses]).toEqual(['sit']);
+        expect(Math.max(...lifts)).toBeLessThan(0.001);
         expect(w.hops).toBe(1);
         expect(w.body.x - x).toBeGreaterThan(0.4);
         expect(w.body.x - x).toBeLessThan(0.6);
