@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -2230,6 +2230,12 @@ describe('ライン上で 受けて ターン', () => {
       const peak = SIDE_STEP.maxMps * 1.5;
       const gaps = phases.map((p) => sideStepFeet(p, peak)).map(({ left, right }) => Math.abs(left.along - right.along));
       expect(Math.max(...gaps)).toBeLessThan(0.6);
+    });
+
+    it('ボールは ステップの あいだ 足の あいだに あり、始めと 終わりは 蹴れる 所に ある', () => {
+      const duration = 1.5;
+      expect([0, duration].map((s) => sideStepTuck(s, duration))).toEqual([0, 0]);
+      for (const s of [SIDE_STEP.tuckS, duration / 2, duration - SIDE_STEP.tuckS]) expect(sideStepTuck(s, duration)).toBeCloseTo(1);
     });
   });
 

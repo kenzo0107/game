@@ -280,7 +280,14 @@ export const SIDE_STEP = {
   planted: 0.55,
   /** これより 速く 動かすと、よせた 足が 反対の 足と 交差する */
   maxMps: 1.3,
+  /** ボールを 足の あいだへ 引き込む、また 蹴れる 所へ 出す のに かける 時間 */
+  tuckS: 0.3,
 };
+
+/** 横へ ステップする あいだ、ボールを 足もとの 前（0）から 足の あいだ（1）へ 入れる 割合。つぎに 蹴れるよう、止まる ときは 前へ もどす */
+export function sideStepTuck(elapsed: number, duration: number): number {
+  return ramp(elapsed, 0, SIDE_STEP.tuckS) * (1 - ramp(elapsed, duration - SIDE_STEP.tuckS, duration));
+}
 
 export function sideStepDuration(from: Vec, to: Vec): number {
   return Math.hypot(to.x - from.x, to.y - from.y) / SIDE_STEP.maxMps;

@@ -394,6 +394,8 @@ const TURN_RATE = 14;
 const TELEPORT_M = 4;
 /** 持ち主の位置にボールを置いているので、体を少し後ろへずらしてボールと重ならないようにする */
 const HOLDER_BACK_M = 0.55;
+/** ボールを 持つ 選手の 位置から、足の あいだまでの きょり。まん中だと つま先に かくれるため、少し 前に とどめる */
+export const BETWEEN_FEET_M = HOLDER_BACK_M * PLAYER_SCALE - 0.12;
 /** 素材の Hit_Chest は 0.33 秒しかなく、引きのカメラでは何が起きたか見えないため遅く再生する */
 const HIT_TIME_SCALE = 0.55;
 const JUMP_CROUCH_S = 0.25;
@@ -417,7 +419,7 @@ const KICK_FADE_S = 0.12;
 
 /** 選手の 表示倍率を かける 前の 寸法 */
 const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.24, rise: 0.06, bounce: 0.17, fadeS: 0.2 };
-const SIDE_STEP_POSE = { width: 0.26, lift: 0.2 };
+const SIDE_STEP_POSE = { width: 0.36, lift: 0.2 };
 
 export type StepStyle = 'back' | 'side';
 

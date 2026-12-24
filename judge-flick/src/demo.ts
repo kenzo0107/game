@@ -302,7 +302,7 @@ export class DemoPlayer {
     const ball = at(cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t)));
     // 持っている 選手の 丸に かくれないよう、体の 向きが わかる ときは その 前へ、ほかは 右下へ ずらす
     const beside: Vec = { x: 0.75, y: 0.75 };
-    const front = facing ? { x: facing.x * 1.7, y: -facing.y * 1.7 } : beside;
+    const front = cut.sideSteps ? { x: 0, y: 0 } : facing ? { x: facing.x * 1.7, y: -facing.y * 1.7 } : beside;
     const holds = (p: Vec, spots: Positions) => cut.body !== undefined && dist(p, spots[cut.body.id]) < 0.01;
     const offset = cut.carrier ? front : lerpVec(holds(cut.ballFrom, cut.from) ? front : beside, holds(cut.ballTo, cut.to) ? front : beside, t);
     circle({ x: ball.x + radius * offset.x, y: ball.y + radius * offset.y }, radius * 0.5);
