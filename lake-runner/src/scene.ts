@@ -10,7 +10,7 @@ interface View { from: [number, number, number]; to: [number, number, number] }
 const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
     seesaw: { from: [0.8, 1.3, 8.6], to: [0.8, 0.9, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
-    screw: { from: [0, 1.6, 9], to: [1.4, 1.8, 0] },
+    screw: { from: [0.2, 2.6, 9], to: [1.8, 1, 0] },
     tackle: { from: [-3, 2.1, 5.4], to: [1.5, 1, 0] },
     swim: { from: [-2, 2.4, 5.6], to: [1, 0.5, 0] },
     belt: { from: [-2.6, 1.9, 4.6], to: [1.2, 0.5, 0] },

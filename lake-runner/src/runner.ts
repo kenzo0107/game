@@ -257,7 +257,7 @@ export class Runner {
         const facing = sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
-        if (pose === 'hug') f.rotation.y = w.swingT;
+        if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
         this.clinging += ((pose === 'scramble' ? 1 : 0) - this.clinging) * Math.min(1, dt * 10);

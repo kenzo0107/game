@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAngle, seesawTilt, stageOf, swingAngle } from './logic';
+import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -275,25 +275,36 @@ export class Course {
 
     private screw(sec: Of<'screw'>) {
         const { x, y } = screwOf(sec);
+        const index = this.stage.sections.indexOf(sec);
+        const map = candy.clone();
+        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, y + 3, 24), new THREE.MeshStandardMaterial({ map, roughness: 0.4 })), x, (y + 3) / 2 - 1);
         const rotor = new THREE.Group();
-        const blades = 7;
-        for (let i = 0; i < blades; i++) {
-            const blade = new THREE.Mesh(new THREE.BoxGeometry(SCREW_R * 2 - 0.1, 0.42, 0.1), paint(i % 2 ? YELLOW : RED, 0.45));
-            blade.position.z = -0.55 - i * 0.17;
-            blade.rotation.z = -i * 0.16;
-            rotor.add(blade);
-        }
-        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 2.4, 20).rotateX(Math.PI / 2).translate(0, 0, -1.5), steel));
-        for (const way of [-1, 1]) {
-            const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.3, 14).rotateX(Math.PI / 2), paint(RED, 0.3));
-            grip.position.set(way * SCREW_R, 0, 0);
-            const tip = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), glow(YELLOW));
-            tip.position.set(way * SCREW_R, 0, -0.6);
-            rotor.add(grip, tip);
-        }
+        const middle = DRIVER.len / 2 + 0.1;
+        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.5, 24).translate(0, middle, 0), paint(DARK, 0.4)));
+        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, DRIVER.arm, 16).rotateZ(Math.PI / 2).translate(-DRIVER.arm / 2, middle, 0), steel));
+        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r, DRIVER.r, DRIVER.len, 28).translate(-DRIVER.arm, middle, 0), paint(YELLOW, 0.45)));
+        for (const way of [-1, 1]) rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.02, DRIVER.r + 0.02, 0.12, 28).translate(-DRIVER.arm, middle + (way * DRIVER.len) / 2, 0), paint(RED, 0.4)));
         this.add(rotor, x, y);
-        this.truss([x, -1, -2.5], [x, y + 0.5, -2.5], 0.5);
-        this.updaters.push((w) => { rotor.rotation.z = screwAngle(sec, w.t); });
+
+        const shape = new THREE.Shape().moveTo(-RAMP.len, 0).lineTo(0, RAMP.rise).lineTo(0, 0);
+        this.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: false }), paint(RED, 0.6)), sec.start, sec.y, -1.2);
+        const face = this.box(Math.hypot(RAMP.len, RAMP.rise) - 0.06, 0.02, 2.2, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2);
+        face.rotation.z = Math.PI / 6;
+
+        const stand = sec.start - RAMP.len - 0.15;
+        this.pole(stand, sec.y, sec.y + 0.95, -0.55, steel, 0.06);
+        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 24), paint(DARK)), stand, sec.y + 0.98, -0.55);
+        const button = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 24), glow(RED)), stand, sec.y + 1.08, -0.55);
+
+        let since = 0;
+        this.updaters.push((w, dt) => {
+            // つぎの 障害へ 進むと 押した 時刻が 消えるので、止まるまでの 回りは ここで つづける
+            since = w.index > index ? since + dt : this.here(w, sec) && w.pushed !== null ? w.t - w.pushed : 0;
+            const turn = this.here(w, sec) ? screwTurn(w, sec) : screwAt(sec, since);
+            rotor.rotation.y = turn;
+            rotor.position.y = y - DRIVER.sink * screwSunk(turn);
+            button.position.y = sec.y + (since > 0 ? 1.04 : 1.08);
+        });
     }
 
     private bones(sec: Of<'bones'>) {

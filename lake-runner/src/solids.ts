@@ -1,4 +1,4 @@
-import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, HILL, PRISM, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, plateOf, trampolineOf } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, HILL, PRISM, RAMP, REACH, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, plateOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -50,6 +50,14 @@ function solidsIn(sec: Section, w: World): Solid[] {
         case 'glider': {
             const { x, y } = trampolineOf(sec);
             return [box(x - TRAMPOLINE_R, x + TRAMPOLINE_R, y - 0.09, y + 0.09, 0, TRAMPOLINE_R)];
+        }
+        case 'screw': {
+            const { x, y } = screwOf(sec);
+            const slope = Math.atan(RAMP.rise / RAMP.len);
+            return [
+                box(x - 0.17, x + 0.17, -1, y + 2, 0, 0.17),
+                { at: [sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2 - 0.1, 0], half: [Math.hypot(RAMP.len, RAMP.rise) / 2, 0.1, 1.2], axis: 'z', angle: slope },
+            ];
         }
         case 'bones': return [
             box(sec.start, sec.end, sec.y - 0.2, sec.y, 0, 0.45),

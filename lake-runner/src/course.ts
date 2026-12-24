@@ -19,7 +19,10 @@ const SPIDER_DROP = 1.4;
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
-export const SCREW_R = 2.2;
+/** 柱から よこに のびる 腕の 先に、たての ぼうが つく。hold は 柱から つかまった 体までの 距離、sink は 1周で 下がる 高さ（m） */
+export const DRIVER = { arm: 1.9, r: 0.25, len: 1.6, hold: 2.43, lift: 1.1, sink: 1.2 };
+/** とびつく 前に かけあがる、30° の 坂（m） */
+export const RAMP = { len: 1.6, rise: 1.6 * Math.tan(Math.PI / 6) };
 export const TACKLE = { count: 3, gap: 3.2, push: 1.2 };
 const LIFT_GAP = 2.6;
 export const LIFTS = 3;
@@ -78,7 +81,7 @@ export interface Stage {
 }
 
 const NAMES: Record<Spec['kind'], string> = {
-    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'ぐるぐる スクリュー', bones: 'まわる ほねばしら',
+    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'スクリュードライバー', bones: 'まわる ほねばしら',
     diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', tackle: 'おもかべ たいあたり', wall: 'そそりたつ カーブ',
     beam: 'まるた ころがし', ladder: 'バー とびのぼり', spider: 'りょうかべ つっぱり', swim: 'さかながれ およぎ', belt: 'ぎゃくそう ベルト', lift: 'おもかべ もちあげ',
     fly: 'とびうつり バー', pillar: 'まわる つりばしら', swing: 'ロープ スイング', cliff: 'ゆびさき わたり', pipe: 'パイプ すべり',
@@ -96,7 +99,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
-        case 'screw': return { before: 4, gap: SCREW_R * 2 + 1.8, after: 3, rise: 0 };
+        case 'screw': return { before: 4, gap: DRIVER.hold * 2 + 1.9, after: 3, rise: 0 };
         case 'bones': return { before: 3, gap: BONE_GAP * spec.n, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
@@ -128,7 +131,8 @@ export const onPrism = (sec: Section, lead: number, tilt: number) => {
     const high = PRISM.top - ((PRISM.top - PRISM.low) * Math.abs(lead)) / PRISM.half;
     return { x: x + lead * Math.cos(tilt) + high * Math.sin(tilt), y: y - lead * Math.sin(tilt) + high * Math.cos(tilt) };
 };
-export const screwOf = (sec: Section) => ({ x: sec.start + SCREW_R + 0.9, y: sec.y + REACH + 1.2 });
+export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.hold + 0.9, y: sec.y + DRIVER.lift });
+export const rampHeight = (sec: Section, x: number) => RAMP.rise * Math.max(0, Math.min(1, (x - sec.start + RAMP.len) / RAMP.len));
 /** 回る ほねの 軸。通り道の 奥に 立ち、ほねの 先だけが 通り道を よぎる */
 export const boneOf = (sec: Section, i: number) => ({ x: sec.start + BONE_GAP * (i + 0.5), z: -2 });
 /** たいあたりで 体が かべに ふれる 位置 */

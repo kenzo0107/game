@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { STAGES, onHill, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, LEAD, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, nextHand, promptOf, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, LEAD, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -452,12 +452,70 @@ describe('あたらしい 障害', () => {
         expect(widest).toBeLessThan(0.1);
     });
 
-    test('まわる つちは 棒が 遠い ときに とびつくと 落ちる', () => {
-        const w = at('screw');
-        run(w, () => none, () => w.phase === 'watch' && promptOf(w)?.button === null, 10);
-        step(w, pressing('B'), DT);
-        run(w, () => none, lost, 5);
-        expect(w.status).toBe('down');
+    test('まるたの おかの つぎは スクリュードライバー', () => {
+        const names = STAGES[0].sections.map(({ name }) => name);
+        expect(names[names.indexOf('まるたの おか') + 1]).toBe('スクリュードライバー');
+    });
+
+    describe('スクリュードライバー', () => {
+        const until = (phase: string) => {
+            const w = at('screw');
+            run(w, player(), () => w.phase === phase, 10);
+            expect(w.phase).toBe(phase);
+            return w;
+        };
+
+        test('ボタンを 押すまで 回らず、1周だけ 回って 止まる', () => {
+            const w = until('watch');
+            const sec = sectionOf(w) as Section & { kind: 'screw' };
+            const rest = screwTurn(w, sec);
+            run(w, () => none, () => false, 3);
+            expect(screwTurn(w, sec)).toBe(rest);
+            step(w, pressing('A'), DT);
+            expect(screwTurn(w, sec, 60) - rest).toBeCloseTo(Math.PI * 2);
+        });
+
+        test('ぼうが 遠い うちに とびつくと 落ちる', () => {
+            const w = until('brink');
+            step(w, pressing('B'), DT);
+            run(w, () => none, lost, 5);
+            expect(w.status).toBe('down');
+        });
+
+        test('のりおくれると 落ちる', () => {
+            const w = until('brink');
+            const events = run(w, () => none, lost, 8);
+            expect(w.status).toBe('down');
+            expect(events.some((e) => e.type === 'grab')).toBe(false);
+        });
+
+        test('みどりより 早く とびおりると 落ちる', () => {
+            const w = until('hang');
+            run(w, () => none, () => w.pt > 0.8);
+            step(w, pressing('B'), DT);
+            run(w, () => none, lost, 5);
+            expect(w.status).toBe('down');
+        });
+
+        test('しがみついた ままだと、止まった いきおいで ふり落とされる', () => {
+            const w = until('hang');
+            run(w, () => none, lost, 8);
+            expect(w.status).toBe('down');
+        });
+
+        test('回りながら 下がり、体は 一瞬で とばない', () => {
+            const w = until('hang');
+            const high = w.body.y;
+            let [last, widest] = [{ ...w.body }, 0];
+            const auto = player();
+            run(w, (now) => {
+                widest = Math.max(widest, Math.hypot(now.body.x - last.x, now.body.y - last.y, now.body.z - last.z));
+                last = { ...now.body };
+                return auto(now);
+            }, () => w.phase === 'air', 8);
+            expect(last.y).toBeLessThan(high - 0.3);
+            expect(widest).toBeLessThan(0.12);
+        });
     });
 
     test('ほねばしらは 走りだす タイミングで 通れたり はじき落とされたり する', () => {
