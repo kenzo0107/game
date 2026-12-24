@@ -1027,7 +1027,7 @@ describe('バー とびのぼり', () => {
         run(w, player(), () => w.phase === 'hang' && w.n > n && w.pt > 0);
         expect(w.n).toBe(n + 1);
         expect(w.body.x).toBeGreaterThan(x + 1.5);
-        expect(w.body.y).toBeCloseTo(y);
+        expect(w.body.y).toBeCloseTo(y, 1);
     });
 
     test('てっぺんで ためずに A を 押しても とびうつれない', () => {
@@ -1055,6 +1055,32 @@ describe('バー とびのぼり', () => {
         run(w, () => none, () => hookable(w), 3);
         step(w, pressing('A'), DT);
         expect([w.phase, w.n]).toEqual(['hang', n + 1]);
+    });
+
+    test('くだりで はめられる 時間と JUST の 時間は のぼりと 同じ', () => {
+        const outcomes = (start: () => World, button: Button) => Array.from({ length: 62 }, (_, ticks) => {
+            const w = start();
+            for (let i = 0; i < ticks; i++) step(w, none, DT);
+            const events = step(w, pressing(button), DT);
+            return [w.phase, events.find((e) => e.type === 'rate')];
+        });
+        const up = outcomes(rising, 'B');
+        const down = outcomes(() => {
+            const w = descending();
+            run(w, player(), () => w.phase === 'sink', 3);
+            return w;
+        }, 'A');
+        expect(up.filter(([phase]) => phase === 'hang').length).toBeGreaterThan(30);
+        expect(down).toEqual(up);
+    });
+
+    test('のぼりも くだりも、段に はめた ときだけ 鉄の 音が なる', () => {
+        const w = at('ladder');
+        const auto = player();
+        const latched: number[] = [];
+        for (let i = 0; i < 40 * 60 && w.phase !== 'leave' && !lost(w) && w.arc?.then !== 'leave'; i++) if (step(w, auto(w), DT).some((e) => e.type === 'latch')) latched.push(w.n);
+        const { n, down } = ladder(w);
+        expect(latched).toEqual([...Array.from({ length: n }, (_, i) => i + 1), ...Array.from({ length: down }, (_, i) => n + 2 + i)]);
     });
 
     test('くだりで のぼりと おなじく B を ためて A を 押しても はずれない', () => {

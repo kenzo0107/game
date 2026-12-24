@@ -272,6 +272,7 @@ function react(scene: Scene, event: GameEvent) {
         case 'jump': voice.shout(); return audio.sfx('bounce');
         case 'land': return audio.sfx('place');
         case 'grab': return audio.sfx('clink');
+        case 'latch': return sting.clang();
         case 'step': return audio.sfx('crumb');
         case 'slip': return audio.sfx('dig');
         case 'slide': flash('とどかない！'); return audio.sfx('miss');

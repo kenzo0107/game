@@ -13,7 +13,7 @@ export interface Input {
 }
 export type GameEvent =
     | { type: 'area'; name: string }
-    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' | 'ungripped' }
+    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' | 'ungripped' | 'latch' }
     | { type: 'passed' }
     | { type: 'rate'; just: boolean; points: number }
     | { type: 'clear'; bonus: number };
@@ -117,8 +117,9 @@ const CREST = { from: -0.75, leap: 0.95, land: 2, off: 3.4, speed: 3.2, hop: 0.5
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
-/** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。slack は A と 同時に B を はなしても 許す 時間、across は くだり用の ラダーへ とびうつる 時間、topple は 片がわだけ 当たった バーが かたむいて 外れるまでの 時間 */
-const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.1, just: 0.15, rest: 0.2, apart: 0.12, across: 0.7, topple: 0.3, sunk: { hop: 0.5, gravity: 1.2, from: 0.1, just: 0.27, to: 0.46 } };
+/** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。sunk は くだりで バーが drop だけ すぐ 落ちてから slip（m/s）で ずりおちる 動き。slack は A と 同時に B を はなしても 許す 時間、across は くだり用の ラダーへ とびうつる 時間、topple は 片がわだけ 当たった バーが かたむいて 外れるまでの 時間 */
+const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.1, just: 0.15, rest: 0.2, apart: 0.12, across: 0.7, topple: 0.3, sunk: { drop: 0.34, sec: 0.1, slip: 0.12 } };
+const LADDER_LEAP = Math.sqrt(2 * LADDER.gravity * (LADDER_STEP + LADDER.over));
 /** flight は バーに とどくまでの 時間、right と left は とんでから A・B を おすと つかめる 時間の 範囲（左手は、右手で ぶらさがってから つかむ）、gauge は A・B の ゲージが うごく 時間の 範囲。slip は 手が はなれても 落ちない 時間、apart は A と B の フリックの ずれを 許す 時間、regrip は ポーズの あと 指を おきなおすのを まつ 時間 */
 export const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 1.1, right: [0.3, 1.05], left: [1.2, 2], gauge: { A: [0, 1.15], B: [0.8, 2.1] }, settle: 0.3, slip: 0.12, apart: 0.35, regrip: 2 };
 /** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
@@ -283,7 +284,10 @@ export const sinking = (w: World) => (w.phase === 'charge' ? charged(w) : BOUNCE
 
 /** バーとびのぼりの はんどうの たまりぐあい（0〜1） */
 export const ladderPower = (w: World) => kip(w.charge, LADDER.period);
-export const hookable = (w: World) => (w.phase === 'rise' ? w.lift >= LADDER_STEP - LADDER.snap : w.phase === 'sink' && w.lift <= -LADDER.sunk.from);
+/** バーを はずしてからの 時間で きまる、のぼりの バーの 高さ。くだりの 落ちる 高さで 判定すると、のぼりと 押す タイミングが ずれる */
+const leapt = (w: World) => w.pt * (LADDER_LEAP - (LADDER.gravity * w.pt) / 2);
+const unhooked = (w: World) => w.phase === 'rise' || w.phase === 'sink';
+export const hookable = (w: World) => unhooked(w) && leapt(w) >= LADDER_STEP - LADDER.snap;
 /** 片がわだけ 当たった バーの かたむき（rad） */
 export const barLean = (w: World) => (w.phase === 'miss' ? 0.45 * Math.min(1, w.pt / LADDER.topple) : 0);
 function spill(w: World) {
@@ -1190,7 +1194,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         const { hold, leap } = ladderKeys(w, sec);
         w.grip -= dt / 30;
         if (w.phase === 'hang') {
-            if (w.pt === 0) events.push({ type: 'grab' });
+            if (w.pt === 0) events.push({ type: w.lift ? 'latch' : 'grab' });
             w.lift *= Math.max(0, 1 - dt * 10);
             if (w.n >= lastBar(sec)) {
                 if (w.pt >= LADDER.rest) return jump(w, sec.end + 0.7, sec.endY, 0.55, 0.3, 'leave', events);
@@ -1201,7 +1205,6 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                     w.grip -= 0.1;
                     wrong(events);
                 } else if (w.n > sec.n) {
-                    w.vy = LADDER.sunk.hop;
                     go(w, 'sink');
                     events.push({ type: 'step' });
                 } else if (w.n === sec.n) {
@@ -1211,29 +1214,30 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                     const { x, y } = barOf(sec, w.n);
                     return jump(w, x, y - REACH, LADDER.across, 0.3, 'hang', events);
                 } else {
-                    w.vy = Math.sqrt(2 * LADDER.gravity * (LADDER_STEP + LADDER.over));
                     go(w, 'rise');
                     events.push({ type: 'jump' });
                 }
             } else chargeLadder(w, hold === 'A' ? input.a : input.b, dt);
-        } else {
-            const { gravity, just } = w.n > sec.n ? LADDER.sunk : LADDER;
-            w.vy -= gravity * dt;
+        } else if (w.phase === 'miss') {
+            w.vy -= LADDER.gravity * dt;
             w.lift += w.vy * dt;
+            if (w.pt >= LADDER.topple) return spill(w);
+        } else {
+            const down = w.phase === 'sink';
+            const { drop: fall, sec: T, slip } = LADDER.sunk;
+            const left = Math.exp(-w.pt / T);
+            w.lift = down ? -fall * (1 - left) - slip * w.pt : leapt(w);
+            w.vy = down ? (-fall * left) / T - slip : LADDER_LEAP - LADDER.gravity * w.pt;
             const hit = input.pressed.includes(hold);
-            const missed = w.n > sec.n ? w.lift < -LADDER.sunk.to : w.vy < 0 && w.lift < 0;
-            if (w.phase === 'miss') {
-                if (w.pt >= LADDER.topple) return spill(w);
-            } else if (hit && hookable(w)) {
-                const down = w.phase === 'sink';
-                rate(w, down ? w.lift <= -just : w.lift - LADDER_STEP >= just, events);
+            if (hit && hookable(w)) {
+                rate(w, leapt(w) - LADDER_STEP >= LADDER.just, events);
                 w.n += 1;
                 w.lift += down ? LADDER_STEP : -LADDER_STEP;
                 go(w, 'hang');
             } else if (hit) {
                 events.push({ type: 'skid' });
                 go(w, 'miss');
-            } else if (missed) {
+            } else if (leapt(w) < 0) {
                 events.push({ type: 'slide' });
                 return spill(w);
             }
@@ -1694,17 +1698,13 @@ export function promptOf(w: World): Prompt | null {
             return { text: near ? 'いま！ B で とびつけ' : 'A れんだで かそく → しろい せんで B', button: near ? 'B' : 'A', mash: !near, gauge: { at: w.power, from: WALL_NEED, to: 1 } };
         }
         case 'ladder': {
-            if (w.phase === 'rise') {
+            if (unhooked(w)) {
+                const down = w.phase === 'sink';
+                const hold = down ? 'A' : 'B';
                 const peak = LADDER_STEP + LADDER.over;
-                const gauge = { at: w.lift / peak, from: (LADDER_STEP - LADDER.snap) / peak, to: 1, just: (LADDER_STEP + LADDER.just) / peak };
-                if (w.vy < 0 && !hookable(w)) return { text: 'とどかない！', button: null, gauge };
-                return hookable(w) ? { text: 'いまだ！ B で うえの だんに はめろ', button: 'B', gauge } : { text: 'B を はなして… みどりで もういちど B！', button: null, gauge };
-            }
-            if (w.phase === 'sink') {
-                const { from, just, to } = LADDER.sunk;
-                const at = (lift: number) => (0.12 - lift) / (0.12 + to);
-                const gauge = { at: at(w.lift), from: at(-from), to: 1, just: at(-just) };
-                return hookable(w) ? { text: 'いまだ！ A で したの だんに はめろ', button: 'A', gauge } : { text: 'A を はなして… みどりで もういちど A！', button: null, gauge };
+                const gauge = { at: Math.max(0, leapt(w)) / peak, from: (LADDER_STEP - LADDER.snap) / peak, to: 1, just: (LADDER_STEP + LADDER.just) / peak };
+                if (w.pt > LADDER_LEAP / LADDER.gravity && !hookable(w)) return { text: down ? 'とおりすぎた！' : 'とどかない！', button: null, gauge };
+                return hookable(w) ? { text: `いまだ！ ${hold} で ${down ? 'したの' : 'うえの'} だんに はめろ`, button: hold, gauge } : { text: `${hold} を はなして… みどりで もういちど ${hold}！`, button: null, gauge };
             }
             if (w.phase === 'miss') return { text: 'かたがわしか かからない！', button: null };
             if (w.phase !== 'hang') return { text: w.arc?.then === 'leave' ? 'むこうぎしへ！' : w.n > sec.n ? 'くだりの ラダーへ！' : 'バーへ とびつけ！', button: null };
