@@ -1463,11 +1463,11 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'B を ながおしして おおジャンプ！', button: w.phase === 'down' ? 'B' : null };
         }
         case 'screw': {
-            if (w.phase === 'approach' || w.phase === 'watch') return { text: 'A で ボタンを おすと まわる！ すぐに はしるぞ', button: w.phase === 'watch' ? 'A' : null };
+            if (w.phase === 'approach' || w.phase === 'watch') return { text: 'A で ボタンを おして はしりだせ！', button: w.phase === 'watch' ? 'A' : null };
             if (w.phase === 'dash' || w.phase === 'brink') {
                 const landing = screwTurn(w, sec, SCREW.reach);
                 const at = (turn: number) => (turn - SCREW.rest) / (1 - SCREW.rest);
-                return { text: 'はしって B で ジャンプ！ よこぼうに つかまれ', button: onRamp(w, sec) && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
+                return { text: 'B で とんで よこぼうに つかまれ！', button: onRamp(w, sec) && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
             }
             if (w.phase === 'slant') return { text: 'A れんだで ふんばれ！ すべり おちるぞ', button: 'A', mash: true, gauge: { at: w.power, from: 0.92, to: 1 } };
             if (w.phase === 'cross') return null;

@@ -663,14 +663,15 @@ describe('あたらしい 障害', () => {
         });
 
         test('タイミングを 見ずに 連打すると はじき落とされる ことが 多い', () => {
-            const passed = Array.from({ length: 24 }, (_, i) => {
+            const tries = 120;
+            const passed = Array.from({ length: tries }, (_, i) => {
                 const w = ready(0);
                 run(w, () => none, () => w.pt > i * 0.17);
                 let ticks = 0;
                 run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.phase === 'leave' || lost(w), 10);
                 return !lost(w);
             }).filter(Boolean).length;
-            expect(passed).toBeLessThanOrEqual(8);
+            expect(passed / tries).toBeLessThanOrEqual(1 / 3);
         });
 
         test('円筒の 上は とびはねず、1歩ずつ 歩いて 渡る', () => {
