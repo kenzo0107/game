@@ -57,6 +57,8 @@ export interface Beat {
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;
   options: ActionOption[];
+  /** holder が パスを 受ける 点。ここで 相手から 遠い 足で 止め、positions の 位置まで 持ち出してから 判断する */
+  receivesAt?: Vec;
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
   curves?: Record<string, Vec>;
   /** この 場面へ 走って 移る あいだ、首を 振って うしろを 確かめる 選手 */

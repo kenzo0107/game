@@ -478,20 +478,20 @@ class Game {
 
   private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
     this.enterBeat(beat);
-    const receiveAt = beat.positions[beat.holder];
+    const receiveAt = beat.receivesAt ?? beat.positions[beat.holder];
     const meetAt = meetingPoint(beat, receiveAt);
-    const ballTo = traps(beat) || beat.header ? lerp(meetAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(meetAt, ballFrom))) : receiveAt;
+    const ballTo = traps(beat) || beat.receivesAt || beat.header ? lerp(meetAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(meetAt, ballFrom))) : receiveAt;
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
-    const stops = !traps(beat) && !beat.header && !beat.throwIn && !beat.oneTouch && dist(ballFrom, receiveAt) > TRAP_BALL_M.catch && meetsBall(ballFrom, this.positions[beat.holder], receiveAt);
+    const stops = !traps(beat) && !beat.receivesAt && !beat.header && !beat.throwIn && !beat.oneTouch && dist(ballFrom, receiveAt) > TRAP_BALL_M.catch && meetsBall(ballFrom, this.positions[beat.holder], receiveAt);
     if (stops) duration += TRAP_CUSHION_S;
     document.body.classList.toggle('slowmo', scan);
     if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
     this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
     this.phase = 'moving';
     this.startMotion(
-      beat.positions,
+      { ...beat.positions, [beat.holder]: receiveAt },
       ballFrom,
       ballTo,
       duration,
@@ -499,7 +499,8 @@ class Game {
       opts.carrier,
       () => {
         document.body.classList.remove('slowmo');
-        this.beginDecision();
+        if (beat.receivesAt) this.takeAway(beat);
+        else this.beginDecision();
       },
       beat.curves,
     );
@@ -507,6 +508,21 @@ class Game {
     if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt), receiveAt, this.defendersAt(beat.positions)), trapping: false };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
+  }
+
+  private takeAway(beat: Beat): void {
+    const from = this.positions[beat.holder];
+    const to = beat.positions[beat.holder];
+    this.pitch.showSight(null);
+    this.setPrompt(null);
+    const trap = trapFor(this.pitch.ballPos, from, to);
+    this.startMotion(beat.positions, this.pitch.ballPos, to, Math.max(TRAP_S, dist(from, to) / CARRY_SPEED + TRAP_S / 2), 0, beat.holder, () => this.beginDecision());
+    this.trapWith(beat.holder, trap, trapFoot(trap, from, this.defendersAt(this.positions)));
+  }
+
+  private trapWith(id: string, trap: Trap, foot: 'left' | 'right'): void {
+    if (this.motion) this.motion.trap = trap;
+    this.pitch.trap(id, foot);
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
@@ -1301,10 +1317,7 @@ class Game {
       const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder]) : undefined;
       this.startMotion(next.positions, trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, () => this.beginDecision(), next.curves);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
-      if (trap && this.motion) {
-        this.motion.trap = trap;
-        this.pitch.trap(holder, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
-      }
+      if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       return;
     }
     const d = norm(option.dir ?? { x: 0, y: 1 });
