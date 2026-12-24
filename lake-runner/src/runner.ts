@@ -93,6 +93,8 @@ export class Runner {
     private readonly spine: THREE.Object3D;
     private readonly head: THREE.Object3D;
     private kip = 0;
+    /** すべりわたりの バーへ のばした 手の、のびぐあい（0〜1） */
+    private grasp = { right: 0, left: 0 };
     private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
     private active: THREE.AnimationAction | null = null;
     private landing = 0;
@@ -227,6 +229,10 @@ export class Runner {
         const { pose, tilt, since } = w.body;
         const f = this.figure;
         const k = strideOf(w);
+        const reaching = pose === 'air' && w.arc?.then === 'hang';
+        const ease = Math.min(1, dt * 16);
+        this.grasp.right += ((reaching && w.buffered ? 1 : 0) - this.grasp.right) * ease;
+        this.grasp.left += ((reaching && w.buffered === 'B' ? 1 : 0) - this.grasp.left) * ease;
         const dip = onPerch(w, sec) ? 0.13 * (w.n === 1 ? smooth(k) : 0.3 + 0.7 * Math.abs(2 * k - 1)) : 0;
         const leaving = sec?.kind === 'bones' && w.phase === 'leave';
         this.perching = onPerch(w, sec) ? (w.n === 1 ? Math.min(1, k / 0.4) : 1) : leaving ? Math.max(0, this.perching - dt / 0.2) : 0;
@@ -365,8 +371,11 @@ export class Runner {
             this.keep(this.arms);
             const over = sec?.kind === 'screw';
             const aim = (x: number, y: number, z: number) => v(x, y, z).applyAxisAngle(UP, this.turn);
-            for (const arm of this.arms) aimBone(arm.upper, over ? aim(1, 0.7, arm.side * 0.25) : v(0.45, 1, arm.side * 0.15), k);
-            for (const arm of this.arms) aimBone(arm.lower, over ? aim(1, 0.3, arm.side * 0.1) : v(0.25, 1, 0), k);
+            for (const arm of this.arms) {
+                const weight = sec?.kind === 'glider' ? this.grasp[arm.side === 1 ? 'right' : 'left'] : k;
+                aimBone(arm.upper, over ? aim(1, 0.7, arm.side * 0.25) : v(0.45, 1, arm.side * 0.15), weight);
+                aimBone(arm.lower, over ? aim(1, 0.3, arm.side * 0.1) : v(0.25, 1, 0), weight);
+            }
         }
         if (body.pose === 'cheer') {
             this.keep(this.arms);

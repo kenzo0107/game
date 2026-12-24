@@ -20,7 +20,7 @@ export function player() {
             const hold = seen.at(-REACTION_TICKS) ?? null;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }
-        if (sec.kind === 'glider' && onTrampoline(w)) return { a: !gauge || gauge.at < gauge.from + 0.05, b: false, pressed: w.phase === 'bounce' ? ['A'] : [] };
+        if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         if (sec.kind === 'hill' && prompt.button !== 'A' && (w.phase === 'crouch' || (w.phase === 'down' && prompt.button))) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         if (sec.kind === 'screw' && w.phase === 'hang') return { a: false, b: !gauge || gauge.at < gauge.from + 0.1, pressed: [] };
         if (sec.kind === 'screw' && prompt.mash) return cool <= 0 ? ((cool = 9), { a: false, b: false, pressed: [prompt.button as Button] }) : none;

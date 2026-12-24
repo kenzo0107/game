@@ -39,14 +39,14 @@ describe('コース', () => {
 });
 
 describe('何も しないと', () => {
-    test.each(['steps', 'seesaw', 'beam', 'swing', 'ladder', 'cliff', 'spider', 'climb', 'fly', 'pillar', 'pipe', 'board', 'swim', 'belt', 'glider'] as const)('%s では 水に 落ちる', (kind) => {
+    test.each(['steps', 'seesaw', 'beam', 'swing', 'ladder', 'cliff', 'spider', 'climb', 'fly', 'pillar', 'pipe', 'board', 'swim', 'belt'] as const)('%s では 水に 落ちる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 40);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
 
-    test.each(['hill', 'screw', 'bones', 'diamond', 'tackle', 'lift', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
+    test.each(['hill', 'screw', 'bones', 'diamond', 'glider', 'tackle', 'lift', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 8);
         expect(w.status).toBe('play');
@@ -109,7 +109,6 @@ test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむ
 });
 
 const holdB: Input = { a: false, b: true, pressed: [] };
-const holdA: Input = { a: true, b: false, pressed: [] };
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
 test.each([24, 28, 32, 40, 48])('ななめいたは 跳んで %i コマ後（着く 前後）に その板の 色を 押すと つぎへ 渡れる', (delay) => {
@@ -1258,7 +1257,7 @@ test('ななめいたの ボタンは 押して うけつける 間だけ 光る
 });
 
 describe('レールの すべりわたり', () => {
-    const inGreen = (w: World) => promptOf(w)?.button === 'A';
+    const inGreen = (w: World) => promptOf(w)?.button === 'B';
     const onRail = (n: number) => {
         const w = at('glider');
         run(w, player(), () => w.n === n && w.phase === 'hang' && w.pt > 0);
@@ -1273,13 +1272,13 @@ describe('レールの すべりわたり', () => {
         expect(events.some((e) => e.type === 'slide')).toBe(false);
     });
 
-    const grabbing = (w: World) => () => (w.phase === 'air' && w.arc!.t > 0.2 ? pressing('B') : none);
+    const grabbing = (w: World) => () => (w.arc?.then !== 'hang' ? none : w.arc.t > 0.4 ? pressing('B') : w.arc.t > 0.2 ? pressing('A') : none);
 
     const letGoAt = (sec: number) => {
         const w = at('glider');
         run(w, player(), () => w.phase === 'bounce');
-        step(w, pressing('A'), DT);
-        run(w, () => holdA, () => w.phase === 'charge' && w.pt >= sec, 5);
+        step(w, pressing('B'), DT);
+        run(w, () => holdB, () => w.phase === 'charge' && w.pt >= sec, 5);
         return w;
     };
 
@@ -1316,11 +1315,15 @@ describe('レールの すべりわたり', () => {
         expect(w.phase).toBe('bounce');
     });
 
-    const edgeLeft = (w: World) => sectionOf(w)!.start - 0.15 - w.body.x;
-
-    test('とびのりから A を おしつづけて いても、トランポリンで ためが はじまる', () => {
+    test('なにも おさなくても トランポリンに とびのり、落ちずに まつ', () => {
         const w = at('glider');
-        run(w, () => (edgeLeft(w) > 1 ? none : w.phase === 'approach' ? pressing('A') : holdA), () => w.phase === 'charge' || lost(w), 5);
+        run(w, () => none, () => w.phase === 'bounce' && w.pt > 2, 10);
+        expect(w.phase).toBe('bounce');
+    });
+
+    test('とびのる 前から B を おしつづけて いても、トランポリンで ためが はじまる', () => {
+        const w = at('glider');
+        run(w, () => holdB, () => w.phase === 'charge', 6);
         expect(w.phase).toBe('charge');
     });
 
@@ -1337,42 +1340,52 @@ describe('レールの すべりわたり', () => {
         expect(track[bottom].dx).toBeGreaterThan(track[0].dx * 1.3);
     });
 
-    test.each([1.45, 1, 0.5, 0.1])('はしの %f m 手前で A を おすと トランポリンに とびのれる', (left) => {
-        const w = at('glider');
-        run(w, () => (edgeLeft(w) <= left ? pressing('A') : none), () => w.phase === 'bounce' || lost(w), 5);
-        expect(w.phase).toBe('bounce');
+    test.each([
+        ['なにも おさない', []],
+        ['A だけ', ['A']],
+        ['B だけ', ['B']],
+        ['B → A の ぎゃく', ['B', 'A']],
+    ] as [string, Button[]][])('とんだ あとに %s では どちらの バーも つかめない', (_, order) => {
+        for (const n of [0, 1]) {
+            const w = at('glider');
+            const auto = player();
+            const queue = [...order];
+            const events = run(w, () => {
+                if (w.n !== n || w.arc?.then !== 'hang') return auto(w);
+                return queue.length && w.arc.t > 0.2 * (order.length - queue.length + 1) ? pressing(queue.shift()!) : none;
+            }, lost, 15);
+            expect(events.some((e) => e.type === 'ungripped')).toBe(true);
+            expect(w.n).toBe(n);
+        }
     });
 
-    test.each([4, 2.5, 1.7])('はしの %f m 手前では はやすぎて、あとから おしなおしても 落ちる', (left) => {
-        const w = at('glider');
-        run(w, () => (edgeLeft(w) <= left ? pressing('A') : none), lost, 8);
-        expect(w.status).toBe('down');
-    });
-
-    test.each([0, 1])('%i 本目の バーは、とんだ あとに B を おさないと つかめない', (n) => {
-        const w = at('glider');
-        const auto = player();
-        const events = run(w, () => (w.n === n && w.arc?.then === 'hang' ? none : auto(w)), lost, 15);
-        expect(events.some((e) => e.type === 'ungripped')).toBe(true);
-        expect(w.n).toBe(n);
-    });
-
-    test('とぶ 前から B を おしつづけて いても つかめない', () => {
+    test.each([
+        [['A', 'B'], true],
+        [['B', 'A'], false],
+    ] as [Button[], boolean][])('おなじ コマに %j と とどいたら、つかめるかは %s', (pressed, grabbed) => {
         const w = letGoAt(1);
-        step(w, { a: true, b: true, pressed: ['B'] }, DT);
-        const events = run(w, () => holdB, lost, 8);
-        expect(events.some((e) => e.type === 'ungripped')).toBe(true);
+        run(w, () => none, () => w.arc?.then === 'hang' && w.arc.t > 0.3);
+        step(w, { ...none, pressed }, DT);
+        run(w, () => none, () => lost(w) || w.body.pose === 'glide', 6);
+        expect(w.body.pose === 'glide').toBe(grabbed);
     });
 
-    test('すべって いる 間に B を おしても はなれない', () => {
+    test('つかむ しゅんかんに もう 1回 B を おしても はなれない', () => {
+        const w = letGoAt(1);
+        run(w, grabbing(w), () => w.phase === 'hang' && w.pt > 0);
+        step(w, pressing('B'), DT);
+        expect(w.phase).toBe('hang');
+    });
+
+    test('すべって いる 間に A を おしても はなれない', () => {
         const w = onRail(0);
-        run(w, () => (inGreen(w) ? none : pressing('B')), () => inGreen(w) || lost(w), 5);
+        run(w, () => (inGreen(w) ? none : pressing('A')), () => inGreen(w) || lost(w), 5);
         expect(w.body.pose).toBe('glide');
     });
 
     test.each([0, 1])('%i 本目の バーは はなすのが 早くても おそくても 落ちる', (n) => {
         const early = onRail(n);
-        run(early, () => pressing('A'), lost, 5);
+        run(early, () => pressing('B'), lost, 5);
         expect(early.status).toBe('down');
         const late = onRail(n);
         run(late, () => none, lost, 5);
@@ -1384,7 +1397,7 @@ describe('レールの すべりわたり', () => {
         const w = onRail(0);
         for (const n of [1, 2]) {
             let green = 0;
-            run(w, () => (w.phase === 'hang' && inGreen(w) && green++ === delay ? pressing('A') : w.arc?.then === 'hang' ? pressing('B') : none), () => (w.n === n && w.phase !== 'air') || lost(w), 6);
+            run(w, () => (w.phase === 'hang' && inGreen(w) && green++ === delay ? pressing('B') : grabbing(w)()), () => (w.n === n && w.phase !== 'air') || lost(w), 6);
         }
         expect(w.phase).toBe('leave');
     });
