@@ -92,7 +92,9 @@ function panel(title: string, lead: string, choices: Choice[]) {
         };
         return button;
     }));
-    $('best').textContent = `ハイスコア ${number('lake-runner-best')}`;
+    const score = document.createElement('b');
+    score.textContent = String(number('lake-runner-best'));
+    $('best').replaceChildren('ハイスコア', score);
     $('panel').inert = false;
     $('panel').hidden = false;
 }
@@ -276,6 +278,7 @@ function advance(scene: Scene) {
 
 function drawMute() {
     $('mute').textContent = `♪: ${sound ? 'ON' : 'OFF'}`;
+    $('mute').setAttribute('aria-pressed', String(sound));
 }
 $('mute').onclick = () => {
     sound = !sound;
