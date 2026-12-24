@@ -44,11 +44,13 @@ export const PILLAR_R = 0.34;
 export const PIPE = { from: 1.2, step: 1.2, slides: 5 };
 export const GRIP_STEP = 0.45;
 export const HOLDS = 3;
-/** 回る ひしがたの 中心から とがった角・広い角までと、奥ゆき */
-export const DIAMOND_SHARP = 4.4;
-export const DIAMOND_WIDE = 2.5;
+/** 1つめの ひしがた「D」の 中心から とがった角・広い角までと、奥ゆき */
+export const DIAMOND_SHARP = 3.6;
+export const DIAMOND_WIDE = 3;
 export const DIAMOND_W = 3;
-const DIAMOND_EDGE = 4.7;
+/** 2つめの 十字「X」の、中心から うでの 先までと、うでの 太さの 半分（m） */
+export const CROSS = { len: 3.5, half: 1.1 };
+const DIAMOND_EDGE = 3.9;
 /** ひしがたの 間の 足場の 長さと、ひしがたを 1つ わたるごとに 足場が 低く なる 高さ（m） */
 const DIAMOND_REST = 1.8;
 const DIAMOND_DROP = 0.5;
@@ -173,7 +175,8 @@ export const GRIP_Z = 0.24;
 /** かべの i 番目の でっぱりの、足場からの 高さ */
 export const gripY = (i: number) => 0.3 + GRIP_STEP * (i + 1) + 1.5;
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - 1.9 - DIAMOND_DROP * i });
+export const isCross = (i: number) => i % 2 === 1;
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - (isCross(i) ? 1.5 : 2.2) - DIAMOND_DROP * i });
 /** ひしがたを n こ わたった あとの 足場。0 は 手前の デッキ */
 export const restOf = (sec: Section, n: number) => {
     const from = n ? diamondOf(sec, n - 1).x + DIAMOND_EDGE : sec.x0;

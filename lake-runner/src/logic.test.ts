@@ -1098,7 +1098,7 @@ describe('まわる ひしがた', () => {
 
     test.each([1, 2])('%i つめへ、平らに ならない ときに とぶと 落ちる', (n) => {
         const w = before(n);
-        run(w, pressWhen(() => Math.abs(landing(w)) > 1.2), () => w.phase === 'air', 12);
+        run(w, pressWhen(() => Math.abs(landing(w)) > 0.6), () => w.phase === 'air', 12);
         expect(promptOf(w)?.text).toBe('タイミングが あわない！');
         run(w, () => none, lost, 12);
         expect([w.n, w.status]).toEqual([n - 1, 'down']);
@@ -1140,6 +1140,19 @@ describe('まわる ひしがた', () => {
         step(w, pressing('B'), DT);
         run(w, mashing(30), () => crossed(w) || lost(w), 12);
         expect([w.n, w.status]).toEqual([n, 'down']);
+    });
+
+    test('2つめは、前の うでが たおれるまで またで 待たされ、体が 前へ はこばれる', () => {
+        const w = before(2);
+        step(w, pressing('B'), DT);
+        run(w, mashing(9), () => w.phase === 'ride', 2);
+        const landed = w.body.x;
+        run(w, mashing(9), () => promptOf(w)?.text === 'A れんだ！ うでを かけぬけろ', 5);
+        expect(w.phase).toBe('ride');
+        expect(w.lead).toBeLessThan(0);
+        run(w, mashing(9), () => crossed(w), 5);
+        expect(w.phase).toBe('leave');
+        expect(w.body.x - landed).toBeGreaterThan(4);
     });
 
     test('人が とべる 高さより 高く とばない', () => {

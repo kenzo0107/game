@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, BANK, DETOUR, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, onPrism, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
+import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, BANK, DETOUR, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, isCross, onPrism, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -37,7 +37,9 @@ function solidsIn(sec: Section, w: World): Solid[] {
             const { x, y } = diamondOf(sec, i);
             const { from, to, y: top } = restOf(sec, i + 1);
             const rest = i + 1 < sec.n ? [box(from, to, top - 0.26, top, 0, 1.74)] : [];
-            return [...rest, { at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle: diamondTurn(sec, i, diamondClock(w)), rhombus: true }];
+            const angle = diamondTurn(sec, i, diamondClock(w));
+            if (isCross(i)) return [...rest, ...[angle, angle + Math.PI / 2].map((a): Solid => ({ at: [x, y, 0], half: [CROSS.len, CROSS.half, DIAMOND_W / 2], axis: 'z', angle: a }))];
+            return [...rest, { at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle, rhombus: true }];
         });
         case 'seesaw': {
             const slope = Math.atan((PRISM.top - PRISM.low) / PRISM.half);

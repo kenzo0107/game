@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -90,6 +90,105 @@ const paint = (color: number, roughness = 0.6) => new THREE.MeshStandardMaterial
 const steel = new THREE.MeshStandardMaterial({ color: 0xc3cad2, roughness: 0.4, metalness: 0.35 });
 const glow = (color: number) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 const ropeMat = paint(0xe8d3a2, 0.95);
+
+const CLOTH = { yellow: 0xf2e01c, green: 0x43b53a, deep: 0x0d5a43, black: 0x0c2a26, white: 0xf4f8ee };
+type Dye = keyof typeof CLOTH;
+type Facet = [Dye, ...THREE.Vector2[]];
+const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 });
+const p2 = (x: number, y: number) => new THREE.Vector2(x, y);
+
+/** ぬのの もようを、うしろの ものほど 手前に 重ねた 1まいの 面に する */
+function facetGeometry(facets: Facet[]): THREE.BufferGeometry {
+    const at: number[] = [];
+    const dye: number[] = [];
+    facets.forEach(([name, ...points], layer) => {
+        const { r, g, b } = new THREE.Color(CLOTH[name]);
+        const ring = THREE.ShapeUtils.isClockWise(points) ? [...points].reverse() : points;
+        for (let k = 1; k < ring.length - 1; k++) for (const { x, y } of [ring[0], ring[k], ring[k + 1]]) {
+            at.push(x, y, 0.01 + layer * 0.0015);
+            dye.push(r, g, b);
+        }
+    });
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute(dye, 3));
+    geometry.computeVertexNormals();
+    return geometry;
+}
+
+const diamondCorners = (scale: number) => [p2(DIAMOND_SHARP, 0), p2(0, DIAMOND_WIDE), p2(-DIAMOND_SHARP, 0), p2(0, -DIAMOND_WIDE)].map((p) => p.multiplyScalar(scale));
+
+function diamondFacets(): THREE.BufferGeometry {
+    const corner = (k: number, scale: number) => diamondCorners(scale)[k % 4];
+    const between = (k: number, scale: number, t = 0.5) => corner(k, scale).lerp(corner(k + 1, scale), t);
+    const band = (k: number, outer: number, inner: number) => [corner(k, outer), corner(k + 1, outer), corner(k + 1, inner), corner(k, inner)];
+    const facets = [0, 1, 2, 3].flatMap((k): Facet[] => {
+        const [main, other]: Dye[] = k % 2 ? ['green', 'yellow'] : ['yellow', 'green'];
+        return [
+            [main, corner(k, 1), corner(k + 1, 1), p2(0, 0)],
+            [k % 2 ? 'deep' : 'green', corner(k, 1), between(k, 1, 0.55), corner(k + 1, 0.84)],
+            [other, corner(k + 1, 1), between(k, 1, 0.86), corner(k + 1, 0.84)],
+            k % 2 ? ['black', ...band(k, 0.8, 0.69)] : ['white', ...band(k, 0.77, 0.72)],
+            [other, ...band(k, 0.64, 0.56)],
+            ['deep', ...band(k, 0.48, 0.28)],
+            [other, corner(k, 0.48), corner(k + 1, 0.48), between(k, 0.32)],
+            ['yellow', corner(k, 0.28), between(k, 0.28), p2(0, 0)],
+            ['green', between(k, 0.28), corner(k + 1, 0.28), p2(0, 0)],
+        ];
+    });
+    return facetGeometry(facets);
+}
+
+const spun = (k: number, points: THREE.Vector2[]) => points.map((p) => p.rotateAround(p2(0, 0), (k * Math.PI) / 2));
+
+function crossOutline(): THREE.Vector2[] {
+    const { len, half } = CROSS;
+    return [0, 1, 2, 3].flatMap((k) => spun(k, [p2(len, -half), p2(len, half), p2(half, half)]));
+}
+
+function crossFacets(): THREE.BufferGeometry {
+    const { len, half } = CROSS;
+    const gem = (scale: number) => [p2(2.45 + 0.95 * scale, 0), p2(2.45, 0.62 * scale), p2(2.45 - 0.95 * scale, 0), p2(2.45, -0.62 * scale)];
+    const arms = [0, 1, 2, 3].flatMap((k): Facet[] => {
+        const facet = (dye: Dye, ...points: THREE.Vector2[]): Facet => [dye, ...spun(k, points)];
+        const [right, , left] = gem(0.62);
+        return [
+            facet('green', p2(half, -half), p2(len, -half), p2(len, half), p2(half, half)),
+            facet('yellow', p2(half, half), p2(len, half), p2(2.45, 0)),
+            facet('yellow', p2(len, -half), p2(len, 0.1), p2(2.2, -0.2)),
+            facet('deep', p2(half, half), p2(2.3, half), p2(1.6, 0.3)),
+            facet('deep', p2(half, -half), p2(2, -half), p2(1.5, -0.1)),
+            facet('white', ...gem(1)),
+            facet('green', ...gem(0.62)),
+            facet('yellow', right, p2(2.45, 0.38), left),
+            facet('deep', ...gem(0.25)),
+            facet('green', p2(half, -half), p2(half, half), p2(0, 0)),
+            facet('white', p2(half, half), p2(half + 0.45, half * 0.35), p2(half * 0.55, half * 0.35)),
+            facet('yellow', p2(0.95, 0), p2(0.67, 0.67), p2(0, 0)),
+            facet('deep', p2(half, -half), p2(half, 0), p2(0.67, -0.67)),
+        ];
+    });
+    return facetGeometry(arms);
+}
+
+/** うでの 横を まく くろい おびと、うでの またの くろい クッション。登る 面の 高さを 変えないよう うすく はる */
+function crossPads(): THREE.Object3D[] {
+    const { len, half } = CROSS;
+    const pads: [from: number, to: number][] = [[half, half + 0.75], [2.55, 2.8]];
+    return [0, 1, 2, 3].map((k) => {
+        const arm = new THREE.Group();
+        arm.rotation.z = (k * Math.PI) / 2;
+        for (const side of [-1, 1]) for (const [from, to] of pads) {
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(to - from, 0.04, DIAMOND_W), paint(CLOTH.black, 0.85));
+            pad.position.set((from + to) / 2, side * half, 0);
+            arm.add(pad);
+        }
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.04, half * 2, DIAMOND_W), paint(CLOTH.black, 0.85));
+        tip.position.x = len;
+        arm.add(tip);
+        return arm;
+    });
+}
 
 export class Course {
     readonly group = new THREE.Group();
@@ -610,31 +709,25 @@ export class Course {
         }
     }
 
+    /** 手前から「D」と「X」の 形を した、2つの 回る 足場 */
     private diamond(sec: Of<'diamond'>) {
         for (let n = 1; n < sec.n; n++) {
             const { from, to, y } = restOf(sec, n);
             this.deck(from, to, y);
         }
-        const slab = (scale: number, depth: number, material: THREE.Material | THREE.Material[]) => {
-            const [a, b] = [DIAMOND_SHARP * scale, DIAMOND_WIDE * scale];
-            const shape = new THREE.Shape().moveTo(a, 0).lineTo(0, b).lineTo(-a, 0).lineTo(0, -b);
-            return new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), material);
-        };
-        const edge = Math.hypot(DIAMOND_SHARP, DIAMOND_WIDE);
-        const slope = Math.atan2(DIAMOND_WIDE, DIAMOND_SHARP);
         for (let i = 0; i < sec.n; i++) {
             const { x, y } = diamondOf(sec, i);
             const block = new THREE.Group();
-            block.add(slab(1, DIAMOND_W, [paint(0xf2f4f7), paint(YELLOW, 0.55)]));
-            block.add(slab(0.78, DIAMOND_W + 0.03, paint(i ? 0x2c82d8 : RED, 0.55)));
-            block.add(slab(0.4, DIAMOND_W + 0.06, paint(0xf2f4f7)));
-            const [sharp, wide] = [glow(0xff3b30), glow(0x35d27f)];
-            for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const [k, material] of [[0.11, sharp], [0.89, wide]] as const) {
-                const strip = new THREE.Mesh(new THREE.BoxGeometry(edge * 0.2, 0.05, DIAMOND_W + 0.05), material);
-                strip.position.set(sx * DIAMOND_SHARP * (1 - k), sy * DIAMOND_WIDE * k, 0);
-                strip.rotation.z = -sx * sy * slope;
-                block.add(strip);
+            const [outline, facets] = isCross(i) ? [crossOutline(), crossFacets()] : [diamondCorners(1), diamondFacets()];
+            const body = new THREE.ExtrudeGeometry(new THREE.Shape(outline), { depth: DIAMOND_W, bevelEnabled: false }).translate(0, 0, -DIAMOND_W / 2);
+            block.add(new THREE.Mesh(body, [paint(CLOTH.yellow), paint(isCross(i) ? CLOTH.yellow : CLOTH.deep, 0.7)]));
+            for (const side of [0, Math.PI]) {
+                const face = new THREE.Mesh(facets, cloth);
+                face.rotation.y = side;
+                face.position.z = (side ? -1 : 1) * DIAMOND_W / 2;
+                block.add(face);
             }
+            if (isCross(i)) block.add(...crossPads());
             block.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, DIAMOND_W + 0.8, 20).rotateX(Math.PI / 2), steel));
             this.add(block, x, y);
             // 手前がわの 柱は ひしがたの 形を かくすので、奥だけで 支える
