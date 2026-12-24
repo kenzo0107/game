@@ -88,7 +88,7 @@ export const PRAISE: Record<string, string> = {
   'ro-escape': '逃げ道を 使って、相手を こえた',
   'ro-wait': 'ちょっと 待って、味方に 時間を あげた',
   'ro-hide': '外を 見せて、間を 通した',
-  'ro-space': 'だれも いない 場所を 見つけた',
+  'ro-space': 'だれも いない 場所で 受けて、前へ 進んだ',
   'ro-feint': '動く ふりで はなれて、足元で もらった',
   'ro-notyet': '出せる ときに 入って、影で 受けた',
   'ro-which': '切られて いない ほうから 奥へ つないだ',
