@@ -619,7 +619,7 @@ function controlStage(): Stage {
       id: 'ro11-1',
       caption: 'いきおいよく 出てくる。どう 止める？',
       holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [1, -6], h4: [6, 6.5], a1: [-8.5, -4] }),
+      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [-1, -6], a1: [-8.5, -4] }),
       timeLimit: 3,
       options: [
         { kind: 'touch', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro11-2' }, note: '動きながら 止めた！ 出てきた 相手の 横を ぬけた（動く コントロール）' },
@@ -630,7 +630,7 @@ function controlStage(): Stage {
       id: 'ro11-2',
       caption: 'こえた！ 右へ',
       holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6], h4: [6, 6.5], a1: [-9, -4.5] }),
+      positions: at({ h1: [-7, 6.3], h2: [-6, -6.5], h3: [-1, -6], a1: [-9, -4.5] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro11-3' }, note: '右の 味方へ' }],
     },
@@ -638,20 +638,20 @@ function controlStage(): Stage {
       id: 'ro11-3',
       caption: '今度は 出てこない。どう 止める？',
       holder: 'h3',
-      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6], h4: [6, 6.5], a1: [3.5, 0] }),
+      positions: at({ h1: [-1, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-1.6, 0] }),
       timeLimit: 3,
       options: [
         { kind: 'touch', dir: { x: 0, y: -1 }, grade: 'cool', result: { type: 'next', beat: 'ro11-4' }, note: 'ピタッと 止めて 待った（止まる コントロール）！ 相手が がまん できずに 出てきた' },
-        { kind: 'touch', dir: { x: 0.6, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '待っている 相手へ 自分から 近づいて、つかまった' },
+        { kind: 'touch', dir: { x: -0.1, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '待っている 相手へ 自分から 近づいて、つかまった' },
       ],
     },
     {
       id: 'ro11-4',
       caption: '出てきた！ うしろが あいた',
       holder: 'h3',
-      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [1, -6.5], h4: [6, 6.5], a1: [4, -5.5] }),
+      positions: at({ h1: [-1, 6], h2: [-6, -6.5], h3: [-1, -6.5], a1: [-3.4, -5] }),
       timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'clear' }, note: '出てきた 相手の 横を 通して 上へ！' }],
+      options: [{ kind: 'pass', to: 'h1', grade: 'cool', result: { type: 'clear' }, note: '出てきた 相手の 横を 通して、角へ 動いた 味方へ！' }],
     },
   ];
   return {
@@ -661,11 +661,12 @@ function controlStage(): Stage {
     tip: '相手が ボールへ 出てくる ときは、動きながら 止めて 相手の 横を ぬけよう（動く コントロール）。相手が 出てこない ときは、ピタッと 止めて 待とう（止まる コントロール）。相手が 出てきたら、うしろが あく。',
     mission: { goal: '相手に あわせて 止め方を 変えろ！', key: '出てくれば 動いて、出てこなければ 止まる' },
     clearHeadline: CLEAR,
-    book: [{ pages: '176-177', title: '「2ゾーン」ロンド', text: '遠い ほうの 足で 止める。相手が 出てくる ときは 動く コントロールで プレスを こえ、出てこない ときは 止まる コントロールで 相手を 出させる。ボールを とったり とられたりした しゅん間の すばやい 切り替えも 大事。' }],
-    players: roster(['h1', 'h2', 'h3', 'h4'], ['a1']),
+    book: [{ pages: '176-177', title: '「2ゾーン」ロンド', text: '3対1を 2つの ゾーンに 分けて 行う。3人は ちがう 角へ 動いて パスコースを 作る。遠い ほうの 足で 止める。相手が 出てくる ときは 動く コントロールで プレスを こえ、出てこない ときは 止まる コントロールで 相手を 出させる。ボールを とったり とられたりした しゅん間の すばやい 切り替えも 大事。' }],
+    players: roster(['h1', 'h2', 'h3'], ['a1']),
     start: 'ro11-1',
     kickFrom: 'h1',
     cones: grid(12, 7),
+    markers: [-7, -3.5, 0, 3.5, 7].map((y) => ({ x: 0, y })),
     beats: byId(beats),
   };
 }
