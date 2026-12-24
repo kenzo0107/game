@@ -948,6 +948,13 @@ describe('本から 足した ステージ', () => {
     expect(dist(from, to) / cuts[0].duration).toBeLessThanOrEqual(SIDE_STEP.maxMps + 1e-9);
   });
 
+  it('3人目は まにあう？：待つのは 1タッチ ぶんだけで、1m・1秒より 短い', () => {
+    const [before, after] = ['ro10-2', 'ro10-3'].map((id) => beat('ro-cancel', id).positions);
+    expect(dist(before.h2, after.h2)).toBeLessThan(1);
+    const [cut] = buildDemo(stage('ro-cancel')).cuts.filter((c) => c.sideSteps);
+    expect(cut.duration).toBeLessThan(1);
+  });
+
   it('横への ステップは、体の 向きと 直角に 運ぶ ドリブルだけで 使う', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
       const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
