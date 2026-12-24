@@ -442,7 +442,7 @@ class Game {
     if (beat.opening) this.pitch.setOpening(beat.opening);
     this.showLegend(beat);
     this.pitch.setMarks(
-      Object.fromEntries(Object.entries(beat.tags ?? {}).map(([id, tag]) => [id, tag.name])),
+      { ...Object.fromEntries(Object.entries(beat.tags ?? {}).map(([id, tag]) => [id, tag.name])), ...beat.thoughts },
       Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
     );
     this.showCaption(beat.caption);

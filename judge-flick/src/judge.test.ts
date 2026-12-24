@@ -303,7 +303,7 @@ describe('ステージのデータ', () => {
 
       it('走ってきた 位置と 名札は、いる 選手に つけ、走ってきた 位置は 最初の 場面だけに 置く', () => {
         for (const b of Object.values(s.beats)) {
-          for (const id of [...Object.keys(b.from ?? {}), ...Object.keys(b.tags ?? {})]) expect(ids, b.id).toContain(id);
+          for (const id of [...Object.keys(b.from ?? {}), ...Object.keys(b.tags ?? {}), ...Object.keys(b.thoughts ?? {})]) expect(ids, b.id).toContain(id);
           if (b.id !== s.start) expect(b.from, b.id).toBeUndefined();
         }
       });
@@ -2388,7 +2388,7 @@ describe('影を 突く の トラップ', () => {
   });
 });
 
-describe('引きつけて 前を あける', () => {
+describe('「だれが 行く？」と 迷わせる', () => {
   const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
 
   it('となりの CB には FW が ついていて、どの 味方へ パスを 出しても ステージが 終わる', () => {
@@ -2407,6 +2407,14 @@ describe('引きつけて 前を あける', () => {
     expect(to.x).toBeLessThan(after.positions.h5.x);
     expect(from.y - to.y).toBeGreaterThan(Math.abs(to.x - from.x));
     expect(dist(to, after.positions.h5)).toBeLessThan(dist(from, after.positions.h5));
+  });
+
+  it('2人の 間へ 運ぶと、追ってきた 相手と 前の 相手の どちらも ボールへ 行ける 近さで、迷う 声が 出る', () => {
+    expect(Object.keys(after.thoughts!).sort()).toEqual(['a10', 'a6']);
+    const { a6, a10, h5 } = after.positions;
+    expect(a6.x).toBeLessThan(h5.x);
+    expect(a10.x).toBeGreaterThan(h5.x);
+    for (const p of [a6, a10]) expect(dist(p, h5)).toBeLessThan(8);
   });
 
   it('左の MF は、ボールを 見たまま 広がりながら 下がり、パスの 道を あける', () => {

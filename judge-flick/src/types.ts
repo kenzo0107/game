@@ -71,6 +71,8 @@ export interface Beat {
   shows?: string[];
   /** 選手の そばに 名札を、画面の すみに 小学生にも わかる ことばで 役割を 出す */
   tags?: Record<string, { name: string; role: string }>;
+  /** 選手の そばに 出す 心の声。名札と ちがい、役割の 説明は 出さない */
+  thoughts?: Record<string, string>;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */
   opening?: { at: Vec; radius: number };
 }
