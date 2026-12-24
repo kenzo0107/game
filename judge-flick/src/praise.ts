@@ -19,7 +19,7 @@ export const PRAISE: Record<string, string> = {
   behind: '相手の うしろを ついて ゴール',
   'bd-wall3': '壁パスで 1人 こえた',
   'bd-solo': '1対1 で ぬいて、ゴールまで つないだ',
-  'bd-separate': '広がって、相手を 迷わせた',
+  'bd-separate': '外へ 広がって、まん中を あけた',
   'bd-fourth': '4人目まで つないで 前へ 出た',
   'fix-width': '外で 止まって、中を あけた',
   desmarque: '1人が 寄って、もう1人が 裏へ ぬけた',
