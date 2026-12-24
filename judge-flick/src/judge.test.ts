@@ -903,6 +903,29 @@ describe('本から 足した ステージ', () => {
     expect(distanceToSegment(last.closes!.a3, last.positions.h2, last.positions.h4)).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
+  it('どっちの 3人目：中を 切られたら 外 → 中、外を 切られたら 中 → 外 で つながる', () => {
+    const [center, outside] = ['h3', 'h5'];
+    const cool = (id: string) => beat('ro-which', id).options.find((o) => o.grade === 'cool')!.to;
+    const blockers = (id: string, to: string) => {
+      const b = beat('ro-which', id);
+      return ['a1', 'a2'].filter((a) => distanceToSegment(b.positions[a], b.positions[b.holder], b.positions[to]) <= PASS_CLEARANCE_M);
+    };
+    expect(blockers('ro9-1', center)).toEqual(['a1']);
+    expect([cool('ro9-1'), cool('ro9-2')]).toEqual(['h2', center]);
+    expect(blockers('ro9-4', outside)).toEqual(['a2']);
+    expect([cool('ro9-4'), cool('ro9-5')]).toEqual([center, outside]);
+  });
+
+  it('どっちの 3人目：つながる パスの 道は あいていて、カットされる パスの 道は その 相手が ふさいでいる', () => {
+    for (const b of Object.values(stage('ro-which').beats)) {
+      expect(b.options.map((o) => o.to).sort(), b.id).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'].filter((id) => id !== b.holder));
+      for (const o of b.options) {
+        const blocking = ['a1', 'a2'].filter((a) => distanceToSegment(b.positions[a], b.positions[b.holder], b.positions[o.to!]) <= PASS_CLEARANCE_M);
+        expect(blocking, `${b.id} ${o.to}`).toEqual(o.result.type === 'lost' ? [o.result.by] : []);
+      }
+    }
+  });
+
   it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
     const connected = ['dy-1', 'dy-2', 'dy-3'].map((id) => beat('dynamic-rondo', id).options.filter((o) => o.grade !== 'risky').map((o) => o.to));
     expect(connected).toEqual([['l2'], ['c'], ['r1', 'r2']]);
