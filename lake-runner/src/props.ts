@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, LANDING, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -286,25 +286,17 @@ export class Course {
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.04, DRIVER.r + 0.04, 0.1, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm, 0, 0), paint(RED, 0.4)));
         this.add(rotor, x, bar);
 
-        const deep = SLANT.low - SLANT.high;
-        const wedge = new THREE.Shape().moveTo(0, -0.2).lineTo(0, 0).lineTo(deep, SLANT.rise).lineTo(deep, -0.2);
-        const slant = new THREE.ExtrudeGeometry(wedge, { depth: SLANT.half * 2, bevelEnabled: false }).rotateY(Math.PI / 2);
-        this.add(new THREE.Mesh(slant, paint(YELLOW, 0.5)), x - SLANT.half, sec.y - SLANT.rise, SLANT.low);
-        const middleOf = onSlant(sec, 0.5);
         const floor = (w: number, d: number, h: number, at: [number, number, number]) => {
             const map = mat.clone();
             map.repeat.set(w / 1.4, d / DECK_W);
             return this.box(w, h, d, new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), ...at);
         };
-        floor(SLANT.half * 2 - 0.16, Math.hypot(deep, SLANT.rise) - 0.16, 0.02, [x, middleOf.y, middleOf.z]).rotation.x = Math.atan(SLANT.rise / deep);
-        const far = sec.end + 0.4 + SLANT.turn;
-        const [side, back, front] = [x + SLANT.half, SLANT.high - SLANT.path, SLANT.high + 0.25];
-        floor(SLANT.half * 2, SLANT.path, 0.24, [x, sec.y - 0.12, (back + SLANT.high) / 2]);
-        floor(far - side, front - back, 0.24, [(far + side) / 2, sec.y - 0.12, (front + back) / 2]);
+        const [side, far] = [x - LANDING.half, sec.end + 0.4 + LANDING.turn];
+        const front = LANDING.z + LANDING.deep / 2;
+        floor(far - side, LANDING.deep, 0.24, [(far + side) / 2, sec.y - 0.12, LANDING.z]);
         floor(far - sec.end, -DECK_W / 2 - front, 0.24, [(far + sec.end) / 2, sec.y - 0.115, (front - DECK_W / 2) / 2]);
         for (const way of [-1, 1]) {
-            this.truss([x + way, -1, SLANT.low - 0.3], [x + way, sec.y - SLANT.rise - 0.2, SLANT.low - 0.3], 0.26);
-            this.truss([x + way, -1, back + 0.3], [x + way, sec.y - 0.25, back + 0.3], 0.26);
+            for (const z of [front - 0.3, LANDING.z - LANDING.deep / 2 + 0.3]) this.truss([x + way, -1, z], [x + way, sec.y - 0.25, z], 0.26);
         }
 
         const stand = buttonOf(sec);

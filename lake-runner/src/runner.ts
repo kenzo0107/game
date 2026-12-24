@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { BUTTON, DRIVER, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { BUTTON, DRIVER, GRIP_Z, REACH, LANDING, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -231,8 +231,7 @@ export class Runner {
         // 足より おそく 腰が 戻ると、足が デッキに めりこむ
         if (leaving) this.dip = Math.min(this.dip, 0.13 * smooth(this.perching));
         f.position.set(0, -this.dip, 0);
-        // 奥を むいた 体は、向きを 変えた あとの 軸で かたむけないと、左右では なく 前後に ゆれる
-        f.rotation.set(0, 0, 0, sec?.kind === 'screw' && pose === 'balance' ? 'YXZ' : 'XYZ');
+        f.rotation.set(0, 0, 0);
         let pitch = 0;
         if (pose === 'rope' || pose === 'glide') {
             f.rotation.z = tilt;
@@ -243,7 +242,6 @@ export class Runner {
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
-            if (sec?.kind === 'screw') pitch = -0.2;
         } else if (pose === 'fall') {
             pitch = leanOf(w).pitch;
             f.rotation.x = leanOf(w).roll;
@@ -267,10 +265,9 @@ export class Runner {
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
-        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.high;
-        const uphill = sec?.kind === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant');
+        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > LANDING.z;
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
-        const facing = uphill ? Math.PI / 2 : mounting ? -Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const facing = mounting ? -Math.PI / 2 : crossing ? Math.atan2(LANDING.z, LANDING.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
         if (pose === 'hang') f.rotation.y = this.turn = Math.atan2(-Math.cos(w.swingT), Math.sin(w.swingT));

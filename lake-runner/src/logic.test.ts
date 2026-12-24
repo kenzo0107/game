@@ -564,11 +564,22 @@ describe('あたらしい 障害', () => {
             expect(w.status).toBe('down');
         });
 
-        test('とびついてから 270° あたりで はなすと、奥の しゃめんに おりる', () => {
+        test('とびついてから 270° あたりで はなすと、奥の 平らな 足場に おりる', () => {
             const w = letGo(Math.PI * 1.49);
-            run(w, () => none, () => w.phase === 'slant', 2);
-            expect(w.phase).toBe('slant');
+            run(w, () => none, () => w.phase === 'cross', 2);
+            expect(w.phase).toBe('cross');
+            expect(w.body.y).toBeCloseTo(sectionOf(w)!.y);
             expect(w.body.z).toBeLessThan(-2);
+        });
+
+        test('奥の 足場に おりたら、なにも おさなくても おなじ 高さの まま むこうぎしへ 進む', () => {
+            const w = letGo(Math.PI * 1.49);
+            run(w, () => none, () => w.phase === 'cross', 2);
+            const heights = new Set<number>();
+            run(w, () => (heights.add(w.body.y), none), () => w.phase !== 'cross', 5);
+            expect(w.phase).toBe('leave');
+            expect(w.body.z).toBeCloseTo(0);
+            expect([...heights]).toEqual([sectionOf(w)!.y]);
         });
 
         test('A を はなして いる 間だけ ぼうの 先へ すべり、はなし つづけると 落ちる', () => {
@@ -593,14 +604,14 @@ describe('あたらしい 障害', () => {
             expect(w.lift).toBe(0);
         });
 
-        test('すべっても、とちゅうで A を おしなおせば とまり、しゃめんへ おりられる', () => {
+        test('すべっても、とちゅうで A を おしなおせば とまり、奥の 足場へ おりられる', () => {
             const w = until('hang');
             run(w, () => none, () => false, 0.4);
             const slid = w.lift;
             run(w, () => holdA, () => w.swingT >= Math.PI * 1.45);
             expect(w.lift).toBe(slid);
             step(w, none, DT);
-            expect(w.arc?.then).toBe('slant');
+            expect(w.arc?.then).toBe('cross');
         });
 
         test('ポーズで 指が はなれても、とびおりない', () => {
@@ -611,41 +622,13 @@ describe('あたらしい 障害', () => {
             expect(w.phase).toBe('hang');
         });
 
-        const mash = (every: number, most = Infinity) => {
-            const w = letGo(Math.PI * 1.49);
-            let [ticks, taps] = [0, 0];
-            run(w, () => (w.phase === 'slant' && ++ticks % every === 0 && taps < most ? (taps++, pressing('A')) : none), () => lost(w) || w.phase === 'leave', 15);
-            return { w, taps };
-        };
-
-        test('しゃめんで A を なんども おすと、ふんばって むこうぎしへ 進む', () => {
-            const { w, taps } = mash(12);
-            expect(w.phase).toBe('leave');
-            expect(w.body.z).toBeCloseTo(0);
-            expect(taps).toBeGreaterThanOrEqual(4);
-        });
-
-        test('しゃめんは 奥が 高く、ふんばれないと スクリュードライバーの ある 手前へ すべる', () => {
-            const w = letGo(Math.PI * 1.49);
-            run(w, () => none, () => w.phase === 'slant', 2);
-            const { x, y, z } = w.body;
-            run(w, () => none, () => w.phase === 'falling', 5);
-            expect(w.body.x).toBeCloseTo(x);
-            expect(w.body.y).toBeLessThan(y - 0.2);
-            expect(w.body.z).toBeGreaterThan(z + 0.5);
-        });
-
-        test.each([0, 1, 2])('しゃめんで A を %i回しか おさないと すべり落ちる', (most) => {
-            expect(mash(12, most).w.status).toBe('down');
-        });
-
-        test('270° で 止まった あとも つかまって いられ、はなせば しゃめんに おりる', () => {
+        test('270° で 止まった あとも つかまって いられ、はなせば 奥の 足場に おりる', () => {
             const w = until('hang');
             run(w, () => holdA, () => false, 10);
             expect(w.phase).toBe('hang');
             expect(w.swingT).toBeCloseTo(Math.PI * 1.5);
             step(w, none, DT);
-            expect(w.arc?.then).toBe('slant');
+            expect(w.arc?.then).toBe('cross');
         });
 
         test('回りながら 下がり、体は 一瞬で とばない', () => {
