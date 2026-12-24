@@ -108,6 +108,7 @@ test('まるたの 上では 右の B で 右へ、左の A で 左へ かたむ
     expect(left.body.tilt).toBeLessThan(-0.1);
 });
 
+const holdA: Input = { a: true, b: false, pressed: [] };
 const holdB: Input = { a: false, b: true, pressed: [] };
 const pressing = (button: Button): Input => ({ a: button === 'A', b: button === 'B', pressed: [button] });
 
@@ -465,15 +466,14 @@ describe('あたらしい 障害', () => {
             return w;
         };
 
-        test('ボタンを 押すまで 回らず、奥の しゃめんを すぎると 止まる', () => {
+        test('つかまる ところは 手前を むいて 待ち、ボタンを 押すと 左まわりに 270° 回って 止まる', () => {
             const w = until('watch');
             const sec = sectionOf(w) as Section & { kind: 'screw' };
-            const rest = screwTurn(w, sec);
             run(w, () => none, () => false, 3);
-            expect(screwTurn(w, sec)).toBe(rest);
+            expect(screwTurn(w, sec)).toBe(0);
             step(w, pressing('A'), DT);
-            expect(screwTurn(w, sec, 60)).toBeGreaterThan(Math.PI * 1.5);
-            expect(screwTurn(w, sec, 60)).toBe(screwTurn(w, sec, 90));
+            expect(screwTurn(w, sec, 1)).toBeGreaterThan(0);
+            expect(screwTurn(w, sec, 60)).toBeCloseTo(Math.PI * 1.5);
         });
 
         const dash = (every: number, leap: (w: World) => boolean) => {
@@ -482,18 +482,18 @@ describe('あたらしい 障害', () => {
             let ticks = 0;
             run(w, () => {
                 poses.add(w.body.pose);
-                return leap(w) ? pressing('B') : ++ticks % every ? none : pressing('A');
+                return leap(w) ? pressing('A') : ++ticks % every ? none : pressing('B');
             }, () => w.phase === 'hang' || lost(w), 8);
             return { w, poses };
         };
-        const lit = (w: World) => promptOf(w)?.button === 'B';
+        const lit = (w: World) => w.phase === 'dash' && promptOf(w)?.button === 'A';
 
-        test('ボタンを 押しただけでは 走らず、A を れんだするほど 速く 走る', () => {
+        test('ボタンを 押しただけでは 走らず、B を れんだするほど 速く 走る', () => {
             const ran = (every: number) => {
                 const w = until('dash');
                 const { x } = w.body;
                 let ticks = 0;
-                run(w, () => (++ticks % every ? none : pressing('A')), () => false, 1);
+                run(w, () => (++ticks % every ? none : pressing('B')), () => false, 1);
                 return w.body.x - x;
             };
             expect(ran(Infinity)).toBe(0);
@@ -501,7 +501,7 @@ describe('あたらしい 障害', () => {
             expect(ran(8)).toBeGreaterThan(ran(15) * 1.5);
         });
 
-        test.each([8, 10, 12, 15, 20])('%iコマに 1回 A を れんだすれば まにあい、B で よこぼうへ とびつける', (every) => {
+        test.each([8, 10, 12, 15, 20])('%iコマに 1回 B を れんだすれば まにあい、A で よこぼうへ とびつける', (every) => {
             expect(dash(every, lit).w.phase).toBe('hang');
         });
 
@@ -518,33 +518,33 @@ describe('あたらしい 障害', () => {
         test('のりおくれて 落ちる ときは、ぼうが 通りすぎてから とぶ', () => {
             const w = until('dash');
             let ticks = 0;
-            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.phase === 'air', 8);
-            expect(screwTurn(w, sectionOf(w) as Section & { kind: 'screw' })).toBeGreaterThan(0);
+            run(w, () => (++ticks % 8 ? none : pressing('B')), () => w.phase === 'air', 8);
+            expect(screwTurn(w, sectionOf(w) as Section & { kind: 'screw' })).toBeGreaterThan(0.3);
             run(w, () => none, () => lost(w), 8);
             expect(w.status).toBe('down');
         });
 
-        test('はしに 近づく 前に B を 押しても とばない', () => {
+        test('はしに 近づく 前に A を 押しても とばない', () => {
             const w = until('dash');
-            const events = step(w, pressing('B'), DT);
+            const events = step(w, pressing('A'), DT);
             expect(w.phase).toBe('dash');
             expect(events.some((e) => e.type === 'slip')).toBe(true);
         });
 
-        test('ダッシュ中の いつ B を 押しても、早すぎて 落ちる ことは ない', () => {
-            const outcomes = Array.from({ length: 125 }, (_, ticks): string => {
+        test('ダッシュ中の いつ A を 押しても、早すぎて 落ちる ことは ない', () => {
+            const outcomes = Array.from({ length: 90 }, (_, ticks): string => {
                 const w = until('dash');
-                for (let i = 0; i < ticks; i++) step(w, i % 8 ? none : pressing('A'), DT);
-                step(w, pressing('B'), DT);
+                for (let i = 0; i < ticks; i++) step(w, i % 8 ? none : pressing('B'), DT);
+                step(w, pressing('A'), DT);
                 if (w.phase === 'dash') return 'wait';
-                run(w, () => holdB, () => w.phase === 'hang' || lost(w), 3);
+                run(w, () => holdA, () => w.phase === 'hang' || lost(w), 3);
                 return w.phase;
             });
             expect(new Set(outcomes)).toEqual(new Set(['wait', 'hang']));
             expect(outcomes.lastIndexOf('wait')).toBeLessThan(outcomes.indexOf('hang'));
         });
 
-        test('のりおくれると 落ちる', () => {
+        test('ボタンを 押して ダッシュしないと 落ちる', () => {
             const w = until('dash');
             const events = run(w, () => none, lost, 8);
             expect(w.status).toBe('down');
@@ -553,7 +553,7 @@ describe('あたらしい 障害', () => {
 
         const letGo = (turn: number) => {
             const w = until('hang');
-            run(w, () => holdB, () => w.swingT >= turn);
+            run(w, () => holdA, () => w.swingT >= turn);
             step(w, none, DT);
             return w;
         };
@@ -565,39 +565,39 @@ describe('あたらしい 障害', () => {
         });
 
         test('とびついてから 270° あたりで はなすと、奥の しゃめんに おりる', () => {
-            const w = letGo(Math.PI * 1.5);
+            const w = letGo(Math.PI * 1.49);
             run(w, () => none, () => w.phase === 'slant', 2);
             expect(w.phase).toBe('slant');
             expect(w.body.z).toBeLessThan(-2);
         });
 
-        test('B を はなして いる 間だけ ぼうの 先へ すべり、はなし つづけると 落ちる', () => {
+        test('A を はなして いる 間だけ ぼうの 先へ すべり、はなし つづけると 落ちる', () => {
             const slid = (input: Input, sec: number) => {
                 const w = until('hang');
                 run(w, () => input, () => w.phase !== 'hang', sec);
                 return w;
             };
-            const [held, loose] = [slid(holdB, 0.4), slid(none, 0.4)];
+            const [held, loose] = [slid(holdA, 0.4), slid(none, 0.4)];
             expect(loose.phase).toBe('hang');
             expect(loose.lift).toBeGreaterThan(held.lift + 0.2);
             expect(slid(none, 1).phase).toBe('falling');
-            expect(slid(holdB, 1).phase).toBe('hang');
+            expect(slid(holdA, 1).phase).toBe('hang');
         });
 
-        test('とびつく ときに 押した B を おしつづければ、すべらない', () => {
+        test('とびつく ときに 押した A を おしつづければ、すべらない', () => {
             const w = until('dash');
             const auto = player();
             run(w, auto, () => w.phase === 'air', 5);
-            run(w, () => holdB, () => w.swingT >= Math.PI && w.phase === 'hang', 5);
+            run(w, () => holdA, () => w.swingT >= Math.PI && w.phase === 'hang', 5);
             expect(w.phase).toBe('hang');
             expect(w.lift).toBe(0);
         });
 
-        test('すべっても、とちゅうで B を おしなおせば とまり、しゃめんへ おりられる', () => {
+        test('すべっても、とちゅうで A を おしなおせば とまり、しゃめんへ おりられる', () => {
             const w = until('hang');
             run(w, () => none, () => false, 0.4);
             const slid = w.lift;
-            run(w, () => holdB, () => w.swingT >= Math.PI * 1.45);
+            run(w, () => holdA, () => w.swingT >= Math.PI * 1.45);
             expect(w.lift).toBe(slid);
             step(w, none, DT);
             expect(w.arc?.then).toBe('slant');
@@ -605,14 +605,14 @@ describe('あたらしい 障害', () => {
 
         test('ポーズで 指が はなれても、とびおりない', () => {
             const w = until('hang');
-            run(w, () => holdB, () => w.swingT >= Math.PI);
+            run(w, () => holdA, () => w.swingT >= Math.PI);
             cancelCharge(w);
             step(w, none, DT);
             expect(w.phase).toBe('hang');
         });
 
         const mash = (every: number, most = Infinity) => {
-            const w = letGo(Math.PI * 1.5);
+            const w = letGo(Math.PI * 1.49);
             let [ticks, taps] = [0, 0];
             run(w, () => (w.phase === 'slant' && ++ticks % every === 0 && taps < most ? (taps++, pressing('A')) : none), () => lost(w) || w.phase === 'leave', 15);
             return { w, taps };
@@ -626,7 +626,7 @@ describe('あたらしい 障害', () => {
         });
 
         test('しゃめんは 奥が 高く、ふんばれないと スクリュードライバーの ある 手前へ すべる', () => {
-            const w = letGo(Math.PI * 1.5);
+            const w = letGo(Math.PI * 1.49);
             run(w, () => none, () => w.phase === 'slant', 2);
             const { x, y, z } = w.body;
             run(w, () => none, () => w.phase === 'falling', 5);
@@ -639,10 +639,13 @@ describe('あたらしい 障害', () => {
             expect(mash(12, most).w.status).toBe('down');
         });
 
-        test('しがみついた ままだと、止まった いきおいで ふり落とされる', () => {
+        test('270° で 止まった あとも つかまって いられ、はなせば しゃめんに おりる', () => {
             const w = until('hang');
-            run(w, () => holdB, lost, 10);
-            expect(w.status).toBe('down');
+            run(w, () => holdA, () => false, 10);
+            expect(w.phase).toBe('hang');
+            expect(w.swingT).toBeCloseTo(Math.PI * 1.5);
+            step(w, none, DT);
+            expect(w.arc?.then).toBe('slant');
         });
 
         test('回りながら 下がり、体は 一瞬で とばない', () => {

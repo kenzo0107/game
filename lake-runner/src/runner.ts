@@ -270,13 +270,13 @@ export class Runner {
         const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.high;
         const uphill = sec?.kind === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant');
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
-        const facing = uphill ? Math.PI / 2 : mounting ? Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const facing = uphill ? Math.PI / 2 : mounting ? -Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
-        if (pose === 'hang') f.rotation.y = this.turn = Math.atan2(Math.cos(w.swingT), -Math.sin(w.swingT));
-        this.draped += ((pose === 'hang' ? 1 : 0) - this.draped) * Math.min(1, dt * 14);
-        // ぼうの うしろに つくと、とびつく ときに ぼうが 体を つきぬける
-        if (sec?.kind === 'screw') f.position.add(v(Math.sin(w.swingT), 0, Math.cos(w.swingT)).multiplyScalar(CHEST_GAP * this.draped));
+        if (pose === 'hang') f.rotation.y = this.turn = Math.atan2(-Math.cos(w.swingT), Math.sin(w.swingT));
+        this.draped += ((pose === 'hang' || mounting ? 1 : 0) - this.draped) * Math.min(1, dt * 14);
+        // ぼうの 前に つくと、遠ざかる ぼうを 追って とびつく ときに ぼうが 体を つきぬける
+        if (sec?.kind === 'screw') f.position.add(v(Math.sin(w.swingT), 0, Math.cos(w.swingT)).multiplyScalar(-CHEST_GAP * this.draped));
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
@@ -483,16 +483,16 @@ export class Runner {
     private drapeOverArm(w: World) {
         this.keep([...this.arms, ...this.legs]);
         const { x, y, z } = w.body;
-        const facing = v(-Math.sin(w.swingT), 0, -Math.cos(w.swingT));
+        const facing = v(Math.sin(w.swingT), 0, Math.cos(w.swingT));
         const across = v(-Math.cos(w.swingT), 0, Math.sin(w.swingT));
         for (const arm of this.arms) {
-            const hand = v(x, y + DRIVER.chest + 0.1, z).addScaledVector(facing, DRIVER.r + 0.05).addScaledVector(across, -arm.side * 0.24);
+            const hand = v(x, y + DRIVER.chest + 0.1, z).addScaledVector(facing, DRIVER.r + 0.05).addScaledVector(across, arm.side * 0.24);
             reachLimb(arm, hand, UP, this.armBlend);
             aimBone(arm.end, facing.clone().multiplyScalar(0.3).setY(-1), this.armBlend);
         }
         const sway = Math.sin(w.pt * 5) * 0.08;
         for (const leg of this.legs) {
-            const trail = (ahead: number) => facing.clone().multiplyScalar(ahead).addScaledVector(across, 0.15 - leg.side * 0.06).setY(-1);
+            const trail = (ahead: number) => facing.clone().multiplyScalar(ahead).addScaledVector(across, 0.15 + leg.side * 0.06).setY(-1);
             aimBone(leg.upper, trail(0.25 + sway), 0.9);
             aimBone(leg.lower, trail(sway - 0.1), 0.9);
         }
