@@ -70,8 +70,6 @@ export class Scene {
     private course: Course | null = null;
     private snap = true;
     private readonly monitor = new Monitor();
-    /** ステージを えらんだ あと、選手に よって いるか */
-    closeup = false;
 
     constructor(canvas: HTMLCanvasElement, private readonly runner: Runner) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -114,7 +112,6 @@ export class Scene {
         this.sky.groundColor.setHex(mood.water).lerp(new THREE.Color(0xe8d8c0), 0.7);
         this.sky.intensity = mood.ambient;
         this.monitor.group.position.set(w.body.x, w.body.y, w.body.z);
-        this.closeup = false;
         this.snap = true;
     }
 
@@ -148,7 +145,7 @@ export class Scene {
         // ぶらさがる ときと おなじ 高さから 写すと、奥で 待つ 選手が ぼうに かくれる
         const onBank = goal === 'screw' && ['approach', 'watch', 'dash'].includes(w.phase);
         const warming = isWarming(w);
-        const view = VIEWS[warming ? this.closeup ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : goal];
+        const view = VIEWS[warming ? w.body.pose === 'psych' ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
@@ -160,11 +157,7 @@ export class Scene {
         }
         // 落ちる 体に 合わせて 下げると、高い 面では 手前の デッキを 突き抜けて 床下から 写る
         eye.y = Math.max(eye.y, (sectionOf(w)?.y ?? y) + view.from[1]);
-        if (warming && this.camera.aspect < 1) {
-            eye.z += 0.9;
-            // ステージが ふえると、下に ならぶ ボタンに 選手が かくれる
-            if (!this.closeup) look.y -= 1.1;
-        }
+        if (warming && this.camera.aspect < 1) eye.z += 0.9;
         if (w.status === 'ready' && !warming) {
             const back = 1 - THREE.MathUtils.smoothstep((READY_SEC - w.wait) / 2.6, 0, 1);
             const { goalX, goalY } = stageOf(w);

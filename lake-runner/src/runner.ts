@@ -465,7 +465,7 @@ export class Runner {
     }
 
     private stretch(w: World) {
-        const { overhead, lean, cross, side, squat, dip } = stretchAt(w.body.since);
+        const { overhead, lean, cross, squat, dip } = stretchAt(w.body.since);
         this.keep([...this.arms, ...this.legs]);
         this.leanSpine(squat * 0.55, lean);
         this.bendKnees(dip);
@@ -482,13 +482,13 @@ export class Runner {
             }
         }
         if (!cross) return;
-        const [pulled, hook] = side === 1 ? [this.arms[1], this.arms[0]] : this.arms;
-        aimBone(pulled.upper, this.facing(0.75, -0.12, -side * 0.85), cross);
-        aimBone(pulled.lower, this.facing(0.2, -0.05, -side), cross);
-        aimBone(pulled.end, this.facing(0.1, 0, -side), cross);
-        const elbow = pulled.lower.getWorldPosition(v(0, 0, 0)).add(this.facing(0.08, -0.08, -side * 0.08));
+        const [hook, pulled] = this.arms;
+        aimBone(pulled.upper, this.facing(0.75, -0.12, -0.85), cross);
+        aimBone(pulled.lower, this.facing(0.2, -0.05, -1), cross);
+        aimBone(pulled.end, this.facing(0.1, 0, -1), cross);
+        const elbow = pulled.lower.getWorldPosition(v(0, 0, 0)).add(this.facing(0.08, -0.08, -0.08));
         reachLimb(hook, elbow, this.facing(0.3, -1, hook.side * 0.6), cross);
-        aimBone(hook.end, this.facing(-0.5, 0.6, side * 0.6), cross);
+        aimBone(hook.end, this.facing(-0.5, 0.6, 0.6), cross);
     }
 
     private psych(w: World) {

@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { canvasTexture } from './scenery';
 
 /** ストレッチ 1しゅるいの 長さ（秒） */
-export const MOVE_SEC = 2.8;
+export const MOVE_SEC = 2.2;
+export const STRETCH_SEC = MOVE_SEC * 3;
 export const SLAPS = [0.45, 0.85];
 export const SHOUT_AT = 1.6;
 export const PSYCH_SEC = 3.2;
@@ -12,16 +13,15 @@ const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
 
 /** はじまりと おわりは どの 重みも 0 で、ふつうの 立ち姿に もどる */
 export function stretchAt(t: number) {
-    const move = Math.floor(t / MOVE_SEC) % 4;
+    const move = Math.floor(t / MOVE_SEC) % 3;
     const k = (t % MOVE_SEC) / MOVE_SEC;
     const weight = smooth(k / 0.2) * smooth((1 - k) / 0.2);
     return {
         overhead: move === 0 ? weight : 0,
         lean: move === 0 ? Math.sin(k * Math.PI * 2) * 0.42 * weight : 0,
-        cross: move === 1 || move === 2 ? weight : 0,
-        side: move === 1 ? 1 : -1,
-        squat: move === 3 ? weight : 0,
-        dip: move === 3 ? (0.2 + 0.2 * Math.sin((k * 3 - 0.25) * Math.PI * 2)) * weight : 0,
+        cross: move === 1 ? weight : 0,
+        squat: move === 2 ? weight : 0,
+        dip: move === 2 ? (0.2 + 0.2 * Math.sin((k * 2 - 0.25) * Math.PI * 2)) * weight : 0,
     };
 }
 
@@ -38,9 +38,6 @@ export function psychAt(t: number) {
         dip: 0.24 * load * (1 - burst) - 0.16 * Math.sin(jump * Math.PI),
     };
 }
-
-/** ストレッチを min 秒より 長く 見せ、きりの よい ところで おわる 時刻 */
-export const stretchEnd = (t: number, min: number) => Math.ceil((t + min) / MOVE_SEC) * MOVE_SEC;
 
 /** 後ろの けしきを そのまま 写すと、モニターが ガラスごしの 窓に 見える */
 const backdrop = () => canvasTexture(512, (ctx, size) => {
