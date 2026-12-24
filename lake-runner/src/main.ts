@@ -275,7 +275,7 @@ function advance(scene: Scene) {
 }
 
 function drawMute() {
-    $('mute').textContent = `おと：${sound ? 'オン' : 'オフ'}`;
+    $('mute').textContent = `♪: ${sound ? 'ON' : 'OFF'}`;
 }
 $('mute').onclick = () => {
     sound = !sound;
