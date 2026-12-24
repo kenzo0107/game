@@ -93,25 +93,27 @@ function stageLabel(name: string) {
     return label;
 }
 
+function choiceButton([label, run]: Choice) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.append(label);
+    button.onclick = () => {
+        audio.unlock();
+        music.unlock();
+        voice.unlock();
+        sting.unlock();
+        run();
+    };
+    return button;
+}
+
 function panel(title: string, lead: string, choices: Choice[]) {
     releaseAll();
     $('choices').className = '';
     $('panel').className = '';
     $('title').textContent = title;
     $('lead').textContent = lead;
-    $('choices').replaceChildren(...choices.map(([label, run]) => {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.append(label);
-        button.onclick = () => {
-            audio.unlock();
-            music.unlock();
-            voice.unlock();
-            sting.unlock();
-            run();
-        };
-        return button;
-    }));
+    $('choices').replaceChildren(...choices.map(choiceButton));
     const score = document.createElement('b');
     score.textContent = String(number('lake-runner-best'));
     $('best').replaceChildren('ハイスコア', score);
@@ -191,8 +193,14 @@ function debug(scene: Scene) {
     mode = 'title';
     music.stop();
     $('hud').hidden = true;
-    const choices = STAGES.flatMap((stage, i) => stage.sections.map((sec, index): Choice => [`${stage.name.split(' ')[0]} ${sec.name}`, () => practice(scene, i, index)]));
-    panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => title(scene)], ...choices]);
+    panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => title(scene)]]);
+    $('choices').append(...STAGES.map((stage, i) => {
+        const group = document.createElement('section');
+        const heading = document.createElement('h2');
+        heading.append(stageLabel(stage.name));
+        group.append(heading, ...stage.sections.map((sec, index) => choiceButton([sec.name, () => practice(scene, i, index)])));
+        return group;
+    }));
     $('choices').className = 'list';
 }
 

@@ -58,9 +58,11 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
 #choices button:active, #mute:active { transform: scale(.97); filter: brightness(1.25); }
 /* 斜めに 切り抜いた ボタンは 外側の outline が 見えないため、内側に 出す */
 #choices button:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
-#choices.list { grid-template-columns: 1fr 1fr; gap: 8px; }
+#choices.list section { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#choices.list h2 { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-bottom: 6px; border-bottom: 2px solid #ffc93c66; }
+/* ロゴを 消した 画面では、ロゴの グラデーションを 参照する 塗りが 描かれないため、単色に する */
+#choices.list .rank g[fill^="url"] { fill: #ffd866; }
 #choices.list button { --cut: 8px; min-height: 44px; padding: 4px 14px; font-size: 13px; word-break: keep-all; touch-action: pan-y; }
-#choices.list button:first-child { grid-column: 1 / -1; }
 #foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
 #best { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: bold; }
 #best b { font-size: 22px; line-height: 1; color: #ffc93c; font-variant-numeric: tabular-nums; }
