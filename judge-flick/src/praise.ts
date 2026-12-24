@@ -10,6 +10,7 @@ export const PRAISE: Record<string, string> = {
   split: '相手の 間を 2回 通した',
   scan: '先に 見たから、あいた ほうへ 行けた',
   body: '前を 向いて 止めて、一気に ゴール',
+  'far-foot': '相手から 遠い 足で 止めて、前へ つないだ',
   overload: '相手を 引きつけてから パスした',
   'third-man': '当てて、落として、3人目が ぬけた',
   'build-up': 'GK まで 戻して、相手を 引き出した',

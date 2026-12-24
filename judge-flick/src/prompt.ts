@@ -1,4 +1,4 @@
-import type { Guide } from './judge';
+import { footMarks, picksFoot, type Guide } from './judge';
 import { shotOnly } from './stages';
 import type { Beat, Vec } from './types';
 
@@ -11,6 +11,9 @@ export interface Prompt {
 const GUIDED: Record<Guide['kind'], string> = { pass: 'なぞって はなす', shoot: 'なぞって はなす', dribble: 'なぞって 止める', touch: 'フリック', support: 'なぞって はなす' };
 
 // どの 選択が 良いかは 自分で 考えて ほしいので、選べる ことだけを 書き、答えに なる 行き先は 書かない
+/** 足の 印から 文字の 中心までの きょり */
+const FOOT_LABEL_PX = { x: 44, y: 20 };
+
 export function promptFor(beat: Beat, guide: Guide | null): Prompt | null {
   if (guide) return { act: '緑の 矢印の ほうへ！', how: GUIDED[guide.kind] };
   if (beat.mover) {
@@ -20,6 +23,7 @@ export function promptFor(beat: Beat, guide: Guide | null): Prompt | null {
   }
   const authored = beat.options.filter((o) => !o.implicit);
   const kinds = new Set((authored.length > 0 ? authored : beat.options).map((o) => o.kind));
+  if (picksFoot(beat)) return { act: 'どっちの 足で 止める？', how: '足の ほうへ フリック' };
   if (kinds.has('touch')) return { act: 'どっちへ 止める？', how: '止めたい ほうへ フリック' };
   if (beat.header) return { act: '飛びこめ！', how: 'ゴールへ なぞる' };
   if (shotOnly(beat)) return { act: 'シュート！', how: 'ゴールへ なぞる' };
@@ -154,5 +158,10 @@ export function bubbleAvoid(beat: Beat, positions: Record<string, Vec>, actor: s
   );
   const spots = beat.options.flatMap((o) => (o.spot ? [{ at: project(o.spot), radius: ring * SPOT_RATIO, weight: TARGET_COST }] : []));
   const spaces = beat.options.flatMap((o) => (o.space ? [{ at: project(o.space), radius: ring * SPOT_RATIO, weight: TARGET_COST }] : []));
-  return [...players, ...spots, ...spaces];
+  const feet = footMarks(beat).flatMap(({ at, label }) => {
+    const dot = project(at);
+    const text = { x: dot.x + label.x * FOOT_LABEL_PX.x, y: dot.y + label.y * FOOT_LABEL_PX.y };
+    return [dot, text].map((p) => ({ at: p, radius: FOOT_LABEL_PX.x / 2, weight: TARGET_COST }));
+  });
+  return [...players, ...spots, ...spaces, ...feet];
 }

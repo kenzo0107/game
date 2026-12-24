@@ -62,6 +62,8 @@ const HEAD_HEIGHT = 2.5;
 export const TAG_HEIGHT_PX = 26;
 const TAG_RING_OPACITY = 0.75;
 export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
+const FOOT_MARK_COLOR = 0x3ee08f;
+const FOOT_MARK_RADIUS = 0.55;
 const RUN_COLOR = 0xffd23f;
 const RUN_STOP_SHORT = 1.2;
 const CARRY_DASH_M = 1.3;
@@ -1129,6 +1131,7 @@ export class Pitch {
   private readonly trailMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false });
   private readonly teams = new Map<string, PlayerDef['team']>();
   private tags: { id: string; above: boolean; sprite: THREE.Sprite; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
+  private feet: { sprite: THREE.Sprite; ring: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial> }[] = [];
   private runArrows: GroundArrow[] = [];
   private readonly openingMaterial = new THREE.MeshBasicMaterial({ color: OPENING_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly openingDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.openingMaterial);
@@ -1247,6 +1250,7 @@ export class Pitch {
     this.pointAt(null);
     this.showSight(null);
     this.showTiming(null);
+    this.showFeet([]);
   }
 
   /** タップする しゅん間を、at の 足元の 円へ 外から 縮んで 重なる 円で 見せる。left は 1 から 0 へ 減る */
@@ -1267,6 +1271,26 @@ export class Pitch {
   }
 
   /** 役割の 名前を 足元に、場面の 前に 走ってきた 道を 地面の 矢印に 出す */
+  showFeet(marks: { at: Vec; text: string; label: Vec }[]): void {
+    for (const { sprite, ring } of this.feet) {
+      sprite.material.map?.dispose();
+      sprite.material.dispose();
+      ring.geometry.dispose();
+      ring.material.dispose();
+      this.scene.remove(sprite, ring);
+    }
+    this.feet = marks.map(({ at, text, label }) => {
+      const sprite = tagSprite(text, false);
+      const ring = new THREE.Mesh(new THREE.CircleGeometry(FOOT_MARK_RADIUS, 32), new THREE.MeshBasicMaterial({ color: FOOT_MARK_COLOR, transparent: true, opacity: 0.8, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.copy(toWorld(at, 0.06));
+      if (label.x !== 0) sprite.center.set(0.5 - label.x * 0.85, 0.5);
+      sprite.position.copy(toWorld(at, 0));
+      this.scene.add(sprite, ring);
+      return { sprite, ring };
+    });
+  }
+
   setMarks(tags: Record<string, string>, runs: { from: Vec; to: Vec }[]): void {
     for (const { sprite, ring } of this.tags) {
       sprite.material.map?.dispose();
@@ -1541,11 +1565,12 @@ export class Pitch {
       this.actorMaterial.opacity = ACTOR_RING_OPACITY + 0.08 * Math.sin(this.guidePulse * 6);
       this.hover(this.actorPointer, pointedView);
     }
+    const tagScale = (TAG_HEIGHT_PX * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.renderer.domElement.clientHeight;
+    for (const { sprite } of this.feet) sprite.scale.set(tagScale * sprite.userData.aspect, tagScale, 1);
     for (const { id, above, sprite, ring } of this.tags) {
       const view = this.views.get(id);
       if (!view) continue;
-      const scale = (TAG_HEIGHT_PX * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))) / this.renderer.domElement.clientHeight;
-      sprite.scale.set(scale * sprite.userData.aspect, scale, 1);
+      sprite.scale.set(tagScale * sprite.userData.aspect, tagScale, 1);
       sprite.position.set(view.group.position.x, above ? HEAD_HEIGHT : 0, view.group.position.z);
       ring.position.set(view.group.position.x, 0.05, view.group.position.z);
       ring.material.opacity = TAG_RING_OPACITY + 0.2 * Math.sin(this.guidePulse * 6);

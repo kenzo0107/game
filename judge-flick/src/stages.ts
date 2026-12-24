@@ -22,6 +22,7 @@ import {
   shortComboStage,
   threeZoneStage,
 } from './bookStages';
+import { farFootStage } from './farFootStage';
 import { type Spots, at, roster } from './stageKit';
 import { attackStages } from './stagesAttack';
 import { buildStages } from './stagesBuild';
@@ -2596,6 +2597,7 @@ export const AREAS: Area[] = [
       withImplicitPasses(splitStage()),
       withImplicitPasses(scanStage()),
       withImplicitPasses(bodyStage()),
+      withImplicitPasses(farFootStage()),
       withImplicitPasses(overloadStage()),
       withImplicitPasses(thirdManStage()),
       withImplicitPasses(buildUpStage()),

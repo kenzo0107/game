@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
+import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
@@ -148,6 +148,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+/** 近い 足で 止めた ボールが こぼれる きょり。遠くまで 動かすと、足で 止めた ようには 見えない */
+const FOOT_LOST_M = 1;
 const traps = (beat: Beat) => beat.options.some((o) => o.kind === 'touch');
 /** ボールが 届く 前に 判断する 場面で、ボールが 向かって くる 先 */
 const meetingPoint = (beat: Beat, receiver: Vec): Vec => (beat.header ? { x: receiver.x, y: receiver.y + DIVE.reach } : receiver);
@@ -567,6 +569,7 @@ class Game {
     this.lastTickSecond = -1;
     const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
     if (guide) this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
+    this.pitch.showFeet(footMarks(this.beat).map(({ at, foot, label }) => ({ at, label, text: FOOT_NAME[foot] })));
     this.setPrompt(promptFor(this.beat, guide));
   }
 
@@ -920,7 +923,7 @@ class Game {
       label = 'ドリブル';
       tone = '#ffd23f';
     } else if (option?.kind === 'touch') {
-      label = 'トラップ';
+      label = option.foot ? FOOT_NAME[option.foot] : 'トラップ';
       tone = '#3ee08f';
     } else if (option?.kind === 'support' && option.spot) {
       const holder = this.positions[this.beat.holder];
@@ -1029,6 +1032,7 @@ class Game {
     this.phase = 'moving';
     document.body.classList.remove('slowmo');
     this.pitch.showGuide(null, null);
+    this.pitch.showFeet([]);
     this.setTimer(null);
     this.setPrompt(null);
     const holder = this.beat.holder;
@@ -1299,15 +1303,17 @@ class Game {
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (trap && this.motion) {
         this.motion.trap = trap;
-        this.pitch.trap(holder, trapFoot(trap, from, this.defendersAt(this.positions)));
+        this.pitch.trap(holder, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       }
       return;
     }
     const d = norm(option.dir ?? { x: 0, y: 1 });
-    const to = { x: from.x + d.x * 3, y: from.y + d.y * 3 };
+    const reach = option.foot ? FOOT_LOST_M : 3;
+    const to = { x: from.x + d.x * reach, y: from.y + d.y * reach };
     this.record(option, to, option.note);
     this.tell('とられた', option.note, false);
     if (result.type === 'lost') this.loseBall(option.kind === 'touch' ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
+    if (option.foot) this.pitch.trap(holder, option.foot);
   }
 
   private startDuel(option: ActionOption, rival: string, next: Beat): void {
@@ -1489,6 +1495,7 @@ class Game {
     this.phase = 'moving';
     document.body.classList.remove('slowmo');
     this.pitch.showGuide(null, null);
+    this.pitch.showFeet([]);
     this.setTimer(null);
     this.setPrompt(null);
     this.revealAll();

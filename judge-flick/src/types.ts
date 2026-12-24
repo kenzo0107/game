@@ -23,6 +23,8 @@ export interface ActionOption {
   kind: OptionKind;
   to?: string;
   dir?: Vec;
+  /** touch で、dir の 側に ある、ボールを 止める 足 */
+  foot?: 'left' | 'right';
   spot?: Vec;
   /** スルーパスで、受け手の 足元ではなく 走りこむ 先として ねらう 場所 */
   space?: Vec;

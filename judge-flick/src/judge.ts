@@ -11,6 +11,9 @@ export const AIM_M_PER_SCREEN = 40;
 export const SHOT_MIN_POWER = 1.3;
 /** 足を 伸ばせば 届く きょり。シュートが これより 近くを 通ると DF に 当たる */
 export const SHOT_BLOCK_M = 1.2;
+/** 左右の 足は 正反対に あり まちがえようが ないため、ほかの ねらいより 広く 受け付ける */
+export const FOOT_AIM_ERROR_DEG = 75;
+export const FOOT_MARK_M = 2.2;
 export const HOLD_MS = 450;
 export const GRADE_POINTS: Record<Grade, number> = { cool: 5, good: 3, ok: 1, risky: 0 };
 
@@ -64,9 +67,9 @@ function aimError(option: ActionOption, beat: Beat, dir: Vec): number {
   return target ? angleBetween(dir, target) : 180;
 }
 
-function closest(options: ActionOption[], beat: Beat, dir: Vec): ActionOption | null {
+function closest(options: ActionOption[], beat: Beat, dir: Vec, maxError = MAX_AIM_ERROR_DEG): ActionOption | null {
   let best: ActionOption | null = null;
-  let bestError = MAX_AIM_ERROR_DEG;
+  let bestError = maxError;
   for (const option of options) {
     const error = aimError(option, beat, dir);
     if (error <= bestError) {
@@ -77,12 +80,33 @@ function closest(options: ActionOption[], beat: Beat, dir: Vec): ActionOption | 
   return best;
 }
 
+export const picksFoot = (beat: Beat): boolean => beat.options.some((o) => o.foot);
+
+export interface FootMark {
+  at: Vec;
+  foot: 'left' | 'right';
+  /** 印から 見て、文字を 置く 画面の 向き */
+  label: Vec;
+}
+
+// 上下に ならぶ 印の 文字を 真下に 置くと、受ける 選手や 寄せる 相手の 体に 重なるため、横へ 出す
+export function footMarks(beat: Beat): FootMark[] {
+  const { x, y } = beat.positions[beat.holder];
+  return beat.options.flatMap(({ foot, dir }) => {
+    if (!foot || !dir) return [];
+    const k = FOOT_MARK_M / Math.hypot(dir.x, dir.y);
+    return [{ at: { x: x + dir.x * k, y: y + dir.y * k }, foot, label: Math.abs(dir.x) > Math.abs(dir.y) ? { x: 0, y: 1 } : { x: Math.sign(dir.x) || 1, y: 0 } }];
+  });
+}
+
+export const FOOT_NAME = { left: '左足', right: '右足' };
+
 // 止めずに離したドリブルや 止めてから離したパスも受け付けるため、操作で決めた候補で外れたら もう一方も試す
 export function matchOption(beat: Beat, flick: Flick): ActionOption | null {
   const supports = beat.options.filter((o) => o.kind === 'support');
   if (supports.length > 0) return closest(supports, beat, flick.dir);
   const touches = beat.options.filter((o) => o.kind === 'touch');
-  if (touches.length > 0) return closest(touches, beat, flick.dir);
+  if (touches.length > 0) return closest(touches, beat, flick.dir, picksFoot(beat) ? FOOT_AIM_ERROR_DEG : MAX_AIM_ERROR_DEG);
   const carries = beat.options.filter((o) => o.kind === 'dribble');
   const kicks = beat.options.filter((o) => o.kind === 'pass' || o.kind === 'shoot');
   const [first, second] = flick.dribble ? [carries, kicks] : [kicks, carries];
@@ -104,8 +128,9 @@ export function holdsDribble(beat: Beat, dir: Vec, stillMs: number, holding: boo
 }
 
 // 走る 選手を 動かす 場面で ずれた ねらいを 失敗に すると、動かして いない ボールの 選手が 変な 方へ パスを 出してしまうため、やり直させる
+// 足を 選ぶ 場面は まだ ボールに ふれて いないため、ずれた ねらいで ボールを 蹴り出さず、同じく やり直させる
 export function missesRun(beat: Beat, flick: Flick): boolean {
-  return beat.mover !== undefined && matchOption(beat, flick) === null;
+  return (beat.mover !== undefined || picksFoot(beat)) && matchOption(beat, flick) === null;
 }
 
 const AIM_NAME: Record<ActionOption['kind'], string> = { support: '動く 先', pass: '味方', shoot: 'ゴール', dribble: '運べる ほう', touch: '止められる ほう' };

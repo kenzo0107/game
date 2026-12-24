@@ -2225,3 +2225,61 @@ describe('影を 突く の 最初の 判断', () => {
     expect(b.options.filter((o) => o.result.type !== 'lost').map((o) => o.to)).toEqual(['r1']);
   });
 });
+
+describe('遠い 足で 受ける', () => {
+  const s = stage('far-foot');
+  const touches = Object.values(s.beats).filter((b) => b.options.some((o) => o.foot));
+  const passer = (b: Beat): Vec => {
+    const from = Object.values(s.beats).find((p) => p.options.some((o) => !o.implicit && o.kind === 'pass' && o.result.type === 'next' && o.result.beat === b.id));
+    return from ? from.positions[from.holder] : b.positions[s.kickFrom!];
+  };
+
+  it('印の 左右は、ボールの ほうを 向いた 選手の 足と 合っている', () => {
+    for (const b of touches) {
+      const here = b.positions[b.holder];
+      const ball = passer(b);
+      for (const o of b.options) {
+        const left = (ball.x - here.x) * o.dir!.y - (ball.y - here.y) * o.dir!.x;
+        expect(left > 0 ? 'left' : 'right', b.id).toBe(o.foot);
+        expect(Math.abs(left) / dist(ball, here) / Math.hypot(o.dir!.x, o.dir!.y), b.id).toBeGreaterThan(0.95);
+      }
+    }
+  });
+
+  it('いちばん 近い 相手から 遠い 足だけが つながり、近い 足は その 相手に とられる', () => {
+    expect(touches.map((b) => b.id)).toEqual(['ff-1', 'ff-3', 'ff-5']);
+    for (const b of touches) {
+      const here = b.positions[b.holder];
+      const near = s.players.filter((p) => p.team === 'away').sort((p, q) => dist(b.positions[p.id], here) - dist(b.positions[q.id], here))[0].id;
+      const safe = b.options.find((o) => o.grade !== 'risky')!;
+      const next = s.beats[(safe.result as { beat: string }).beat];
+      expect(safe.foot, b.id).toBe(trapFoot(trapFor(passer(b), here, next.positions[b.holder]), here, fieldDefenders(s, b)));
+      expect(b.options.find((o) => o.grade === 'risky')!.result, b.id).toMatchObject({ type: 'lost', by: near });
+    }
+  });
+
+  it('同じ 足や 同じ 向きを 選び続けても クリアできない', () => {
+    const safe = touches.map((b) => b.options.find((o) => o.grade !== 'risky')!);
+    expect(new Set(safe.map((o) => o.foot)).size).toBe(2);
+    for (const dir of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]) {
+      expect(touches.every((b) => matchOption(b, { dir, power: 1, dribble: false })?.grade !== 'risky' && matchOption(b, { dir, power: 1, dribble: false }) !== null)).toBe(false);
+    }
+  });
+
+  it('足の 印から ずれた フリックは、ボールを 失わず やり直しに なる', () => {
+    expect(missesRun(s.beats['ff-1'], { dir: { x: 0, y: 1 }, power: 1, dribble: false })).toBe(true);
+    expect(missesRun(s.beats['ff-1'], { dir: { x: 1, y: 1 }, power: 1, dribble: false })).toBe(false);
+  });
+
+  it('背中の 相手を 見ないで 選ぶと、正しい 足でも 評価が 下がる', () => {
+    expect(gradeWithScan('cool', s.beats['ff-5'], false)).toBe('good');
+  });
+
+  it('つなぐ パスの コースは あいている', () => {
+    for (const b of Object.values(s.beats)) {
+      for (const o of b.options.filter((x) => x.kind === 'pass' && !x.implicit && x.grade !== 'risky')) {
+        for (const d of fieldDefenders(s, b)) expect(distanceToSegment(d, b.positions[b.holder], b.positions[o.to!]), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+    }
+  });
+});
