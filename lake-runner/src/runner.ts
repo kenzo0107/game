@@ -25,8 +25,8 @@ const CRAWL_HALF = 0.55;
 const SEAT = 0.15;
 /** ぼうに おぶさった ときの、ぼうの 芯から 体の 芯までの 距離（m） */
 const CHEST_GAP = DRIVER.r + 0.1;
-/** バーの 芯から みた 手首の うしろと 下への はなれ（m）、うでが とどくまで 体を 引きあげる 高さ（m）、指の 根もとから 先への、真上から 手のひらの がわへの まがり（rad） */
-const GRIP = { back: 0.04, below: 0.09, rise: 0.15, curl: [0.9, 1.6, 2.6] };
+/** バーの 芯から みた 手首の うしろと 下への はなれ（m）、うでが とどくまで 体を 引きあげる 高さ（m）、指の 根もとから 先への、真上から 手のひらの がわへの まがり（rad）。親指は バーの 下から まわす */
+const GRIP = { back: 0.04, below: 0.09, rise: 0.15, curl: [0.9, 1.6, 2.6], thumb: [1.7, 1.1, 0.2] };
 
 interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
 
@@ -257,6 +257,7 @@ export class Runner {
             this.kip += ((w.phase === 'hang' ? ladderPower(w) : 0) - this.kip) * Math.min(1, dt * 14);
             f.rotation.z = 0.25 * this.kip;
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
+            f.position.add(v(-w.apart, (GRIP.rise + 0.02) * this.armBlend, 0));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
         } else if (pose === 'fall') {
@@ -679,29 +680,28 @@ export class Runner {
         const suffix = arm.side === 1 ? 'r' : 'l';
         const bone = (name: string) => arm.end.getObjectByName(`${name}_${suffix}`)!;
         const across = bone('index_01').getWorldPosition(v(0, 0, 0)).sub(bone('pinky_01').getWorldPosition(v(0, 0, 0)));
-        // 順手の 右手も 逆手の 左手も、人さし指は 左を むく
-        const twist = Math.atan2(across.x, across.z) - Math.PI;
+        const inward = -palm * arm.side;
+        const twist = Math.atan2(across.x, across.z) - (inward > 0 ? 0 : Math.PI);
         const turn = -Math.atan2(Math.sin(twist), Math.cos(twist));
         const turned = (bone: THREE.Object3D, axis: THREE.Vector3, rad: number) => setWorldRotation(bone, new THREE.Quaternion().setFromAxisAngle(axis, rad).multiply(bone.getWorldQuaternion(new THREE.Quaternion())), weight);
         // 手首だけで 回すと 皮が ねじ切れて 見える
         const forearm = arm.end.getWorldPosition(v(0, 0, 0)).sub(arm.lower.getWorldPosition(v(0, 0, 0))).normalize();
         turned(arm.lower, forearm, turn / 2);
         turned(arm.end, UP, turn / 2);
-        for (const finger of ['index', 'middle', 'ring', 'pinky']) for (const [i, dir] of GRIP.curl.entries()) {
-            const joint = bone(`${finger}_0${i + 1}`);
+        const curl = (name: string, dir: THREE.Vector3) => {
+            const joint = bone(name);
             this.posed.push({ bone: joint, rest: joint.quaternion.clone() });
-            aimBone(joint, v(palm * Math.sin(dir), Math.cos(dir), 0), weight);
-        }
+            aimBone(joint, dir, weight);
+        };
+        for (const finger of ['index', 'middle', 'ring', 'pinky']) for (const [i, rad] of GRIP.curl.entries()) curl(`${finger}_0${i + 1}`, v(palm * Math.sin(rad), Math.cos(rad), 0));
+        for (const [i, rad] of GRIP.thumb.entries()) curl(`thumb_0${i + 1}`, v(palm * Math.sin(rad), Math.cos(rad), inward * 0.3));
     }
 
     private hangOnBar(w: World, sec: Section) {
         this.keep([...this.arms, ...this.legs]);
         this.lookUp(0.35);
         const bar = barOf(sec, w.n);
-        for (const arm of this.arms) {
-            reachLimb(arm, v(bar.x - w.apart, w.body.y + REACH + 0.02, arm.side * 0.34), v(-0.3, -0.5, arm.side), this.armBlend);
-            aimBone(arm.end, v(0.25, 1, 0), this.armBlend);
-        }
+        for (const arm of this.arms) this.gripBar(arm, v(bar.x - w.apart, w.body.y + REACH, arm.side * 0.34), true, this.armBlend);
         for (const leg of this.legs) {
             aimBone(leg.upper, v(0.12 + this.kip * 1.1, -1, leg.side * 0.05), 0.9);
             aimBone(leg.lower, v(-0.3 - this.kip * 0.7, -1, 0), 0.9);
