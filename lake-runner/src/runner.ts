@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SPIDER_SEC, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
@@ -94,6 +94,8 @@ export class Runner {
     private readonly spine: THREE.Object3D;
     private readonly head: THREE.Object3D;
     private kip = 0;
+    /** バーへ 体を 引きつけた 高さ（m） */
+    private pull = 0;
     /** すべりわたりの バーへ のばした 手の、のびぐあい（0〜1） */
     private grasp = { right: 0, left: 0 };
     /** 右手だけで バーに ぶらさがって いる ぐあい（0〜1） */
@@ -254,10 +256,15 @@ export class Runner {
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyAxisAngle(v(0, 0, 1), tilt)));
             if (pose === 'glide') f.position.y += GRIP.rise * Math.max(this.clung, this.armBlend);
         } else if (pose === 'ladder') {
-            this.kip += ((w.phase === 'hang' ? ladderPower(w) : 0) - this.kip) * Math.min(1, dt * 14);
+            const power = w.phase === 'hang' ? ladderPower(w) : 0;
+            const shock = w.phase === 'hang' && w.pt < 0.4 ? Math.sin((w.pt / 0.4) * Math.PI) : 0;
+            const pull = w.phase === 'rise' ? 0.14 + 0.24 * (1 - smooth((w.pt - 0.12) / 0.35)) : w.phase === 'sink' ? 0.14 : 0.2 * power;
+            this.kip += (Math.max(power, 0.4 * shock) - this.kip) * Math.min(1, dt * 14);
+            this.pull += (pull - this.pull) * Math.min(1, dt * 16);
             f.rotation.z = 0.25 * this.kip;
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
-            f.position.add(v(-w.apart, (GRIP.rise + 0.02) * this.armBlend, 0));
+            // まっすぐ 引きあげると、バーが 顔を つきぬける
+            f.position.add(v(-w.apart - this.pull * 0.6, (GRIP.rise + 0.02) * this.armBlend + this.pull, 0));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
         } else if (pose === 'fall') {
@@ -362,7 +369,7 @@ export class Runner {
         if (body.pose === 'rope') return this.hangOnRope(w);
         if (body.pose === 'glide') return this.glide(w);
         if (body.pose === 'climb') return this.climb(w);
-        if (body.pose === 'ladder' && sec) return this.hangOnBar(w, sec);
+        if (body.pose === 'ladder' && sec?.kind === 'ladder') return this.hangOnBar(w, sec);
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w);
         if (body.pose === 'swim') return this.swim(w);
@@ -697,14 +704,15 @@ export class Runner {
         for (const [i, rad] of GRIP.thumb.entries()) curl(`thumb_0${i + 1}`, v(palm * Math.sin(rad), Math.cos(rad), inward * 0.3));
     }
 
-    private hangOnBar(w: World, sec: Section) {
+    private hangOnBar(w: World, sec: Section & { kind: 'ladder' }) {
         this.keep([...this.arms, ...this.legs]);
         this.lookUp(0.35);
         const bar = barOf(sec, w.n);
-        for (const arm of this.arms) this.gripBar(arm, v(bar.x - w.apart, w.body.y + REACH, arm.side * 0.34), true, this.armBlend);
+        for (const arm of this.arms) this.gripBar(arm, v(bar.x - w.apart, w.body.y + REACH - Math.sin(barLean(w)) * arm.side * 0.34, arm.side * 0.34), true, this.armBlend);
+        const tuck = this.kip * 1.9;
         for (const leg of this.legs) {
-            aimBone(leg.upper, v(0.12 + this.kip * 1.1, -1, leg.side * 0.05), 0.9);
-            aimBone(leg.lower, v(-0.3 - this.kip * 0.7, -1, 0), 0.9);
+            aimBone(leg.upper, v(Math.sin(0.12 + tuck), -Math.cos(0.12 + tuck), leg.side * 0.05), 0.9);
+            aimBone(leg.lower, v(-0.3 - this.kip * 0.5, -1, 0), 0.9);
             aimBone(leg.end, v(0.35, -1, 0), 0.7);
         }
     }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
+import { PLATE_SLOPE, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -795,24 +795,41 @@ export class Course {
     }
 
     private ladder(sec: Of<'ladder'>) {
-        const { x, y } = barOf(sec, 0);
-        const top = barOf(sec, sec.n).y + 0.5;
-        const hooks = Array.from({ length: sec.n + 1 }, () => paint(YELLOW));
+        this.rack(sec, 0, sec.n);
+        if (sec.down) this.rack(sec, sec.n + 1, lastBar(sec));
+    }
+
+    /** first 番目から last 番目までの 段を もつ ラダーと、first 番目に かかった バー */
+    private rack(sec: Of<'ladder'>, first: number, last: number) {
+        const { x, y } = barOf(sec, first);
+        const top = Math.max(y, barOf(sec, last).y) + 0.5;
+        const hooks = Array.from({ length: last - first + 1 }, () => paint(YELLOW));
         for (const side of [-1, 1]) {
             this.truss([x + 0.25, -1, side * 0.78], [x + 0.25, top, side * 0.78], 0.22);
-            for (let i = 0; i <= sec.n; i++) {
-                const hook = this.box(0.3, 0.05, 0.1, hooks[i], x + 0.03, barOf(sec, i).y - 0.07, side * 0.62);
+            for (const [i, paintwork] of hooks.entries()) {
+                const hook = this.box(0.3, 0.05, 0.1, paintwork, x + 0.03, barOf(sec, first + i).y - 0.07, side * 0.62);
                 hook.rotation.z = -0.35;
             }
         }
         this.box(0.2, 0.2, 1.8, paint(RED), x + 0.25, top);
         const bar = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.5, 12).rotateX(Math.PI / 2), paint(RED, 0.3)), x, y);
-        this.updaters.push((w) => {
-            const here = stageOf(w).sections[w.index] === sec;
-            const next = w.n + 1 > sec.n ? 2 * sec.n - w.n - 1 : w.n + 1;
-            for (const [i, hook] of hooks.entries()) hook.emissive.setHex(here && hookable(w) && i === next ? 0x2fe08a : 0);
-            if (here && w.body.pose === 'ladder') bar.position.set(x - w.apart, w.body.y + REACH, 0);
-            else if (!here || w.phase === 'approach') bar.position.set(x, barOf(sec, w.index > this.stage.sections.indexOf(sec) ? sec.n + sec.down : 0).y, 0);
+        let speed = 0;
+        this.updaters.push((w, dt) => {
+            const index = this.stage.sections.indexOf(sec);
+            const here = w.index === index;
+            for (const [i, hook] of hooks.entries()) hook.emissive.setHex(here && hookable(w) && first + i === w.n + 1 ? 0x2fe08a : 0);
+            const n = w.index > index ? last : here ? Math.max(first, Math.min(last, w.n)) : first;
+            const held = here && w.n === n;
+            if (held && w.spilled) {
+                speed -= 9.8 * dt;
+                bar.position.y += speed * dt;
+                bar.rotation.x += 1.5 * dt;
+                return;
+            }
+            speed = w.vy;
+            const loose = held && w.body.pose === 'ladder';
+            bar.rotation.x = held ? barLean(w) : 0;
+            bar.position.set(x - (loose ? w.apart : 0), barOf(sec, n).y + (loose ? w.lift : 0), 0);
         });
     }
 

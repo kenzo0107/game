@@ -18,7 +18,9 @@ export const GATES = [-0.7, 2.65, 5.85];
 export const WALL_H = 4.2;
 export const WALL_DEPTH = 2.4;
 const TOWER_H = 10;
-export const LADDER_STEP = 0.5;
+export const LADDER_STEP = 0.4;
+/** のぼり用と くだり用の ラダーの 間（m） */
+const LADDER_GAP = 1.7;
 export const SPIDER_STEP = 0.42;
 export const SPIDER_HALF = 0.78;
 const SPIDER_DROP = 1.4;
@@ -126,7 +128,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'pillar': return { before: 4, gap: 3.4 + PILLAR_GAP * (spec.n - 1), after: 3, rise: 0 };
         case 'pipe': return { before: 4, gap: PIPE.from + PIPE.step * PIPE.slides + 1.6, after: 3, rise: 0 };
         case 'board': return { before: 4, gap: 1.6, after: 3, rise: GRIP_STEP * spec.n + 2 };
-        case 'ladder': return { before: 4, gap: 3, after: 3, rise: LADDER_STEP * (spec.n - spec.down) };
+        case 'ladder': return { before: 4, gap: spec.down ? 3 + LADDER_GAP : 3, after: 3, rise: LADDER_STEP * (spec.n - spec.down) };
         case 'cliff': return { before: 4, gap: 1.6 + ledgeSpan * spec.n - LEDGE_GAP, after: 3, rise: 0 };
         case 'spider': return { before: 4, gap: SPIDER_STEP * spec.n + 1.6, after: 3, rise: -SPIDER_DROP };
         case 'wall': return { before: 11, gap: WALL_DEPTH, after: 3, rise: WALL_H };
@@ -165,10 +167,13 @@ export const shoveGoal = (n: number) => (n + 1 < TACKLE.count ? TACKLE_CLOSE * (
 export const liftOf = (sec: Section, i: number) => sec.start + 1.3 + LIFT_GAP * i;
 export const cradleOf = (sec: Section, i: number) => ({ x: sec.start + 1.4 + FLY_GAP * i, y: sec.y + REACH + 0.3 + (i % 2) * 0.25 });
 export const pillarOf = (sec: Section, i: number) => sec.start + 1.7 + PILLAR_GAP * i;
-export const barOf = (sec: Section, i: number) => {
-    const top = sec.kind === 'ladder' ? sec.n : i;
-    return { x: sec.start + 1.5, y: sec.y + REACH + 0.3 + LADDER_STEP * (i > top ? 2 * top - i : i) };
+type Ladder = Section & { kind: 'ladder' };
+/** 下から i 番目の 段。sec.n より 先は、くだり用の ラダーを 上から かぞえる */
+export const barOf = (sec: Ladder, i: number) => {
+    const across = i > sec.n;
+    return { x: sec.start + 1.5 + (across ? LADDER_GAP : 0), y: sec.y + REACH + 0.3 + LADDER_STEP * (across ? 2 * sec.n + 1 - i : i) };
 };
+export const lastBar = (sec: Ladder) => (sec.down ? sec.n + 1 + sec.down : sec.n);
 export const holdOf = (sec: Section, i: number) => {
     const ledge = Math.floor(i / HOLDS);
     return { x: sec.start + 0.8 + ledge * ledgeSpan + (i % HOLDS) * HOLD_GAP, y: sec.y + REACH + 0.2 + (ledge % 2) * 0.35 };

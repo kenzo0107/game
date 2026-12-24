@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, STAGES, diamondOf, onHill, plateOf, shovedOf, trampolineOf } from './course';
+import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, LADDER_STEP, STAGES, diamondOf, onHill, plateOf, shovedOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -981,25 +981,85 @@ describe('バー とびのぼり', () => {
         expect(w.phase).toBe(phase);
     });
 
-    test.each([15, 30, 48])('とんで %i コマ後に B を 押すと 上の 段に はまる', (ticks) => {
+    test.each([10, 30, 47])('とんで %i コマ後に B を 押すと 上の 段に はまる', (ticks) => {
         const w = rising();
         pushAfter(w, ticks);
         expect([w.phase, w.n]).toEqual(['hang', 1]);
     });
 
-    test.each([3, 8, 56])('とんで %i コマ後（早すぎ・遅すぎ）に B を 押すと 元の 段へ もどる', (ticks) => {
+    test.each([3, 6, 56])('とんで %i コマ後（早すぎ・遅すぎ）に B を 押すと バーが 外れて 落ちる', (ticks) => {
         const w = rising();
-        const { grip } = w;
         pushAfter(w, ticks);
-        run(w, () => none, () => w.phase === 'hang', 2);
-        expect([w.phase, w.n]).toEqual(['hang', 0]);
-        expect(w.grip).toBeLessThan(grip - 0.2);
+        run(w, () => none, lost, 5);
+        expect([w.n, w.status]).toEqual([0, 'down']);
+    });
+
+    test('早すぎる B では バーが かたむいてから 落ちる', () => {
+        const w = rising();
+        pushAfter(w, 3);
+        expect(w.phase).toBe('miss');
+        run(w, () => none, () => w.phase !== 'miss' || barLean(w) > 0.3, 1);
+        expect(w.phase).toBe('miss');
+    });
+
+    test('上の 段を のがして 下がって いる 間は、もう B を さそわない', () => {
+        const w = rising();
+        run(w, () => none, () => w.vy < 0 && !hookable(w), 2);
+        expect(promptOf(w)).toMatchObject({ text: 'とどかない！', button: null });
+    });
+
+    const onTop = () => {
+        const w = hanging();
+        run(w, player(), () => w.phase === 'hang' && w.n === ladder(w).n && w.pt > 0);
+        return w;
+    };
+    const ladder = (w: World) => sectionOf(w) as Section & { kind: 'ladder' };
+    const descending = () => {
+        const w = onTop();
+        run(w, player(), () => w.phase === 'hang' && w.n > ladder(w).n && w.pt > 0);
+        return w;
+    };
+
+    test('のぼりきると、おなじ 高さに ある くだり用の ラダーの いちばん上の バーへ とびうつる', () => {
+        const w = onTop();
+        const { x, y } = w.body;
+        const { n } = w;
+        run(w, player(), () => w.phase === 'hang' && w.n > n && w.pt > 0);
+        expect(w.n).toBe(n + 1);
+        expect(w.body.x).toBeGreaterThan(x + 1.5);
+        expect(w.body.y).toBeCloseTo(y);
+    });
+
+    test('てっぺんで ためずに A を 押しても とびうつれない', () => {
+        const w = onTop();
+        const { n } = w;
+        step(w, pressing('A'), DT);
+        expect([w.phase, w.n]).toEqual(['hang', n]);
+    });
+
+    test('くだりは バーごと 1段ずつ おりる', () => {
+        const w = descending();
+        const { n, body: { x, y } } = w;
+        run(w, player(), () => w.n === n + 1, 5);
+        run(w, () => none, () => w.pt > 0.8);
+        expect(w.body.x).toBeCloseTo(x);
+        expect(y - w.body.y).toBeCloseTo(LADDER_STEP, 1);
+    });
+
+    test.each([['早すぎる B', pressing('B')], ['B を 押さない', none]])('くだりは %s だと 落ちる', (_, input) => {
+        const w = descending();
+        step(w, pressing('A'), DT);
+        expect(w.phase).toBe('sink');
+        run(w, () => input, () => w.phase === 'falling', 6);
+        expect(w.spilled).toBe(true);
+        run(w, () => none, lost, 5);
+        expect(w.status).toBe('down');
     });
 
     test('B を 押しっぱなしの ままでは はまらない', () => {
         const w = rising();
-        run(w, () => holdB, () => w.phase === 'hang', 3);
-        expect(w.n).toBe(0);
+        run(w, () => holdB, lost, 5);
+        expect([w.n, w.status]).toEqual([0, 'down']);
     });
 
     test('A・B の 連打だけでは のぼれない', () => {
