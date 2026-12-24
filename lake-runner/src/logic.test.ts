@@ -1370,6 +1370,41 @@ describe('レールの すべりわたり', () => {
         expect(w.body.pose === 'glide').toBe(grabbed);
     });
 
+    const FLIGHT = 1.1;
+    const pressAt = (a: number, b: number) => {
+        const w = letGoAt(1);
+        let t = 0;
+        run(w, () => {
+            if (w.phase !== 'air') return none;
+            const was = t;
+            t += DT;
+            return was < a && t >= a ? pressing('A') : was < b && t >= b ? pressing('B') : none;
+        }, () => lost(w) || w.body.pose === 'glide', 6);
+        return w.body.pose === 'glide';
+    };
+
+    test.each([[0.1, 0.2], [0.5, 1], [0.9, 1.4], [FLIGHT + 0.2, FLIGHT + 0.7]])('とんでから %f 秒で A、%f 秒で B なら つかめる', (a, b) => {
+        expect(pressAt(a, b)).toBe(true);
+    });
+
+    test.each([[FLIGHT + 0.5, FLIGHT + 0.7], [0.5, FLIGHT + 1.2]])('とんでから %f 秒で A、%f 秒で B だと おそすぎて 落ちる', (a, b) => {
+        expect(pressAt(a, b)).toBe(false);
+    });
+
+    test('両手が そろった コマから すべる 姿勢に なる', () => {
+        const w = letGoAt(1);
+        run(w, grabbing(w), () => w.phase === 'hang' || lost(w), 6);
+        expect(w.body.pose).toBe('glide');
+    });
+
+    test('B を はなす 前から A を おしつづけて いても、とんでから B を おせば つかめる', () => {
+        const w = at('glider');
+        run(w, player(), () => w.phase === 'bounce');
+        run(w, () => ({ a: true, b: true, pressed: [] }), () => w.phase === 'charge' && w.pt >= 1, 5);
+        run(w, () => ({ a: true, b: false, pressed: w.arc && w.arc.t > 0.5 ? ['B'] : [] }), () => lost(w) || w.body.pose === 'glide', 6);
+        expect(w.body.pose).toBe('glide');
+    });
+
     test('つかむ しゅんかんに もう 1回 B を おしても はなれない', () => {
         const w = letGoAt(1);
         run(w, grabbing(w), () => w.phase === 'hang' && w.pt > 0);

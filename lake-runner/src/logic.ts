@@ -106,8 +106,8 @@ const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 const CHARGE = { period: 2.4, tap: 0.15 };
 /** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。slack は A と 同時に B を はなしても 許す 時間 */
 const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.06, just: 0.15, rest: 0.2, apart: 0.12, sunk: { hop: 0.6, gravity: 1.6, from: 0.15, just: 0.35, to: 0.55 } };
-/** flight は、B で とんでから バーに とどくまでの 時間 */
-const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 0.9, settle: 0.3 };
+/** flight は、B で とんでから バーに とどくまでの 時間。とどいてからも late までに A、oneHand までに B を おせば つかめる */
+const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 1.1, late: 0.3, oneHand: 1, settle: 0.3 };
 /** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
 const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
 const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
@@ -406,6 +406,8 @@ function remember(w: World, input: Input) {
     // 1コマに A と B が まとめて 届くと 1打ずつでは B が 消える。ほかの 種目は まとめて 進めると 先の 1打まで うまって しまう
     if (sectionOf(w)?.kind === 'glider') {
         for (const button of input.pressed) if (button === expected(w)) w.buffered = button;
+        // とぶ 前から おしている A を すてると、右手を のばして いるのに つかめない
+        if (input.a && expected(w) === 'A') w.buffered = 'A';
         return;
     }
     const next = expected(w);
@@ -1382,6 +1384,13 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
 /** 左手が A、右手が B。画面の ボタンの 左右と そろえる */
 export const nextHand = (w: World): Button => (w.n % 2 === 0 ? 'A' : 'B');
 
+/** すべりわたりの バーに とどいたが、まだ 両手が そろって いない */
+function groping(w: World) {
+    const { arc } = w;
+    if (sectionOf(w)?.kind !== 'glider' || arc?.then !== 'hang' || w.buffered === 'B') return false;
+    return arc.t < arc.T + (w.buffered ? GLIDE.oneHand : GLIDE.late);
+}
+
 function fly(w: World, dt: number, events: GameEvent[]) {
     const arc = w.arc!;
     arc.t += dt;
@@ -1392,9 +1401,11 @@ function fly(w: World, dt: number, events: GameEvent[]) {
     w.body.tilt *= Math.max(0, 1 - dt * 6);
     // 放物線の まま 水まで 運ぶと、下りで 障害物を すり抜ける
     if (arc.then === 'drown' && k >= 0.5) return drop(w, (arc.x1 - arc.x0) / arc.T, (arc.y1 - arc.y0 + arc.h * 4 * (1 - 2 * k)) / arc.T);
-    if (k < 1) return;
+    if (k < 1 || groping(w)) return;
     w.arc = null;
     if (arc.then !== 'hang' && arc.then !== 'cling') events.push({ type: 'land' });
+    // つぎの コマまで とぶ 姿勢の ままだと、バーを にぎった 右手が 一瞬 はずれて 見える
+    if (sectionOf(w)?.kind === 'glider' && arc.then === 'hang' && w.buffered === 'B') setPose(w, 'glide');
     go(w, arc.then);
 }
 
