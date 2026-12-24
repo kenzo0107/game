@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -93,7 +93,9 @@ export function buildDemo(stage: Stage): Demo {
     }
     if (option.kind === 'support') {
       if (next?.holder === beat.holder) {
-        cut({ ...shared, from: now, to: next.positions, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder, shoulderChecks: next.shoulderChecks, sideOn: option.draws?.sideOn && hero });
+        const arrived = beforeReaction(now, next.positions, next.reacts ?? []);
+        cut({ ...shared, from: now, to: arrived, curves: next.curves, ballFrom: ball, ballTo: next.positions[beat.holder], carrier: beat.holder, shoulderChecks: next.shoulderChecks, sideOn: option.draws?.sideOn && hero });
+        if (next.reacts) cut({ ...shared, from: arrived, to: next.positions, ballFrom: next.positions[beat.holder], ballTo: next.positions[beat.holder], carrier: beat.holder });
         return;
       }
       if (option.through) {

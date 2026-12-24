@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -1171,7 +1171,16 @@ class Game {
       }
       this.enterBeat(next);
       const seconds = this.frameLookBack(mover, spot, next.shoulderChecks, run);
-      this.startMotion(next.positions, ballAt, ballAt, seconds, 0, undefined, () => this.beginDecision(), next.curves);
+      const reacts = next.reacts ?? [];
+      if (reacts.length > 0) {
+        const points = [...Object.values(this.positions).map((p) => ({ ...p })), ...Object.values(next.positions)];
+        this.cameraShot = { points, overview: { actor: spot, points } };
+      }
+      const react = () => {
+        const slide = Math.max(...reacts.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED;
+        this.startMotion(next.positions, ballAt, ballAt, Math.max(0.6, slide), 0, undefined, () => this.beginDecision());
+      };
+      this.startMotion(beforeReaction(this.positions, next.positions, reacts), ballAt, ballAt, seconds, 0, undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }

@@ -37,6 +37,11 @@ export function motionDuration(base: number, from: Record<string, Vec>, to: Reco
   return Math.max(base, farthest / PLAYER_MAX_SPEED_MPS);
 }
 
+/** 見てから 動く 選手だけが まだ 元の 位置に いる、とちゅうの 並び */
+export function beforeReaction(from: Record<string, Vec>, to: Record<string, Vec>, reacts: string[]): Record<string, Vec> {
+  return { ...to, ...Object.fromEntries(reacts.map((id) => [id, from[id]])) };
+}
+
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export const ARRIVAL_SPEED_RATIO = 0.65;

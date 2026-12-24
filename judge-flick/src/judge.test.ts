@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -2463,6 +2463,16 @@ describe('下がって 選ばせる', () => {
   it('下がった 味方に 相手が ついて いくと 間が 広がり、遠くへの パスが 通る', () => {
     expect(after.positions.a2).toEqual(before.positions.a2);
     expect(blockers(after, after.positions.h3)).toEqual([]);
+  });
+
+  it('遠くの 味方は、間が あいてから 上へ ずれ、パスは 2人の DF の どちらからも 遠い まん中を 通る', () => {
+    expect(after.reacts).toEqual(['h3']);
+    const opened = beforeReaction(before.positions, after.positions, after.reacts!);
+    expect(opened).toEqual({ ...after.positions, h3: before.positions.h3 });
+    expect(after.positions.h3.y).toBeGreaterThan(before.positions.h3.y);
+    const [upper, lower] = ['a1', 'a2'].map((id) => distanceToSegment(after.positions[id], after.positions.h1, after.positions.h3));
+    expect(Math.min(upper, lower)).toBeGreaterThan(3);
+    expect(Math.abs(upper - lower)).toBeLessThan(0.5);
   });
 
   it('パスを 選ぶ 場面に いる 味方は、だれへ 出しても 結果が 決まっている', () => {
