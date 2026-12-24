@@ -955,6 +955,19 @@ describe('本から 足した ステージ', () => {
     expect(cut.duration).toBeLessThan(1);
   });
 
+  it('3人目は まにあう？：下へ 出された とき、上の 相手は まず ボールへ 寄り、そのあと 出した 選手の ほうへ 少し もどる', () => {
+    const [before, after] = ['ro10-3', 'ro10-4'].map((id) => beat('ro-cancel', id));
+    const path = Array.from({ length: 21 }, (_, i) => curvePoint(before.positions.a1, after.curves!.a1, after.positions.a1, i / 20));
+    const toBall = path.map((p) => dist(p, after.positions.h3));
+    const closest = toBall.indexOf(Math.min(...toBall));
+    expect(toBall[closest]).toBeLessThan(toBall[0] - 1);
+    expect(closest).toBeLessThan(20);
+    expect(dist(path[20], after.positions.h2)).toBeLessThan(dist(path[closest], after.positions.h2));
+    expect(dist(path[20], path[closest])).toBeLessThan(2);
+    expect(turnsToRun(path[0], path[20]), 'ボールに 背を 向けない').toBe(false);
+    for (const p of path.slice(1)) expect(dist(p, after.positions.h4)).toBeGreaterThan(dist(path[0], after.positions.h4));
+  });
+
   it('横への ステップは、体の 向きと 直角に 運ぶ ドリブルだけで 使う', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
       const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
