@@ -4,6 +4,7 @@ import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, WALL_DEPTH, WALL_H,
 import type { Section } from './course';
 import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
+import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
 
 type Clip = 'Idle' | 'Walk' | 'Jog' | 'Sprint' | 'JumpStart' | 'JumpLand' | 'Roll' | 'Hit' | 'Dance';
@@ -222,6 +223,7 @@ export class Runner {
             case 'fall': return this.play('Roll', 0.25, 0, DIVE_AT);
             case 'knock': return this.play('Hit', 0.05, 0.4);
             case 'cheer': return this.play('Dance', 0.3, 1);
+            case 'stretch': case 'psych': return this.play('Idle', 0.2, 1);
             case 'idle': return this.landing > 0 ? this.play('JumpLand', 0.08, 1.3) : this.play('Idle', 0.2, 1);
             default: return this.play('Idle', 0.15, 0.6);
         }
@@ -293,6 +295,10 @@ export class Runner {
         if (sec?.kind === 'screw') f.position.add(v(Math.sin(w.swingT), 0, Math.cos(w.swingT)).multiplyScalar(-CHEST_GAP * this.draped));
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
+        if (pose === 'stretch' || pose === 'psych') {
+            f.rotation.y = this.turn = -Math.PI / 2;
+            f.position.y = -(pose === 'stretch' ? stretchAt(since) : psychAt(since)).dip;
+        }
         f.rotation.z += this.pitch;
         const prone = pose === 'swim' || pose === 'crawl';
         this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
@@ -350,6 +356,8 @@ export class Runner {
             reachLimb(leg, v(body.x + 0.08, body.y + ANKLE, body.z + leg.side * 0.06), v(1, 0.2, 0), smooth(body.since / 0.12));
             return;
         }
+        if (body.pose === 'stretch') return this.stretch(w);
+        if (body.pose === 'psych') return this.psych(w);
         if (body.pose === 'rope') return this.hangOnRope(w);
         if (body.pose === 'glide') return this.glide(w);
         if (body.pose === 'climb') return this.climb(w);
@@ -417,6 +425,94 @@ export class Runner {
             const sway = Math.sin(w.t * 4) * arm.side * 0.08;
             aimBone(arm.upper, v(ahead, sway - 0.2, arm.side), 0.95 * weight);
             aimBone(arm.lower, v(ahead, sway + 0.2, arm.side), 0.95 * weight);
+        }
+    }
+
+    /** 前・上・右を、いま むいて いる 向きに 合わせた 世界の 向きに する */
+    private facing(ahead: number, up: number, right: number) {
+        return v(ahead, up, right).applyAxisAngle(UP, this.turn);
+    }
+
+    private leanSpine(ahead: number, right: number) {
+        this.posed.push({ bone: this.spine, rest: this.spine.quaternion.clone() });
+        const lean = new THREE.Quaternion().setFromAxisAngle(this.facing(1, 0, 0), right)
+            .multiply(new THREE.Quaternion().setFromAxisAngle(this.facing(0, 0, 1), -ahead));
+        setWorldRotation(this.spine, lean.multiply(this.spine.getWorldQuaternion(new THREE.Quaternion())), 1);
+    }
+
+    /** 体を dip だけ しずめても、足を もとの 地面に つけた ままに する */
+    private bendKnees(dip: number) {
+        if (dip <= 0) return;
+        for (const leg of this.legs) {
+            const flat = leg.end.getWorldQuaternion(new THREE.Quaternion());
+            const foot = leg.end.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, dip);
+            reachLimb(leg, foot, this.facing(1, 0.1, leg.side * 0.25));
+            setWorldRotation(leg.end, flat, 1);
+        }
+    }
+
+    private makeFist(arm: Limb, weight: number) {
+        const suffix = arm.side === 1 ? 'r' : 'l';
+        const bone = (name: string) => arm.end.getObjectByName(`${name}_${suffix}`)!;
+        const at = (o: THREE.Object3D) => o.getWorldPosition(v(0, 0, 0));
+        const along = at(bone('middle_01')).sub(at(arm.end)).normalize();
+        const palm = at(bone('index_01')).sub(at(bone('pinky_01'))).cross(along).multiplyScalar(arm.side).normalize();
+        for (const finger of ['index', 'middle', 'ring', 'pinky']) for (const [i, rad] of [1.3, 2.7, 3.7].entries()) {
+            const joint = bone(`${finger}_0${i + 1}`);
+            this.posed.push({ bone: joint, rest: joint.quaternion.clone() });
+            aimBone(joint, along.clone().multiplyScalar(Math.cos(rad)).addScaledVector(palm, Math.sin(rad)), weight);
+        }
+    }
+
+    private stretch(w: World) {
+        const { overhead, lean, cross, side, squat, dip } = stretchAt(w.body.since);
+        this.keep([...this.arms, ...this.legs]);
+        this.leanSpine(squat * 0.55, lean);
+        this.bendKnees(dip);
+        const top = this.head.getWorldPosition(v(0, 0, 0)).add(this.facing(0.02, 0.5, 0).applyAxisAngle(this.facing(1, 0, 0), lean));
+        for (const arm of this.arms) {
+            if (overhead) {
+                reachLimb(arm, top.clone().add(this.facing(0, 0, arm.side * 0.05)), this.facing(-0.1, 0, arm.side), overhead);
+                aimBone(arm.end, this.facing(0, 1, -arm.side * 0.5), overhead);
+            }
+            if (squat) {
+                const knee = this.legs.find((leg) => leg.side === arm.side)!.lower.getWorldPosition(v(0, 0, 0));
+                reachLimb(arm, knee.add(this.facing(0.02, 0.13, arm.side * 0.03)), this.facing(-0.3, 0, arm.side), squat);
+                aimBone(arm.end, this.facing(0.6, -0.8, 0), squat);
+            }
+        }
+        if (!cross) return;
+        const [pulled, hook] = side === 1 ? [this.arms[1], this.arms[0]] : this.arms;
+        aimBone(pulled.upper, this.facing(0.75, -0.12, -side * 0.85), cross);
+        aimBone(pulled.lower, this.facing(0.2, -0.05, -side), cross);
+        aimBone(pulled.end, this.facing(0.1, 0, -side), cross);
+        const elbow = pulled.lower.getWorldPosition(v(0, 0, 0)).add(this.facing(0.08, -0.08, -side * 0.08));
+        reachLimb(hook, elbow, this.facing(0.3, -1, hook.side * 0.6), cross);
+        aimBone(hook.end, this.facing(-0.5, 0.6, side * 0.6), cross);
+    }
+
+    private psych(w: World) {
+        const { slap, apart, load, burst, dip } = psychAt(w.body.since);
+        this.keep([...this.arms, ...this.legs]);
+        this.leanSpine(0.3 * load * (1 - burst) - 0.1 * burst, 0);
+        this.bendKnees(dip);
+        const head = this.head.getWorldPosition(v(0, 0, 0));
+        const pump = Math.sin(w.body.since * 16) * 0.05 * burst;
+        for (const arm of this.arms) {
+            if (slap) {
+                reachLimb(arm, head.clone().add(this.facing(0.09, -0.06, arm.side * (0.13 + apart))), this.facing(0.4, -1, arm.side * 0.7), slap);
+                aimBone(arm.end, this.facing(0, 1, -arm.side * 0.15), slap);
+            }
+            if (!load) continue;
+            aimBone(arm.upper, this.facing(-0.35, -1, arm.side * 0.45), load);
+            aimBone(arm.lower, this.facing(0.9, 0.35, arm.side * 0.05), load);
+            aimBone(arm.end, this.facing(0.9, 0.4, 0), load);
+            if (arm.side === 1 && burst) {
+                aimBone(arm.upper, this.facing(0.15, 1, 0.35 + pump), burst);
+                aimBone(arm.lower, this.facing(0.05, 1, 0.05 + pump), burst);
+                aimBone(arm.end, this.facing(0, 1, 0), burst);
+            }
+            this.makeFist(arm, load);
         }
     }
 

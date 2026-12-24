@@ -3,7 +3,7 @@ import type { Section, Stage } from './course';
 import { collide } from './solids';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
 export interface Input {
     a: boolean;
     b: boolean;

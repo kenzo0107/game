@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import type { Section } from './course';
 import { READY_SEC, sectionOf, stageOf } from './logic';
 import type { World } from './logic';
+import { Monitor } from './opening';
 import { Course } from './props';
 import type { Runner } from './runner';
 import { MOODS, buildScenery } from './scenery';
 
 interface View { from: [number, number, number]; to: [number, number, number] }
-const VIEWS: Record<Section['kind'] | 'bank' | 'goal' | 'cheer', View> = {
+const VIEWS: Record<Section['kind'] | 'bank' | 'goal' | 'cheer' | 'opening' | 'closeup', View> = {
     seesaw: { from: [0.8, 1.3, 8.6], to: [0.8, 0.9, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     bank: { from: [2.6, 4.5, 7.4], to: [1.3, 0.8, 0] },
@@ -32,9 +33,13 @@ const VIEWS: Record<Section['kind'] | 'bank' | 'goal' | 'cheer', View> = {
     cliff: { from: [-1.6, 1.7, 5.4], to: [0.7, 1.5, 0] },
     spider: { from: [-4.4, 1.9, 0.35], to: [1, 1, 0] },
     goal: { from: [-4, 2.4, 4.6], to: [1.6, 1.2, 0] },
+    opening: { from: [-0.5, 1.5, 6.4], to: [0, 1.55, 0] },
+    closeup: { from: [0.5, 1.1, 3.9], to: [0, 1.5, 0] },
     cheer: { from: [-0.8, 1.5, 4.4], to: [0.5, 1.5, 0] },
 };
 const DROPS = 90;
+
+const isWarming = (w: World) => w.body.pose === 'stretch' || w.body.pose === 'psych';
 
 function release(root: THREE.Object3D) {
     root.traverse((o) => {
@@ -64,6 +69,9 @@ export class Scene {
     private scenery: ReturnType<typeof buildScenery> | null = null;
     private course: Course | null = null;
     private snap = true;
+    private readonly monitor = new Monitor();
+    /** ステージを えらんだ あと、選手に よって いるか */
+    closeup = false;
 
     constructor(canvas: HTMLCanvasElement, private readonly runner: Runner) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -76,7 +84,7 @@ export class Scene {
         this.drops = new THREE.InstancedMesh(new THREE.SphereGeometry(0.07, 6, 5), new THREE.MeshBasicMaterial({ color: 0xeafaff }), DROPS);
         this.drops.frustumCulled = false;
         this.ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false }));
-        this.scene.add(this.sun, this.sun.target, this.sky, runner.group, this.drops, this.ring);
+        this.scene.add(this.sun, this.sun.target, this.sky, runner.group, this.drops, this.ring, this.monitor.group);
         this.resize();
         addEventListener('resize', () => this.resize());
     }
@@ -105,6 +113,8 @@ export class Scene {
         this.sky.color.setHex(mood.top).lerp(new THREE.Color(0xffffff), 0.8);
         this.sky.groundColor.setHex(mood.water).lerp(new THREE.Color(0xe8d8c0), 0.7);
         this.sky.intensity = mood.ambient;
+        this.monitor.group.position.set(w.body.x, w.body.y, w.body.z);
+        this.closeup = false;
         this.snap = true;
     }
 
@@ -137,7 +147,8 @@ export class Scene {
         const goal = sectionOf(w)?.kind ?? 'goal';
         // ぶらさがる ときと おなじ 高さから 写すと、奥で 待つ 選手が ぼうに かくれる
         const onBank = goal === 'screw' && ['approach', 'watch', 'dash'].includes(w.phase);
-        const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : goal];
+        const warming = isWarming(w);
+        const view = VIEWS[warming ? this.closeup ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
@@ -149,7 +160,12 @@ export class Scene {
         }
         // 落ちる 体に 合わせて 下げると、高い 面では 手前の デッキを 突き抜けて 床下から 写る
         eye.y = Math.max(eye.y, (sectionOf(w)?.y ?? y) + view.from[1]);
-        if (w.status === 'ready') {
+        if (warming && this.camera.aspect < 1) {
+            eye.z += 0.9;
+            // ステージが ふえると、下に ならぶ ボタンに 選手が かくれる
+            if (!this.closeup) look.y -= 1.1;
+        }
+        if (w.status === 'ready' && !warming) {
             const back = 1 - THREE.MathUtils.smoothstep((READY_SEC - w.wait) / 2.6, 0, 1);
             const { goalX, goalY } = stageOf(w);
             const shift = new THREE.Vector3((goalX - x) * back, (goalY - y) * back + Math.sin(back * Math.PI) * 2, 0);
@@ -174,6 +190,8 @@ export class Scene {
         this.scenery!.update(w.t);
         this.spray(dt);
         this.aim(w, dt);
+        this.monitor.group.visible = isWarming(w);
+        if (isWarming(w)) this.monitor.film(this.renderer, this.scene, [this.course!.group, this.scenery!.group]);
         this.renderer.render(this.scene, this.camera);
     }
 }

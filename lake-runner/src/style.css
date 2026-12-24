@@ -100,6 +100,9 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
 .opening #lead { font-weight: bold; }
 #lead:empty { display: none; }
 .opening #choices, .opening #foot { flex: none; width: min(400px, 100%); margin-inline: auto; }
+#shout { position: fixed; left: 50%; bottom: 14%; padding: 10px 40px; font-size: min(8vw, 44px); font-style: italic; font-weight: 900; white-space: nowrap; pointer-events: none; background: #fff; color: #b3101f; clip-path: polygon(18px 0, 100% 0, calc(100% - 18px) 100%, 0 100%); transform: translateX(-50%) rotate(-4deg); animation: shout .28s cubic-bezier(.2, 1.6, .4, 1); }
+#shout:empty { display: none; }
+@keyframes shout { from { opacity: 0; transform: translateX(-50%) rotate(-4deg) scale(.3); } }
 #cutin { position: fixed; inset: 0; overflow: hidden; touch-action: none; --edge: 24vh; }
 #cutin i { position: absolute; }
 .bands i { inset: 0 calc(var(--edge) * -1); clip-path: polygon(var(--edge) 0, 100% 0, calc(100% - var(--edge)) 100%, 0 100%); animation: sweep .4s cubic-bezier(.6, 0, .25, 1) both; }
@@ -156,6 +159,7 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
   #grip { top: calc(122px + env(safe-area-inset-top)); }
 }
 @media (max-height: 500px) {
+  #shout { left: 76%; bottom: 16%; font-size: 26px; padding: 8px 30px; }
   #guide { bottom: calc(20px + env(safe-area-inset-bottom)); width: 42vw; }
   .card { padding: 16px 20px 10px; }
   #choices:not(.list) button { min-height: 48px; }
@@ -176,6 +180,7 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
 @media (prefers-reduced-motion: reduce) {
   #gauge { animation: none !important; }
   #logo * { animation: none !important; }
+  #shout { animation: none; }
   .star, #cutin .blade { display: none; }
   #cutin * { animation: none; }
   .bands { animation: appear .2s both !important; }

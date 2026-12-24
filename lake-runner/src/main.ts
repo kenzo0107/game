@@ -11,6 +11,7 @@ import { createFlick } from './flick';
 import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
+import { PSYCH_SEC, SHOUT_AT, SLAPS, stretchEnd } from './opening';
 import { Runner } from './runner';
 import { Scene } from './scene';
 import { createSting } from './sting';
@@ -19,6 +20,7 @@ import { createVoice } from './voice';
 const TICK = 1 / 60;
 const SLOW = 0.4;
 const SLOW_SEC = 0.6;
+const STRETCH_MIN_SEC = 1.2;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const number = (key: string) => Number(store.get(key, '0')) || 0;
 
@@ -28,11 +30,12 @@ const music = createMusic(sound);
 const voice = createVoice(sound);
 const sting = createSting(sound);
 let world: World = createWorld();
-let mode: 'title' | 'cutin' | 'play' | 'pause' | 'end' = 'title';
+let mode: 'title' | 'opening' | 'cutin' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
 let flicked: Button[] = [];
 let openDebug = () => {};
 let leftDuringCutin = false;
+let warmup = { stage: 0, until: 0 };
 const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
 const pads: Record<Button, HTMLElement> = { A: $('a'), B: $('b') };
 
@@ -83,6 +86,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) release(KEYS[e.code], e.code); });
 addEventListener('blur', leave);
+addEventListener('focus', () => { if (mode === 'opening') leftDuringCutin = false; });
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
@@ -135,10 +139,37 @@ function panel(title: string, lead: string, choices: Choice[]) {
     $('panel').hidden = false;
 }
 
+function warmUp(scene: Scene, stage: number) {
+    mode = 'opening';
+    leftDuringCutin = false;
+    warmup = { stage, until: stretchEnd(world.body.since, STRETCH_MIN_SEC) };
+    scene.closeup = true;
+    $('panel').hidden = true;
+}
+
+function warming(scene: Scene, dt: number) {
+    const { body } = world;
+    const from = body.since;
+    body.since += dt;
+    if (mode !== 'opening') return;
+    if (body.pose === 'stretch') {
+        if (body.since >= warmup.until) Object.assign(body, { pose: 'psych', since: 0 });
+        return;
+    }
+    const passed = (at: number) => from < at && body.since >= at;
+    if (SLAPS.some(passed)) audio.sfx('place');
+    if (passed(SHOUT_AT)) {
+        $('shout').textContent = 'これから やるぞー！';
+        voice.shout();
+        sting.slam();
+    }
+    if (body.since >= PSYCH_SEC) void start(scene, warmup.stage);
+}
+
 async function start(scene: Scene, stage: number, score = 0) {
     if (mode === 'cutin') return;
+    if (mode !== 'opening') leftDuringCutin = false;
     mode = 'cutin';
-    leftDuringCutin = false;
     releaseAll();
     $('panel').inert = true;
     const open = await playCutin($('cutin'), sting, STAGES[stage], () => load(scene, createWorld(stage, Math.random, score)));
@@ -156,6 +187,7 @@ function practice(scene: Scene, stage: number, index: number) {
 function load(scene: Scene, next: World) {
     world = next;
     scene.setStage(world);
+    $('shout').textContent = '';
     $('panel').hidden = true;
     $('hud').hidden = true;
 }
@@ -178,7 +210,7 @@ function pause() {
 }
 
 function leave() {
-    if (mode !== 'cutin') return pause();
+    if (mode !== 'cutin' && mode !== 'opening') return pause();
     leftDuringCutin = true;
     music.pause();
 }
@@ -193,11 +225,12 @@ function title(scene: Scene) {
     mode = 'title';
     world = createWorld();
     world.wait = 0;
+    world.body.pose = 'stretch';
     scene.setStage(world);
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
     panel('SHINOBI', '', [
-        ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => void start(scene, i)]),
+        ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => warmUp(scene, i)]),
         [metal('デバッグ モード'), openDebug],
     ]);
     $('panel').className = 'opening';
@@ -372,6 +405,9 @@ drawMute();
 async function boot() {
     const scene = new Scene($<HTMLCanvasElement>('view'), await Runner.load(`${import.meta.env.BASE_URL}models/player.glb`));
     openDebug = () => debug(scene);
+    const skip = () => { if (mode === 'opening') void start(scene, warmup.stage); };
+    addEventListener('pointerdown', skip);
+    addEventListener('keydown', (e) => { if (!e.repeat && !e.metaKey && !e.ctrlKey) skip(); });
     title(scene);
     let last = performance.now();
     let debt = 0;
@@ -388,6 +424,7 @@ async function boot() {
             }
             drawHud();
         }
+        if (world.body.pose === 'stretch' || world.body.pose === 'psych') warming(scene, dt);
         if (mode !== 'pause') scene.render(world, dt);
     };
     requestAnimationFrame(frame);
