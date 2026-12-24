@@ -148,8 +148,7 @@ export const onSlant = (sec: Section, k: number) => ({ x: screwOf(sec).x, y: sec
 /** しゃめんを のぼってから、コースの まんなかへ もどる 通り道 */
 export const slantPath = (sec: Section, x: number) => SLANT.high * (1 - Math.max(0, Math.min(1, (x - sec.end - 0.4) / SLANT.turn)));
 export const rampHeight = (sec: Section, x: number) => RAMP.rise * Math.max(0, Math.min(1, (x - sec.start + RAMP.len) / RAMP.len));
-/** 手前から n 番目（1〜）の 足場の 上 */
-/** 0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
+/** 手前から n 番目の 足場の 上。0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
 export const perchOf = (sec: Section, n: number) => ({ x: sec.start - PERCH.edge + PERCH.gap * n, y: n > PERCH.rise.length ? sec.endY : sec.y + (PERCH.rise[n - 1] ?? 0) });
 /** たいあたりで 体が さいしょの かべに ふれる 位置 */
 export const tackleOf = (sec: Section) => sec.start + 1.4;
@@ -196,7 +195,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 6 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 7 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

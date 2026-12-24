@@ -121,7 +121,7 @@ const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from:
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
 /** hit より ほねが 近づくと はじかれる（m）。paces は 案内を 出す とき 見こむ、足場ごとに とまる 時間。early は 着く 前に 受けつける 時間 */
-const BONING = { step: 0.48, hit: 0.31, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.75 };
+const BONING = { step: 0.48, hit: 0.31, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.65 };
 /** 助走の ゲージは B 1回で dash ふえ、1秒に cool へる。pace は A れんだの いきおいで、毎秒 n 回の れんだを つづけると n × tap に おちつく。need は 重なった まい数ごとの、かべが うごく いきおい */
 const TACKLING = { walk: 1.6, run: 3.6, dash: 0.13, cool: 0.42, good: 0.55, just: 0.85, head: 0.5, tap: 0.1, need: [0.2, 0.35, 0.5], slow: 0.6, fast: 0.9, grip: 8, clash: 0.4 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };

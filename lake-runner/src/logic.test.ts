@@ -649,6 +649,21 @@ describe('あたらしい 障害', () => {
             }
         });
 
+        test('円筒の 上は とびはねず、1歩ずつ 歩いて 渡る', () => {
+            const w = ready(0);
+            const auto = player();
+            const paths: { x: number; y: number }[] = [];
+            const events = run(w, (now) => {
+                if (now.phase === 'air') paths.push({ x: now.body.x, y: now.body.y });
+                return auto(now);
+            }, () => w.phase === 'leave' || lost(w), 30);
+            expect(w.phase).toBe('leave');
+            expect(events.filter((e) => e.type === 'jump')).toHaveLength(0);
+            const heights = paths.map(({ y }) => y);
+            expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(0.15);
+            expect((paths.at(-1)!.x - paths[0].x) / 7).toBeLessThan(0.85);
+        });
+
         test('前半の ほねは 手前へ、後半の ほねは 奥へ はじきとばす', () => {
             for (const [n, way] of [[2, 1], [5, -1]]) {
                 const w = ready(n);

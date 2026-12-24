@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, plateOf } from './course';
+import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -61,6 +61,8 @@ const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathU
 
 const onPlate = (w: World, sec: Section | undefined) => sec?.kind === 'steps' && w.phase === 'stand' && w.n > 0;
 const onSeesaw = (w: World, sec: Section | undefined) => sec?.kind === 'seesaw' && ['near', 'far', 'edge'].includes(w.phase);
+const onPerch = (w: World, sec: Section | undefined) => sec?.kind === 'bones' && w.n > 0 && ['stand', 'air'].includes(w.phase);
+const strideOf = (w: World) => (w.arc ? w.arc.t / w.arc.T : 1);
 const leadsRight = (sec: Section, n: number) => plateOf(sec, n).z > 0;
 
 function strideAt(w: World, sec: Section) {
@@ -104,6 +106,8 @@ export class Runner {
     private clinging = 0;
     private readonly clingHip = new THREE.Vector3();
     private turn = 0;
+    private dip = 0;
+    private perching = 0;
 
     static async load(url: string): Promise<Runner> {
         const gltf = await new GLTFLoader().loadAsync(url);
@@ -189,6 +193,7 @@ export class Runner {
         const { pose, speed, since } = w.body;
         if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
         if (sec?.kind === 'glider' && onTrampoline(w)) return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - sinking(w)));
+        if (onPerch(w, sec)) return this.play('Idle', 0.15, 1);
         if (w.phase === 'crouch') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.12 * (1 - crouching(w)));
         switch (pose) {
             case 'run': {
@@ -219,7 +224,14 @@ export class Runner {
     private placeFigure(w: World, sec: Section | undefined, dt: number) {
         const { pose, tilt, since } = w.body;
         const f = this.figure;
-        f.position.set(0, 0, 0);
+        const k = strideOf(w);
+        const dip = onPerch(w, sec) ? 0.13 * (w.n === 1 ? smooth(k) : 0.3 + 0.7 * Math.abs(2 * k - 1)) : 0;
+        const leaving = sec?.kind === 'bones' && w.phase === 'leave';
+        this.perching = onPerch(w, sec) ? (w.n === 1 ? Math.min(1, k / 0.4) : 1) : leaving ? Math.max(0, this.perching - dt / 0.2) : 0;
+        this.dip += (dip - this.dip) * Math.min(1, dt * 18);
+        // 足より おそく 腰が 戻ると、足が デッキに めりこむ
+        if (leaving) this.dip = Math.min(this.dip, 0.13 * smooth(this.perching));
+        f.position.set(0, -this.dip, 0);
         // 奥を むいた 体は、向きを 変えた あとの 軸で かたむけないと、左右では なく 前後に ゆれる
         f.rotation.set(0, 0, 0, sec?.kind === 'screw' && pose === 'balance' ? 'YXZ' : 'XYZ');
         let pitch = 0;
@@ -310,6 +322,7 @@ export class Runner {
             if (sec && ['climb', 'over'].includes(w.phase) && this.clinging > 0.02) this.scramble(w, sec, this.clinging);
             return;
         }
+        if (sec && this.perching > 0) return this.stepOver(w, sec, smooth(this.perching));
         if (onSeesaw(w, sec)) {
             // 真横から 写すので、横へ 広げた 腕は 重なって 見えない
             this.keep(this.arms);
@@ -358,6 +371,31 @@ export class Runner {
                 aimBone(arm.upper, v(-arm.side * (0.45 + wave), 1, 0.1), 0.9);
                 aimBone(arm.lower, v(-arm.side * (0.2 + wave), 1, 0.05), 0.9);
             }
+        }
+    }
+
+    private stepOver(w: World, sec: Section, weight: number) {
+        this.keep([...this.arms, ...this.legs]);
+        const k = strideOf(w);
+        const swing = smooth(k);
+        const leads = (side: number) => (w.n % 2 === 1) === (side === 1);
+        const from = perchOf(sec, Math.max(0, w.n - 2));
+        const back = perchOf(sec, w.n - 1);
+        const to = perchOf(sec, w.n);
+        for (const leg of this.legs) {
+            const flat = leg.end.getWorldQuaternion(new THREE.Quaternion());
+            const foot = leads(leg.side)
+                ? v(THREE.MathUtils.lerp(from.x, to.x, swing), THREE.MathUtils.lerp(from.y, to.y, swing) + Math.sin(k * Math.PI) * 0.16, 0)
+                : v(back.x, back.y, 0);
+            foot.add(v(-0.05, ANKLE, leg.side * 0.07));
+            // 関節の 角度で なじませると、とちゅうで 足が 足場に めりこむ
+            reachLimb(leg, leg.end.getWorldPosition(new THREE.Vector3()).lerp(foot, weight), v(1, 0.2, 0), Math.min(1, weight * 5));
+            setWorldRotation(leg.end, flat, 1);
+        }
+        for (const arm of this.arms) {
+            const ahead = (2 * swing - 1) * (leads(arm.side) ? -0.5 : 0.5);
+            aimBone(arm.upper, v(ahead, -1, arm.side * 0.4), 0.9 * weight);
+            aimBone(arm.lower, v(ahead + 0.45, -1, arm.side * 0.25), 0.9 * weight);
         }
     }
 
