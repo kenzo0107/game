@@ -5,16 +5,16 @@ const HIGH_DECK_Y = 6.2;
 export const REACH = 2.1;
 export const ROPE_LEN = 4;
 export const STEP_GAP = 2.1;
-/** フィッシュボーンの 足場。飛び石の 間かく・半径と、デッキから みた それぞれの 高さ（m）。pocket 番目は どの ほねも とどかない */
-export const PERCH = { gap: 1.25, r: 0.15, rise: [-0.1, 0.12, -0.05, 0.18, 0, 0.12], pocket: 4 };
+/** フィッシュボーンの 円筒の 足場。gap は 1歩の 幅、edge は ふみだす 足・ふみおわる 足の デッキの はしからの はなれ、rise は デッキから みた それぞれの 高さ（m）。pocket 番目は どの ほねも とどかない */
+export const PERCH = { gap: 0.8, edge: 0.2, r: 0.2, rise: [-0.04, 0.04, -0.02, 0.05, 0, 0.04], pocket: 4 };
 /** フィッシュボーンの 軸と ほね。gate は 門の 柱の 通り道からの はなれ（m）。軸は 進む 向きに 横たわり、デッキから high の 高さで 回る。wave は ほねの すきまが 前へ すすむ 速さ（m/s） */
-export const BONE = { high: 3.45, len: 2.55, r: 0.16, arms: 3, wave: 2.1, gate: 1.95 };
+export const BONE = { high: 3.45, len: 2.55, r: 0.13, arms: 3, wave: 1.25, gate: 1.95 };
 /** 軸ごとの、手前の デッキから みた 両はし（m）と ほねの 並ぶ 位置。spin は 走る 人から みて 左まわりを 正と した 回る 速さの 倍率 */
 export const SPINES = [
-    { from: -0.7, to: 4.9, ribs: [0.8, 1.5, 2.2, 2.9, 3.6, 4.3], spin: 1 },
-    { from: 5.1, to: 9.45, ribs: [6.1, 6.9, 7.7], spin: -1.15 },
+    { from: -0.7, to: 2.55, ribs: [0.35, 0.69, 1.03, 1.37, 1.71, 2.05], spin: 1 },
+    { from: 2.75, to: 5.85, ribs: [3.2, 3.75, 4.3], spin: -1.15 },
 ];
-export const GATES = [-0.7, 5, 9.45];
+export const GATES = [-0.7, 2.65, 5.85];
 export const WALL_H = 4.2;
 export const WALL_DEPTH = 2.4;
 const TOWER_H = 10;
@@ -32,7 +32,9 @@ export const DRIVER = { arm: 1.9, r: 0.25, len: 1.6, hold: 2.43, lift: 1.1, sink
 export const SLANT = { low: -2.6, high: -4.4, rise: 0.7, half: 1.3, path: 0.7, turn: 2 };
 /** とびつく 前に かけあがる、30° の 坂（m） */
 export const RAMP = { len: 1.6, rise: 1.6 * Math.tan(Math.PI / 6) };
-export const TACKLE = { count: 3, gap: 3.2, push: 1.2 };
+/** thick は かべの あつさ、last は ぜんぶ 重なってから 倒れるまでに 押す 距離（m） */
+export const TACKLE = { count: 3, gap: 3.2, thick: 0.73, last: 1.5 };
+const TACKLE_CLOSE = TACKLE.gap - TACKLE.thick;
 const LIFT_GAP = 2.6;
 export const LIFTS = 3;
 export const BELT_FROM = 0.9;
@@ -109,7 +111,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
         case 'screw': return { before: 4, gap: DRIVER.hold * 2 + 1.9, after: 3, rise: 0 };
-        case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1), after: 3, rise: 0 };
+        case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
         case 'belt': return { before: 3, gap: BELT_FROM + spec.len, after: 3, rise: 0 };
@@ -147,9 +149,14 @@ export const onSlant = (sec: Section, k: number) => ({ x: screwOf(sec).x, y: sec
 export const slantPath = (sec: Section, x: number) => SLANT.high * (1 - Math.max(0, Math.min(1, (x - sec.end - 0.4) / SLANT.turn)));
 export const rampHeight = (sec: Section, x: number) => RAMP.rise * Math.max(0, Math.min(1, (x - sec.start + RAMP.len) / RAMP.len));
 /** 手前から n 番目（1〜）の 足場の 上 */
-export const perchOf = (sec: Section, n: number) => ({ x: sec.start + PERCH.gap * n, y: sec.y + PERCH.rise[n - 1] });
-/** たいあたりで 体が かべに ふれる 位置 */
-export const tackleOf = (sec: Section, i: number) => sec.start + 1.4 + TACKLE.gap * i;
+/** 0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
+export const perchOf = (sec: Section, n: number) => ({ x: sec.start - PERCH.edge + PERCH.gap * n, y: n > PERCH.rise.length ? sec.endY : sec.y + (PERCH.rise[n - 1] ?? 0) });
+/** たいあたりで 体が さいしょの かべに ふれる 位置 */
+export const tackleOf = (sec: Section) => sec.start + 1.4;
+/** 手前の かべを reach だけ 押した ときに、i 番目の かべが 押されて 動いた 距離（m） */
+export const shovedOf = (i: number, reach: number) => Math.max(0, reach - TACKLE_CLOSE * i);
+/** n+1 まい 重ねて 押す 区間が おわる、手前の かべを 押した 距離（m） */
+export const shoveGoal = (n: number) => (n + 1 < TACKLE.count ? TACKLE_CLOSE * (n + 1) : TACKLE_CLOSE * n + TACKLE.last);
 export const liftOf = (sec: Section, i: number) => sec.start + 1.3 + LIFT_GAP * i;
 export const cradleOf = (sec: Section, i: number) => ({ x: sec.start + 1.4 + FLY_GAP * i, y: sec.y + REACH + 0.3 + (i % 2) * 0.25 });
 export const pillarOf = (sec: Section, i: number) => sec.start + 1.7 + PILLAR_GAP * i;

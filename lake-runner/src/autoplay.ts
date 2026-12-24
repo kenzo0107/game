@@ -29,7 +29,7 @@ export function player() {
             return { a: false, b: false, pressed: [button] };
         };
         if (sec.kind === 'belt') return prompt.button === 'B' ? { a: false, b: true, pressed: [] } : prompt.button && cool <= 0 ? press('A', 9) : none;
-        if ((sec.kind === 'tackle' || sec.kind === 'lift') && prompt.mash) return cool <= 0 ? press('A', 9) : none;
+        if ((sec.kind === 'tackle' || sec.kind === 'lift') && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 9) : none;
         if (sec.kind === 'wall') {
             if (prompt.button === 'B') return cool <= 0 ? press('B', 30) : none;
             return cool <= 0 ? press('A', 8) : none;

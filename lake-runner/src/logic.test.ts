@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { STAGES, onHill, plateOf, trampolineOf } from './course';
+import { STAGES, onHill, plateOf, shovedOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { DIAMOND, LEAD, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
@@ -606,19 +606,19 @@ describe('あたらしい 障害', () => {
             expect(w.status).toBe('play');
             return w;
         };
-        const hopping = (pause: number) => (w: World) => ((w.phase === 'stand' || w.phase === 'watch') && w.pt >= pause ? pressing('A') : none);
+        const walking = (pause: number) => (w: World) => ((w.phase === 'stand' || w.phase === 'watch') && w.pt >= pause ? pressing('A') : none);
 
         test('スクリュードライバーの つぎに ある', () => {
             const names = STAGES[0].sections.map(({ name }) => name);
             expect(names[names.indexOf('スクリュードライバー') + 1]).toBe('フィッシュボーン');
         });
 
-        test.each([[0, 4], [4, 7]])('%i 番目の 足場からは とびだす タイミングで 通れたり はじき落とされたり する', (from, to) => {
+        test.each([[0, 4], [4, 7]])('%i 番目の 足場からは ふみだす タイミングで 通れたり はじき落とされたり する', (from, to) => {
             const results = Array.from({ length: 24 }, (_, i) => {
                 const w = ready(from);
                 run(w, () => none, () => w.pt > 0.4 + i * 0.21);
                 step(w, pressing('A'), DT);
-                run(w, hopping(0.2), () => w.n === to && w.phase !== 'air' || lost(w), 8);
+                run(w, walking(0.2), () => w.n === to && w.phase !== 'air' || lost(w), 8);
                 return lost(w) ? 'down' : 'pass';
             });
             const passed = results.filter((r) => r === 'pass').length;
@@ -626,23 +626,23 @@ describe('あたらしい 障害', () => {
             expect(passed).toBeLessThanOrEqual(18);
         });
 
-        test.each([[0, 4], [4, 7]])('%i 番目の 足場で 光った A を 押し、%i 番目まで 間を 0.05〜0.3秒 あけて とべば 当たらない', (from, to) => {
+        test.each([[0, 4], [4, 7]])('%i 番目の 足場で 光った A を 押し、%i 番目まで 間を 0.05〜0.3秒 あけて 歩けば 当たらない', (from, to) => {
             for (const pause of [0.05, 0.18, 0.3]) for (let i = 0; i < 10; i++) {
                 const w = ready(from);
                 run(w, () => none, () => w.pt > 0.4 + i * 0.2 && promptOf(w)?.button === 'A', 10);
                 step(w, pressing('A'), DT);
-                run(w, hopping(pause), () => w.n === to && w.phase !== 'air' || lost(w), 8);
+                run(w, walking(pause), () => w.n === to && w.phase !== 'air' || lost(w), 8);
                 expect(w.status).toBe('play');
             }
         });
 
-        test('4番目の 足場で A が 光って いる 間は いつ 押しても とびだせる', () => {
+        test('4番目の 足場で A が 光って いる 間は いつ 押しても ふみだせる', () => {
             for (let i = 0; i < 24; i++) {
                 const w = ready(0);
                 run(w, () => none, () => w.pt > i * 0.21);
                 run(w, () => none, () => promptOf(w)?.button === 'A', 10);
                 step(w, pressing('A'), DT);
-                run(w, hopping(0.2), () => w.n === 4 && w.phase === 'stand' || lost(w), 8);
+                run(w, walking(0.2), () => w.n === 4 && w.phase === 'stand' || lost(w), 8);
                 run(w, () => none, () => promptOf(w)?.button === 'A', 10);
                 step(w, pressing('A'), DT);
                 expect(w.phase).toBe('air');
@@ -666,7 +666,7 @@ describe('あたらしい 障害', () => {
             }
         });
 
-        test('さいごの ジャンプ中に はじかれたら 点は 入らない', () => {
+        test('さいごの 1歩で はじかれたら 点は 入らない', () => {
             const hits = Array.from({ length: 40 }, (_, i) => {
                 const w = ready(6);
                 run(w, () => none, () => w.pt >= i * 0.05 || lost(w));
@@ -695,17 +695,67 @@ describe('あたらしい 障害', () => {
         });
     });
 
-    test('てつの かべは B で ぶつかってから 押すと はやく 倒れる', () => {
-        const taps = (tackle: boolean) => {
-            const w = at('tackle');
-            run(w, player(), () => w.phase === 'rush');
-            run(w, press(() => tackle && promptOf(w)?.button === 'B', 'B'), () => w.phase === 'push', 10);
+    describe('おもかべ たいあたり', () => {
+        const every = (gap: number, button: Button) => {
             let ticks = 0;
-            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.n === 1, 30);
-            expect(w.n).toBe(1);
-            return ticks;
+            return () => (++ticks % gap ? none : pressing(button));
         };
-        expect(taps(true)).toBeLessThan(taps(false));
+        const collide = (dash: () => Input) => {
+            const w = at('tackle');
+            const events = run(w, dash, () => w.phase === 'push', 20);
+            expect(w.phase).toBe('push');
+            return { w, events };
+        };
+        const shove = (w: World, gap: number, sec = 40) => {
+            const from = w.t;
+            run(w, every(gap, 'A'), () => w.phase === 'leave', sec);
+            return w.t - from;
+        };
+
+        test('B れんだで ゲージが たまって 速く 走り、れんだを やめると 下がる', () => {
+            const w = at('tackle');
+            run(w, every(8, 'B'), () => false, 0.8);
+            const { power } = w;
+            expect(power).toBeGreaterThan(0.3);
+            expect(w.body.speed).toBeGreaterThan(2.5);
+            run(w, () => none, () => false, 0.3);
+            expect(w.phase).toBe('rush');
+            expect(w.power).toBeLessThan(power);
+            expect(w.power).toBeGreaterThan(0);
+        });
+
+        test('ゲージを ためて ぶつかるほど、同じ れんだでも はやく 押しきれる', () => {
+            const [full, empty] = [every(6, 'B'), () => none].map((dash) => shove(collide(dash).w, 8));
+            expect(full).toBeLessThan(empty * 0.7);
+        });
+
+        test('押す あいだに B を れんだしても かべは 動かない', () => {
+            const { w } = collide(() => none);
+            run(w, every(6, 'B'), () => false, 3);
+            expect(w.reach).toBeLessThan(0.3);
+        });
+
+        test.each([[20, 1], [14, 2], [8, 3]])('%i コマごとの A れんだでは、%i まいめの かべまで 押しきれる', (gap, n) => {
+            const { w } = collide(every(6, 'B'));
+            shove(w, gap);
+            expect(w.n).toBe(n);
+        });
+
+        test('かべは 1まいずつ 重なり、ぶつかるたびに 必要な いきおいが 上がる', () => {
+            const { w } = collide(every(6, 'B'));
+            const needs: number[] = [];
+            const mash = every(8, 'A');
+            for (const n of [1, 2, 3]) {
+                needs.push(promptOf(w)!.gauge!.from);
+                const events = run(w, mash, () => w.n === n, 20);
+                expect(w.n).toBe(n);
+                expect(events.filter((e) => e.type === 'knock')).toHaveLength(n < 3 ? 1 : 0);
+                expect([0, 1, 2].filter((i) => shovedOf(i, w.reach + 0.01) > 0)).toHaveLength(Math.min(3, n + 1));
+            }
+            expect(needs[0]).toBeLessThan(needs[1]);
+            expect(needs[1]).toBeLessThan(needs[2]);
+            expect(w.phase).toBe('leave');
+        });
     });
 
     test('すいそうは 同じ 手だけでは 進めず、いきが 減る', () => {

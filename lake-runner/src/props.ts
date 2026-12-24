@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -366,7 +366,7 @@ export class Course {
     private tackle(sec: Of<'tackle'>) {
         this.floor(sec);
         for (let i = 0; i < TACKLE.count; i++) {
-            const x = tackleOf(sec, i) + 1.05;
+            const x = tackleOf(sec) + 1.05 + TACKLE.gap * i;
             const wall = new THREE.Group();
             const part = (w: number, h: number, d: number, material: THREE.Material, px: number, py: number, pz: number) => {
                 const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
@@ -377,13 +377,13 @@ export class Course {
             part(0.7, height, 2.7, paint(0x7d8794, 0.45), 0, height / 2, 0);
             const edge = hazard.clone();
             edge.repeat.set(6, 0.6);
-            for (const py of [0.13, height - 0.13]) part(0.73, 0.24, 2.73, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), 0, py, 0);
+            for (const py of [0.13, height - 0.13]) part(TACKLE.thick, 0.24, 2.73, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), 0, py, 0);
             for (const side of [-1, 1]) part(0.08, 0.75, 0.6, paint(RED, 0.5), -0.38, 1.2, side * 0.42);
             this.add(wall, x, sec.y);
             this.updaters.push((w, dt) => {
-                const gone = this.past(w, sec, i);
-                if (this.here(w, sec) && w.n === i) wall.position.set(x + (w.phase === 'push' ? w.reach * TACKLE.push : 0), sec.y, 0);
-                else if (gone) wall.position.y += (sec.y - height - 0.3 - wall.position.y) * Math.min(1, dt * 14);
+                const down = this.past(w, sec, TACKLE.count - 1);
+                if (this.here(w, sec) && !down) wall.position.set(x + shovedOf(i, w.reach), sec.y, 0);
+                else if (down) wall.position.y += (sec.y - height - 0.3 - wall.position.y) * Math.min(1, dt * 14);
                 else wall.position.set(x, sec.y, 0);
             });
         }

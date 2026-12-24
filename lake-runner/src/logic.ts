@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, screwOf, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, screwOf, shoveGoal, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -121,8 +121,9 @@ const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from:
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
 /** hit より ほねが 近づくと はじかれる（m）。paces は 案内を 出す とき 見こむ、足場ごとに とまる 時間。early は 着く 前に 受けつける 時間 */
-const BONING = { hop: 0.42, high: 0.25, hit: 0.34, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.75 };
-const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
+const BONING = { step: 0.48, hit: 0.31, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.75 };
+/** 助走の ゲージは B 1回で dash ふえ、1秒に cool へる。pace は A れんだの いきおいで、毎秒 n 回の れんだを つづけると n × tap に おちつく。need は 重なった まい数ごとの、かべが うごく いきおい */
+const TACKLING = { walk: 1.6, run: 3.6, dash: 0.13, cool: 0.42, good: 0.55, just: 0.85, head: 0.5, tap: 0.1, need: [0.2, 0.35, 0.5], slow: 0.6, fast: 0.9, grip: 8, clash: 0.4 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -154,20 +155,21 @@ function boneGap(sec: Bones, t: number, x: number, footY: number): number {
     })));
     return Math.min(1, ...gaps);
 }
-const hopTo = (sec: Bones, n: number) => (n > PERCH.rise.length ? { x: sec.end + 0.6, y: sec.endY } : perchOf(sec, n));
-/** ほねの 来ない ところ（デッキか pocket）から いま とびだし、足場ごとに pause 秒 とまって つぎの 安全な ところまで 渡りきれるか */
+/** 前の 足を n 番目に ついた とき、体は うしろの 足との まんなかに ある */
+const strideTo = (sec: Bones, n: number) => ({ x: perchOf(sec, n).x - PERCH.gap / 2, y: perchOf(sec, n).y });
+/** ほねの 来ない ところ（デッキか pocket）から いま ふみだし、足場ごとに pause 秒 とまって つぎの 安全な ところまで 渡りきれるか */
 function boneClear(w: World, sec: Bones, pause: number): boolean {
     const last = w.n < PERCH.pocket ? PERCH.pocket : PERCH.rise.length + 1;
     let { x, y } = w.body;
     let t = w.t;
     for (let n = w.n + 1; n <= last; n++) {
-        const to = hopTo(sec, n);
-        for (let s = 0; s < BONING.hop + pause; s += 0.04) {
-            const k = Math.min(1, s / BONING.hop);
-            if (boneGap(sec, t + s, x + (to.x - x) * k, y + (to.y - y) * k + BONING.high * 4 * k * (1 - k)) < BONING.hit + 0.04) return false;
+        const to = strideTo(sec, n);
+        for (let s = 0; s < BONING.step + pause; s += 0.04) {
+            const k = Math.min(1, s / BONING.step);
+            if (boneGap(sec, t + s, x + (to.x - x) * k, y + (to.y - y) * k) < BONING.hit + 0.04) return false;
         }
         ({ x, y } = to);
-        t += BONING.hop + pause;
+        t += BONING.step + pause;
     }
     return true;
 }
@@ -320,6 +322,12 @@ function jump(w: World, x1: number, y1: number, T: number, h: number, then: stri
     events.push({ type: 'jump' });
 }
 
+function stride(w: World, x1: number, y1: number, T: number, then: string) {
+    w.arc = { x0: w.body.x, y0: w.body.y, z0: w.body.z, x1, y1, z1: 0, h: 0, t: 0, T, then };
+    setPose(w, 'walk');
+    go(w, 'air');
+}
+
 function rate(w: World, just: boolean, events: GameEvent[]) {
     const points = just ? 100 : 50;
     w.score += points;
@@ -414,7 +422,7 @@ function struck(w: World, sec: Bones, events: GameEvent[]): boolean {
     const near = boneGap(sec, w.t, w.body.x, w.body.y);
     w.reach = Math.min(w.reach, near);
     if (near >= BONING.hit) return false;
-    const way = Math.sign(SPINES[w.body.x < perchOf(sec, PERCH.pocket).x ? 0 : 1].spin);
+    const way = Math.sign(SPINES[w.n <= PERCH.pocket ? 0 : 1].spin);
     drop(w, 0.4, 2.2, 'knock');
     w.vz = way * 3.4;
     events.push({ type: 'knock' });
@@ -599,7 +607,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     bones(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - 0.3, dt)) go(w, 'watch');
+            if (runTo(w, perchOf(sec, 0).x, dt)) go(w, 'watch');
             return;
         }
         if (w.phase !== 'watch' && w.phase !== 'stand') return;
@@ -613,41 +621,43 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         if (press !== 'A') return;
         if (sheltered(w)) w.reach = Infinity;
         w.n += 1;
-        const { x, y } = hopTo(sec, w.n);
-        jump(w, x, y, BONING.hop, BONING.high, w.n > PERCH.rise.length ? 'leave' : 'stand', events);
+        const { x, y } = strideTo(sec, w.n);
+        stride(w, x, y, BONING.step, w.n > PERCH.rise.length ? 'leave' : 'stand');
     },
     tackle(w, sec, input, dt, events) {
+        const taps = (button: Button) => input.pressed.filter((b) => b === button).length;
         if (w.phase === 'approach' || w.phase === 'rush') {
             w.phase = 'rush';
-            const goal = tackleOf(sec, w.n);
-            const hit = runTo(w, goal, dt, TACKLING.speed);
-            const left = goal - w.body.x;
-            if (input.pressed.includes('B') && !w.lead) {
-                if (left <= TACKLING.good) {
-                    w.lead = 1;
-                    rate(w, left <= TACKLING.just, events);
-                } else wrong(events);
-            }
-            if (!hit) return;
-            w.power = w.lead ? TACKLING.head : 0;
-            w.reach = 0;
+            w.power = Math.max(0, Math.min(1, w.power + taps('B') * TACKLING.dash - dt * TACKLING.cool));
+            if (!runTo(w, tackleOf(sec), dt, TACKLING.walk + TACKLING.run * w.power)) return;
+            if (w.power >= TACKLING.good) rate(w, w.power >= TACKLING.just, events);
+            // charge は ポーズで 0 に もどされるので、ためた 助走は lead に とっておく
+            w.lead = w.power;
+            w.power *= TACKLING.head;
             events.push({ type: 'knock' });
             go(w, 'push');
             return;
         }
+        if (w.phase !== 'push') return;
         setPose(w, 'shove');
-        const taps = input.pressed.filter((b) => b === 'A').length;
-        if (taps) events.push({ type: 'step' });
-        w.power = Math.min(1, Math.max(0, w.power + taps * TACKLING.tap - dt * TACKLING.back));
-        const before = w.reach;
-        w.reach += (w.power - w.reach) * Math.min(1, dt * 12);
-        w.body.speed = ((w.reach - before) * TACKLE.push) / dt;
-        w.body.x = tackleOf(sec, w.n) + w.reach * TACKLE.push;
-        if (w.power < 1) return;
+        const pushes = taps('A');
+        if (pushes) events.push({ type: 'step' });
+        w.power = Math.min(1, w.power * Math.exp(-dt) + pushes * TACKLING.tap);
+        const need = TACKLING.need[w.n];
+        const spare = (w.power - need) / (1 - need);
+        const speed = spare < 0 ? 0 : (TACKLING.slow + TACKLING.fast * w.lead) * (0.4 + spare);
+        w.body.speed += (speed - w.body.speed) * Math.min(1, dt * TACKLING.grip);
+        w.reach = Math.min(shoveGoal(w.n), w.reach + w.body.speed * dt);
+        w.body.x = tackleOf(sec) + w.reach;
+        if (w.reach < shoveGoal(w.n)) return;
         w.n += 1;
-        w.lead = 0;
-        events.push({ type: 'grab' });
-        go(w, w.n >= TACKLE.count ? 'leave' : 'rush');
+        if (w.n >= TACKLE.count) {
+            events.push({ type: 'grab' });
+            go(w, 'leave');
+            return;
+        }
+        w.body.speed *= TACKLING.clash;
+        events.push({ type: 'knock' });
     },
     swim(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -1555,16 +1565,15 @@ export function promptOf(w: World): Prompt | null {
         case 'bones': {
             if (sheltered(w)) {
                 const open = boneOpen(w, sec);
-                if (w.n) return { text: open ? 'いまだ！ A で とびだせ' : 'こんどは ぎゃくまわり！ ほねを やりすごせ', button: open ? 'A' : null };
+                if (w.n) return { text: open ? 'いまだ！ A で ふみだせ' : 'こんどは ぎゃくまわり！ ほねを やりすごせ', button: open ? 'A' : null };
                 return { text: open ? 'いまだ！ A で ほねを おいかけろ' : 'ほねが とおりすぎるのを まて', button: open ? 'A' : null };
             }
-            return w.phase === 'approach' || w.arc?.then === 'leave' ? null : { text: 'とまるな！ A で つぎの あしばへ', button: 'A' };
+            return w.phase === 'approach' || w.arc?.then === 'leave' ? null : { text: 'とまるな！ A で もう いっぽ', button: 'A' };
         }
         case 'tackle': {
-            if (w.phase === 'push') return { text: 'A れんだで おしきれ！', button: 'A', mash: true, gauge: { at: w.power, from: 0.95, to: 1 } };
-            const at = (left: number) => 1 - left / 5;
-            const left = tackleOf(sec, w.n) - x;
-            return { text: w.lead ? 'いけー！' : 'みどりで B！ いきおいよく たいあたり', button: !w.lead && left <= TACKLING.good ? 'B' : null, gauge: { at: at(left), from: at(TACKLING.good), to: 1, just: at(TACKLING.just) } };
+            if (w.phase !== 'push') return { text: 'B れんだで ダッシュ！ いきおいを ためろ', button: 'B', mash: true, gauge: { at: w.power, from: TACKLING.good, to: 1, just: TACKLING.just } };
+            const text = ['A れんだで おしきれ！', '2まいだ！ もっと はやく A れんだ', '3まいだ！ ぜんりょくで A れんだ'][w.n];
+            return { text, button: 'A', mash: true, gauge: { at: w.power, from: TACKLING.need[w.n], to: 1 } };
         }
         case 'swim': return w.phase === 'swim' ? { text: 'A・B こうごに みずを かけ！', button: nextHand(w), mash: true } : { text: 'さかながれの すいそうへ！', button: null };
         case 'belt': {
