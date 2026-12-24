@@ -72,7 +72,14 @@ addEventListener('blur', leave);
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-type Choice = [string | DocumentFragment, () => void];
+type Choice = [string | Node, () => void];
+
+function metal(text: string) {
+    const label = document.createElement('span');
+    label.className = 'metal';
+    label.textContent = text;
+    return label;
+}
 
 function stageLabel(name: string) {
     const [rank, ...rest] = name.split(' ');
@@ -81,11 +88,8 @@ function stageLabel(name: string) {
     badge.role = 'img';
     badge.ariaLabel = rank;
     badge.innerHTML = rankSvg(rank);
-    const title = document.createElement('span');
-    title.className = 'stage';
-    title.textContent = rest.join(' ');
     const label = document.createDocumentFragment();
-    label.append(badge, title);
+    label.append(badge, metal(rest.join(' ')));
     return label;
 }
 
@@ -178,7 +182,7 @@ function title(scene: Scene) {
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
     panel('SHINOBI', '', [
         ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => void start(scene, i)]),
-        ['デバッグ モード', openDebug],
+        [metal('デバッグ モード'), openDebug],
     ]);
     $('panel').className = 'opening';
 }
