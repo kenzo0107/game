@@ -13,3 +13,7 @@ test('ロゴ文字の ない 字は エラーに する', () => {
 test.each(STAGES.map((stage) => stage.name.split(' ').slice(1).join(' ')))('ステージ名「%s」は タイトル用フォントに ある かなだけで できている', (name) => {
     expect(name).toMatch(/^[ぁ-ゖァ-ー ]+$/);
 });
+
+test.each([...new Set(STAGES.flatMap((stage) => stage.sections.map((sec) => sec.name)))])('しょうがい名「%s」は タイトル用フォントに ある かなだけで できている', (name) => {
+    expect(name).toMatch(/^[ぁ-ゖァ-ー ]+$/);
+});

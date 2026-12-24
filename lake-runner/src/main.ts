@@ -254,11 +254,16 @@ function drawGuide(text: string) {
     }));
 }
 
+function drawArea(name: string) {
+    // 毎フレーム 入れなおすと、文字が 同じでも 影の filter が 描きなおされて 重い
+    if ($('area').textContent !== name) $('area').textContent = name;
+}
+
 function drawHud() {
     const prompt = promptOf(world);
     $('time').textContent = world.practice ? '∞' : world.time.toFixed(1);
     $('time').parentElement!.classList.toggle('low', world.time < 10);
-    $('area').textContent = world.status === 'ready' ? stageOf(world).name : sectionOf(world)?.name ?? 'ゴールへ！';
+    drawArea(world.status === 'ready' ? stageOf(world).name : sectionOf(world)?.name ?? 'ゴールへ！');
     $('lives').textContent = world.practice ? 'デバッグ' : '♥'.repeat(world.lives);
     $('score').textContent = String(world.score);
     $('count').textContent = world.status === 'ready' && world.wait <= 3 ? String(Math.ceil(world.wait)) : '';
