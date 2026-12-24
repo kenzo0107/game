@@ -1093,7 +1093,7 @@ describe('まわる ひしがた', () => {
     const mashing = (every: number) => {
         let ticks = 0;
         return (w: World) => {
-            if (w.phase === 'poise') return promptOf(w)?.button ? pressing('A') : none;
+            if (w.phase === 'poise') return promptOf(w)?.button ? pressing('B') : none;
             return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
     };
@@ -1166,17 +1166,27 @@ describe('まわる ひしがた', () => {
         return w;
     };
 
-    test('はしに 着いても A を 連打しつづけると、早く とびだして 落ちる', () => {
-        const w = poised();
-        let ticks = 0;
-        run(w, () => (ticks++ % 9 === 0 ? pressing('A') : none), lost, 12);
-        expect([w.n, w.status]).toEqual([1, 'down']);
+    test('B で とびのった あと A を 連打する だけでは、どんな 速さでも 「X」へ うつれない', () => {
+        const start = ready();
+        const crossed: string[] = [];
+        for (let every = 3; every <= 24; every++) {
+            for (let shift = 0; shift < every; shift += 2) {
+                const w = { ...structuredClone({ ...start, random: undefined }), random: seeded(7) } as unknown as World;
+                step(w, pressing('B'), DT);
+                let ticks = shift;
+                run(w, () => (ticks++ % every === 0 ? pressing('A') : none), () => w.n === 2 || lost(w), 14);
+                if (w.n === 2) crossed.push(`${every}コマおき ${shift}`);
+            }
+        }
+        expect(crossed).toEqual([]);
     });
 
-    test('はしに 着いた とたんの A は、連打の はずみと みなす', () => {
+    test('はしで 角が くる 前に B を おすと、早く とびだして 落ちる', () => {
         const w = poised();
-        step(w, pressing('A'), DT);
-        expect(w.phase).toBe('poise');
+        expect(promptOf(w)?.button).toBeNull();
+        step(w, pressing('B'), DT);
+        run(w, () => none, lost, 12);
+        expect([w.n, w.status]).toEqual([1, 'down']);
     });
 
     test('はしで 待ちすぎると すべり落ちる', () => {
