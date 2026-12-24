@@ -2388,6 +2388,13 @@ describe('影を 突く の トラップ', () => {
   });
 });
 
+describe('教えたい 判断へ しむける 配置', () => {
+  it.each(['bd-carry-gap', 'bd-carry-side', 'bd-hold2'])('%s は、教えたい プレーの ほかに つながる パスが なく、パスを 回し続けられない', (id) => {
+    const loose = Object.values(stage(id).beats).flatMap((b) => b.options.filter((o) => o.implicit && o.result.type === 'next').map((o) => `${b.id} ${o.to}`));
+    expect(loose).toEqual([]);
+  });
+});
+
 describe('横へ 運んで 迷わせる', () => {
   const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
 

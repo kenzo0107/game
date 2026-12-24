@@ -450,7 +450,7 @@ function carryGapStage(): Stage {
       id: 'bd8-1',
       caption: 'SB への 道が ふさがれた。前には 2人の 間',
       holder: 'h4',
-      positions: at({ h4: [-6, -24], h2: [-26, -16], h8: [-12, 0], h5: [10, -28], a9: [-17, -18.5], a10: [2, -17], a8: [-10, -3] }),
+      positions: at({ h4: [-6, -24], h2: [-26, -16], h8: [-12, 0], h5: [10, -28], a9: [-17, -18.5], a10: [2, -17], a8: [-10, -3], a11: [7.6, -26.6] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h2: { name: 'SB', role: 'サイド' } },
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd8-2' }, note: '人では なく、相手と 相手の 間へ 運んだ。2人とも ボールが 気に なって 中へ しぼる' },
@@ -461,7 +461,7 @@ function carryGapStage(): Stage {
       id: 'bd8-2',
       caption: '2人とも 中へ しぼった！ 外は？',
       holder: 'h4',
-      positions: at({ h4: [-6, -19], h2: [-26, -14], h8: [-12, 0], h5: [10, -26], a9: [-9, -15.5], a10: [-2, -15], a8: [-10, -3] }),
+      positions: at({ h4: [-6, -19], h2: [-26, -14], h8: [-12, 0], h5: [10, -26], a9: [-9, -15.5], a10: [-2, -15], a8: [-10, -3], a11: [7.4, -24.6] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '間へ 運んで 相手を 中へ 集め、あいた 外の SB へ！ 運ぶ ドリブルで 外を あけた' },
@@ -478,7 +478,7 @@ function carryGapStage(): Stage {
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ③ 相手の 間（縦）', text: '人に 向かうのでは なく、相手と 相手の 間に 向かって 運ぶ。相手は 内側に しぼり、守りが 分かれる。' },
     ],
-    players: roster(['h4', 'h2', 'h8', 'h5'], ['a9', 'a10', 'a8']),
+    players: roster(['h4', 'h2', 'h8', 'h5'], ['a9', 'a10', 'a8', 'a11']),
     start: 'bd8-1',
     beats: byId(beats),
   };
@@ -532,7 +532,7 @@ function holdTwoStage(): Stage {
       id: 'bd10-1',
       caption: 'FW が 1人で 来る。うしろに MF',
       holder: 'h4',
-      positions: at({ h4: [-4, -24], h5: [12, -28], h8: [-12, -6], h6: [10, -4], a9: [-4, -19], a6: [1, -8], a8: [-9, -3] }),
+      positions: at({ h4: [-4, -24], h5: [12, -28], h8: [-12, -6], h6: [10, -4], a9: [-4, -19], a6: [5, -9.5], a8: [-10.8, -7], a7: [9.6, -26.9] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h6: { name: 'ボランチ', role: 'まん中' } },
       options: [
         { kind: 'dribble', dir: { x: 0.5, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd10-2' }, note: 'FW の 横を 運んで こえた！ 1人目を こえた' },
@@ -541,33 +541,25 @@ function holdTwoStage(): Stage {
     },
     {
       id: 'bd10-2',
-      caption: 'FW を こえた。MF は まだ 待っている',
+      caption: 'FW を こえた。でも MF が 道を ふさいでいる',
       holder: 'h4',
-      positions: at({ h4: [0, -17], h5: [12, -24], h8: [-12, -5], h6: [10, -4], a9: [-3, -20], a6: [1, -8], a8: [-9, -2] }),
+      positions: at({ h4: [0, -17], h5: [12, -24], h8: [-12, -5], h6: [10, -4], a9: [-3, -20], a6: [5, -9.5], a8: [-10.6, -6], a7: [9.8, -22.3] }),
       timeLimit: 3.5,
       options: [
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd10-3' }, note: '相手の MF に 向かって さらに 運んだ。相手の MF は 出るしか ない' },
-        { kind: 'pass', to: 'h6', grade: 'ok', result: { type: 'next', beat: 'bd10-3b' }, note: 'つながった。でも 相手の MF が まだ 動いていないので、ボランチに すぐ 寄せられる' },
+        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が まだ 通り道に いた。向かって 運んで、引き出してから 出そう' },
       ],
     },
     {
       id: 'bd10-3',
       caption: 'MF が 出てきた！ 2人を 引きつけた',
       holder: 'h4',
-      positions: at({ h4: [0, -12], h5: [4, -24], h8: [-12, -4], h6: [10, -4], a9: [-2, -16], a6: [0, -8.5], a8: [-8, -2] }),
+      positions: at({ h4: [0, -12], h5: [11, -22], h8: [-12, -4], h6: [10, -4], a9: [-2, -16], a6: [0.2, -9], a8: [-10.5, -5], a7: [9, -19.8] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'clear' }, note: '1人目を こえ、2人目を 引き出して から パス。2人を 固定して 味方に 場所を 作った！' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '出てきた 相手の MF に つかまった。引きつけたら はなそう' },
       ],
-    },
-    {
-      id: 'bd10-3b',
-      caption: '寄ってきた。前を 向いている CB へ',
-      holder: 'h6',
-      positions: at({ h4: [0, -15], h5: [12, -22], h8: [-12, -4], h6: [10, -4], a9: [-3, -19], a6: [7, -5], a8: [-8, -2] }),
-      timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h4', grade: 'good', result: { type: 'next', beat: 'bd10-2' }, note: '戻して やり直し。こんどは 相手の MF を 引き出してから' }],
     },
   ];
   return {
@@ -579,7 +571,7 @@ function holdTwoStage(): Stage {
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ② 向かい合う 相手＋次の ライン', text: '向かい合う 相手を 運んで こえた あと、次の ラインで 待つ 相手（カバー）に 向かって 運ぶ。2人を 固定してから、味方に 時間と 場所を わたす。' },
     ],
-    players: roster(['h4', 'h5', 'h8', 'h6'], ['a9', 'a6', 'a8']),
+    players: roster(['h4', 'h5', 'h8', 'h6'], ['a9', 'a6', 'a8', 'a7']),
     start: 'bd10-1',
     beats: byId(beats),
   };
