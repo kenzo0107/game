@@ -1092,7 +1092,10 @@ describe('まわる ひしがた', () => {
     };
     const mashing = (every: number) => {
         let ticks = 0;
-        return (w: World) => (['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing(w.phase === 'ride' ? 'A' : 'B') : none);
+        return (w: World) => {
+            if (w.phase === 'poise') return promptOf(w)?.button ? pressing('A') : none;
+            return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing(w.phase === 'ride' ? 'A' : 'B') : none;
+        };
     };
     const clinging = () => {
         const w = ready();
@@ -1119,7 +1122,7 @@ describe('まわる ひしがた', () => {
     });
 
     // 「D」の 2つの 面は 平らに なる 間かくが ちがう
-    test.each([0, 1])('みどりの どこで とびのっても、連打だけで 足場を ふまずに 「X」へ うつれて、体が 飛んで うごかない（%i 番目の 面）', (face) => {
+    test.each([0, 1])('みどりの どこで とびのっても、はしで 待って とびつけば 足場を ふまずに 「X」へ うつれて、体が 飛んで うごかない（%i 番目の 面）', (face) => {
         const start = ready();
         for (let i = 0; i < face; i++) {
             run(start, () => none, () => !lit(start), 5);
@@ -1143,7 +1146,7 @@ describe('まわる ひしがた', () => {
                 if (visited.at(-1) !== w.phase) visited.push(w.phase);
                 return ['leave', 'falling'].includes(w.phase);
             }, 20);
-            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'air', 'cling', 'crest', 'air', 'crest', 'air', 'leave']);
+            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'air', 'crest', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
@@ -1155,19 +1158,31 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.status]).toEqual([n, 'down']);
     });
 
-    test('「D」の 上で A を 連打しても、案内が「いまだ」に なるまでは とびださない', () => {
+    const poised = () => {
         const w = ready();
         step(w, pressing('B'), DT);
-        run(w, () => none, () => w.phase === 'ride', 2);
-        const tap = mashing(4);
-        const texts: (string | undefined)[] = [];
-        run(w, (now) => {
-            texts.push(promptOf(now)?.text);
-            return tap(now);
-        }, () => w.phase !== 'ride', 12);
-        expect(w.arc?.then).toBe('cling');
-        expect(texts[0]).toBe('A れんだで まえの はしへ！');
-        expect(texts.at(-1)).toMatch(/^いまだ/);
+        run(w, mashing(9), () => w.phase === 'poise' || lost(w), 12);
+        expect(w.phase).toBe('poise');
+        return w;
+    };
+
+    test('はしに 着いても A を 連打しつづけると、早く とびだして 落ちる', () => {
+        const w = poised();
+        let ticks = 0;
+        run(w, () => (ticks++ % 9 === 0 ? pressing('A') : none), lost, 12);
+        expect([w.n, w.status]).toEqual([1, 'down']);
+    });
+
+    test('はしに 着いた とたんの A は、連打の はずみと みなす', () => {
+        const w = poised();
+        step(w, pressing('A'), DT);
+        expect(w.phase).toBe('poise');
+    });
+
+    test('はしで 待ちすぎると すべり落ちる', () => {
+        const w = poised();
+        run(w, () => none, lost, 12);
+        expect([w.n, w.status]).toEqual([1, 'down']);
     });
 
     test('おりて きた 角に つかまり、B の 連打で 体が 角の 上まで あがる', () => {
