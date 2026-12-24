@@ -7,6 +7,7 @@ import { STAGES } from './course';
 import logo from './logo.svg?raw';
 import { rankSvg } from './rank';
 import { playCutin } from './cutin';
+import { createFlick } from './flick';
 import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
@@ -29,6 +30,7 @@ const sting = createSting(sound);
 let world: World = createWorld();
 let mode: 'title' | 'cutin' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
+let flicked: Button[] = [];
 let openDebug = () => {};
 let leftDuringCutin = false;
 const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
@@ -49,22 +51,34 @@ function release(button: Button, source: string) {
 function releaseAll() {
     for (const button of ['A', 'B'] as const) for (const source of [...held[button]]) release(button, source);
     pressed = [];
+    flicked = [];
 }
 
 for (const button of ['A', 'B'] as const) {
     const pad = pads[button];
+    const trails = new Map<number, ReturnType<typeof createFlick>>();
+    const touch = (e: PointerEvent) => ({ x: e.clientX, y: e.clientY, at: e.timeStamp });
+    const trace = (e: PointerEvent) => { if (mode === 'play' && trails.get(e.pointerId)?.(touch(e))) flicked.push(button); };
     pad.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         pad.setPointerCapture(e.pointerId);
+        trails.set(e.pointerId, createFlick(touch(e)));
         press(button, `p${e.pointerId}`);
     });
-    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) pad.addEventListener(type, (e) => release(button, `p${e.pointerId}`));
+    pad.addEventListener('pointermove', trace);
+    // すばやい フリックは move が とどかず、はなした 位置だけで わかる ことが ある
+    pad.addEventListener('pointerup', trace);
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) pad.addEventListener(type, (e) => {
+        trails.delete(e.pointerId);
+        release(button, `p${e.pointerId}`);
+    });
 }
 
 const KEYS: Record<string, Button> = { KeyA: 'A', ArrowLeft: 'A', KeyB: 'B', ArrowRight: 'B' };
 addEventListener('keydown', (e) => {
     if (e.repeat || e.metaKey || e.ctrlKey) return;
     if (e.code === 'Escape' || e.code === 'KeyP') return mode === 'play' ? pause() : mode === 'pause' ? resume() : undefined;
+    if (e.code === 'ArrowUp' && mode === 'play') flicked.push(...(['A', 'B'] as const).filter((button) => held[button].size));
     if (KEYS[e.code]) press(KEYS[e.code], e.code);
 });
 addEventListener('keyup', (e) => { if (KEYS[e.code]) release(KEYS[e.code], e.code); });
@@ -299,6 +313,7 @@ function drawHud() {
         const next = prompt?.button === button || prompt?.button === 'AB';
         pads[button].classList.toggle('next', next);
         pads[button].classList.toggle('mash', next && !!prompt?.mash);
+        pads[button].classList.toggle('flick', !!prompt?.flick);
     }
     const gauge = prompt?.gauge;
     $('gauge').hidden = !gauge;
@@ -313,11 +328,19 @@ function drawHud() {
     just.style.right = percent(1 - (gauge.justTo ?? gauge.to));
     fill.style.width = percent(gauge.at);
     mark.style.left = percent(gauge.at);
+    $('gauge').classList.toggle('zoned', !!gauge.zones);
+    for (const { button, from, to } of gauge.zones ?? []) {
+        const zone = $('gauge').querySelector<HTMLElement>(`.zone.${button.toLowerCase()}`)!;
+        zone.style.left = percent(from);
+        zone.style.right = percent(1 - to);
+        zone.classList.toggle('now', prompt?.button === button);
+    }
 }
 
 function advance(scene: Scene) {
-    const input = { a: held.A.size > 0, b: held.B.size > 0, pressed };
+    const input = { a: held.A.size > 0, b: held.B.size > 0, pressed, flicked };
     pressed = [];
+    flicked = [];
     for (const event of step(world, input, TICK)) react(scene, event);
     if (world.status === 'over') finish(scene, false);
     else if (world.status === 'done') {

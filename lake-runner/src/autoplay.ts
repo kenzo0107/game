@@ -1,4 +1,4 @@
-import { onTrampoline, promptOf, sectionOf } from './logic';
+import { GLIDE, onTrampoline, promptOf, sectionOf } from './logic';
 import type { Button, Input, World } from './logic';
 
 const REACTION_TICKS = 12;
@@ -14,13 +14,19 @@ export function player() {
         cool -= 1;
         if (!prompt || !sec) return none;
         const { gauge } = prompt;
+        if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
+        if (sec.kind === 'glider' && w.arc?.then === 'hang') {
+            const a = w.arc.t > GLIDE.right[0] + 0.1;
+            const b = w.arc.t > GLIDE.left[0] + 0.1;
+            return { a, b, pressed: (a && prompt.button === 'A') || (b && prompt.button === 'B') ? [prompt.button as Button] : [] };
+        }
+        if (sec.kind === 'glider' && w.phase === 'hang') return { a: true, b: true, pressed: [], flicked: gauge && gauge.at > gauge.from + 0.05 ? ['A', 'B'] : [] };
         if (prompt.button === 'AB') {
             const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
             seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);
             const hold = seen.at(-REACTION_TICKS) ?? null;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }
-        if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         if (sec.kind === 'hill' && prompt.button !== 'A' && (w.phase === 'crouch' || (w.phase === 'down' && prompt.button))) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         if (sec.kind === 'screw' && w.phase === 'hang') return { a: false, b: !gauge || gauge.at < gauge.from + 0.1, pressed: [] };
         if (sec.kind === 'screw' && prompt.mash) return cool <= 0 ? ((cool = 9), { a: false, b: false, pressed: [prompt.button as Button] }) : none;
