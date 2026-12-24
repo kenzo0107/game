@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, LANDING, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, restOf, screwOf, shoveGoal, landingPath, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, restOf, screwOf, shoveGoal, detourPath, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -113,7 +113,7 @@ const DESCENT = { top: 6, ready: 3, last: 4, scoot: 0.75, settle: 0.8, period: 1
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、手前の がわを 0、むこうぎしの がわを π と した、上から みて 左まわりの 腕の 回り（rad）。腕は 手前を むいて 待ち、ramp 秒かけて 速く なって、stop で 止まる。ぼうが 横むきに なる early から late までの 間だけ とびつける。from〜end は 手を はなす ゲージの 範囲で、止まった あとも 同じ 速さで 進む。B を はなして いる 間は slip の 速さ（m/s）で ぼうの 先へ すべり、grip（m）を こえると すっぽぬける */
-const SCREW = { reach: 0.6, ramp: 0.6, early: 1.4, late: 2.1, slip: 0.65, grip: 0.45, from: 1.32 * Math.PI, just: 1.46 * Math.PI, justTo: 1.55 * Math.PI, stop: 1.5 * Math.PI, end: 1.7 * Math.PI };
+const SCREW = { reach: 0.6, ramp: 0.6, early: 1.4, late: 2.1, slip: 0.65, grip: 0.45, from: 0.8 * Math.PI, just: 0.9 * Math.PI, justTo: 1.02 * Math.PI, stop: Math.PI, end: 1.2 * Math.PI };
 /** ボタンから はしまでの ダッシュ。A を 1回 おすと tap だけ いきおいが つき、cool の 割合で さめる。いきおいが need に たりないと とびつけない。top は いきおい 1 の 速さ、still は 立ちどまって 見せる 速さ（m/s）、grip は 足の 速さが いきおいに 追いつく 割合 */
 const DASH = { tap: 0.12, cool: 0.8, need: 0.55, top: 5, still: 0.3, grip: 6 };
 /** hit より ほねが 近づくと はじかれる（m）。lags は 案内を 出す とき 見こむ、押すまでの おくれ。early は 着く 前に 受けつける 時間 */
@@ -169,6 +169,8 @@ const freshStart = (n: number) => n <= 1 || n === PERCH.pocket;
 const rested = (w: World) => w.n !== PERCH.pocket || w.pt >= BONING.rest;
 const boneOpen = (w: World, sec: Bones) => rested(w) && BONING.lags.every((lag) => boneClear(w, sec, lag));
 type Screw = Section & { kind: 'screw' };
+/** ボタンの 立ち台へ それる ときの、前から 奥への 向き（rad） */
+export const detourHeading = Math.atan2(DRIVER.run - BANK.end, DETOUR.turn - DETOUR.corner);
 /** 止まらずに 回りつづけたと した ときの 角度 */
 const screwSpin = (sec: Screw, sincePush: number) => ((Math.PI * 2) / sec.period) * (sincePush < SCREW.ramp ? sincePush ** 2 / (SCREW.ramp * 2) : sincePush - SCREW.ramp / 2);
 export const screwAt = (sec: Screw, sincePush: number) => Math.min(SCREW.stop, screwSpin(sec, sincePush));
@@ -181,9 +183,9 @@ const onScrew = (sec: Screw, turn: number, slid = 0) => {
     const out = DRIVER.hold + slid;
     return { x: x - Math.cos(turn) * out, y: y - DRIVER.sink * screwSunk(turn), z: z + Math.sin(turn) * out };
 };
-const nearEdge = (w: World, sec: Screw) => w.body.x >= sec.start - DRIVER.leap;
+const nearEdge = (w: World) => w.body.z >= BANK.end - DRIVER.leap;
 const fired = (w: World) => w.power >= DASH.need;
-const canLeap = (w: World, sec: Screw) => nearEdge(w, sec) && fired(w) && screwTurn(w, sec, SCREW.reach) >= SCREW.early;
+const canLeap = (w: World, sec: Screw) => nearEdge(w) && fired(w) && screwTurn(w, sec, SCREW.reach) >= SCREW.early;
 const beltClock = (w: World) => w.swingT % BELT.cycle;
 export const beltSpeed = (w: World) => (beltClock(w) >= BELT.surge ? BELT.fast : BELT.slow);
 export const pillarSpin = (i: number) => HUG.spin[i % HUG.spin.length];
@@ -506,7 +508,12 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     screw(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - DRIVER.run, dt)) go(w, 'watch');
+            const rounding = w.body.z < 0 && w.body.x < sec.start - DETOUR.corner;
+            const there = runTo(w, sec.start + BANK.line, dt, rounding ? RUN * Math.cos(detourHeading) : RUN);
+            w.body.speed = RUN;
+            setPose(w, 'run');
+            w.body.z = detourPath(sec, w.body.x);
+            if (there) go(w, 'watch');
             return;
         }
         if (w.phase === 'watch') {
@@ -524,7 +531,12 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             const taps = input.pressed.filter((b) => b === 'A').length;
             w.power = Math.min(1, w.power * Math.exp(-dt * DASH.cool) + taps * DASH.tap);
             // ぼうは もどって こず、のりおくれると 二度と とびつけないので、待たせずに とばせる
-            const atEdge = runTo(w, sec.start - 0.35, dt, w.body.speed + ((late ? RUN : DASH.top * w.power) - w.body.speed) * Math.min(1, dt * DASH.grip));
+            const speed = w.body.speed + ((late ? RUN : DASH.top * w.power) - w.body.speed) * Math.min(1, dt * DASH.grip);
+            const edge = BANK.end - 0.35;
+            setPose(w, speed > 2.5 ? 'run' : 'walk');
+            w.body.speed = speed;
+            w.body.z = Math.min(edge, w.body.z + speed * dt);
+            const atEdge = w.body.z >= edge;
             if (atEdge || w.body.speed < DASH.still) setPose(w, 'idle');
             if (!late) {
                 // A で とばせると、れんだの いきおいで かってに とんで しまう
@@ -537,17 +549,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             }
             if (!atEdge) return;
             events.push({ type: 'slide' });
-            return jump(w, screwOf(sec).x - 0.3, sec.y, SCREW.reach, 0.3, 'drown', events);
-        }
-        if (w.phase === 'cross') {
-            const before = w.body.z;
-            const pace = RUN / Math.hypot(1, before > LANDING.z ? LANDING.z / LANDING.turn : 0);
-            const done = runTo(w, sec.end + 0.4 + LANDING.turn, dt, pace);
-            w.body.speed = RUN;
-            w.body.y = sec.endY;
-            w.body.z = landingPath(sec, w.body.x);
-            if (done) go(w, 'leave');
-            return;
+            return jump(w, screwOf(sec).x - 0.3, sec.y, SCREW.reach, 0.3, 'drown', events, BANK.end);
         }
         if (w.phase !== 'hang') return;
         if (w.pt === 0) events.push({ type: 'grab' });
@@ -567,7 +569,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         const timing = letGoAt(w, sec);
         rate(w, timing >= SCREW.just && timing <= SCREW.justTo, events);
         w.lift = 0;
-        jump(w, screwOf(sec).x, sec.endY, 0.45, 0.3, 'cross', events, LANDING.z);
+        jump(w, screwOf(sec).x + DRIVER.hold + 0.3, sec.endY, 0.45, 0.3, 'leave', events);
     },
     bones(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -1456,11 +1458,11 @@ export function promptOf(w: World): Prompt | null {
                 const gauge = { at: w.power, from: DASH.need, to: 1, heat: 0 };
                 if (landing > SCREW.late) return { text: 'のりおくれた！', button: null, gauge };
                 if (canLeap(w, sec)) return { text: 'いまだ！ B で よこから とびつけ！', button: 'B', gauge };
-                const text = !nearEdge(w, sec) ? 'A れんだで ダッシュ！ みどりまで ためろ' : fired(w) ? 'A れんだの まま ぼうを まて！' : 'ゲージが たりない！ A れんだ！';
+                const text = !nearEdge(w) ? 'A れんだで ダッシュ！ みどりまで ためろ' : fired(w) ? 'A れんだの まま ぼうを まて！' : 'ゲージが たりない！ A れんだ！';
                 return { text, button: 'A', mash: true, gauge };
             }
-            if (w.phase === 'cross') return null;
-            if (w.phase !== 'hang') return { text: w.arc?.then === 'cross' ? 'おくの あしばへ！' : w.arc?.then === 'drown' ? 'ぼうに とどかない！' : 'B を おしたまま ぶらさがれ！', button: null };
+            if (w.phase === 'leave') return null;
+            if (w.phase !== 'hang') return { text: w.arc?.then === 'leave' ? 'むこうの あしばへ！' : w.arc?.then === 'drown' ? 'ぼうに とどかない！' : 'B を おしたまま ぶらさがれ！', button: null };
             const at = (turn: number) => turn / SCREW.end;
             const good = w.swingT >= SCREW.from;
             const holding = w.charge > 0;

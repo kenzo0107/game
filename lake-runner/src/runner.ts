@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { BUTTON, DRIVER, GRIP_Z, REACH, LANDING, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, detourHeading, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -265,10 +265,11 @@ export class Runner {
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
-        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > LANDING.z;
+        const rounding = sec?.kind === 'screw' && w.phase === 'approach' && w.body.z < 0 && w.body.x < sec.start - DETOUR.corner;
+        const alongBank = sec?.kind === 'screw' && (w.phase === 'watch' || w.phase === 'dash' || w.arc?.then === 'drown');
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
         const abreast = Math.atan2(-Math.cos(w.swingT), Math.sin(w.swingT));
-        const facing = mounting ? abreast : crossing ? Math.atan2(LANDING.z, LANDING.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const facing = mounting ? abreast : rounding ? detourHeading : alongBank ? -Math.PI / 2 : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
         if (pose === 'hang') f.rotation.y = this.turn = abreast;
@@ -474,8 +475,8 @@ export class Runner {
         const { x, y, z } = buttonOf(sec);
         const down = pushed ? Math.min(1, w.pt / BUTTON.sec) : 0;
         const [arm] = this.arms;
-        reachLimb(arm, v(x - 0.08, y + THREE.MathUtils.lerp(0.2, 0.04 - BUTTON.sink, down), z), v(-0.5, 0.3, arm.side), weight);
-        aimBone(arm.end, v(1, -0.25, 0), weight);
+        reachLimb(arm, v(x, y + THREE.MathUtils.lerp(0.2, 0.04 - BUTTON.sink, down), z - 0.08), v(-arm.side, 0.3, -0.5), weight);
+        aimBone(arm.end, v(0, -0.25, 1), weight);
     }
 
     private drapeOverArm(w: World) {

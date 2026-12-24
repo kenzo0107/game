@@ -26,10 +26,12 @@ const SPIDER_DROP = 1.4;
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
-/** 柱から よこに のびる ぼうに、両腕を 上から かぶせて ぶら下がる。arm は ぼうの 長さ、chest は つかまった 足から ぼうまでの 高さ、hold は 柱から つかまった 体までの 距離、lift は 回りはじめる 前の、つかまる 足の デッキからの 高さ、sink は 1周で 下がる 高さ、run は ボタンから デッキの はしまでの 助走、leap は B で とべる はしからの 距離、off は デッキの はしから 柱までの 距離（m）。柱は hold だけ 奥に あり、90° 回った ぼうが 走者の 正面で 横むきに なる */
-export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, sink: 0.8, run: 6, leap: 0.9, off: 2.1 };
-/** スクリュードライバーの 奥に ある、とびおりる 足場。z は おりる ところの 奥ゆき、deep は 足場の 奥ゆきの はば、half は 横はばの 半分、turn は コースの まんなかへ もどる 間に 進む 距離（m） */
-export const LANDING = { z: -5.8, deep: 1.6, half: 1.3, turn: 3.6 };
+/** 柱から よこに のびる ぼうに、両腕を 上から かぶせて ぶら下がる。arm は ぼうの 長さ、chest は つかまった 足から ぼうまでの 高さ、hold は 柱から つかまった 体までの 距離、lift は 回りはじめる 前の、つかまる 足の デッキからの 高さ、sink は 1周で 下がる 高さ、run は ボタンから ななめ足場の はしまでの 助走、leap は B で とべる はしからの 距離、off は 走る 線から 柱までの 距離、over は 柱から むこうの デッキまでの 距離（m） */
+export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, sink: 1.1, run: 6, leap: 0.9, off: 2.1, over: 1.4 };
+/** 水ぎわに そって 奥から 手前へ のびる、水の がわへ かたむいた 足場。90° 回った ぼうの よこまで 走れる。line は デッキの はしから 走る 線までの 距離、high と low は 走る 線から 上と 下の へりまでの はば、tilt は かたむき（rad）、from と end は 奥と 手前の はしの z、back は ボタンの 立ち台の 奥の z（m） */
+export const BANK = { line: 1.25, high: 1.2, low: 0.6, tilt: 0.42, from: -2.6, end: 2.8, back: -4.2 };
+/** デッキから ボタンの 立ち台への まわり道。デッキの はしの turn 手前で 奥へ それ、corner 手前で まがり終える（m） */
+export const DETOUR = { turn: 4, corner: 0.9 };
 /** thick は かべの あつさ、last は ぜんぶ 重なってから 倒れるまでに 押す 距離（m） */
 export const TACKLE = { count: 3, gap: 3.2, thick: 0.73, last: 1.5 };
 const TACKLE_CLOSE = TACKLE.gap - TACKLE.thick;
@@ -110,7 +112,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
-        case 'screw': return { before: DRIVER.run + 1.9, gap: DRIVER.off + DRIVER.hold + 1, after: 5, rise: 0 };
+        case 'screw': return { before: DETOUR.turn + 1.5, gap: BANK.line + DRIVER.off + DRIVER.over, after: 3.5, rise: 0 };
         case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
@@ -144,10 +146,10 @@ export const onPrism = (sec: Section, lead: number, tilt: number) => {
 };
 /** 回りはじめる ボタンの 上の 面の まんなか。sink だけ 押しこめる */
 export const BUTTON = { sink: 0.06, sec: 0.08 };
-export const buttonOf = (sec: Section) => ({ x: sec.start - DRIVER.run + 0.35, y: sec.y + 1.14, z: -0.55 });
-export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.off, y: sec.y + DRIVER.lift, z: -DRIVER.hold });
-/** 奥の 足場に おりてから、コースの まんなかへ もどる 通り道 */
-export const landingPath = (sec: Section, x: number) => LANDING.z * (1 - Math.max(0, Math.min(1, (x - sec.end - 0.4) / LANDING.turn)));
+export const buttonOf = (sec: Section) => ({ x: sec.start + BANK.line + 0.55, y: sec.y + 1.14, z: BANK.end - DRIVER.run + 0.35 });
+export const screwOf = (sec: Section) => ({ x: sec.start + BANK.line + DRIVER.off, y: sec.y + DRIVER.lift, z: 0 });
+/** ボタンの 立ち台へ まわりこむ 通り道の z */
+export const detourPath = (sec: Section, x: number) => (BANK.end - DRIVER.run) * Math.max(0, Math.min(1, (x - sec.start + DETOUR.turn) / (DETOUR.turn - DETOUR.corner)));
 /** 手前から n 番目の 足場の 上。0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
 export const perchOf = (sec: Section, n: number) => ({ x: sec.start - PERCH.edge + PERCH.gap * n, y: n > PERCH.rise.length ? sec.endY : sec.y + (PERCH.rise[n - 1] ?? 0) });
 /** たいあたりで 体が さいしょの かべに ふれる 位置 */

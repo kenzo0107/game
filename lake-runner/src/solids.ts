@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, LANDING, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, onPrism, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, BANK, DETOUR, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, onPrism, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -57,7 +57,15 @@ function solidsIn(sec: Section, w: World): Solid[] {
             const { x, y, z } = screwOf(sec);
             return [
                 box(x - 0.17, x + 0.17, -1, y + DRIVER.chest + 1.2, z, 0.17),
-                box(x - LANDING.half, sec.end + 0.4 + LANDING.turn, sec.y - 0.24, sec.y, LANDING.z, LANDING.deep / 2),
+                box(sec.start - DETOUR.turn + 0.8, sec.start + BANK.line + BANK.low, sec.y - 0.24, sec.y, (BANK.from + BANK.back) / 2, (BANK.from - BANK.back) / 2),
+                box(sec.start - DETOUR.turn + 0.8, sec.start, sec.y - 0.24, sec.y, (BANK.from - 1.6) / 2, (-1.6 - BANK.from) / 2),
+                // 当たりは かたむけられないので、細い 段に 分けて しゃめんに 近づける
+                ...each(6, (i) => {
+                    const step = (BANK.high + BANK.low) / 6;
+                    const from = step * i - BANK.high;
+                    const top = sec.y - (from + step / 2) * Math.tan(BANK.tilt);
+                    return [box(sec.start + BANK.line + from, sec.start + BANK.line + from + step, top - 0.24, top, (BANK.from + BANK.end) / 2, (BANK.end - BANK.from) / 2)];
+                }),
             ];
         }
         case 'bones': return [

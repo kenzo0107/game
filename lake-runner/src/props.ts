@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, LANDING, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -169,8 +169,8 @@ export class Course {
         const { sections, goalX, goalY } = this.stage;
         const height = (x: number) => sections.find((sec) => x < sec.end)?.y ?? goalY;
         const back = -3.6;
-        // スクリュードライバーは 奥まで 回るので、ほかと 同じ 列に 立てると ぼうと 選手が 塔を すりぬける
-        const footOf = (x: number) => (sections.some((sec) => sec.kind === 'screw' && x > sec.start - 0.5 && x < sec.end + LANDING.turn + 0.9) ? LANDING.z - LANDING.deep / 2 - 0.6 : back);
+        // スクリュードライバーは ボタンの 立ち台が 奥へ はりだすので、ほかと 同じ 列に 立てると 塔が 台を つきぬける
+        const footOf = (x: number) => (sections.some((sec) => sec.kind === 'screw' && x > sec.start - DETOUR.turn && x < sec.start + BANK.line + BANK.low + 0.5) ? BANK.back - 0.6 : back);
         for (let x = -5; x < goalX + 4; x += ARCH) {
             const top = height(x) + 6.6;
             this.truss([x, -1, footOf(x)], [x, top, footOf(x)]);
@@ -293,12 +293,29 @@ export class Course {
             map.repeat.set(w / 1.4, d / DECK_W);
             return this.box(w, h, d, new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), ...at);
         };
-        const [side, far] = [x - LANDING.half, sec.end + 0.4 + LANDING.turn];
-        const front = LANDING.z + LANDING.deep / 2;
-        floor(far - side, LANDING.deep, 0.24, [(far + side) / 2, sec.y - 0.12, LANDING.z]);
-        floor(far - sec.end, -DECK_W / 2 - front, 0.24, [(far + sec.end) / 2, sec.y - 0.115, (front - DECK_W / 2) / 2]);
-        for (const way of [-1, 1]) {
-            for (const z of [front - 0.3, LANDING.z - LANDING.deep / 2 + 0.3]) this.truss([x + way, -1, z], [x + way, sec.y - 0.25, z], 0.26);
+        const [near, far, low] = [sec.start - DETOUR.turn + 0.8, sec.start, sec.start + BANK.line + BANK.low];
+        floor(low - near, BANK.from - BANK.back, 0.24, [(near + low) / 2, sec.y - 0.12, (BANK.from + BANK.back) / 2]);
+        floor(far - near, -DECK_W / 2 - BANK.from, 0.24, [(near + far) / 2, sec.y - 0.12, (BANK.from - DECK_W / 2) / 2]);
+        for (const at of [near + 0.3, far - 0.3, low - 0.3]) this.truss([at, -1, BANK.back + 0.3], [at, sec.y - 0.25, BANK.back + 0.3], 0.26);
+
+        const long = BANK.end - BANK.from;
+        const wide = (BANK.high + BANK.low) / Math.cos(BANK.tilt);
+        const slope = new THREE.Group();
+        const plate = (w: number, h: number, d: number, material: THREE.Material, px: number, py: number) => {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+            mesh.position.set(px, py, 0);
+            mesh.castShadow = mesh.receiveShadow = true;
+            slope.add(mesh);
+        };
+        const cover = mat.clone();
+        cover.repeat.set(wide / 1.4, long / DECK_W);
+        const center = (BANK.low - BANK.high) / 2 / Math.cos(BANK.tilt);
+        plate(wide, 0.2, long, new THREE.MeshStandardMaterial({ map: cover, roughness: 0.9 }), center, -0.1);
+        for (const way of [-1, 1]) plate(0.1, 0.24, long + 0.02, paint(RED, 0.5), center + (way * wide) / 2, -0.1);
+        slope.rotation.z = -BANK.tilt;
+        this.add(slope, sec.start + BANK.line, sec.y, (BANK.from + BANK.end) / 2);
+        for (const at of [BANK.from + 0.3, 0, BANK.end - 0.3]) {
+            for (const side of [0.2 - BANK.high, BANK.low - 0.2]) this.truss([sec.start + BANK.line + side, -1, at], [sec.start + BANK.line + side, sec.y - 0.22 - side * Math.tan(BANK.tilt), at], 0.26);
         }
 
         const stand = buttonOf(sec);
