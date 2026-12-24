@@ -2465,6 +2465,11 @@ describe('下がって 選ばせる', () => {
     expect(blockers(after, after.positions.h3)).toEqual([]);
   });
 
+  it('パスを 選ぶ 場面に いる 味方は、だれへ 出しても 結果が 決まっている', () => {
+    const mates = stage.players.filter((p) => p.team === 'home' && p.id !== after.holder).map((p) => p.id);
+    expect(after.options.map((o) => o.to).sort()).toEqual(mates.sort());
+  });
+
   it('ボールから はなれる 動きでは、相手の うしろに かくれる', () => {
     const away = before.options.find((o) => o.grade === 'risky')!;
     expect(blockers(before, away.spot!)).toEqual(['a1']);

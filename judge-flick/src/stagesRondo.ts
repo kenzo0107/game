@@ -63,7 +63,7 @@ function dropDownStage(): Stage {
       caption: '相手 2人が 間を 閉じている。どう 動く？',
       holder: 'h1',
       mover: 'h2',
-      positions: at({ h1: [-11, 0], h2: [-4, 11], h3: [11, 1], h4: [-3, -11], a1: [-3, 1.8], a2: [-2, -1.4] }),
+      positions: at({ h1: [-11, 0], h2: [-4, 11], h3: [11, 1], a1: [-3, 1.8], a2: [-2, -1.4] }),
       tags: { h2: { name: 'サイド', role: 'ボールの 近く' }, h3: { name: '遠く', role: 'こえる サポート' } },
       timeLimit: 4.5,
       options: [
@@ -75,7 +75,7 @@ function dropDownStage(): Stage {
       id: 'ro2-2',
       caption: 'ついてきた！ 2人の 間が 広がった',
       holder: 'h1',
-      positions: at({ h1: [-11, 0], h2: [-8, 6], h3: [11, 1], h4: [-3, -11], a1: [-5.5, 4.5], a2: [-2, -1.4] }),
+      positions: at({ h1: [-11, 0], h2: [-8, 6], h3: [11, 1], a1: [-5.5, 4.5], a2: [-2, -1.4] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '広がった 間を 通して 遠くへ！ 下がった 味方が 相手を 連れて いったから 通った' },
@@ -91,7 +91,7 @@ function dropDownStage(): Stage {
     mission: { goal: '下がって、あいた 間から 遠くへ！', key: '相手が ついてきたら、間が あく' },
     clearHeadline: CLEAR,
     book: [{ pages: '158-159', title: 'ロンドにおいて 意識するべき 4つの サポート', text: '近くの 味方は 継続・安全・固定の サポート、遠い 味方は こえる サポート。サイドの 味方が 下がって 相手が ついてくれば 間が 広がり、ついてこなければ 自分が 受ける 時間が できる。' }],
-    players: roster(['h1', 'h2', 'h3', 'h4'], ['a1', 'a2']),
+    players: roster(['h1', 'h2', 'h3'], ['a1', 'a2']),
     start: 'ro2-1',
     cones: grid(11, 11),
     beats: byId(beats),
