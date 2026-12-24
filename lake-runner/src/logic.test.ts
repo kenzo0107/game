@@ -744,6 +744,22 @@ describe('あたらしい 障害', () => {
             expect(full).toBeLessThan(empty * 0.7);
         });
 
+        test('連打が 速いほど ゲージが のびて 速く 押せ、やめると ゲージも 速さも 下がる', () => {
+            const paces = [14, 10, 7].map((gap) => {
+                const { w } = collide(every(6, 'B'));
+                run(w, every(gap, 'A'), () => w.reach > 2, 20);
+                return { w, power: w.power, speed: w.body.speed };
+            });
+            for (const [slow, fast] of [[paces[0], paces[1]], [paces[1], paces[2]]]) {
+                expect(fast.power).toBeGreaterThan(slow.power);
+                expect(fast.speed).toBeGreaterThan(slow.speed * 1.2);
+            }
+            const { w, power, speed } = paces[2];
+            run(w, () => none, () => false, 0.4);
+            expect(w.power).toBeLessThan(power);
+            expect(w.body.speed).toBeLessThan(speed);
+        });
+
         test('押す あいだに B を れんだしても かべは 動かない', () => {
             const { w } = collide(() => none);
             run(w, every(6, 'B'), () => false, 3);
