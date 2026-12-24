@@ -1243,8 +1243,10 @@ class Game {
       return;
     }
     const seconds = this.frameLookBack(mover, spot, option.onRun?.shoulderChecks, run);
-    // ボールを 追うと、遠くの マーカーへ 走る 選手も、そこへ 通る 長い パスの 道も 画面の 外に なるため、全体を 写したままに する
-    const wide = this.beat.free ? this.decisionShot() : null;
+    // ボールを 追うと、遠くの マーカーへ 走る 選手も、そこへ 通る 長い パスの 道も 画面の 外に なるため、全体を 写したままに する。
+    // 走りに ついてくる 相手の せいで 失敗する ときも、その 相手が 画面の 外だと わけが 見えないため、同じに する
+    const followed = result.type === 'lost' && option.onRun !== undefined;
+    const wide = this.beat.free || followed ? this.decisionShot() : null;
     if (wide) this.cameraShot = wide;
     this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
       this.cameraShot = wide;

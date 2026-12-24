@@ -849,6 +849,16 @@ describe('本から 足した ステージ', () => {
     expect(blockers(last, last.positions.h4)).toEqual([]);
   });
 
+  it('いまは 待って：影へ 入ると DF が ついてきて、早いと ぴったり つかれ、落とした あとなら パスが 先に とどく', () => {
+    const [early, now, last] = ['ro8-1', 'ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
+    const risky = early.options.find((o) => o.grade === 'risky')!;
+    expect(dist(risky.onRun!.positions.a3, risky.spot!)).toBeLessThan(2);
+    expect(dist(last.positions.a3, last.positions.h4)).toBeLessThan(dist(now.positions.a3, spotOf(now, 'cool')) - 2);
+    expect(dist(last.positions.a3, last.positions.h4)).toBeGreaterThan(2.5);
+    expect(dist(last.closes!.a3, last.positions.h4)).toBeLessThan(dist(last.positions.a3, last.positions.h4));
+    expect(distanceToSegment(last.closes!.a3, last.positions.h2, last.positions.h4)).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
   it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
     const connected = ['dy-1', 'dy-2', 'dy-3'].map((id) => beat('dynamic-rondo', id).options.filter((o) => o.grade !== 'risky').map((o) => o.to));
     expect(connected).toEqual([['l2'], ['c'], ['r1', 'r2']]);

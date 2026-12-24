@@ -357,7 +357,7 @@ function notYetStage(): Stage {
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h4', spot: { x: -4, y: 10.5 }, grade: 'good', result: { type: 'next', beat: 'ro8-2' }, note: 'いまは 待った！ 寄せた 相手が、影への パスの 道を ふさいでいる' },
-        { kind: 'support', to: 'h4', spot: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '寄せた 相手が、影への パスの 道に 立っていた。まだ 早い' },
+        { kind: 'support', to: 'h4', spot: { x: 0, y: 1 }, onRun: { positions: at({ a3: [-0.7, 2.4] }) }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'DF が ついてきて、パスの 道も ふさがれていた。まだ 早い' },
       ],
     },
     {
@@ -376,27 +376,28 @@ function notYetStage(): Stage {
       caption: '下からは 影への 道が ある！ どこへ？',
       holder: 'h2',
       mover: 'h4',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [8.4, -4], a2: [-3, -3], a3: [-4, 4] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [8.4, -4], a2: [-2.5, -4.5], a3: [-4.5, 2.5] }),
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h4', spot: { x: 1, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro8-4' }, note: 'いまだ！ パスの 道が あいた ときに 影へ 入った' },
+        { kind: 'support', to: 'h4', spot: { x: 1, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro8-4' }, note: 'DF が ボールを 見ている すきに 影へ 入った！' },
         { kind: 'support', to: 'h4', spot: { x: -1, y: -5 }, grade: 'risky', result: { type: 'lost', by: 'a2', how: 'pressed' }, note: '影では ない 場所。相手の すぐ そばで、すぐ つめられた' },
       ],
     },
     {
       id: 'ro8-4',
-      caption: '影に 入った！',
+      caption: '影に 入った！ DF が 追いつく 前に',
       holder: 'h2',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [1, 1], h5: [8, 8], a1: [7.3, -6], a2: [-3, -3.5], a3: [-4.5, 4] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [1, 1], h5: [8, 8], a1: [7.3, -6], a2: [-1.8, -2.8], a3: [-1.6, 2.2] }),
       timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'clear' }, note: '影で 受けた！ 入る タイミングが ぴったり' }],
+      closes: at({ a3: [-0.9, 1.9] }),
+      options: [{ kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'clear' }, note: 'ついてくる DF より 先に、影で 受けた！' }],
     },
   ];
   return {
     id: 'ro-notyet',
     title: 'いまは 待って',
     theme: '影へ 入る タイミング',
-    tip: '相手が プレスに 出て 影が あいても、その 相手が ボールとの 間に いたら、まだ 入らない。影への 道が 見える 味方に ボールが わたったら、そのとき 影へ。入っても 来なければ、すぐ 外へ もどろう。',
+    tip: '相手が プレスに 出て 影が あいても、その 相手が ボールとの 間に いたら、まだ 入らない。早く 入ると、DF が ついてきて つかまる。影への 道が 見える 味方に ボールが わたったら、そのとき 影へ。入っても 来なければ、すぐ 外へ もどろう。',
     mission: { goal: 'いい タイミングで 影で 受けろ！', key: 'パスの 道が あいた ときに 入る' },
     clearHeadline: CLEAR,
     book: [{ pages: '172-173', title: '「小グリッド設置」ロンド', text: 'プレスに 出た 相手の うしろ（影）の 小さな 四角で 受ける。ボールの 味方が 出せる 体勢で なければ 影には 入らない。入って 受けられなければ、すぐ 外へ もどる。' }],
