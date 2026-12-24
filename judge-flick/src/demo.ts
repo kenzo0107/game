@@ -1,15 +1,16 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
-import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
+import { GOAL, GRADE_POINTS, actorOf, cornerShot, playersAt } from './judge';
 import { strikeAt } from './duel';
 import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, sideStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
-import type { ActionOption, Beat, Stage, Vec } from './types';
+import type { ActionOption, Beat, PlayerDef, Stage, Vec } from './types';
 
 type Positions = Record<string, Vec>;
 
 export interface DemoCut {
   step: number;
   say: string;
+  players: PlayerDef[];
   from: Positions;
   to: Positions;
   curves: Record<string, Vec>;
@@ -88,7 +89,7 @@ export function buildDemo(stage: Stage): Demo {
     const ball = now[beat.holder];
     const hero = actorOf(beat);
     const next = option.result.type === 'next' ? stage.beats[option.result.beat] : null;
-    const shared = { step, say: DEMO_WORDS[stage.id][step], hero, opening: beat.opening };
+    const shared = { step, say: DEMO_WORDS[stage.id][step], players: playersAt(stage, beat), hero, opening: beat.opening };
     if (step === 0 && beat.from) {
       cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball });
     }
@@ -126,6 +127,12 @@ export function buildDemo(stage: Stage): Demo {
       const aim = cornerShot(ball, keeper ? now[keeper.id] : null, defenders);
       const k = (GOAL.y - ball.y) / aim.y;
       cut({ ...shared, from: now, to: now, ballFrom: ball, ballTo: { x: ball.x + aim.x * k, y: GOAL.y } });
+      return;
+    }
+    if (next?.stolen) {
+      const { from, positions } = next.stolen;
+      cut({ ...shared, from: now, to: positions, ballFrom: ball, ballTo: positions[from] });
+      cut({ ...shared, hero: from, from: positions, to: next.positions, ballFrom: positions[from], ballTo: next.positions[next.holder] });
       return;
     }
     const to = next?.positions ?? (option.space ? { ...now, [option.to!]: option.space } : now);
@@ -275,7 +282,7 @@ export class DemoPlayer {
       this.drawNose(ctx, at(me), turnVec(facing, lookBackYaw(cut.runOn, t, facing, { x: ball.x - me.x, y: ball.y - me.y })), radius);
     }
 
-    for (const player of [...stage.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {
+    for (const player of [...cut.players].sort((a, b) => Number(a.id === cut.hero) - Number(b.id === cut.hero))) {
       const p = at(place(player.id));
       circle(p, radius);
       ctx.fillStyle = player.keeper ? COLORS.keeper : COLORS[player.team];

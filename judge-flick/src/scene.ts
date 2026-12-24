@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
-import type { PlayerDef, Stage, Vec } from './types';
+import type { PlayerDef, Stage, Team, Vec } from './types';
 import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
@@ -496,6 +496,8 @@ interface JumpState {
   left: number;
 }
 
+const baseColor = (shirt: number) => new THREE.Color(shirt).lerp(new THREE.Color(0xffffff), BASE_WHITEN);
+
 function capsuleFigure(shirt: number): THREE.Mesh[] {
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
   body.position.y = 1.05;
@@ -532,7 +534,7 @@ const LOOK_SHARES = [
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
-  private readonly base: THREE.Mesh;
+  private readonly base: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   private readonly alert: THREE.Mesh;
   private readonly gaze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly periphery: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -561,7 +563,8 @@ class PlayerView {
   private velocity: Vec = { x: 0, y: 0 };
   private stepPhase = 0;
   private stepWeight = 0;
-  private readonly showsGaze: boolean;
+  private showsGaze: boolean;
+  private readonly kit: THREE.MeshStandardMaterial[];
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
   private dived: Vec = { x: 0, y: 0 };
@@ -634,6 +637,7 @@ class PlayerView {
       mesh.castShadow = true;
       this.materials.push(mesh.material as THREE.MeshStandardMaterial);
     }
+    this.kit = this.materials.filter((mat) => mat.color.getHex() === shirt);
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.88, 1, 32),
       new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_RING_OPACITY, depthWrite: false }),
@@ -643,7 +647,7 @@ class PlayerView {
     this.ring.visible = false;
     this.base = new THREE.Mesh(
       new THREE.CircleGeometry(0.85, 32),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(shirt).lerp(new THREE.Color(0xffffff), BASE_WHITEN), transparent: true, opacity: BASE_OPACITY, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: baseColor(shirt), transparent: true, opacity: BASE_OPACITY, depthWrite: false }),
     );
     this.base.rotation.x = -Math.PI / 2;
     this.base.position.y = 0.02;
@@ -666,6 +670,13 @@ class PlayerView {
     this.periphery = sector(PERIPHERY.radius, SIDE_ON.sightRad);
     this.group.add(this.base, this.ring, this.alert, this.gaze, this.periphery);
     this.group.scale.setScalar(PLAYER_SCALE);
+  }
+
+  setTeam(team: Team): void {
+    const shirt = COLORS[team];
+    for (const mat of this.kit) mat.color.setHex(shirt);
+    this.base.material.color.copy(baseColor(shirt));
+    this.showsGaze = team === 'home';
   }
 
   setHolder(on: boolean): void {
@@ -1515,6 +1526,14 @@ export class Pitch {
 
   pushNetIsFirstTouch(ball: { x: number; depth: number; height: number }, push: { x: number; depth: number }): boolean {
     return this.net.pressIsFirstTouch(new THREE.Vector3(ball.x, ball.height + BALL_RADIUS, -Math.min(ball.depth, NET_DEPTH_M)), new THREE.Vector3(push.x, 0, -push.depth));
+  }
+
+  setTeams(players: PlayerDef[]): void {
+    for (const { id, team } of players) {
+      if (this.teams.get(id) === team) continue;
+      this.teams.set(id, team);
+      this.views.get(id)?.setTeam(team);
+    }
   }
 
   setHolder(id: string | null): void {

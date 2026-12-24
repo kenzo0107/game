@@ -1,5 +1,5 @@
 import { distanceToSegment } from './motion';
-import type { ActionOption, Beat, DecisionRecord, Flick, Grade, Stage, Vec } from './types';
+import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
 
 export const GOAL = { y: 52.5, halfWidth: 3.66 };
 export const MAX_AIM_ERROR_DEG = 30;
@@ -35,7 +35,11 @@ export function actorOf(beat: Beat): string {
 }
 
 export function isDefending(stage: Stage, beat: Beat): boolean {
-  return stage.players.some((p) => p.id === beat.holder && p.team === 'away');
+  return playersAt(stage, beat).some((p) => p.id === beat.holder && p.team === 'away');
+}
+
+export function playersAt(stage: Stage, { teams }: Beat): PlayerDef[] {
+  return teams ? stage.players.map((p) => ({ ...p, team: teams[p.id] ?? p.team })) : stage.players;
 }
 
 export function passTarget(option: ActionOption, positions: Record<string, Vec>): Vec {

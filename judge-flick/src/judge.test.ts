@@ -19,7 +19,7 @@ import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, divePose, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, playersAt, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -313,7 +313,7 @@ describe('ステージのデータ', () => {
           const o = b.opening;
           if (!o) continue;
           const inside = (p: Vec) => Math.hypot(p.x - o.at.x, p.y - o.at.y) < o.radius;
-          const away = s.players.filter((p) => p.team === 'away').map((p) => p.id);
+          const away = playersAt(s, b).filter((p) => p.team === 'away').map((p) => p.id);
           expect(away.filter((id) => inside(b.positions[id])), b.id).toEqual([]);
           const through = b.options.filter((x) => x.kind === 'pass' && x.grade !== 'risky' && x.result.type === 'next' && inside(s.beats[x.result.beat].positions[x.to!]));
           expect(through.length, b.id).toBeGreaterThan(0);
@@ -322,9 +322,9 @@ describe('ステージのデータ', () => {
 
       it('パスを選ぶ場面では、どの 味方へ 出しても 結果が 決まっている', () => {
         if (s.id.startsWith('rondo')) return;
-        const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);
         for (const b of Object.values(s.beats)) {
           if (!b.options.some((o) => o.kind === 'pass')) continue;
+          const home = playersAt(s, b).filter((p) => p.team === 'home').map((p) => p.id);
           const reachable = new Set(b.options.map((o) => o.to));
           expect(home.filter((id) => id !== b.holder && !reachable.has(id)), b.id).toEqual([]);
         }
@@ -437,9 +437,9 @@ describe('オフサイド', () => {
 describe('パスの間の 相手の動き', () => {
   for (const s of STAGES) {
     it(`${s.title}：通ったパスに 相手が 追いついたように 見えない`, () => {
-      const away = s.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
       const tooClose: string[] = [];
       for (const b of Object.values(s.beats)) {
+        const away = playersAt(s, b).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
         for (const o of b.options) {
           if ((o.kind !== 'pass' && o.kind !== 'support') || (o.result.type !== 'next' && o.result.type !== 'clear')) continue;
           const next = o.result.type === 'next' ? s.beats[o.result.beat] : b;
@@ -776,7 +776,7 @@ describe('ロンドの サポートの 高さ', () => {
   it('とられる ときは 相手が パスの 通り道に いて、通る ときは 通り道から はなれている', () => {
     for (const b of STAGES.flatMap((st) => Object.values(st.beats).filter((x) => x.mover).map((x) => ({ ...x, stage: st })))) {
       const holder = b.positions[b.holder];
-      const away = b.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+      const away = playersAt(b.stage, b).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
       for (const o of b.options) {
         if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
         if (o.result.type === 'lost' && o.result.how) continue;
@@ -1450,6 +1450,55 @@ describe('まもる', () => {
         }
       }
     }
+  });
+});
+
+describe('2ゾーンの 3対1', () => {
+  const s = stage('ro-control');
+  const steal = s.beats['ro11-6'];
+  const resumed = s.beats['ro11-7'];
+  const corners = [{ x: 12, y: 7 }, { x: 12, y: -7 }];
+  const team = (b: Beat, t: 'home' | 'away') => playersAt(s, b).filter((p) => p.team === t).map((p) => p.id);
+
+  it('左の ゾーンで とられ、右の ゾーンで つづける', () => {
+    expect(steal.positions[steal.holder].x).toBeLessThan(0);
+    for (const { x } of Object.values(resumed.positions)) expect(x).toBeGreaterThan(0);
+  });
+
+  it('とった 人は 攻めに 入り、角に 着けなかった 1人だけが 守りに なる', () => {
+    expect(team(steal, 'away')).toEqual(['a1']);
+    expect(team(resumed, 'home')).toContain('a1');
+    const manned = corners.map((c) => s.players.filter((p) => dist(resumed.positions[p.id], c) < 2).map((p) => p.id));
+    expect(manned.map((ids) => ids.length)).toEqual([1, 1]);
+    expect(team(resumed, 'away')).toEqual(team(steal, 'home').filter((id) => !manned.flat().includes(id)));
+  });
+
+  it('守りに なるのは、右の ゾーンから いちばん 遠かった 味方で、とられた 本人とは かぎらない', () => {
+    const farthest = team(steal, 'home').reduce((a, b) => (steal.positions[a].x < steal.positions[b].x ? a : b));
+    expect(team(resumed, 'away')).toEqual([farthest]);
+    expect(farthest).not.toBe(steal.stolen!.from);
+  });
+
+  it('とられる パスは、守りが 通り道に 入って カットする', () => {
+    const { from, positions } = steal.stolen!;
+    expect(distanceToSegment(steal.positions[steal.holder], positions[from], positions.h2)).toBeLessThan(PASS_CLEARANCE_M);
+  });
+
+  it('味方が いる 角を えらぶと まに 合わず、新しい 守りの いる 角へは 通らない', () => {
+    expect(steal.options.find((o) => o.grade === 'risky')!.result).toMatchObject({ type: 'lost', how: 'late' });
+    expect(resumed.options.find((o) => o.to === 'h3')!.result).toMatchObject({ type: 'lost', by: 'h2' });
+  });
+
+  it('おくれた 味方は、運ぶ 人と ぶつからずに 走る', () => {
+    const at = (id: string, t: number) => lerpVec(steal.positions[id], resumed.positions[id], t);
+    const gaps = Array.from({ length: 101 }, (_, i) => dist(at('a1', i / 100), at('h2', i / 100)));
+    expect(Math.min(...gaps)).toBeGreaterThan(BODY_GAP_M);
+  });
+
+  it('お手本でも、とられる しゅん間を 見せて、入れかわった あとの 色で つづける', () => {
+    const { cuts } = buildDemo(s);
+    expect(cuts.some((c) => dist(c.ballFrom, steal.stolen!.positions.h3) === 0 && dist(c.ballTo, steal.positions.a1) === 0)).toBe(true);
+    expect(cuts.at(-1)!.players).toEqual(playersAt(s, resumed));
   });
 });
 
