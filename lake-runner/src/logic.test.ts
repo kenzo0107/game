@@ -627,9 +627,9 @@ describe('あたらしい 障害', () => {
         });
 
         test.each([[0, 4], [4, 7]])('%i 番目の 足場で 光った A を 押し、%i 番目まで 間を 0.05〜0.3秒 あけて とべば 当たらない', (from, to) => {
-            for (const pause of [0.05, 0.18, 0.3]) {
+            for (const pause of [0.05, 0.18, 0.3]) for (let i = 0; i < 10; i++) {
                 const w = ready(from);
-                run(w, () => none, () => w.pt > 0.4 && promptOf(w)?.button === 'A', 10);
+                run(w, () => none, () => w.pt > 0.4 + i * 0.2 && promptOf(w)?.button === 'A', 10);
                 step(w, pressing('A'), DT);
                 run(w, hopping(pause), () => w.n === to && w.phase !== 'air' || lost(w), 8);
                 expect(w.status).toBe('play');
@@ -646,6 +646,14 @@ describe('あたらしい 障害', () => {
                 run(w, () => none, () => promptOf(w)?.button === 'A', 10);
                 step(w, pressing('A'), DT);
                 expect(w.phase).toBe('air');
+            }
+        });
+
+        test('前半の ほねは 手前へ、後半の ほねは 奥へ はじきとばす', () => {
+            for (const [n, way] of [[2, 1], [5, -1]]) {
+                const w = ready(n);
+                run(w, () => none, () => w.phase === 'falling', 8);
+                expect(Math.sign(w.vz)).toBe(way);
             }
         });
 

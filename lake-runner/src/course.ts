@@ -7,8 +7,14 @@ export const ROPE_LEN = 4;
 export const STEP_GAP = 2.1;
 /** フィッシュボーンの 足場。飛び石の 間かく・半径と、デッキから みた それぞれの 高さ（m）。pocket 番目は どの ほねも とどかない */
 export const PERCH = { gap: 1.25, r: 0.15, rise: [-0.1, 0.12, -0.05, 0.18, 0, 0.12], pocket: 4 };
-/** ほねの 柱。at は 手前の デッキからの 距離、len は ほねの 長さ（m）、spin は 上から みて 左まわりを 正と した 回る 速さの 倍率 */
-export const SPINES = [{ at: 2.5, z: -1.5, len: 2.27, arms: 3, spin: 1 }, { at: 6.875, z: -1.5, len: 1.95, arms: 2, spin: -0.55 }];
+/** フィッシュボーンの 軸と ほね。gate は 門の 柱の 通り道からの はなれ（m）。軸は 進む 向きに 横たわり、デッキから high の 高さで 回る。wave は ほねの すきまが 前へ すすむ 速さ（m/s） */
+export const BONE = { high: 3.45, len: 2.55, r: 0.16, arms: 3, wave: 2.1, gate: 1.95 };
+/** 軸ごとの、手前の デッキから みた 両はし（m）と ほねの 並ぶ 位置。spin は 走る 人から みて 左まわりを 正と した 回る 速さの 倍率 */
+export const SPINES = [
+    { from: -0.7, to: 4.9, ribs: [0.8, 1.5, 2.2, 2.9, 3.6, 4.3], spin: 1 },
+    { from: 5.1, to: 9.45, ribs: [6.1, 6.9, 7.7], spin: -1.15 },
+];
+export const GATES = [-0.7, 5, 9.45];
 export const WALL_H = 4.2;
 export const WALL_DEPTH = 2.4;
 const TOWER_H = 10;
@@ -142,8 +148,6 @@ export const slantPath = (sec: Section, x: number) => SLANT.high * (1 - Math.max
 export const rampHeight = (sec: Section, x: number) => RAMP.rise * Math.max(0, Math.min(1, (x - sec.start + RAMP.len) / RAMP.len));
 /** 手前から n 番目（1〜）の 足場の 上 */
 export const perchOf = (sec: Section, n: number) => ({ x: sec.start + PERCH.gap * n, y: sec.y + PERCH.rise[n - 1] });
-/** 回る ほねの 軸。通り道の 奥に 立ち、ほねの 先だけが 通り道を よぎる */
-export const boneOf = (sec: Section, i: number) => ({ x: sec.start + SPINES[i].at, z: SPINES[i].z });
 /** たいあたりで 体が かべに ふれる 位置 */
 export const tackleOf = (sec: Section, i: number) => sec.start + 1.4 + TACKLE.gap * i;
 export const liftOf = (sec: Section, i: number) => sec.start + 1.3 + LIFT_GAP * i;
@@ -185,7 +189,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 5.5 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 6 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

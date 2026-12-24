@@ -1,4 +1,4 @@
-import { BELT_FROM, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, screwOf, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, SLANT, TACKLE, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, onSlant, perchOf, pillarOf, pivotOf, plateOf, railOf, rampHeight, screwOf, slantPath, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -121,7 +121,7 @@ const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from:
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
 /** hit より ほねが 近づくと はじかれる（m）。paces は 案内を 出す とき 見こむ、足場ごとに とまる 時間。early は 着く 前に 受けつける 時間 */
-const BONING = { hop: 0.42, high: 0.35, hit: 0.28, paces: [0.05, 0.3], early: 0.2, rest: 0.35, just: 0.5 };
+const BONING = { hop: 0.42, high: 0.25, hit: 0.34, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.75 };
 const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
@@ -139,31 +139,34 @@ export const stageOf = (w: World): Stage => STAGES[w.stage];
 export const sectionOf = (w: World): Section | undefined => stageOf(w).sections[w.index];
 export const swingAngle = (w: World) => w.amp * Math.sin((w.swingT / SWING_PERIOD) * Math.PI * 2);
 type Bones = Section & { kind: 'bones' };
+const BODY = 1.7;
+/** 軸の 回り（rad）。ほねが 真下へ 来た とき 0 で、手前へ ふれる 向きが 正 */
 export const boneAngle = (sec: Bones, i: number, t: number) => SPINES[i].spin * (t / sec.period) * Math.PI * 2;
-/** 通り道の x に いる 体と、いちばん 近い ほねとの すきま（m） */
-function boneGap(sec: Bones, t: number, x: number): number {
-    const gaps = SPINES.flatMap(({ len, arms }, i) => {
-        const at = boneOf(sec, i);
-        const [dx, dz] = [x - at.x, -at.z];
-        const far = Math.max(0, Math.hypot(dx, dz) - len);
-        return Array.from({ length: arms }, (_, arm) => {
-            const angle = boneAngle(sec, i, t) + (arm / arms) * Math.PI * 2;
-            const along = dx * Math.cos(angle) - dz * Math.sin(angle);
-            return along > 0 ? Math.hypot(far, dx * Math.sin(angle) + dz * Math.cos(angle)) : Infinity;
-        });
-    });
-    return Math.min(...gaps);
+/** ほねを そろえて 回すと、すきまを 追いかけて 走れない */
+export const boneTwist = (sec: Bones, i: number, rib: number) => -SPINES[i].spin * (rib / (BONE.wave * sec.period)) * Math.PI * 2;
+function boneGap(sec: Bones, t: number, x: number, footY: number): number {
+    const head = sec.y + BONE.high - footY - BODY;
+    const gaps = SPINES.flatMap(({ ribs }, i) => ribs.filter((rib) => Math.abs(x - sec.start - rib) < 1).flatMap((rib) => Array.from({ length: BONE.arms }, (_, arm) => {
+        const angle = boneAngle(sec, i, t) + boneTwist(sec, i, rib) + (arm / BONE.arms) * Math.PI * 2;
+        const down = BONE.len * Math.cos(angle);
+        const side = down > head ? head * Math.tan(angle) : Math.hypot(BONE.len * Math.sin(angle), head - down);
+        return Math.hypot(x - sec.start - rib, side);
+    })));
+    return Math.min(1, ...gaps);
 }
 const hopTo = (sec: Bones, n: number) => (n > PERCH.rise.length ? { x: sec.end + 0.6, y: sec.endY } : perchOf(sec, n));
 /** ほねの 来ない ところ（デッキか pocket）から いま とびだし、足場ごとに pause 秒 とまって つぎの 安全な ところまで 渡りきれるか */
 function boneClear(w: World, sec: Bones, pause: number): boolean {
     const last = w.n < PERCH.pocket ? PERCH.pocket : PERCH.rise.length + 1;
-    let { x } = w.body;
+    let { x, y } = w.body;
     let t = w.t;
     for (let n = w.n + 1; n <= last; n++) {
-        const to = hopTo(sec, n).x;
-        for (let s = 0; s < BONING.hop + pause; s += 0.05) if (boneGap(sec, t + s, x + (to - x) * Math.min(1, s / BONING.hop)) < BONING.hit + 0.05) return false;
-        x = to;
+        const to = hopTo(sec, n);
+        for (let s = 0; s < BONING.hop + pause; s += 0.04) {
+            const k = Math.min(1, s / BONING.hop);
+            if (boneGap(sec, t + s, x + (to.x - x) * k, y + (to.y - y) * k + BONING.high * 4 * k * (1 - k)) < BONING.hit + 0.04) return false;
+        }
+        ({ x, y } = to);
         t += BONING.hop + pause;
     }
     return true;
@@ -408,12 +411,12 @@ function teeter(w: World, tilt: number, clock: number, { fall, roll, pace, push:
 
 /** ほねに 当たったら はじきとばす。当たったかを 返す */
 function struck(w: World, sec: Bones, events: GameEvent[]): boolean {
-    const near = boneGap(sec, w.t, w.body.x);
+    const near = boneGap(sec, w.t, w.body.x, w.body.y);
     w.reach = Math.min(w.reach, near);
     if (near >= BONING.hit) return false;
     const way = Math.sign(SPINES[w.body.x < perchOf(sec, PERCH.pocket).x ? 0 : 1].spin);
-    drop(w, way * 1.2, 2.6, 'knock');
-    w.vz = 3;
+    drop(w, 0.4, 2.2, 'knock');
+    w.vz = way * 3.4;
     events.push({ type: 'knock' });
     return true;
 }
