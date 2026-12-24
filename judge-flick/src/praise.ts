@@ -30,7 +30,7 @@ export const PRAISE: Record<string, string> = {
   repeat: 'くり返しの パスで 相手を 動かした',
   'repeat-finish': 'くり返しの パスで 1人 さそい出した',
   'bd-carry-gap': '間へ 運んで、外を あけた',
-  'bd-carry-side': '横へ 運んで、相手を 迷わせた',
+  'bd-carry-side': '横へ 運んで、前への パスの 道を あけた',
   'bd-hold2': '2人 引きつけてから はなした',
   'pass-and-go': '出したあとも 動いて、もう一度 もらった',
   'keeper-reset': 'GK で やり直して、反対から 進んだ',

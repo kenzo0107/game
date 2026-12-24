@@ -488,33 +488,33 @@ function carrySideStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'bd9-1',
-      caption: 'MF への 道が ふさがれている',
+      caption: '前の MF への 道に 相手が いる。どかすには？',
       holder: 'h5',
       positions: at({ h5: [8, -22], h4: [-12, -26], h8: [-8, -6], h10: [12, -4], a6: [-3, -12], a8: [10, -7], a10: [12, -18] }),
       tags: { h5: { name: 'CB', role: 'うしろの まん中' }, h8: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       options: [
-        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd9-2' }, note: '横へ 運んだ。相手の MF は「出るか、うしろの 味方に つくか」 迷いはじめる' },
-        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が 通り道に いた。先に 相手を 迷わせよう' },
+        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd9-2' }, note: '横へ 運んで さそった！ ボールを とりに 出てくれば、ふさがれていた 前への 道が あく' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が 通り道に いた。先に 横へ 運んで、道から どかそう' },
       ],
     },
     {
       id: 'bd9-2',
-      caption: '迷って 出てきた！ その うしろは？',
+      caption: '相手が 出てきて、道から どいた！ 前は？',
       holder: 'h5',
       positions: at({ h5: [1, -21], h4: [-12, -26], h8: [-8, -6], h10: [12, -4], a6: [2, -16], a8: [9, -7], a10: [8, -19] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: '出てきた 相手の MF の うしろの 味方へ！ 横へ 運んで 相手を 迷わせ、間を あけた' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'あいた 道を 通して 前の MF へ！ 横へ 運んで 相手を さそい出したから、パスが 通った' },
         { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '運びすぎた。相手が 出てきたら はなそう' },
       ],
     },
   ];
   return {
     id: 'bd-carry-side',
-    title: '横へ 運んで 迷わせる',
+    title: '横へ 運んで 前を あける',
     theme: '横への 運ぶ ドリブル',
-    tip: '前の 味方への 道が ふさがれていたら、横へ 運んで みよう。前の 相手は「ボールに 出るか、味方に つくか」 迷う。出てきたら、その うしろの 味方へ。',
-    mission: { goal: '迷わせて、うしろの 味方へ！', key: '横に 運んで、出てきたら はなす' },
+    tip: '前の 味方への 道が ふさがれていたら、横へ 運んで 相手を さそおう。ねらいは、道を ふさぐ 相手を どかす こと。ボールを とりに 出てきたら、その うしろの 味方へ 出そう。',
+    mission: { goal: '道を あけて、前の MF へ！', key: '横へ 運んで、相手を どかす' },
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ④ 相手の 間（横）', text: '横に 向かって 運ぶと、相手は 出るべきか ついていくべきか 迷う。プレスに 出た 相手の うしろで 受けられる。' },
     ],
