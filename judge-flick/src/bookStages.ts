@@ -952,7 +952,7 @@ export function fixWidthStage(): Stage {
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h11', spot: { x: -30, y: 35 }, grade: 'cool', draws: { ids: ['a2'], headline: 'DF を ひきつけた！' }, result: { type: 'next', beat: 'fx-2' }, note: 'SB が 大外まで ついてきて、中が あいた！ 高く 止まった ウイング（固定役）から はなれられない' },
-        { kind: 'support', to: 'h11', spot: { x: -18, y: 22 }, grade: 'risky', result: { type: 'lost', by: 'a6', how: 'pressed' }, note: '寄って もらいに 行くと、相手の MF の 前で 受ける ことに なった。SB も ついてきて 味方の 場所も なくなった' },
+        { kind: 'support', to: 'h11', spot: { x: -18, y: 22 }, onRun: { positions: at({ a2: [-16.3, 22.4] }) }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '寄ると SB も ついてきて、パスカットを ねらわれた。味方の MF の 場所も せまくなった' },
       ],
     },
     {

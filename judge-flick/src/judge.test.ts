@@ -769,7 +769,7 @@ describe('ロンドの サポートの 高さ', () => {
         if (o.result.type === 'lost' && o.result.how) continue;
         if (isDefending(b.stage, b) || (o.result.type === 'next' && isDefending(b.stage, b.stage.beats[o.result.beat]))) continue;
         const gaps = away.map((d) => distanceToSegment(b.positions[d], holder, o.spot!));
-        if (o.result.type === 'lost') expect(distanceToSegment(b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
+        if (o.result.type === 'lost') expect(distanceToSegment(o.onRun?.positions[o.result.by] ?? b.positions[o.result.by], holder, o.spot!), b.id).toBeLessThan(1.4);
         else expect(Math.min(...gaps), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
       }
     }
@@ -2080,6 +2080,18 @@ describe('大外で 止まる の 守り方', () => {
     const after = s.beats['fx-2'].positions;
     expect(before.x - after.a2.x).toBeGreaterThan(4);
     expect(dist(after.a2, after.h11)).toBeLessThan(dist(before, support.spot!));
+  });
+
+  it('ウイングが 寄ると、SB も ついてきて、パスの 道の すぐ わきから カットする', () => {
+    const b = s.beats['fx-1'];
+    const { spot, onRun, result } = b.options.find((o) => o.kind === 'support' && o.grade === 'risky')! as Required<ActionOption>;
+    expect(result).toEqual({ type: 'lost', by: 'a2' });
+    const sb = onRun.positions.a2;
+    const ball = b.positions[b.holder];
+    expect(dist(sb, spot)).toBeLessThan(3);
+    expect(dist(sb, ball)).toBeLessThan(dist(spot, ball));
+    expect(sb.y).toBeGreaterThan(spot.y);
+    expect(distanceToSegment(sb, ball, spot)).toBeLessThan(2.5);
   });
 
   it('ひきつけられた SB は ウイングの すぐ 前に 立ち、縦へも 外へも 運ばせない', () => {
