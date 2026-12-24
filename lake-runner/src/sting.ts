@@ -64,11 +64,11 @@ export function createSting(on: boolean) {
             hiss({ from: 2400, to: 500, peak: 0.005, length: 0.18, volume: 0.45 });
         },
         clang() {
-            ring(150, 55, 0.22, 0.32);
-            hiss({ from: 5200, to: 900, peak: 0.003, length: 0.09, volume: 0.35 });
+            ring(110, 38, 0.5, 0.38);
+            hiss({ from: 2600, to: 400, peak: 0.003, length: 0.12, volume: 0.3 });
             // 整数倍の 倍音だと 鐘や 笛の ように きこえるため、鉄の 棒を たたいた ときの 半端な 比に する
-            for (const [ratio, length, volume] of [[1, 3.2, 0.13], [2.76, 2.4, 0.11], [5.4, 1.4, 0.06], [8.93, 0.6, 0.04]]) {
-                for (const detune of [1, 1.007]) ring(290 * ratio * detune, 290 * ratio * detune, length, volume);
+            for (const [ratio, length, volume] of [[1, 6.5, 0.15], [2.76, 5.5, 0.11], [5.4, 3, 0.045], [8.93, 1, 0.02]]) {
+                for (const detune of [1, 1.007]) ring(170 * ratio * detune, 170 * ratio * detune, length, volume);
             }
         },
         slash() {
