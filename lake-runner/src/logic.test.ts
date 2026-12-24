@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BANK, STAGES, onHill, plateOf, shovedOf, trampolineOf } from './course';
+import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, STAGES, diamondOf, onHill, plateOf, shovedOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { DIAMOND, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
@@ -1079,12 +1079,11 @@ const inGreen = (w: World) => promptOf(w)?.button === 'B';
 
 describe('まわる ひしがた', () => {
     type Diamond = Section & { kind: 'diamond' };
-    const hop = (n: number): Button => (n === 2 ? 'A' : 'B');
-    const landing = (w: World) => diamondTilt(sectionOf(w) as Diamond, w.n, diamondClock(w) + DIAMOND.flight);
-    const lit = (w: World) => w.phase === 'stand' && promptOf(w)?.button === hop(w.n + 1);
-    const before = (n: number) => {
+    const landing = (w: World) => diamondTilt(sectionOf(w) as Diamond, 0, diamondClock(w) + DIAMOND.flight);
+    const lit = (w: World) => w.phase === 'stand' && promptOf(w)?.button === 'B';
+    const ready = () => {
         const w = at('diamond');
-        run(w, player(), () => w.n === n - 1 && w.phase === 'stand', 30);
+        run(w, () => none, () => w.phase === 'stand', 30);
         // 着いた ときに みどりが 終わりかけだと、乗る 角度が 前の 障害に かかった 時間で 変わる
         run(w, () => none, () => !lit(w), 5);
         run(w, () => none, () => lit(w), 10);
@@ -1095,26 +1094,37 @@ describe('まわる ひしがた', () => {
         let ticks = 0;
         return (w: World) => (['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing(w.phase === 'ride' ? 'A' : 'B') : none);
     };
-    const crossed = (w: World) => w.phase === 'leave' || (w.phase === 'approach' && w.n > 0);
+    const clinging = () => {
+        const w = ready();
+        step(w, pressing('B'), DT);
+        run(w, mashing(9), () => w.phase === 'cling' || lost(w), 12);
+        expect(w.phase).toBe('cling');
+        return w;
+    };
 
-    test.each([1, 2])('%i つめへ、平らに ならない ときに とぶと 落ちる', (n) => {
-        const w = before(n);
-        run(w, (now) => (Math.abs(landing(now)) > 0.6 ? pressing(hop(n)) : none), () => w.phase === 'air', 12);
+    test('平らに ならない ときに とぶと 落ちる', () => {
+        const w = ready();
+        run(w, (now) => (Math.abs(landing(now)) > 0.6 ? pressing('B') : none), () => w.phase === 'air', 12);
         expect(promptOf(w)?.text).toBe('タイミングが あわない！');
         run(w, () => none, lost, 12);
-        expect([w.n, w.status]).toEqual([n - 1, 'down']);
+        expect([w.n, w.status]).toEqual([0, 'down']);
     });
 
     test.each([1, 2])('%i つめで 何も しないと ふり落とされる', (n) => {
-        const w = before(n);
-        step(w, pressing(hop(n)), DT);
-        const events = run(w, () => none, lost, 12);
+        const w = n === 1 ? ready() : clinging();
+        if (n === 1) step(w, pressing('B'), DT);
+        const events = run(w, () => none, lost, 14);
         expect([w.n, w.status]).toEqual([n, 'down']);
         expect(events.some((e) => e.type === 'skid')).toBe(true);
     });
 
-    test.each([1, 2])('%i つめは、みどりの どこで とんでも 連打だけで わたれて、体が 飛んで うごかない', (n) => {
-        const start = before(n);
+    // 「D」の 2つの 面は 平らに なる 間かくが ちがう
+    test.each([0, 1])('みどりの どこで とびのっても、連打だけで 足場を ふまずに 「X」へ うつれて、体が 飛んで うごかない（%i 番目の 面）', (face) => {
+        const start = ready();
+        for (let i = 0; i < face; i++) {
+            run(start, () => none, () => !lit(start), 5);
+            run(start, () => none, () => lit(start), 10);
+        }
         const copy = () => ({ ...structuredClone({ ...start, random: undefined }), random: seeded(7) }) as unknown as World;
         const green = copy();
         let length = 0;
@@ -1123,45 +1133,70 @@ describe('まわる ひしがた', () => {
         for (let delay = 0; delay < length; delay++) {
             const w = copy();
             const tap = mashing(9);
+            const visited: string[] = [];
             let wait = delay;
             let farthest = 0;
             let [x, y] = [w.body.x, w.body.y];
-            run(w, (now) => (now.n < n ? (wait-- === 0 ? pressing(hop(n)) : none) : tap(now)), () => {
+            run(w, (now) => (now.n < 1 ? (wait-- === 0 ? pressing('B') : none) : tap(now)), () => {
                 farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
                 [x, y] = [w.body.x, w.body.y];
-                return crossed(w) && w.n === n || w.phase === 'falling';
-            }, 12);
-            expect(crossed(w), `${delay} コマ目`).toBe(true);
+                if (visited.at(-1) !== w.phase) visited.push(w.phase);
+                return ['leave', 'falling'].includes(w.phase);
+            }, 20);
+            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'air', 'cling', 'crest', 'air', 'crest', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
 
     test.each([1, 2])('%i つめで 連打が おそいと 落ちる', (n) => {
-        const w = before(n);
-        step(w, pressing(hop(n)), DT);
-        run(w, mashing(30), () => crossed(w) || lost(w), 12);
+        const w = n === 1 ? ready() : clinging();
+        if (n === 1) step(w, pressing('B'), DT);
+        run(w, mashing(30), () => w.phase === 'leave' || lost(w), 14);
         expect([w.n, w.status]).toEqual([n, 'down']);
     });
 
-    test('2つめは、おりて きた 角に A で つかまり、B の 連打で 体が 角の 上まで あがる', () => {
-        const w = before(2);
-        step(w, pressing('A'), DT);
-        run(w, () => none, () => w.phase === 'cling', 2);
+    test('「D」の 上で A を 連打しても、案内が「いまだ」に なるまでは とびださない', () => {
+        const w = ready();
+        step(w, pressing('B'), DT);
+        run(w, () => none, () => w.phase === 'ride', 2);
+        const tap = mashing(4);
+        const texts: (string | undefined)[] = [];
+        run(w, (now) => {
+            texts.push(promptOf(now)?.text);
+            return tap(now);
+        }, () => w.phase !== 'ride', 12);
+        expect(w.arc?.then).toBe('cling');
+        expect(texts[0]).toBe('A れんだで まえの はしへ！');
+        expect(texts.at(-1)).toMatch(/^いまだ/);
+    });
+
+    test('おりて きた 角に つかまり、B の 連打で 体が 角の 上まで あがる', () => {
+        const w = clinging();
         const hanging = w.body.y;
         run(w, mashing(9), () => w.phase !== 'cling', 5);
         expect(w.phase).toBe('crest');
         expect(w.body.y - hanging).toBeGreaterThan(1.5);
-        run(w, () => none, () => crossed(w) || lost(w), 5);
+        run(w, () => none, () => w.phase === 'leave' || lost(w), 5);
         expect(w.phase).toBe('leave');
     });
 
-    test('2つめは、B では とびつけず、つかまった あと A を 連打しても のぼれない', () => {
-        const w = before(2);
-        step(w, pressing('B'), DT);
-        expect(w.phase).toBe('stand');
-        step(w, pressing('A'), DT);
-        run(w, () => pressing('A'), () => crossed(w) || lost(w), 12);
+    test('つかまった あと A を 連打しても のぼれない', () => {
+        const w = clinging();
+        run(w, () => pressing('A'), () => w.phase === 'leave' || lost(w), 14);
         expect(w.status).toBe('down');
+    });
+
+    test('「D」と「X」は、どこまで 回っても ぶつからない', () => {
+        const sec = sectionOf(at('diamond')) as Diamond;
+        const [d, x] = [diamondOf(sec, 0), diamondOf(sec, 1)];
+        const turned = (points: number[][], a: number, o: { x: number; y: number }) => points.map(([px, py]) => [o.x + px * Math.cos(a) - py * Math.sin(a), o.y + px * Math.sin(a) + py * Math.cos(a)]);
+        const { len, half } = CROSS;
+        const tips = [[len, half], [len, -half], [half, len], [-half, len], [-len, half], [-len, -half], [half, -len], [-half, -len]];
+        for (let t = 0; t < 8; t += 0.02) {
+            const right = Math.max(...turned([[DIAMOND_SHARP, 0], [0, DIAMOND_WIDE], [-DIAMOND_SHARP, 0], [0, -DIAMOND_WIDE]], diamondTurn(sec, 0, t), d).map(([px]) => px));
+            const left = Math.min(...turned(tips, diamondTurn(sec, 1, t), x).map(([px]) => px));
+            expect(left).toBeGreaterThan(right);
+        }
     });
 
     test.each([0, 1])('%i ばんめは、上の 面が 手前へ くる 向きに 回る', (i) => {

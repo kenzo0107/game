@@ -51,8 +51,9 @@ export const DIAMOND_W = 3;
 /** 2つめの 十字「X」の、中心から うでの 先までと、うでの 太さの 半分（m） */
 export const CROSS = { len: 3.5, half: 1.1 };
 const DIAMOND_EDGE = 3.9;
-/** ひしがたの 間の 足場の 長さと、ひしがたを 1つ わたるごとに 足場が 低く なる 高さ（m） */
-const DIAMOND_REST = 1.8;
+/** 「D」と「X」の 中心の 間。これより 近いと、回る 角どうしが ぶつかる（m） */
+const DIAMOND_SPAN = 7.4;
+/** ひしがた 1つに つき、むこうの デッキが 低く なる 高さ（m） */
 const DIAMOND_DROP = 0.5;
 export const TRAMPOLINE_R = 0.8;
 const RAILS = [{ from: 2.7, len: 5.5, high: 1.2, low: 0.4 }, { from: 10.1, len: 4.5, high: 0.5, low: 0.05 }];
@@ -110,7 +111,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'steps': return { before: 3, gap: STEP_GAP * (spec.n + 1), after: 3, rise: 0 };
         case 'beam': return { before: 3, gap: spec.len, after: 3, rise: 0 };
         case 'swing': return { before: 4, gap: 2.8 + ropeSpacing * (spec.n - 1) + 3.6, after: 3, rise: 0 };
-        case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 * spec.n + DIAMOND_REST * (spec.n - 1), after: 3, rise: -DIAMOND_DROP * spec.n };
+        case 'diamond': return { before: 3, gap: DIAMOND_EDGE * 2 + DIAMOND_SPAN * (spec.n - 1), after: 3, rise: -DIAMOND_DROP * spec.n };
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
@@ -176,12 +177,7 @@ export const GRIP_Z = 0.24;
 export const gripY = (i: number) => 0.3 + GRIP_STEP * (i + 1) + 1.5;
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
 export const isCross = (i: number) => i % 2 === 1;
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - (isCross(i) ? 0.8 : 2.2) - DIAMOND_DROP * i });
-/** ひしがたを n こ わたった あとの 足場。0 は 手前の デッキ */
-export const restOf = (sec: Section, n: number) => {
-    const from = n ? diamondOf(sec, n - 1).x + DIAMOND_EDGE : sec.x0;
-    return { from, to: n ? from + DIAMOND_REST : sec.start, y: sec.y - DIAMOND_DROP * n };
-};
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_SPAN * i, y: sec.y - (isCross(i) ? 1 : 2.2) });
 export const trampolineOf = (sec: Section) => ({ x: sec.start + 1.2, y: sec.y - 0.25 });
 /** バーを 握る 手の 通り道 */
 export const railOf = (sec: Section, i: number) => {
