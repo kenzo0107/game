@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, plateOf } from './course';
+import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -231,6 +231,8 @@ export class Runner {
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
+            // 真横から 写すので、横の ゆれだけでは ふらついて 見えない
+            if (sec?.kind === 'screw') pitch = tilt * 0.6 - 0.12;
         } else if (pose === 'fall') {
             pitch = leanOf(w).pitch;
             f.rotation.x = leanOf(w).roll;
@@ -254,7 +256,8 @@ export class Runner {
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
-        const facing = sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.z;
+        const facing = crossing ? Math.atan2(SLANT.z, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));

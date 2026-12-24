@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -290,6 +290,24 @@ export class Course {
         this.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: false }), paint(RED, 0.6)), sec.start, sec.y, -1.2);
         const face = this.box(Math.hypot(RAMP.len, RAMP.rise) - 0.06, 0.02, 2.2, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2);
         face.rotation.z = Math.PI / 6;
+
+        const slope = Math.atan(SLANT.rise / SLANT.len);
+        const long = Math.hypot(SLANT.len, SLANT.rise);
+        const slant = new THREE.Group();
+        slant.add(new THREE.Mesh(new THREE.BoxGeometry(long, 0.2, SLANT.wide).translate(0, -0.1, 0), paint(YELLOW, 0.5)));
+        const grip = mat.clone();
+        grip.repeat.set(long / 1.4, 0.4);
+        slant.add(new THREE.Mesh(new THREE.BoxGeometry(long - 0.16, 0.02, SLANT.wide - 0.16), new THREE.MeshStandardMaterial({ map: grip, roughness: 0.9 })));
+        this.add(slant, x, onSlant(sec, 0.5).y, SLANT.z).rotation.z = slope;
+        const [low, high] = [onSlant(sec, 0), onSlant(sec, 1)];
+        const far = sec.end + 0.4 + SLANT.turn;
+        const path = mat.clone();
+        path.repeat.set((far - high.x) / 1.4, 0.4);
+        this.box(far - high.x, 0.24, SLANT.wide, new THREE.MeshStandardMaterial({ map: path, roughness: 0.9 }), (far + high.x) / 2, sec.y - 0.12, SLANT.z);
+        const [inner, outer] = [-DECK_W / 2, SLANT.z + SLANT.wide / 2];
+        this.box(far - sec.end, 0.24, inner - outer, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), (far + sec.end) / 2, sec.y - 0.115, (inner + outer) / 2);
+        this.truss([low.x + 0.4, -1, SLANT.z], [low.x + 0.4, low.y - 0.15, SLANT.z], 0.26);
+        this.truss([high.x, -1, SLANT.z], [high.x, high.y - 0.25, SLANT.z], 0.26);
 
         const stand = sec.start - RAMP.len - 0.15;
         this.pole(stand, sec.y, sec.y + 0.95, -0.55, steel, 0.06);

@@ -20,7 +20,9 @@ export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
 /** 柱から よこに のびる 腕の 先に、たての ぼうが つく。hold は 柱から つかまった 体までの 距離、sink は 1周で 下がる 高さ（m） */
-export const DRIVER = { arm: 1.9, r: 0.25, len: 1.6, hold: 2.43, lift: 1.1, sink: 1.2 };
+export const DRIVER = { arm: 1.9, r: 0.25, len: 1.6, hold: 2.43, lift: 1.1, sink: 0.9 };
+/** スクリュードライバーの 奥に ある、とびおりる しゃめん。むこうぎしへ むかって のぼる（m） */
+export const SLANT = { len: 3.2, rise: 0.8, z: -2.95, wide: 0.9, turn: 2 };
 /** とびつく 前に かけあがる、30° の 坂（m） */
 export const RAMP = { len: 1.6, rise: 1.6 * Math.tan(Math.PI / 6) };
 export const TACKLE = { count: 3, gap: 3.2, push: 1.2 };
@@ -132,6 +134,11 @@ export const onPrism = (sec: Section, lead: number, tilt: number) => {
     return { x: x + lead * Math.cos(tilt) + high * Math.sin(tilt), y: y - lead * Math.sin(tilt) + high * Math.cos(tilt) };
 };
 export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.hold + 0.9, y: sec.y + DRIVER.lift });
+const slantFrom = (sec: Section) => screwOf(sec).x - SLANT.len / 2;
+/** しゃめんを 下の はしから k（0〜1）だけ のぼった ところ */
+export const onSlant = (sec: Section, k: number) => ({ x: slantFrom(sec) + SLANT.len * k, y: sec.y - SLANT.rise * (1 - k) });
+/** しゃめんを のぼってから、コースの まんなかへ もどる 通り道 */
+export const slantPath = (sec: Section, x: number) => SLANT.z * (1 - Math.max(0, Math.min(1, (x - sec.end - 0.4) / SLANT.turn)));
 export const rampHeight = (sec: Section, x: number) => RAMP.rise * Math.max(0, Math.min(1, (x - sec.start + RAMP.len) / RAMP.len));
 /** 回る ほねの 軸。通り道の 奥に 立ち、ほねの 先だけが 通り道を よぎる */
 export const boneOf = (sec: Section, i: number) => ({ x: sec.start + BONE_GAP * (i + 0.5), z: -2 });

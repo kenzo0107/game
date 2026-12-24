@@ -7,10 +7,11 @@ import type { Runner } from './runner';
 import { MOODS, buildScenery } from './scenery';
 
 interface View { from: [number, number, number]; to: [number, number, number] }
-const VIEWS: Record<Section['kind'] | 'goal' | 'cheer', View> = {
+const VIEWS: Record<Section['kind'] | 'slant' | 'goal' | 'cheer', View> = {
     seesaw: { from: [0.8, 1.3, 8.6], to: [0.8, 0.9, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     screw: { from: [0.2, 2.6, 9], to: [1.8, 1, 0] },
+    slant: { from: [3, 2.7, 7.6], to: [0.7, 0.7, 0] },
     tackle: { from: [-3, 2.1, 5.4], to: [1.5, 1, 0] },
     swim: { from: [-2, 2.4, 5.6], to: [1, 0.5, 0] },
     belt: { from: [-2.6, 1.9, 4.6], to: [1.2, 0.5, 0] },
@@ -134,7 +135,7 @@ export class Scene {
     private aim(w: World, dt: number) {
         const { x, y, z } = w.body;
         const goal = sectionOf(w)?.kind ?? 'goal';
-        const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : goal];
+        const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : goal === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant') ? 'slant' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
