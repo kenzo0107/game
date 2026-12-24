@@ -2388,7 +2388,7 @@ describe('影を 突く の トラップ', () => {
   });
 });
 
-describe('「だれが 行く？」と 迷わせる', () => {
+describe('横へ 運んで 迷わせる', () => {
   const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
 
   it('となりの CB には FW が ついていて、どの 味方へ パスを 出しても ステージが 終わる', () => {
