@@ -606,47 +606,56 @@ describe('あたらしい 障害', () => {
             expect(w.status).toBe('play');
             return w;
         };
-        const walking = (pause: number) => (w: World) => ((w.phase === 'stand' || w.phase === 'watch') && w.pt >= pause ? pressing('A') : none);
 
         test('スクリュードライバーの つぎに ある', () => {
             const names = STAGES[0].sections.map(({ name }) => name);
             expect(names[names.indexOf('スクリュードライバー') + 1]).toBe('フィッシュボーン');
         });
 
-        test.each([[0, 4], [4, 7]])('%i 番目の 足場からは ふみだす タイミングで 通れたり はじき落とされたり する', (from, to) => {
-            const results = Array.from({ length: 24 }, (_, i) => {
-                const w = ready(from);
+        const between = [1, 2, 3, 4, 5, 6];
+
+        test.each(between)('%i 番目の 足場からは ふみだす タイミングで 通れたり はじき落とされたり する', (n) => {
+            const passed = Array.from({ length: 24 }, (_, i) => {
+                const w = ready(n);
                 run(w, () => none, () => w.pt > 0.4 + i * 0.21);
                 step(w, pressing('A'), DT);
-                run(w, walking(0.2), () => w.n === to && w.phase !== 'air' || lost(w), 8);
-                return lost(w) ? 'down' : 'pass';
-            });
-            const passed = results.filter((r) => r === 'pass').length;
-            expect(passed).toBeGreaterThanOrEqual(4);
+                run(w, () => none, () => w.phase !== 'air', 3);
+                return w.phase === 'stand' || w.phase === 'leave';
+            }).filter(Boolean).length;
+            expect(passed).toBeGreaterThanOrEqual(6);
             expect(passed).toBeLessThanOrEqual(18);
         });
 
-        test.each([[0, 4], [4, 7]])('%i 番目の 足場で 光った A を 押し、%i 番目まで 間を 0.05〜0.3秒 あけて 歩けば 当たらない', (from, to) => {
-            for (const pause of [0.05, 0.18, 0.3]) for (let i = 0; i < 10; i++) {
-                const w = ready(from);
+        test.each(between)('%i 番目の 足場で A が 光ってから 0.2秒 おくれて 押しても 通れる', (n) => {
+            for (const late of [0, 0.1, 0.2]) for (let i = 0; i < 10; i++) {
+                const w = ready(n);
                 run(w, () => none, () => w.pt > 0.4 + i * 0.2 && promptOf(w)?.button === 'A', 10);
+                const lit = w.pt;
+                run(w, () => none, () => w.pt >= lit + late - 1e-6);
                 step(w, pressing('A'), DT);
-                run(w, walking(pause), () => w.n === to && w.phase !== 'air' || lost(w), 8);
-                expect(w.status).toBe('play');
+                expect(w.phase).toBe('air');
+                run(w, () => none, () => w.phase !== 'air', 3);
+                expect(['stand', 'leave']).toContain(w.phase);
             }
         });
 
-        test('4番目の 足場で A が 光って いる 間は いつ 押しても ふみだせる', () => {
-            for (let i = 0; i < 24; i++) {
-                const w = ready(0);
-                run(w, () => none, () => w.pt > i * 0.21);
-                run(w, () => none, () => promptOf(w)?.button === 'A', 10);
-                step(w, pressing('A'), DT);
-                run(w, walking(0.2), () => w.n === 4 && w.phase === 'stand' || lost(w), 8);
-                run(w, () => none, () => promptOf(w)?.button === 'A', 10);
-                step(w, pressing('A'), DT);
-                expect(w.phase).toBe('air');
+        test('ほねと ほねの 間では、どの 足場でも 落ちずに 待てる', () => {
+            for (const n of between) {
+                const w = ready(n);
+                run(w, () => none, lost, 12);
+                expect([w.status, w.n]).toEqual(['play', n]);
             }
+        });
+
+        test('タイミングを 見ずに 連打すると はじき落とされる ことが 多い', () => {
+            const passed = Array.from({ length: 24 }, (_, i) => {
+                const w = ready(0);
+                run(w, () => none, () => w.pt > i * 0.17);
+                let ticks = 0;
+                run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.phase === 'leave' || lost(w), 10);
+                return !lost(w);
+            }).filter(Boolean).length;
+            expect(passed).toBeLessThanOrEqual(8);
         });
 
         test('円筒の 上は とびはねず、1歩ずつ 歩いて 渡る', () => {
@@ -665,19 +674,15 @@ describe('あたらしい 障害', () => {
         });
 
         test('前半の ほねは 手前へ、後半の ほねは 奥へ はじきとばす', () => {
-            for (const [n, way] of [[2, 1], [5, -1]]) {
-                const w = ready(n);
-                run(w, () => none, () => w.phase === 'falling', 8);
-                expect(Math.sign(w.vz)).toBe(way);
-            }
-        });
-
-        test('ほねの とどく 足場で とまると はじき落とされる', () => {
-            for (const n of [1, 2, 3, 5, 6]) {
-                const w = ready(n);
-                const events = run(w, () => none, lost, 8);
-                expect(w.status).toBe('down');
-                expect(events.filter((e) => e.type === 'knock')).toHaveLength(1);
+            for (const [n, way] of [[1, 1], [3, 1], [4, -1], [6, -1]]) {
+                const sides = Array.from({ length: 20 }, (_, i) => {
+                    const w = ready(n);
+                    run(w, () => none, () => w.pt > 0.4 + i * 0.1);
+                    step(w, pressing('A'), DT);
+                    const events = run(w, () => none, () => w.phase !== 'air', 3);
+                    return events.some((e) => e.type === 'knock') ? Math.sign(w.vz) : 0;
+                }).filter(Boolean);
+                expect(new Set(sides)).toEqual(new Set([way]));
             }
         });
 
@@ -693,12 +698,6 @@ describe('あたらしい 障害', () => {
             }).filter((hit) => hit !== null);
             expect(hits.length).toBeGreaterThan(0);
             for (const hit of hits) expect(hit).toEqual({ gained: 0, rated: false });
-        });
-
-        test('まんなかの 4番目の 足場では 落ちずに 待てる', () => {
-            const w = ready(4);
-            run(w, () => none, lost, 12);
-            expect([w.status, w.n]).toEqual(['play', 4]);
         });
 
         test('前半を 連打で 渡っても 4番目の 足場を 通りすぎない', () => {

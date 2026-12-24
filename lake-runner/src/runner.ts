@@ -393,11 +393,11 @@ export class Runner {
             setWorldRotation(leg.end, flat, 1);
         }
         for (const arm of this.arms) {
-            // 真横に 近い ところから 写すので、横だけへ 広げると 奥の 腕が 体に かくれる
-            const ahead = (2 * swing - 1) * (leads(arm.side) ? -0.6 : 0.6);
+            // 前後へ 大きく 開くと、体の 前と うしろを とおる ほねに 腕が つきぬける
+            const ahead = (2 * swing - 1) * (leads(arm.side) ? -0.3 : 0.3);
             const sway = Math.sin(w.t * 4) * arm.side * 0.08;
-            aimBone(arm.upper, v(ahead, sway - 0.65, arm.side * 0.8), 0.95 * weight);
-            aimBone(arm.lower, v(ahead * 1.2 + 0.1, sway - 0.25, arm.side * 0.8), 0.95 * weight);
+            aimBone(arm.upper, v(ahead, sway - 0.2, arm.side), 0.95 * weight);
+            aimBone(arm.lower, v(ahead, sway + 0.2, arm.side), 0.95 * weight);
         }
     }
 

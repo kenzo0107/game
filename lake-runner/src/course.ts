@@ -11,8 +11,8 @@ export const PERCH = { gap: 0.8, edge: 0.2, r: 0.2, rise: [-0.04, 0.04, -0.02, 0
 export const BONE = { high: 3.45, len: 2.55, r: 0.13, arms: 3, wave: 1.25, gate: 1.95 };
 /** 軸ごとの、手前の デッキから みた 両はし（m）と ほねの 並ぶ 位置。spin は 走る 人から みて 左まわりを 正と した 回る 速さの 倍率 */
 export const SPINES = [
-    { from: -0.7, to: 2.55, ribs: [0.35, 0.69, 1.03, 1.37, 1.71, 2.05], spin: 1 },
-    { from: 2.75, to: 5.85, ribs: [3.2, 3.75, 4.3], spin: -1.15 },
+    { from: -0.7, to: 2.55, ribs: [0.6, 1.4, 2.2], spin: 1 },
+    { from: 2.75, to: 5.85, ribs: [3, 3.8, 4.6], spin: -1.15 },
 ];
 export const GATES = [-0.7, 2.65, 5.85];
 export const WALL_H = 4.2;
@@ -195,7 +195,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 7 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 1 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

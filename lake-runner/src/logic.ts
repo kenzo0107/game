@@ -120,8 +120,8 @@ const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, 
 const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from: 1.32 * Math.PI, just: 1.44 * Math.PI, justTo: 1.57 * Math.PI, rest: -0.8 * Math.PI, stop: 1.7 * Math.PI };
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
-/** hit より ほねが 近づくと はじかれる（m）。paces は 案内を 出す とき 見こむ、足場ごとに とまる 時間。early は 着く 前に 受けつける 時間 */
-const BONING = { step: 0.48, hit: 0.31, paces: [0.04, 0.36], early: 0.2, rest: 0.35, just: 0.65 };
+/** hit より ほねが 近づくと はじかれる（m）。lags は 案内を 出す とき 見こむ、押すまでの おくれ。early は 着く 前に 受けつける 時間 */
+const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0.35, just: 0.65 };
 /** 助走の ゲージは B 1回で dash ふえ、1秒に cool へる。pace は A れんだの いきおいで、毎秒 n 回の れんだを つづけると n × tap に おちつく。need は 重なった まい数ごとの、かべが うごく いきおい。押す 速さは need で creep、ゲージが いっぱいで creep + fast（m/s）に なり、助走なしでは その start 倍 */
 const TACKLING = { walk: 1.6, run: 3.6, dash: 0.13, cool: 0.42, good: 0.55, just: 0.85, head: 0.5, tap: 0.125, need: [0.25, 0.45, 0.62], creep: 0.15, fast: 1.9, start: 0.6, grip: 8, clash: 0.4 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
@@ -157,26 +157,21 @@ function boneGap(sec: Bones, t: number, x: number, footY: number): number {
 }
 /** 前の 足を n 番目に ついた とき、体は うしろの 足との まんなかに ある */
 const strideTo = (sec: Bones, n: number) => ({ x: perchOf(sec, n).x - PERCH.gap / 2, y: perchOf(sec, n).y });
-/** ほねの 来ない ところ（デッキか pocket）から いま ふみだし、足場ごとに pause 秒 とまって つぎの 安全な ところまで 渡りきれるか */
-function boneClear(w: World, sec: Bones, pause: number): boolean {
-    const last = w.n < PERCH.pocket ? PERCH.pocket : PERCH.rise.length + 1;
-    let { x, y } = w.body;
-    let t = w.t;
-    for (let n = w.n + 1; n <= last; n++) {
-        const to = strideTo(sec, n);
-        for (let s = 0; s < BONING.step + pause; s += 0.04) {
-            const k = Math.min(1, s / BONING.step);
-            if (boneGap(sec, t + s, x + (to.x - x) * k, y + (to.y - y) * k) < BONING.hit + 0.04) return false;
-        }
-        ({ x, y } = to);
-        t += BONING.step + pause;
+/** いまから lag 秒 あとに ふみだして、つぎの ほねの 間まで すりぬけられるか */
+function boneClear(w: World, sec: Bones, lag: number): boolean {
+    const { x, y } = w.body;
+    const to = strideTo(sec, w.n + 1);
+    for (let s = 0; s <= BONING.step; s += 0.04) {
+        const k = s / BONING.step;
+        if (boneGap(sec, w.t + lag + s, x + (to.x - x) * k, y + (to.y - y) * k) < BONING.hit + 0.04) return false;
     }
     return true;
 }
-const sheltered = (w: World) => w.phase === 'watch' || (w.phase === 'stand' && w.n === PERCH.pocket);
-/** 着いて すぐの 安全な 足場は、連打の いきおいを うけながす */
+/** ほねに ふれずに 進んだかを、ここから かぞえなおす */
+const freshStart = (n: number) => n <= 1 || n === PERCH.pocket;
+/** 着いて すぐの まんなかの 足場は、連打の いきおいを うけながす */
 const rested = (w: World) => w.n !== PERCH.pocket || w.pt >= BONING.rest;
-const boneOpen = (w: World, sec: Bones) => rested(w) && BONING.paces.every((pause) => boneClear(w, sec, pause));
+const boneOpen = (w: World, sec: Bones) => rested(w) && BONING.lags.every((lag) => boneClear(w, sec, lag));
 type Screw = Section & { kind: 'screw' };
 export const screwAt = (sec: Screw, sincePush: number) => Math.min(SCREW.stop, SCREW.rest + (sincePush / sec.period) * Math.PI * 2);
 export const screwTurn = (w: World, sec: Screw, ahead = 0) => (w.pushed === null ? SCREW.rest : screwAt(sec, w.t - w.pushed + ahead));
@@ -619,7 +614,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         const press = take(w, input, rested(w));
         if (press !== 'A') return;
-        if (sheltered(w)) w.reach = Infinity;
+        if (freshStart(w.n)) w.reach = Infinity;
         w.n += 1;
         const { x, y } = strideTo(sec, w.n);
         stride(w, x, y, BONING.step, w.n > PERCH.rise.length ? 'leave' : 'stand');
@@ -1563,12 +1558,10 @@ export function promptOf(w: World): Prompt | null {
             return { text, button: holding ? null : 'B', gauge: { at: at(w.swingT), from: at(SCREW.from), to: 1, just: at(SCREW.just), justTo: at(SCREW.justTo) } };
         }
         case 'bones': {
-            if (sheltered(w)) {
-                const open = boneOpen(w, sec);
-                if (w.n) return { text: open ? 'いまだ！ A で ふみだせ' : 'こんどは ぎゃくまわり！ ほねを やりすごせ', button: open ? 'A' : null };
-                return { text: open ? 'いまだ！ A で ほねを おいかけろ' : 'ほねが とおりすぎるのを まて', button: open ? 'A' : null };
-            }
-            return w.phase === 'approach' || w.arc?.then === 'leave' ? null : { text: 'とまるな！ A で もう いっぽ', button: 'A' };
+            if (w.phase === 'watch') return { text: 'A で ほねの まえまで すすめ', button: 'A' };
+            if (w.phase !== 'stand') return w.arc?.then === 'stand' ? { text: 'ほねの あいだへ！', button: null } : null;
+            if (boneOpen(w, sec)) return { text: 'いまだ！ A で すりぬけろ', button: 'A' };
+            return { text: w.n === PERCH.pocket ? 'こんどは ぎゃくまわり！ ほねを やりすごせ' : 'ほねの あいだで まて', button: null };
         }
         case 'tackle': {
             if (w.phase !== 'push') return { text: 'B れんだで ダッシュ！ いきおいを ためろ', button: 'B', mash: true, gauge: { at: w.power, from: TACKLING.good, to: 1, just: TACKLING.just, heat: 0 } };
