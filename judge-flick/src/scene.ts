@@ -394,8 +394,8 @@ const TURN_RATE = 14;
 const TELEPORT_M = 4;
 /** 持ち主の位置にボールを置いているので、体を少し後ろへずらしてボールと重ならないようにする */
 const HOLDER_BACK_M = 0.55;
-/** ボールを 持つ 選手の 位置から、足の あいだまでの きょり。まん中だと つま先に かくれるため、少し 前に とどめる */
-export const BETWEEN_FEET_M = HOLDER_BACK_M * PLAYER_SCALE - 0.12;
+/** 横へ ステップする あいだ、ボールを 体の ほうへ 引き寄せる きょり。体の 真下まで 引くと ボールを 前に 見て 運べず、引かないと 体から はなれて 見えるため、つま先の 少し 前に とどめる */
+export const SIDE_STEP_BALL_PULL_M = HOLDER_BACK_M * PLAYER_SCALE - 0.42;
 /** 素材の Hit_Chest は 0.33 秒しかなく、引きのカメラでは何が起きたか見えないため遅く再生する */
 const HIT_TIME_SCALE = 0.55;
 const JUMP_CROUCH_S = 0.25;

@@ -8,7 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
-import { ACTOR_RING_RADIUS, BETWEEN_FEET_M, NOTICE_MARK, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
+import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
 import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
@@ -755,7 +755,7 @@ class Game {
         }
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
-        const reach = pose?.ballM ?? (m.sideSteps ? -BETWEEN_FEET_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
+        const reach = pose?.ballM ?? (m.sideSteps ? -SIDE_STEP_BALL_PULL_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
         const atFeet = { x: c.x + f.x * reach, y: c.y + f.y * reach };
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;

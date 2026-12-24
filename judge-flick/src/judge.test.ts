@@ -2271,7 +2271,7 @@ describe('ライン上で 受けて ターン', () => {
       expect(Math.max(...gaps)).toBeLessThan(0.6);
     });
 
-    it('ボールは ステップの あいだ 足の あいだに あり、始めと 終わりは 蹴れる 所に ある', () => {
+    it('ボールは ステップの あいだ つま先の すぐ 前に あり、始めと 終わりは 蹴れる 所に ある', () => {
       const duration = 1.5;
       expect([0, duration].map((s) => sideStepTuck(s, duration))).toEqual([0, 0]);
       for (const s of [SIDE_STEP.tuckS, duration / 2, duration - SIDE_STEP.tuckS]) expect(sideStepTuck(s, duration)).toBeCloseTo(1);
