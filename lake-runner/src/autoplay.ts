@@ -44,7 +44,7 @@ export function player() {
         if (sec.kind === 'diamond' && w.hops && w.phase === 'stand' && gauge && prompt.button !== 'A') return { a: false, b: gauge.at < gauge.from + 0.2, pressed: [] };
         if (sec.kind === 'ladder' && w.phase === 'hang' && w.n < sec.n) return { a: false, b: !!prompt.button, pressed: gauge && gauge.at > gauge.from + 0.05 ? ['A'] : [] };
         const key = `${w.phase}${w.n}`;
-        if (key !== lastKey) cool = ['climb', 'swim', 'hill'].includes(sec.kind) && prompt.mash ? 9 : REACTION_TICKS;
+        if (key !== lastKey) cool = ['climb', 'swim'].includes(sec.kind) && prompt.mash ? 9 : REACTION_TICKS;
         lastKey = key;
         if (!prompt.button || cool > 0) return none;
         return press(prompt.button as Button, sec.kind === 'swing' ? 40 : 20);

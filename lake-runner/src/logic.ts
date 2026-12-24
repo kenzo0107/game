@@ -109,7 +109,8 @@ const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
 const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
 const BUMP = 2;
 const FALL_LIMIT = 5;
-const HILLING = { stride: 0.42, back: 0.35, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
+/** period は のぼりの ゲージの 目印が 1往復する 時間、from〜to は その みどりの 範囲 */
+const HILLING = { stride: 0.5, back: 0.15, period: 1.8, from: 0.28, to: 0.72, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.5, sway: { roll: 1.6, pace: 1.7, push: 5 }, kick: 0.25, tip: 0.6, limit: 0.42, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
@@ -327,6 +328,14 @@ function take(w: World, input: Input, ready: boolean): Button | null {
     return got;
 }
 
+/** のぼりの ゲージの 目印（0〜1） */
+const hillGauge = (w: World) => kip(w.pt, HILLING.period);
+/** 目印が みどりを 1回 とおる 間に のぼれるのは 1歩だけ */
+function hillOpen(w: World): boolean {
+    const at = hillGauge(w);
+    return at >= HILLING.from && at <= HILLING.to && w.beat >= HILLING.period / 4;
+}
+
 type Handler<K extends Section['kind']> = (w: World, sec: Section & { kind: K }, input: Input, dt: number, events: GameEvent[]) => void;
 
 /** 足もとの 三角柱の かたむき（rad） */
@@ -387,10 +396,11 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     hill(w, sec, input, dt, events) {
         if (w.phase === 'up') {
-            setPose(w, 'walk');
+            setPose(w, 'crawl');
             for (const press of input.pressed) {
-                if (press === nextHand(w)) {
+                if (press === nextHand(w) && hillOpen(w)) {
                     w.n += 1;
+                    w.beat = 0;
                     w.power += HILLING.stride;
                     events.push({ type: 'step' });
                 } else {
@@ -399,9 +409,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                 }
             }
             w.power = Math.max(HILL.land, w.power - HILLING.back * dt);
-            const before = w.lead;
             w.lead += (w.power - w.lead) * Math.min(1, dt * 10);
-            w.body.speed = (w.lead - before) / dt + HILLING.back;
             if (w.lead >= (HILL.up + HILL.flat) / 2) go(w, 'down');
         } else {
             setPose(w, 'run');
@@ -1386,7 +1394,7 @@ export function promptOf(w: World): Prompt | null {
             return { text: good ? 'いまだ！ B で とべ' : 'まて！ みどりに なったら B', button: good ? 'B' : null, gauge: { at, from: SEESAW.good, to: 1, just: SEESAW.just } };
         }
         case 'hill': {
-            if (w.phase === 'up') return { text: 'A・B こうごに のぼれ', button: nextHand(w), mash: true };
+            if (w.phase === 'up') return { text: `みどりで ${nextHand(w)}！ はって のぼれ`, button: hillOpen(w) ? nextHand(w) : null, gauge: { at: hillGauge(w), from: HILLING.from, to: HILLING.to } };
             if (w.phase !== 'down') return null;
             const at = (left: number) => 1 - left / HILL.len;
             const left = HILL.len - w.lead;

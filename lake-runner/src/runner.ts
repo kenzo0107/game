@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, holdOf, plateOf } from './course';
+import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -18,6 +18,8 @@ const ANKLE = 0.11;
 const TUCK_AT = 0.45;
 const DIVE_AT = 0.2;
 const CROUCH_AT = 0.25;
+/** はう ときの 腰から 手・足までの 前後の 距離（m） */
+const CRAWL_HALF = 0.55;
 
 interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
 
@@ -74,6 +76,10 @@ const slopeOf = (w: World, sec: Section) => {
     return Math.atan2(high.y - low.y, high.x - low.x);
 };
 
+/** はう 体の 下の 面の 高さ */
+const groundAt = (w: World, sec: Section | undefined, x: number) => (sec?.kind === 'hill' ? sec.y + hillHeight(x - sec.start) : w.body.y);
+const crawlSlope = (w: World, sec: Section | undefined) => Math.atan2(groundAt(w, sec, w.body.x + CRAWL_HALF) - groundAt(w, sec, w.body.x - CRAWL_HALF), CRAWL_HALF * 2);
+
 export class Runner {
     readonly group = new THREE.Group();
     private readonly figure = new THREE.Group();
@@ -90,6 +96,7 @@ export class Runner {
     private lastPose: Pose = 'idle';
     private armBlend = 0;
     private pitch = 0;
+    private lying = 0;
     private turn = 0;
 
     static async load(url: string): Promise<Runner> {
@@ -229,7 +236,7 @@ export class Runner {
         } else if (pose === 'swim') {
             pitch = -Math.PI / 2;
         } else if (pose === 'crawl') {
-            pitch = -1.3;
+            pitch = crawlSlope(w, sec) - 1.3;
         } else if (pose === 'shove') {
             pitch = -0.45;
         } else if (pose === 'ledge' && sec) {
@@ -248,12 +255,20 @@ export class Runner {
             const slope = slopeOf(w, sec);
             f.position.copy(v(-Math.sin(slope) * 0.55, Math.cos(slope) * 0.55, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
-        if (pose === 'swim' || pose === 'crawl') {
-            const lying = Math.min(1, this.pitch / pitch);
-            f.position.copy(v(0, THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, lying), 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+        const prone = pose === 'swim' || pose === 'crawl';
+        this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
+        if (prone || this.gettingUp(w, sec)) {
+            const slope = pose === 'swim' ? 0 : crawlSlope(w, sec) * this.lying;
+            const hip = THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, this.lying);
+            f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
         // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
         if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+    }
+
+    /** まるたの おかの 頂上で、はった 姿勢から 走りへ うつる 間か */
+    private gettingUp(w: World, sec: Section | undefined): boolean {
+        return sec?.kind === 'hill' && w.body.pose === 'run' && this.lying > 0.02;
     }
 
     private bend(w: World, sec: Section | undefined) {
@@ -291,7 +306,8 @@ export class Runner {
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w);
         if (body.pose === 'swim') return this.swim(w);
-        if (body.pose === 'crawl') return this.crawl(w);
+        if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
+        if (this.gettingUp(w, sec)) return this.crawl(w, sec, this.lying);
         if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
@@ -356,17 +372,19 @@ export class Runner {
         }
     }
 
-    private crawl(w: World) {
+    private crawl(w: World, sec: Section | undefined, weight: number) {
         this.keep([...this.arms, ...this.legs]);
-        this.lookUp(0.7);
-        const { x, y } = w.body;
-        const k = smooth(w.beat / 0.12);
-        for (const [limbs, at, height] of [[this.arms, 0.55, 0.05], [this.legs, -0.55, ANKLE]] as const) {
+        this.lookUp(0.7 * weight);
+        const { x } = w.body;
+        const k = smooth(w.beat / (sec?.kind === 'hill' ? 0.25 : 0.12));
+        const run = Math.cos(crawlSlope(w, sec));
+        for (const [limbs, at, height] of [[this.arms, CRAWL_HALF, 0.05], [this.legs, -CRAWL_HALF, ANKLE]] as const) {
             for (const limb of limbs) {
                 const ahead = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
                 const step = (ahead ? 2 * k - 1 : 1 - 2 * k) * 0.15;
                 const lift = ahead ? Math.sin(k * Math.PI) * 0.1 : 0;
-                reachLimb(limb, v(x + at + step, y + height + lift, limb.side * 0.22), limbs === this.arms ? v(-0.4, 0, limb.side) : v(1, -0.6, limb.side * 0.5), this.armBlend);
+                const reach = x + (at + step) * run;
+                reachLimb(limb, v(reach, groundAt(w, sec, reach) + height + lift, limb.side * 0.22), limbs === this.arms ? v(-0.4, 0, limb.side) : v(1, -0.6, limb.side * 0.5), weight);
             }
         }
     }

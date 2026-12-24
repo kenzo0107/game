@@ -269,9 +269,11 @@ describe('あたらしい 障害', () => {
         expect(next.start).toBe(sectionOf(w)!.end);
     });
 
+    const climbing = (w: World) => (w.phase === 'up' && promptOf(w)?.button ? pressing(nextHand(w)) : none);
+
     test('まるたの おかで 落ちると、まるたの 上から 始まる', () => {
         const w = at('hill');
-        run(w, () => (w.phase === 'up' && Math.round(w.t * 60) % 9 === 0 ? pressing(nextHand(w)) : none), lost, 20);
+        run(w, climbing, lost, 20);
         run(w, () => none, () => w.status === 'play', 5);
         expect(w.phase).toBe('up');
         expect(w.body.y).toBeGreaterThan(sectionOf(w)!.y);
@@ -305,17 +307,54 @@ describe('あたらしい 障害', () => {
         expect(widest).toBeLessThan(0.12);
     });
 
-    test.each([6, 10, 24])('まるたの おかは のぼりの 交互押し（%i コマごと）が 頂上の あとまで 続いても 落ちない', (every) => {
+    test.each([4, 6, 10, 16, 24])('まるたの おかは A・B の 交互の 連打（%i コマごと）だけでは のぼれない', (every) => {
         const w = at('hill');
-        run(w, () => none, () => w.phase === 'up');
         let ticks = 0;
-        let hand: Button = 'A';
-        const mash = () => {
-            if (++ticks % every) return none;
-            hand = w.phase === 'up' ? nextHand(w) : hand === 'A' ? 'B' : 'A';
-            return pressing(hand);
-        };
-        run(w, () => (w.phase === 'up' || w.pt < 0.3 ? mash() : promptOf(w)?.button === 'B' ? pressing('B') : none), () => w.phase === 'leave' || lost(w), 30);
+        const events = run(w, () => (++ticks % every ? none : pressing((ticks / every) % 2 ? 'A' : 'B')), () => w.phase !== 'up', 30);
+        expect(w.phase).toBe('up');
+        expect(events.some((e) => e.type === 'slip')).toBe(true);
+    });
+
+    test('まるたの おかは みどりで 交互に 押すと、はって 10秒 以内に のぼれる', () => {
+        const w = at('hill');
+        const poses = new Set<string>();
+        const start = w.t;
+        run(w, () => {
+            if (w.phase === 'up' && w.pt > DT) poses.add(w.body.pose);
+            return climbing(w);
+        }, () => w.phase === 'down' || lost(w), 20);
+        expect(w.phase).toBe('down');
+        expect(w.t - start).toBeLessThan(10);
+        expect([...poses]).toEqual(['crawl']);
+    });
+
+    test('まるたの おかは みどりを 1回 とおる 間に 1歩しか のぼれない', () => {
+        const w = at('hill');
+        run(w, () => none, () => promptOf(w)?.button === 'A', 5);
+        step(w, pressing('A'), DT);
+        expect(w.n).toBe(1);
+        expect(promptOf(w)?.button).toBeNull();
+        step(w, pressing('B'), DT);
+        expect(w.n).toBe(1);
+    });
+
+    test.each([
+        ['みどりの 外で 押す', () => 'A' as Button, null],
+        ['みどりで 逆の ボタンを 押す', () => 'B' as Button, 'A'],
+    ])('まるたの おかは %s と ずり落ちる', (_, button, shown) => {
+        const w = at('hill');
+        run(w, climbing, () => w.n === 2, 10);
+        run(w, () => none, () => w.beat > 0.5 && (promptOf(w)?.button ?? null) === shown, 5);
+        const before = w.power;
+        const events = step(w, pressing(button()), DT);
+        expect(events.some((e) => e.type === 'slip')).toBe(true);
+        expect(w.power).toBeLessThan(before - 0.2);
+    });
+
+    test('まるたの おかは 頂上を こえた 直後に 押しても 落ちない', () => {
+        const w = at('hill');
+        run(w, climbing, () => w.phase === 'down', 20);
+        run(w, () => (w.pt < 0.3 ? pressing('B') : promptOf(w)?.button === 'B' ? pressing('B') : none), () => w.phase === 'leave' || lost(w), 10);
         expect(w.phase).toBe('leave');
     });
 
@@ -569,13 +608,15 @@ const pressWhen = (ok: (w: World) => boolean) => pressWhenButton('B', ok);
 const inGreen = (w: World) => promptOf(w)?.button === 'B';
 
 describe('まわる ひしがた', () => {
+    const lit = (w: World, button: Button) => w.phase === 'stand' && promptOf(w)?.button === button;
     const riding = (n: number, hops = 0) => {
         const w = at('diamond');
+        // 着いた ときに みどりが 終わりかけだと、乗る 角度が 前の 障害に かかった 時間で 変わる
+        run(w, () => none, () => w.phase === 'stand' && !lit(w, 'B'), 10);
         run(w, player(), () => w.n === n && w.hops === hops && w.phase === 'stand' && w.pt > 0, 30);
         expect(w.status).toBe('play');
         return w;
     };
-    const lit = (w: World, button: Button) => w.phase === 'stand' && promptOf(w)?.button === button;
     const pressAfter = (button: Button, delay: number) => {
         let green = 0;
         return (w: World) => (lit(w, button) && green++ === delay ? pressing(button) : none);
