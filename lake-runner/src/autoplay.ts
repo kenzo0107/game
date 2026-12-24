@@ -1,7 +1,6 @@
-import { onTrampoline, promptOf, sectionOf, step } from './logic';
+import { onTrampoline, promptOf, sectionOf } from './logic';
 import type { Button, Input, World } from './logic';
 
-const DT = 1 / 60;
 const REACTION_TICKS = 12;
 const none: Input = { a: false, b: false, pressed: [] };
 
@@ -29,13 +28,6 @@ export function player() {
             cool = wait;
             return { a: false, b: false, pressed: [button] };
         };
-        if (sec.kind === 'bones') {
-            if (prompt.button !== 'A' || cool > 0) return none;
-            const trial = structuredClone({ ...w, random: undefined }) as unknown as World;
-            step(trial, { a: false, b: false, pressed: ['A'] }, DT);
-            while (trial.phase === 'dash') step(trial, none, DT);
-            return trial.phase === 'falling' ? none : press('A', 5);
-        }
         if (sec.kind === 'belt') return prompt.button === 'B' ? { a: false, b: true, pressed: [] } : prompt.button && cool <= 0 ? press('A', 9) : none;
         if ((sec.kind === 'tackle' || sec.kind === 'lift') && prompt.mash) return cool <= 0 ? press('A', 9) : none;
         if (sec.kind === 'wall') {

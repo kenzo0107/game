@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -329,20 +329,21 @@ export class Course {
     }
 
     private bones(sec: Of<'bones'>) {
-        this.box(sec.end - sec.start, 0.2, 0.9, paint(DARK), (sec.start + sec.end) / 2, sec.y - 0.1);
-        const colors = [RED, YELLOW, 0x2c82d8];
-        for (let i = 0; i <= sec.n; i++) this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.2, 28), paint(colors[i % 3])), sec.start + BONE_GAP * Math.min(sec.n - 0.24, Math.max(0.24, i)), sec.y - 0.095);
-        for (let i = 0; i < sec.n; i++) {
+        for (let n = 1; n <= PERCH.rise.length; n++) {
+            const { x, y } = perchOf(sec, n);
+            this.pole(x, -1, y - 0.08, 0, steel, PERCH.r * 0.8);
+            this.add(new THREE.Mesh(new THREE.CylinderGeometry(PERCH.r, PERCH.r, 0.08, 28), paint(n === PERCH.pocket ? 0x2c82d8 : YELLOW, 0.5)), x, y - 0.04);
+        }
+        for (const [i, { len, arms, spin }] of SPINES.entries()) {
             const { x, z } = boneOf(sec, i);
-            this.truss([x, -1, z], [x, sec.y + 2.6, z], 0.3);
+            this.truss([x, -1, z], [x, sec.y - 0.1, z], 0.3);
             const spine = new THREE.Group();
-            spine.add(new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.9, 20).translate(0, 1.1, 0), paint(DARK, 0.4)));
-            for (let arm = 0; arm < BONE_ARMS; arm++) for (const [row, height] of [0.45, 1, 1.55].entries()) {
-                const bone = new THREE.Group();
-                bone.add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.1, BONE_LEN - 0.3, 12).rotateZ(-Math.PI / 2).translate(BONE_LEN / 2 - 0.1, 0, 0), paint(row % 2 ? YELLOW : RED, 0.4)));
-                bone.add(new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.3, 6, 14).rotateZ(-Math.PI / 2).translate(BONE_LEN - 0.25, 0, 0), steel));
+            spine.add(new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.3, 20).translate(0, 1.05, 0), paint(DARK, 0.4)));
+            const color = paint(spin > 0 ? RED : YELLOW, 0.4);
+            for (let arm = 0; arm < arms; arm++) for (const height of [0.4, 0.75, 1.1, 1.45, 1.8]) {
+                const bone = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, len - 0.12, 6, 14).rotateZ(-Math.PI / 2).translate(len / 2, 0, 0), color);
                 bone.position.y = height;
-                bone.rotation.y = (arm / BONE_ARMS) * Math.PI * 2;
+                bone.rotation.y = (arm / arms) * Math.PI * 2;
                 spine.add(bone);
             }
             this.add(spine, x, sec.y, z);

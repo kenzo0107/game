@@ -1,4 +1,4 @@
-import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, HILL, PRISM, RAMP, REACH, SLANT, SPIDER_HALF, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, onSlant, plateOf, screwOf, trampolineOf } from './course';
+import { BELT_FROM, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, HILL, PERCH, PRISM, RAMP, REACH, SLANT, SPIDER_HALF, SPINES, STAGES, TRAMPOLINE_R, boneOf, diamondOf, onPrism, onSlant, perchOf, plateOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -62,8 +62,11 @@ function solidsIn(sec: Section, w: World): Solid[] {
             ];
         }
         case 'bones': return [
-            box(sec.start, sec.end, sec.y - 0.2, sec.y, 0, 0.45),
-            ...each(sec.n, (i) => {
+            ...each(PERCH.rise.length, (i) => {
+                const { x, y } = perchOf(sec, i + 1);
+                return [box(x - PERCH.r, x + PERCH.r, -1, y, 0, PERCH.r)];
+            }),
+            ...each(SPINES.length, (i) => {
                 const { x, z } = boneOf(sec, i);
                 return [box(x - 0.16, x + 0.16, -1, sec.y + 2.4, z, 0.16)];
             }),

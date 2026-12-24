@@ -599,16 +599,92 @@ describe('あたらしい 障害', () => {
         });
     });
 
-    test('ほねばしらは 走りだす タイミングで 通れたり はじき落とされたり する', () => {
-        const results = Array.from({ length: 20 }, (_, i) => {
+    describe('フィッシュボーン', () => {
+        const ready = (n: number) => {
             const w = at('bones');
-            run(w, () => none, () => w.phase === 'watch');
-            run(w, () => none, () => w.pt > i * 0.1);
-            step(w, pressing('A'), DT);
-            run(w, () => none, () => w.n === 1 || lost(w), 5);
-            return w.n === 1 ? 'pass' : w.status;
+            run(w, player(), () => (n ? w.n === n && w.phase === 'stand' : w.phase === 'watch') || lost(w), 30);
+            expect(w.status).toBe('play');
+            return w;
+        };
+        const hopping = (pause: number) => (w: World) => ((w.phase === 'stand' || w.phase === 'watch') && w.pt >= pause ? pressing('A') : none);
+
+        test('スクリュードライバーの つぎに ある', () => {
+            const names = STAGES[0].sections.map(({ name }) => name);
+            expect(names[names.indexOf('スクリュードライバー') + 1]).toBe('フィッシュボーン');
         });
-        expect(new Set(results)).toEqual(new Set(['pass', 'down']));
+
+        test.each([[0, 4], [4, 7]])('%i 番目の 足場からは とびだす タイミングで 通れたり はじき落とされたり する', (from, to) => {
+            const results = Array.from({ length: 24 }, (_, i) => {
+                const w = ready(from);
+                run(w, () => none, () => w.pt > 0.4 + i * 0.21);
+                step(w, pressing('A'), DT);
+                run(w, hopping(0.2), () => w.n === to && w.phase !== 'air' || lost(w), 8);
+                return lost(w) ? 'down' : 'pass';
+            });
+            const passed = results.filter((r) => r === 'pass').length;
+            expect(passed).toBeGreaterThanOrEqual(4);
+            expect(passed).toBeLessThanOrEqual(18);
+        });
+
+        test.each([[0, 4], [4, 7]])('%i 番目の 足場で 光った A を 押し、%i 番目まで 間を 0.05〜0.3秒 あけて とべば 当たらない', (from, to) => {
+            for (const pause of [0.05, 0.18, 0.3]) {
+                const w = ready(from);
+                run(w, () => none, () => w.pt > 0.4 && promptOf(w)?.button === 'A', 10);
+                step(w, pressing('A'), DT);
+                run(w, hopping(pause), () => w.n === to && w.phase !== 'air' || lost(w), 8);
+                expect(w.status).toBe('play');
+            }
+        });
+
+        test('4番目の 足場で A が 光って いる 間は いつ 押しても とびだせる', () => {
+            for (let i = 0; i < 24; i++) {
+                const w = ready(0);
+                run(w, () => none, () => w.pt > i * 0.21);
+                run(w, () => none, () => promptOf(w)?.button === 'A', 10);
+                step(w, pressing('A'), DT);
+                run(w, hopping(0.2), () => w.n === 4 && w.phase === 'stand' || lost(w), 8);
+                run(w, () => none, () => promptOf(w)?.button === 'A', 10);
+                step(w, pressing('A'), DT);
+                expect(w.phase).toBe('air');
+            }
+        });
+
+        test('ほねの とどく 足場で とまると はじき落とされる', () => {
+            for (const n of [1, 2, 3, 5, 6]) {
+                const w = ready(n);
+                const events = run(w, () => none, lost, 8);
+                expect(w.status).toBe('down');
+                expect(events.filter((e) => e.type === 'knock')).toHaveLength(1);
+            }
+        });
+
+        test('さいごの ジャンプ中に はじかれたら 点は 入らない', () => {
+            const hits = Array.from({ length: 40 }, (_, i) => {
+                const w = ready(6);
+                run(w, () => none, () => w.pt >= i * 0.05 || lost(w));
+                if (lost(w)) return null;
+                const { score } = w;
+                step(w, pressing('A'), DT);
+                const events = run(w, () => none, () => w.phase === 'leave' || lost(w), 3);
+                return lost(w) ? { gained: w.score - score, rated: events.some((e) => e.type === 'rate') } : null;
+            }).filter((hit) => hit !== null);
+            expect(hits.length).toBeGreaterThan(0);
+            for (const hit of hits) expect(hit).toEqual({ gained: 0, rated: false });
+        });
+
+        test('まんなかの 4番目の 足場では 落ちずに 待てる', () => {
+            const w = ready(4);
+            run(w, () => none, lost, 12);
+            expect([w.status, w.n]).toEqual(['play', 4]);
+        });
+
+        test('前半を 連打で 渡っても 4番目の 足場を 通りすぎない', () => {
+            const w = ready(3);
+            let ticks = 0;
+            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.n === 4 && w.phase === 'stand' || lost(w), 3);
+            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.pt > 0.3, 1);
+            expect([w.phase, w.n]).toEqual(['stand', 4]);
+        });
     });
 
     test('てつの かべは B で ぶつかってから 押すと はやく 倒れる', () => {
