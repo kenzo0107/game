@@ -1374,11 +1374,11 @@ describe('レールの すべりわたり', () => {
         return w.body.pose === 'glide';
     };
 
-    test.each([[0.6, 1.25], [0.6, 1.55], [0.9, 1.25], [0.9, 1.55]])('赤の 範囲（%f 秒）で A、青の 範囲（%f 秒）で B なら つかめる', (a, b) => {
+    test.each([[0.35, 1.25], [0.35, 1.95], [1, 1.25], [1, 1.95]])('赤の 範囲（%f 秒）で A、青の 範囲（%f 秒）で B なら つかめる', (a, b) => {
         expect(pressAt(a, b)).toBe(true);
     });
 
-    test.each([[0.4, 1.4], [1.05, 1.4], [0.7, 1.05], [0.7, 1.7]])('%f 秒で A、%f 秒で B だと、範囲から はずれて つかめない', (a, b) => {
+    test.each([[0.2, 1.4], [1.08, 1.4], [0.7, 1.1], [0.7, 2.1]])('%f 秒で A、%f 秒で B だと、範囲から はずれて つかめない', (a, b) => {
         expect(pressAt(a, b)).toBe(false);
     });
 
@@ -1386,22 +1386,20 @@ describe('レールの すべりわたり', () => {
         const w = letGoAt(1);
         run(w, () => {
             const t = w.arc?.t ?? 0;
-            return t > 0.2 && t < 0.3 ? { ...none, a: true, pressed: ['A'] } : holdFrom(t, 0.7, 1.4);
+            return t > 0.1 && t < 0.2 ? { ...none, a: true, pressed: ['A'] } : holdFrom(t, 0.7, 1.4);
         }, () => lost(w) || w.body.pose === 'glide', 6);
         expect(w.body.pose).toBe('glide');
     });
 
-    test('ゲージの 目印は 左から 右へ すすみ、赤の つぎに 青を とおる', () => {
+    test('A と B の ゲージは べつべつに 左から 右へ すすみ、赤の つぎに 青を とおる', () => {
         const w = letGoAt(1);
         const seen: string[] = [];
-        let last = 0;
+        const last = { A: 0, B: 0 };
         run(w, () => {
-            const gauge = promptOf(w)?.gauge;
-            if (w.arc && gauge?.zones) {
-                expect(gauge.at).toBeGreaterThanOrEqual(last);
-                last = gauge.at;
-                const zone = gauge.zones.find(({ from, to }) => gauge.at >= from && gauge.at <= to)?.button;
-                if (zone && seen.at(-1) !== zone) seen.push(zone);
+            for (const { button, at, from, to } of promptOf(w)?.grips ?? []) {
+                expect(at).toBeGreaterThanOrEqual(last[button]);
+                last[button] = at;
+                if (at >= from && at <= to && seen.at(-1) !== button) seen.push(button);
             }
             return grabbing(w)();
         }, () => lost(w) || w.body.pose === 'glide', 6);

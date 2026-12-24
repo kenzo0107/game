@@ -24,7 +24,9 @@ export interface Prompt {
     text: string;
     button: Button | 'AB' | null;
     mash?: boolean;
-    gauge?: { at: number; from: number; to: number; just?: number; justTo?: number; heat?: number; zones?: { button: Button; from: number; to: number }[] };
+    gauge?: { at: number; from: number; to: number; just?: number; justTo?: number; heat?: number };
+    /** 手ごとに べつの ゲージ。done は もう つかんだ 手 */
+    grips?: { button: Button; at: number; from: number; to: number; done: boolean }[];
 }
 
 interface Arc { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; h: number; t: number; T: number; then: string }
@@ -115,8 +117,8 @@ const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 const CHARGE = { period: 2.4, tap: 0.15 };
 /** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。slack は A と 同時に B を はなしても 許す 時間 */
 const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.06, just: 0.15, rest: 0.2, apart: 0.12, sunk: { hop: 0.6, gravity: 1.6, from: 0.15, just: 0.35, to: 0.55 } };
-/** flight は バーに とどくまでの 時間、right と left は とんでから A・B を おすと つかめる 時間の 範囲（左手は、右手で ぶらさがってから つかむ）、gauge は ゲージの 長さ。slip は 手が はなれても 落ちない 時間、apart は A と B の フリックの ずれを 許す 時間、regrip は ポーズの あと 指を おきなおすのを まつ 時間 */
-export const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 1.1, right: [0.55, 0.95], left: [1.2, 1.6], gauge: 1.75, settle: 0.3, slip: 0.12, apart: 0.35, regrip: 2 };
+/** flight は バーに とどくまでの 時間、right と left は とんでから A・B を おすと つかめる 時間の 範囲（左手は、右手で ぶらさがってから つかむ）、gauge は A・B の ゲージが うごく 時間の 範囲。slip は 手が はなれても 落ちない 時間、apart は A と B の フリックの ずれを 許す 時間、regrip は ポーズの あと 指を おきなおすのを まつ 時間 */
+export const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 1.1, right: [0.3, 1.05], left: [1.2, 2], gauge: { A: [0, 1.15], B: [0.8, 2.1] }, settle: 0.3, slip: 0.12, apart: 0.35, regrip: 2 };
 /** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
 const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
 const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
@@ -1581,10 +1583,13 @@ export function promptOf(w: World): Prompt | null {
             }
             if (w.arc?.then === 'hang') {
                 const { t } = w.arc;
-                const at = (sec: number) => sec / GLIDE.gauge;
-                const zones = ([['A', GLIDE.right], ['B', GLIDE.left]] as const).map(([button, [from, to]]) => ({ button, from: at(from), to: at(to) }));
+                const grips = ([['A', GLIDE.right, !!w.buffered], ['B', GLIDE.left, w.buffered === 'B']] as const).map(([button, [from, to], done]) => {
+                    const [start, end] = GLIDE.gauge[button];
+                    const at = (sec: number) => Math.max(0, Math.min(1, (sec - start) / (end - start)));
+                    return { button, at: at(t), from: at(from), to: at(to), done };
+                });
                 const text = w.buffered === 'B' ? 'つかめ！' : w.buffered ? 'あおで B！ おしたまま' : t > GLIDE.right[1] ? 'みぎてが とどかない！' : 'あかで A！ おしたまま';
-                return { text, button: expected(w), gauge: { at: at(t), from: 0, to: 0, zones } };
+                return { text, button: expected(w), grips };
             }
             if (w.phase !== 'hang') return { text: w.arc?.then === 'bounce' ? 'トランポリンへ！' : w.arc?.then === 'drown' ? 'バーに とどかない！' : 'むこうぎしへ！', button: null };
             const rail = railOf(sec, w.n);

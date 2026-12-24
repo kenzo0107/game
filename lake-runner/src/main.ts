@@ -315,11 +315,21 @@ function drawHud() {
         pads[button].classList.toggle('mash', next && !!prompt?.mash);
         pads[button].classList.toggle('flick', !!prompt?.flick);
     }
+    const percent = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
+    $('grips').hidden = !prompt?.grips;
+    for (const { button, at, from, to, done } of prompt?.grips ?? []) {
+        const row = $('grips').querySelector<HTMLElement>(`.${button.toLowerCase()}`)!;
+        const [zone, mark] = [...row.children] as HTMLElement[];
+        zone.style.left = percent(from);
+        zone.style.right = percent(1 - to);
+        mark.style.left = percent(at);
+        row.classList.toggle('now', prompt?.button === button);
+        row.classList.toggle('done', done);
+    }
     const gauge = prompt?.gauge;
     $('gauge').hidden = !gauge;
     drawFill(gauge?.at ?? 0, gauge?.from ?? 0, gauge?.heat);
     if (!gauge) return;
-    const percent = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
     const [good, just, fill, mark] = [...$('gauge').children] as HTMLElement[];
     good.style.left = percent(gauge.from);
     good.style.right = percent(1 - gauge.to);
@@ -328,13 +338,6 @@ function drawHud() {
     just.style.right = percent(1 - (gauge.justTo ?? gauge.to));
     fill.style.width = percent(gauge.at);
     mark.style.left = percent(gauge.at);
-    $('gauge').classList.toggle('zoned', !!gauge.zones);
-    for (const { button, from, to } of gauge.zones ?? []) {
-        const zone = $('gauge').querySelector<HTMLElement>(`.zone.${button.toLowerCase()}`)!;
-        zone.style.left = percent(from);
-        zone.style.right = percent(1 - to);
-        zone.classList.toggle('now', prompt?.button === button);
-    }
 }
 
 function advance(scene: Scene) {
