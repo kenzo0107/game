@@ -231,6 +231,7 @@ function react(scene: Scene, event: GameEvent) {
         case 'step': return audio.sfx('crumb');
         case 'slip': return audio.sfx('dig');
         case 'slide': flash('とどかない！'); return audio.sfx('miss');
+        case 'ungripped': flash('つかめない！'); return audio.sfx('miss');
         case 'skid': flash('つるっ！'); return audio.sfx('miss');
         case 'bump': return audio.sfx('hit');
         case 'knock': flash('ドン！'); return audio.sfx('hit');

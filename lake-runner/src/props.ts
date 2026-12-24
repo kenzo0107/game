@@ -87,6 +87,8 @@ const weightFace = (kg: number) => canvasTexture(256, (ctx, size) => {
 });
 
 const paint = (color: number, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
+/** すべりわたりの はしごレールの、まん中から 左右への はなれと、はばの 半分（m） */
+const RAIL = { z: 0.46, half: 0.12 };
 const steel = new THREE.MeshStandardMaterial({ color: 0xc3cad2, roughness: 0.4, metalness: 0.35 });
 const glow = (color: number) => new THREE.MeshBasicMaterial({ color, toneMapped: false });
 const ropeMat = paint(0xe8d3a2, 0.95);
@@ -744,16 +746,29 @@ export class Course {
             middle.needsUpdate = true;
         });
         for (let i = 0; i < RAIL_COUNT; i++) {
-            const { x0, y0, x1, y1 } = railOf(sec, i);
-            const slope = (y1 - y0) / (x1 - x0);
-            const top = (x: number) => y0 + slope * (x - x0) + 0.62;
+            const { x0, y0, x1, heightAt, slopeAt } = railOf(sec, i);
+            const top = (x: number) => heightAt(x) + 0.62;
             const [from, to] = [x0 - 0.35, x1 + 0.35];
-            const beam = this.box(Math.hypot(to - from, top(to) - top(from)), 0.14, 0.14, paint(RED, 0.4), (from + to) / 2, (top(from) + top(to)) / 2);
-            beam.rotation.z = Math.atan(slope);
+            const glow = new THREE.MeshStandardMaterial({ color: 0xe8f3ff, emissive: 0x4a86ff, emissiveIntensity: 0.45, roughness: 0.4 });
+            const across = (x: number, off: number) => {
+                const slope = Math.atan(slopeAt(x));
+                return new THREE.Vector3(x - Math.sin(slope) * off, top(x) + Math.cos(slope) * off, 0);
+            };
+            const rungs = Math.round((to - from) / 0.28);
+            for (const side of [-1, 1]) {
+                for (const edge of [-1, 1]) {
+                    const curve = new THREE.CatmullRomCurve3(Array.from({ length: 33 }, (_, k) => across(from + ((to - from) * k) / 32, edge * RAIL.half)));
+                    this.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 64, 0.028, 8), glow), 0, 0, side * RAIL.z);
+                }
+                for (let k = 0; k <= rungs; k++) {
+                    const x = from + ((to - from) * k) / rungs;
+                    this.box(0.035, RAIL.half * 2, 0.035, glow, x, top(x), side * RAIL.z).rotation.z = Math.atan(slopeAt(x));
+                }
+            }
             for (const x of [from, to]) {
-                this.box(0.16, 0.34, 0.24, paint(YELLOW), x, top(x));
+                this.box(0.14, 0.3, RAIL.z * 2 + 0.16, paint(YELLOW), x, top(x));
                 this.truss([x, -1, -1.9], [x, top(x) + 0.35, -1.9], 0.28);
-                this.truss([x, top(x) + 0.3, -1.9], [x, top(x) + 0.3, 0.1], 0.22);
+                this.truss([x, top(x) + 0.3, -1.9], [x, top(x) + 0.3, RAIL.z + 0.1], 0.22);
             }
             const trolley = new THREE.Group();
             const part = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number, z = 0) => {
@@ -761,7 +776,9 @@ export class Course {
                 mesh.position.set(0, y, z);
                 trolley.add(mesh);
             };
-            part(new THREE.BoxGeometry(0.34, 0.2, 0.26), paint(DARK), 0.6);
+            part(new THREE.BoxGeometry(0.3, 0.16, 0.34), paint(DARK), 0.6);
+            part(new THREE.CylinderGeometry(0.03, 0.03, RAIL.z * 2, 10).rotateX(Math.PI / 2), steel, 0.62);
+            for (const side of [-1, 1]) part(new THREE.CylinderGeometry(RAIL.half - 0.03, RAIL.half - 0.03, 0.06, 16).rotateX(Math.PI / 2), paint(RED, 0.4), 0.62, side * (RAIL.z - 0.07));
             for (const side of [-1, 1]) part(new THREE.CylinderGeometry(0.022, 0.022, 0.55, 8), steel, 0.27, side * 0.1);
             part(new THREE.CylinderGeometry(0.034, 0.034, 0.84, 12).rotateX(Math.PI / 2), paint(YELLOW, 0.3), 0);
             this.add(trolley, x0, y0);
@@ -772,7 +789,7 @@ export class Course {
                 if (w.index > index || (here && w.n > i)) x += (x1 - x) * Math.min(1, dt * 6);
                 else if (here && w.n === i && w.phase === 'hang') x = w.body.x;
                 else if (!here || w.n < i || w.phase !== 'falling') x = x0;
-                trolley.position.set(x, y0 + slope * (x - x0), 0);
+                trolley.position.set(x, heightAt(x), 0);
             });
         }
     }

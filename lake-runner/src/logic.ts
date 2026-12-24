@@ -11,7 +11,7 @@ export interface Input {
 }
 export type GameEvent =
     | { type: 'area'; name: string }
-    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' }
+    | { type: 'go' | 'jump' | 'land' | 'grab' | 'step' | 'slip' | 'knock' | 'splash' | 'timeup' | 'slide' | 'skid' | 'bump' | 'ungripped' }
     | { type: 'passed' }
     | { type: 'rate'; just: boolean; points: number }
     | { type: 'clear'; bonus: number };
@@ -104,9 +104,12 @@ const CREST = { from: -0.75, leap: 0.95, land: 2, off: 3.4, speed: 3.2, hop: 0.5
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
+/** トランポリンへ とびのる 助走。good は ふみきれる、just は ぴったりの、はしまでの 距離（m） */
+const MOUNT = { speed: 3.6, edge: 0.15, good: 1.5, just: 0.6 };
 /** バーは 上の 段を over だけ こえる 高さまで 上がり、段の snap 下から はめられる。slack は A と 同時に B を はなしても 許す 時間 */
 const LADDER = { period: 1.6, slack: 0.12, gravity: 5, over: 0.2, snap: 0.06, just: 0.15, rest: 0.2, apart: 0.12, sunk: { hop: 0.6, gravity: 1.6, from: 0.15, just: 0.35, to: 0.55 } };
-const GLIDE = { speed: 2, accel: 0.8, good: 1.7, just: 0.75 };
+/** flight は、A で とんでから B で つかむ バーに とどくまでの 時間 */
+const GLIDE = { speed: 2, pull: 4, good: 1.7, just: 0.75, flight: 0.7 };
 /** ななめいたに 着く 前後で 受けつける 時間（late は すべり落ちるまでの 時間に 対する 割合）。echo までの 押下は、前の 1打の はずみと みなす */
 const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
 const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
@@ -395,6 +398,7 @@ function expected(w: World): Button | null {
     if (kind === 'cliff' && crossesLedge(w.n + 1)) return null;
     if (kind === 'bones') return w.arc?.then === 'stand' && w.n !== PERCH.pocket && w.arc.T - w.arc.t <= BONING.early ? 'A' : null;
     if (kind === 'hill') return w.phase === 'scoot' ? 'A' : null;
+    if (kind === 'glider') return w.arc?.then === 'hang' ? 'B' : null;
     if (kind === 'board') return w.letters[w.n];
     return kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
 }
@@ -1076,10 +1080,24 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         jump(w, corner.x - CLING.out, corner.y - REACH, CLING.flight, CLING.high, 'cling', events, CLING.near);
     },
     glider(w, sec, input, dt, events) {
-        const pressed = input.pressed.includes('B');
-        if (w.phase === 'approach') {
-            const bed = trampolineOf(sec);
-            if (runTo(w, sec.start - 0.15, dt)) jump(w, bed.x, bed.y + BOUNCE.high, 0.4, 0.4, 'bounce', events);
+        const pressed = input.pressed.includes('A');
+        if (w.phase === 'approach' || w.phase === 'stumble') {
+            const edge = sec.start - MOUNT.edge;
+            const left = edge - w.body.x;
+            if (pressed && w.phase === 'approach') {
+                if (left > MOUNT.good) {
+                    wrong(events);
+                    go(w, 'stumble');
+                } else {
+                    const bed = trampolineOf(sec);
+                    rate(w, left <= MOUNT.just, events);
+                    return jump(w, bed.x, bed.y + BOUNCE.high, 0.5, 0.4, 'bounce', events);
+                }
+            }
+            if (!runTo(w, edge, dt, MOUNT.speed)) return;
+            events.push({ type: 'skid' });
+            drop(w, 1.6, 0.8);
+            w.vz = 2.4;
             return;
         }
         if (onTrampoline(w)) {
@@ -1087,15 +1105,10 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             const goal = trampolineOf(sec).y + BOUNCE.high - (BOUNCE.high + BOUNCE.deep) * sinking(w);
             w.body.y += (goal - w.body.y) * Math.min(1, dt * 14);
             if (w.phase === 'bounce') {
-                if (input.b) go(w, 'charge');
+                if (input.a) go(w, 'charge');
                 return;
             }
-            if (input.b) return;
-            if (w.pt < CHARGE.tap) {
-                wrong(events);
-                go(w, 'bounce');
-                return;
-            }
+            if (input.a) return;
             const power = charged(w);
             const bar = railOf(sec, 0);
             if (power < KIP.good) {
@@ -1104,19 +1117,26 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                 return;
             }
             rate(w, power >= KIP.just, events);
-            jump(w, bar.x0, bar.y0 - REACH, 0.55, 0.5, 'hang', events);
+            jump(w, bar.x0, bar.y0 - REACH, GLIDE.flight, 0.5, 'hang', events);
             return;
         }
         if (w.phase !== 'hang') return;
-        if (w.pt === 0) events.push({ type: 'grab' });
+        if (w.pt === 0) {
+            if (take(w, input, true) !== 'B') {
+                events.push({ type: 'ungripped' });
+                return drop(w, 1.6, -1.5);
+            }
+            events.push({ type: 'grab' });
+        }
         setPose(w, 'glide');
         const rail = railOf(sec, w.n);
-        const speed = GLIDE.speed + GLIDE.accel * w.pt;
-        const x = rail.x0 + GLIDE.speed * w.pt + (GLIDE.accel * w.pt ** 2) / 2;
+        const slope = rail.slopeAt(w.body.x);
+        const speed = Math.sqrt((GLIDE.speed ** 2 + 2 * GLIDE.pull * Math.max(0, rail.y0 - rail.heightAt(w.body.x))) / (1 + slope ** 2));
+        const x = w.body.x + speed * dt;
         const left = rail.x1 - x;
         w.body.x = Math.min(x, rail.x1);
-        w.body.y = rail.y0 + ((w.body.x - rail.x0) / (rail.x1 - rail.x0)) * (rail.y1 - rail.y0) - REACH;
-        w.body.tilt = 0.4 * Math.sin(w.pt * 4.2) * Math.exp(-w.pt * 0.9);
+        w.body.y = rail.heightAt(w.body.x) - REACH;
+        w.body.tilt = 0.6 * slope + 0.3 * Math.sin(w.pt * 4.2) * Math.exp(-w.pt * 0.9);
         if (pressed ? left > GLIDE.good : left < 0) {
             if (pressed) wrong(events);
             w.body.tilt = 0;
@@ -1127,7 +1147,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (w.n === RAIL_COUNT) jump(w, sec.end + 0.7, sec.endY, 0.6, 0.45, 'leave', events);
             else {
                 const next = railOf(sec, w.n);
-                jump(w, next.x0, next.y0 - REACH, 0.6, 0.3, 'hang', events);
+                jump(w, next.x0, next.y0 - REACH, GLIDE.flight, 0.35, 'hang', events);
             }
         }
     },
@@ -1526,18 +1546,26 @@ export function promptOf(w: World): Prompt | null {
             return { text: 'たいらに なる ときに B で とびのれ！', button: boardable(landing) ? 'B' : null, gauge: { at: at(landing), from: at(early), to: at(late), just: at(-just), justTo: at(just) } };
         }
         case 'glider': {
+            if (w.phase === 'stumble') return { text: 'はやすぎた！', button: null };
+            if (w.phase === 'approach') {
+                const way = sec.start - MOUNT.edge - sec.x0;
+                const left = sec.start - MOUNT.edge - x;
+                const at = (distance: number) => 1 - distance / way;
+                return { text: 'みどりで A！ トランポリンに とびのれ', button: left <= MOUNT.good ? 'A' : null, gauge: { at: at(left), from: at(MOUNT.good), to: 1, just: at(MOUNT.just) } };
+            }
             if (onTrampoline(w)) {
                 const power = charged(w);
                 const enough = power >= KIP.good;
-                const text = w.phase === 'bounce' ? 'B を ながおしして ちからを ためろ！' : enough ? 'いまだ！ B を はなせ' : 'まだ はなすな！ みどりまで ためろ';
-                return { text, button: enough ? null : 'B', gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+                const text = w.phase === 'bounce' ? 'A を ながおしして ちからを ためろ！' : enough ? 'いまだ！ A を はなせ' : 'まだ はなすな！ みどりまで ためろ';
+                return { text, button: enough ? null : 'A', gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
             }
-            if (w.phase !== 'hang') return { text: w.n ? 'つぎの バーを つかめ！' : w.arc?.then === 'hang' ? 'バーを つかめ！' : 'トランポリンへ！', button: null };
+            if (w.arc?.then === 'hang') return w.buffered ? { text: 'つかめ！', button: null } : { text: 'いまだ！ B で バーを つかめ', button: 'B' };
+            if (w.phase !== 'hang') return { text: w.arc?.then === 'bounce' ? 'トランポリンへ！' : w.arc?.then === 'drown' ? 'バーに とどかない！' : 'むこうぎしへ！', button: null };
             const rail = railOf(sec, w.n);
             const at = (left: number) => 1 - left / (rail.x1 - rail.x0);
             const from = at(GLIDE.good);
             const now = at(rail.x1 - x);
-            return { text: w.n ? 'みどりで B！ むこうぎしへ' : 'みどりで B！ つぎの バーへ', button: now >= from ? 'B' : null, gauge: { at: now, from, to: 1, just: at(GLIDE.just) } };
+            return { text: w.n ? 'みどりで A！ むこうぎしへ' : 'みどりで A！ とんだら B で つかめ', button: now >= from ? 'A' : null, gauge: { at: now, from, to: 1, just: at(GLIDE.just) } };
         }
         case 'seesaw': {
             if (w.phase === 'near' || w.phase === 'far') return { text: 'A・B で バランスを とれ', button: 'AB', gauge: { at: 0.5 + w.reach / 2, from: 0.3, to: 0.7 } };

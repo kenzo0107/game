@@ -56,7 +56,8 @@ const DIAMOND_SPAN = 7.4;
 /** ひしがた 1つに つき、むこうの デッキが 低く なる 高さ（m） */
 const DIAMOND_DROP = 0.5;
 export const TRAMPOLINE_R = 0.8;
-const RAILS = [{ from: 2.7, len: 5.5, high: 1.2, low: 0.4 }, { from: 10.1, len: 4.5, high: 0.5, low: 0.05 }];
+/** たかい ところから 下り、dip の わりあいの ところを 底に して、おわりで lift だけ 上る */
+const RAILS = [{ from: 2.7, len: 5.5, high: 1.5, low: 0, lift: 0.35, dip: 0.74 }, { from: 10.1, len: 4.5, high: 0.65, low: -0.15, lift: 0.35, dip: 0.66 }];
 export const RAIL_COUNT = RAILS.length;
 const HOLD_GAP = 0.42;
 const LEDGE_GAP = 1.15;
@@ -181,8 +182,16 @@ export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_
 export const trampolineOf = (sec: Section) => ({ x: sec.start + 1.2, y: sec.y - 0.25 });
 /** バーを 握る 手の 通り道 */
 export const railOf = (sec: Section, i: number) => {
-    const { from, len, high, low } = RAILS[i];
-    return { x0: sec.start + from, y0: sec.y + REACH + high, x1: sec.start + from + len, y1: sec.y + REACH + low };
+    const { from, len, high, low, lift, dip } = RAILS[i];
+    const x0 = sec.start + from;
+    const heightAt = (x: number) => {
+        const u = (x - x0) / len;
+        const down = Math.min(1, Math.max(0, u / dip));
+        const up = Math.max(0, (u - dip) / (1 - dip));
+        return sec.y + REACH + high + (low - high) * down ** 2 * (3 - 2 * down) + lift * up ** 2;
+    };
+    const slopeAt = (x: number) => (heightAt(x + 0.01) - heightAt(x - 0.01)) / 0.02;
+    return { x0, y0: heightAt(x0), x1: x0 + len, heightAt, slopeAt };
 };
 export const wallHeight = (d: number) => WALL_H * Math.max(0, Math.min(1, d / WALL_DEPTH)) ** 2.4;
 
