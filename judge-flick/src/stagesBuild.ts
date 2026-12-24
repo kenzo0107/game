@@ -530,34 +530,35 @@ function holdTwoStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'bd10-1',
-      caption: 'FW が 1人で 来る。うしろに MF',
+      caption: 'FW が 左から 来る。どっちへ 運ぶ？',
       holder: 'h4',
-      positions: at({ h4: [-4, -24], h5: [12, -28], h8: [-12, -6], h6: [10, -4], a9: [-4, -19], a6: [5, -9.5], a8: [-10.8, -7], a7: [9.6, -26.9] }),
+      positions: at({ h4: [-4, -24], h5: [12, -28], h8: [-12, -6], h6: [10, -4], a9: [-8, -19], a6: [5, -9.5], a8: [-10.8, -7], a7: [9.6, -26.9] }),
       tags: { h4: { name: 'CB', role: 'うしろの まん中' }, h6: { name: 'ボランチ', role: 'まん中' } },
       options: [
-        { kind: 'dribble', dir: { x: 0.5, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd10-2' }, note: 'FW の 横を 運んで こえた！ 1人目を こえた' },
+        { kind: 'dribble', dir: { x: 1, y: 0.7 }, grade: 'cool', result: { type: 'next', beat: 'bd10-2' }, note: 'FW から にげる ように、あいている 右前へ 運んだ！ 1人目を こえた' },
         { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a8', how: 'pressed' }, note: 'MF には 相手が ついていた' },
       ],
     },
     {
       id: 'bd10-2',
-      caption: 'FW を こえた。でも MF が 道を ふさいでいる',
+      caption: 'FW から にげた。次は MF と MF の 間へ！',
       holder: 'h4',
-      positions: at({ h4: [0, -17], h5: [12, -24], h8: [-12, -5], h6: [10, -4], a9: [-3, -20], a6: [5, -9.5], a8: [-10.6, -6], a7: [9.8, -22.3] }),
+      positions: at({ h4: [3, -19], h5: [13, -25], h8: [-12, -5], h6: [10, -4], a9: [-2, -20.5], a6: [6, -10], a8: [-10.6, -6], a7: [10.8, -23.7] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd10-3' }, note: '相手の MF に 向かって さらに 運んだ。相手の MF は 出るしか ない' },
-        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が まだ 通り道に いた。向かって 運んで、引き出してから 出そう' },
+        { kind: 'dribble', dir: { x: -0.35, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'bd10-3' }, note: '向きを かえて、MF と MF の 間を ねらった！ 通られたくない 相手の MF は、中へ 出るしか ない' },
+        { kind: 'pass', to: 'h6', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が まだ 通り道に いた。間へ 運んで、中へ 引き出してから 出そう' },
       ],
     },
     {
       id: 'bd10-3',
       caption: 'MF が 出てきた！ 2人を 引きつけた',
       holder: 'h4',
-      positions: at({ h4: [0, -12], h5: [11, -22], h8: [-12, -4], h6: [10, -4], a9: [-2, -16], a6: [0.2, -9], a8: [-10.5, -5], a7: [9, -19.8] }),
+      positions: at({ h4: [0, -12.5], h5: [12, -23], h8: [-12, -4], h6: [10, -4], a9: [-1.5, -17], a6: [0.8, -8.9], a8: [-10.5, -5], a7: [9.7, -21] }),
+      curves: { h4: { x: 2.8, y: -15.5 } },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'clear' }, note: '1人目を こえ、2人目を 引き出して から パス。2人を 固定して 味方に 場所を 作った！' },
+        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'clear' }, note: 'FW から にげて、間を ねらって、MF を 引き出して から パス。2人を 引きつけて 味方に 場所を 作った！' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '出てきた 相手の MF に つかまった。引きつけたら はなそう' },
       ],
     },
@@ -565,9 +566,9 @@ function holdTwoStage(): Stage {
   return {
     id: 'bd-hold2',
     title: '2人を 引きつけて パス',
-    theme: '運んで こえて、次も 固定',
-    tip: '1人目の 相手を 運んで こえたら、すぐ 出さない。次の ラインの 相手に 向かって 運ぼう。その 相手が 出てきたら、2人を 引きつけた ことに なる。そこで フリーの 味方へ。',
-    mission: { goal: '2人を 引きつけて ボランチ へ！', key: 'こえても、もう 1人 引き出す' },
+    theme: 'にげて、間を ねらう コース',
+    tip: 'FW と 勝負しなくて いい。FW から にげる ように、あいている ほうへ 運ぼう。こえたら 向きを かえて、MF と MF の 間を ねらう。通られたくない MF が 中へ 出てきたら、2人を 引きつけた ことに なる。そこで フリーの 味方へ。',
+    mission: { goal: '2人を 引きつけて ボランチ へ！', key: 'FW から にげて、間を ねらう' },
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ② 向かい合う 相手＋次の ライン', text: '向かい合う 相手を 運んで こえた あと、次の ラインで 待つ 相手（カバー）に 向かって 運ぶ。2人を 固定してから、味方に 時間と 場所を わたす。' },
     ],
