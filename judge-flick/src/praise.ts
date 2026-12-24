@@ -92,7 +92,7 @@ export const PRAISE: Record<string, string> = {
   'ro-feint': '動く ふりで はなれて、足元で もらった',
   'ro-notyet': '出せる ときに 入って、影で 受けた',
   'ro-which': '切られて いない ほうから 3人目へ',
-  'ro-cancel': '味方と 相手を 見て、待つか やめるか 決めた',
+  'ro-cancel': '相手を 見て、3人目への 道を えらんだ',
   zone: '近くで 止まって、味方の 逃げ道に なった',
   'ro-control': '止め方を 変えて、相手を かわした',
   'ro-rhythm': 'リズムを 変えて、相手を 遅れさせた',

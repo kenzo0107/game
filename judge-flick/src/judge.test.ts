@@ -934,9 +934,28 @@ describe('本から 足した ステージ', () => {
     };
     expect(cool('ro10-2').kind).toBe('dribble');
     expect(cool('ro10-3').to).toBe('h3');
-    expect(cool('ro10-6')).toMatchObject({ kind: 'pass', to: 'h2', result: { type: 'clear' } });
-    expect(beat('ro-cancel', 'ro10-6').options.find((o) => o.kind === 'dribble')!.result.type).toBe('lost');
-    expect(nearest('ro10-6')).toBeLessThan(nearest('ro10-2') - 1);
+    expect(cool('ro10-8')).toMatchObject({ kind: 'pass', to: 'h1', result: { type: 'clear' } });
+    expect(beat('ro-cancel', 'ro10-8').options.find((o) => o.kind === 'dribble')!.result.type).toBe('lost');
+    expect(nearest('ro10-8')).toBeLessThan(nearest('ro10-2') - 1);
+  });
+
+  it('3人目は まにあう？：相手が 外を 切れば 縦パスから 外の 3人目へ、中を 切れば 外に 当てて 奥の 3人目へ つなぐ', () => {
+    const { beats, start } = stage('ro-cancel');
+    const route: string[] = [];
+    for (let b: Beat | undefined = beats[start]; b; ) {
+      const o: ActionOption = b.options.find((x) => x.grade !== 'risky')!;
+      if (o.kind === 'pass') route.push(`${b.holder}→${o.to}`);
+      b = o.result.type === 'next' ? beats[o.result.beat] : undefined;
+    }
+    expect(route).toEqual(['h1→h2', 'h2→h3', 'h3→h2', 'h2→h4', 'h4→h1', 'h1→h2', 'h2→h1']);
+    const lost = (id: string) => beats[id].options.filter((o) => o.result.type === 'lost').map((o) => o.to).sort();
+    expect(lost('ro10-1')).toEqual(['h3', 'h4']);
+    expect(lost('ro10-5')).toEqual(['h1', 'h3']);
+    expect(lost('ro10-7')).toEqual(['h3', 'h4']);
+  });
+
+  it('3人目は まにあう？：相手は 上と 下の 細長い ところ（はばの 4分の1ずつ）へ 入らない', () => {
+    for (const b of Object.values(stage('ro-cancel').beats)) for (const a of ['a1', 'a2']) expect(Math.abs(b.positions[a].y), `${b.id} ${a}`).toBeLessThanOrEqual(3.5);
   });
 
   it('3人目は まにあう？：待つ ときは、体を 左へ 向けたまま、横へ ステップして 上へ 運ぶ', () => {
@@ -980,7 +999,7 @@ describe('本から 足した ステージ', () => {
 
   it('3人目は まにあう？：つながる パスの 道は あいていて、カットされる パスの 道は その 相手が ふさいでいる', () => {
     for (const b of Object.values(stage('ro-cancel').beats)) {
-      for (const o of b.options.filter((x) => x.kind === 'pass')) {
+      for (const o of b.options.filter((x) => x.kind === 'pass' && !(x.result.type === 'lost' && x.result.how === 'pressed'))) {
         const blocking = ['a1', 'a2'].filter((a) => distanceToSegment(b.positions[a], b.positions[b.holder], b.positions[o.to!]) <= PASS_CLEARANCE_M);
         expect(blocking, `${b.id} ${o.to}`).toEqual(o.result.type === 'lost' ? [o.result.by] : []);
       }
