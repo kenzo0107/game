@@ -862,6 +862,14 @@ describe('本から 足した ステージ', () => {
     expect(dist(drop.positions.a3, drop.positions.h4)).toBeGreaterThan(2.5);
   });
 
+  it('いまは 待って：パスを 選ぶ 場面では、先へ 進む 味方の ほかは だれへ 出しても カットされ、同じ 場面を くり返さない', () => {
+    for (const [id, forward] of [['ro8-2', 'h2'], ['ro8-4', 'h4']]) {
+      const passes = beat('ro-notyet', id).options.filter((o) => o.kind === 'pass');
+      expect(passes.map((o) => o.to).sort(), id).toEqual(['h1', 'h2', 'h3', 'h4', 'h5'].filter((p) => p !== beat('ro-notyet', id).holder));
+      for (const o of passes) expect(o.result.type === 'lost', `${id} ${o.to}`).toBe(o.to !== forward);
+    }
+  });
+
   it('いまは 待って：影へ 入ると DF が ついてきて、早いと ぴったり つかれ、落とした あとなら パスが 先に とどく', () => {
     const [early, now, last] = ['ro8-1', 'ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
     const risky = early.options.find((o) => o.grade === 'risky')!;

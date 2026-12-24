@@ -366,7 +366,7 @@ function notYetStage(): Stage {
       id: 'ro8-2',
       caption: '道が あいている 下へ',
       holder: 'h1',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [9, -3.3], a2: [-3, -3], a3: [-5, 5.6] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [9, -3.3], a2: [-3, -4], a3: [-5, 5.6] }),
       reacts: ['a3'],
       timeLimit: 3,
       options: [
@@ -390,7 +390,7 @@ function notYetStage(): Stage {
       id: 'ro8-4',
       caption: '影に 入った！ DF が 追いつく 前に',
       holder: 'h2',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [1, 1], h5: [8, 8], a1: [7.3, -6], a2: [-1.8, -2.8], a3: [-1.6, 2.2] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [1, 1], h5: [8, 8], a1: [7.3, -6], a2: [-2.5, -6.8], a3: [-1.6, 2.2] }),
       timeLimit: 3,
       closes: at({ a3: [-0.9, 1.9] }),
       options: [{ kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'clear' }, note: 'ついてくる DF より 先に、影で 受けた！' }],
