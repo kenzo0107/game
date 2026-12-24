@@ -79,7 +79,7 @@ export interface Beat {
   thoughts?: Record<string, string>;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */
   opening?: { at: Vec; radius: number };
-  /** だれも いない マーカー。lit なら 光らせ、lit で なければ 行き先の 輪も 出さず、自分で 見つけて もらう */
+  /** 動く 先に えらべる、だれも いない マーカー。lit なら 光らせ、lit で なければ 行き先の 輪も 出さず、自分で 見つけて もらう */
   free?: { at: Vec[]; lit: boolean };
 }
 

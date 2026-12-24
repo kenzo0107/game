@@ -1660,7 +1660,7 @@ describe('トラップと 同時の ターン', () => {
 
   describe('「あいてる 場所へ」', () => {
     const s = stage('ro-space');
-    const [first, pass, second] = ['ro6-1', 'ro6-2', 'ro6-3'].map((id) => beat('ro-space', id));
+    const [first, second] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
     const same = (a: Vec, b: Vec) => dist(a, b) < 1e-6;
     const vacant = (b: Beat) => s.markers!.filter((m) => !s.players.some((p) => p.team === 'home' && same(b.positions[p.id], m)));
     const sorted = (ps: Vec[]) => ps.map((p) => `${p.x},${p.y}`).sort();
@@ -1668,15 +1668,22 @@ describe('トラップと 同時の ターン', () => {
     /** 寄せて くる あいだの どの しゅん間でも、ボールから to への 道に いちばん 近い 相手との きょり */
     const gaps = (b: Beat, to: Vec) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.min(...['a1', 'a2'].map((id) => distanceToSegment(lerpVec(b.positions[id], b.closes?.[id] ?? b.positions[id], t), b.positions[b.holder], to))));
 
-    it('味方 6人は いつも 8つの マーカーの 上に いて、だれも いない 所が 2つ ある', () => {
-      expect(s.markers).toHaveLength(8);
-      for (const b of [first, pass, second]) expect(vacant(b), b.id).toHaveLength(2);
+    it('味方は みんな マーカーの 上に いて、パスに かかわる', () => {
+      const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);
+      for (const b of [first, second]) for (const id of home) expect(s.markers!.some((m) => same(b.positions[id], m)), `${b.id} ${id}`).toBe(true);
+      expect([...new Set([first, second].flatMap((b) => [b.holder, b.mover!]))].sort()).toEqual(home.sort());
     });
 
-    it('はじめは あいている 2つが 光り、つぎは 場所が かわって 光らない', () => {
-      for (const b of [first, second]) expect(sorted(b.free!.at), b.id).toEqual(sorted(vacant(b)));
+    it('動く 先は どれも あいていて、はじめは 光り、つぎは 光らない', () => {
+      for (const b of [first, second]) {
+        expect(sorted(b.free!.at), b.id).toEqual(sorted(b.options.map((o) => o.spot!)));
+        for (const at of b.free!.at) expect(vacant(b).some((m) => same(m, at)), b.id).toBe(true);
+      }
       expect([first.free!.lit, second.free!.lit]).toEqual([true, false]);
-      expect(sorted(first.free!.at)).not.toEqual(sorted(second.free!.at));
+    });
+
+    it('はじめに 相手に かくれて いた 場所が、ボールが 動くと 正解に なる', () => {
+      expect(spotOf(second, 'cool')).toEqual(spotOf(first, 'risky'));
     });
 
     it('あいていて ボールから 見える 所なら 通り、動かない ままや ほかの 所では 相手に かくれる', () => {
@@ -1688,16 +1695,8 @@ describe('トラップと 同時の ターン', () => {
       }
     });
 
-    it('下で 受けた あとは、右下への 道だけが あいている', () => {
-      for (const o of pass.options) {
-        const all = gaps(pass, pass.positions[o.to!]);
-        if (o.grade === 'risky') expect(Math.max(...all), o.to).toBeLessThan(SHOT_BLOCK_M);
-        else expect(Math.min(...all), o.to).toBeGreaterThan(PASS_CLEARANCE_M);
-      }
-    });
-
     it('相手は 時間と ともに ボールへ 寄せて くる', () => {
-      for (const b of [first, pass, second]) for (const [id, to] of Object.entries(b.closes!)) expect(dist(to, b.positions[b.holder]), `${b.id} ${id}`).toBeLessThan(dist(b.positions[id], b.positions[b.holder]) - 0.5);
+      for (const b of [first, second]) for (const [id, to] of Object.entries(b.closes!)) expect(dist(to, b.positions[b.holder]), `${b.id} ${id}`).toBeLessThan(dist(b.positions[id], b.positions[b.holder]) - 0.5);
     });
   });
 
