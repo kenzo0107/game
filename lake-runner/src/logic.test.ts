@@ -510,13 +510,34 @@ describe('あたらしい 障害', () => {
             expect(w.body.z).toBeLessThan(-2);
         });
 
-        test('とびついた ときの B を すぐ はなしても 落ちず、もう いちど おして はなすと おりられる', () => {
+        test('B を はなして いる 間だけ ぼうを ずり落ち、はなし つづけると 落ちる', () => {
+            const slid = (input: Input, sec: number) => {
+                const w = until('hang');
+                run(w, () => input, () => w.phase !== 'hang', sec);
+                return w;
+            };
+            const [held, loose] = [slid(holdB, 0.4), slid(none, 0.4)];
+            expect(loose.phase).toBe('hang');
+            expect(loose.body.y).toBeLessThan(held.body.y - 0.4);
+            expect(slid(none, 1).phase).toBe('falling');
+            expect(slid(holdB, 1).phase).toBe('hang');
+        });
+
+        test('とびつく ときに 押した B を おしつづければ、ずり落ちない', () => {
+            const w = until('brink');
+            const auto = player();
+            run(w, auto, () => w.phase === 'air', 5);
+            run(w, () => holdB, () => w.swingT >= Math.PI && w.phase === 'hang', 5);
+            expect(w.phase).toBe('hang');
+            expect(w.lift).toBe(0);
+        });
+
+        test('ずり落ちても、とちゅうで B を おしなおせば とまり、しゃめんへ おりられる', () => {
             const w = until('hang');
-            step(w, holdB, DT);
-            run(w, () => none, () => w.swingT >= Math.PI * 1.45);
-            expect(w.phase).toBe('hang');
-            step(w, pressing('B'), DT);
-            expect(w.phase).toBe('hang');
+            run(w, () => none, () => false, 0.4);
+            const slid = w.lift;
+            run(w, () => holdB, () => w.swingT >= Math.PI * 1.45);
+            expect(w.lift).toBe(slid);
             step(w, none, DT);
             expect(w.arc?.then).toBe('slant');
         });

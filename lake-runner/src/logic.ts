@@ -53,7 +53,7 @@ export interface World {
     /** バーとびのぼりと スクリュードライバーで B を 押しつづけて いる 時間と、はなして からの 時間 */
     charge: number;
     slack: number;
-    /** バーの、いま かけて いる 段からの 高さと、フックから 手前へ はなれた 幅（m） */
+    /** バーの、いま かけて いる 段からの 高さ（スクリュードライバーでは ぼうを ずり落ちた 長さ）と、フックから 手前へ はなれた 幅（m） */
     lift: number;
     apart: number;
     /** スクリュードライバーの ボタンを 押した 時刻。押す 前は null */
@@ -117,8 +117,8 @@ const HILLING = { stride: 0.5, back: 0.15, period: 1.2, from: 0.2, to: 0.8 };
 const DESCENT = { top: 6, ready: 3, last: 4, scoot: 0.75, settle: 0.8, period: 1.8 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
-/** 角度は、手前の がわを 0、むこうぎしの がわを π と した、上から みて 左まわりの 腕の 回り（rad）。腕は rest から stop まで 回って 止まる。free までに はなした B は、とびついた ときの 1打と みなす */
-const SCREW = { reach: 0.5, early: -0.4, late: 0.35, free: 0.5 * Math.PI, from: 1.32 * Math.PI, just: 1.44 * Math.PI, justTo: 1.57 * Math.PI, rest: -0.8 * Math.PI, stop: 1.7 * Math.PI };
+/** 角度は、手前の がわを 0、むこうぎしの がわを π と した、上から みて 左まわりの 腕の 回り（rad）。腕は rest から stop まで 回って 止まる。B を はなして いる 間は slip の 速さ（m/s）で ずり落ち、grip（m）を こえると ぼうから 落ちる */
+const SCREW = { reach: 0.5, early: -0.4, late: 0.35, slip: 1.3, grip: 0.9, from: 1.32 * Math.PI, just: 1.44 * Math.PI, justTo: 1.57 * Math.PI, rest: -0.8 * Math.PI, stop: 1.7 * Math.PI };
 /** しゃめんの ふんばり。back の 速さで ずり落ち、A を 1回 おすと tap だけ もちなおす（1秒・1回あたりの 割合） */
 const FOOTING = { land: 0.45, back: 0.3, tap: 0.16 };
 const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
@@ -519,6 +519,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (!input.pressed.includes('B') && landing <= SCREW.late) return;
             if (screwOpen(landing)) {
                 const { x, y, z } = onScrew(sec, landing);
+                w.lift = 0;
                 return jump(w, x, y, SCREW.reach, 0.3, 'hang', events, z);
             }
             events.push({ type: 'slide' });
@@ -541,18 +542,22 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         const released = !input.b && (w.charge > 0 || input.pressed.includes('B'));
         w.charge = input.b ? w.charge + dt : 0;
         w.swingT = screwTurn(w, sec);
-        Object.assign(w.body, onScrew(sec, w.swingT));
+        if (!input.b) w.lift += SCREW.slip * dt;
+        const { x: poleX, y: poleY, z: poleZ } = onScrew(sec, w.swingT);
+        Object.assign(w.body, { x: poleX, y: poleY - w.lift, z: poleZ });
         const thrown = w.swingT >= SCREW.stop;
-        if (!thrown && (!released || w.swingT < SCREW.free)) return;
-        if (thrown || w.swingT < SCREW.from) {
+        const landed = !thrown && released && w.swingT >= SCREW.from;
+        if (!landed) {
+            if (!thrown && w.lift < SCREW.grip) return;
             events.push({ type: thrown ? 'knock' : 'skid' });
-            drop(w, Math.sin(w.swingT) * 1.8, 0.5);
+            drop(w, Math.sin(w.swingT) * 1.8, thrown ? 0.5 : -SCREW.slip);
             w.vz = Math.cos(w.swingT) * 1.8;
             return;
         }
         rate(w, w.swingT >= SCREW.just && w.swingT <= SCREW.justTo, events);
         const { x, y, z } = onSlant(sec, FOOTING.land);
         w.power = w.reach = FOOTING.land;
+        w.lift = 0;
         jump(w, x, y, 0.45, 0.3, 'slant', events, z);
     },
     bones(w, sec, input, dt, events) {
@@ -1506,7 +1511,7 @@ export function promptOf(w: World): Prompt | null {
             if (w.phase === 'dash' || w.phase === 'brink') {
                 const landing = screwTurn(w, sec, SCREW.reach);
                 const at = (turn: number) => (turn - SCREW.rest) / (1 - SCREW.rest);
-                return { text: 'ぼうが ちかづいたら B で とびつけ！', button: w.phase === 'brink' && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
+                return { text: 'ぼうが ちかづいたら B で とびつき、おしつづけろ！', button: w.phase === 'brink' && screwOpen(landing) ? 'B' : null, gauge: { at: at(landing), from: at(SCREW.early), to: at(SCREW.late) } };
             }
             if (w.phase === 'slant') return { text: 'A れんだで ふんばれ！ すべり おちるぞ', button: 'A', mash: true, gauge: { at: w.power, from: 0.92, to: 1 } };
             if (w.phase === 'cross') return null;
@@ -1514,7 +1519,7 @@ export function promptOf(w: World): Prompt | null {
             const at = (turn: number) => turn / SCREW.stop;
             const good = w.swingT >= SCREW.from;
             const holding = w.charge > 0;
-            const text = good ? (holding ? 'いまだ！ B を はなせ' : 'B を おして はなせ！') : holding ? 'まだ はなすな！ みどりまで まて' : 'B を おしたまま みどりまで まて';
+            const text = good ? (holding ? 'いまだ！ B を はなせ' : 'B を おして はなせ！') : holding ? 'まだ はなすな！ みどりまで まて' : 'ずりおちる！ B を おしつづけろ';
             return { text, button: holding ? null : 'B', gauge: { at: at(w.swingT), from: at(SCREW.from), to: 1, just: at(SCREW.just), justTo: at(SCREW.justTo) } };
         }
         case 'bones': return { text: 'ほねが とおりすぎたら A で ダッシュ', button: w.phase === 'watch' ? 'A' : null };
