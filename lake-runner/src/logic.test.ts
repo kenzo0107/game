@@ -759,9 +759,11 @@ describe('あたらしい 障害', () => {
         test('かべは 1まいずつ 重なり、ぶつかるたびに 必要な いきおいが 上がる', () => {
             const { w } = collide(every(6, 'B'));
             const needs: number[] = [];
+            const heats: number[] = [];
             const mash = every(8, 'A');
             for (const n of [1, 2, 3]) {
                 needs.push(promptOf(w)!.gauge!.from);
+                heats.push(promptOf(w)!.gauge!.heat!);
                 const events = run(w, mash, () => w.n === n, 20);
                 expect(w.n).toBe(n);
                 expect(events.filter((e) => e.type === 'knock')).toHaveLength(n < 3 ? 1 : 0);
@@ -769,6 +771,7 @@ describe('あたらしい 障害', () => {
             }
             expect(needs[0]).toBeLessThan(needs[1]);
             expect(needs[1]).toBeLessThan(needs[2]);
+            expect(heats).toEqual([0, 1, 2]);
             expect(w.phase).toBe('leave');
         });
     });

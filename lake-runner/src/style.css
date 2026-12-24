@@ -32,6 +32,16 @@ header { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: ca
 #gauge i { position: absolute; top: 0; bottom: 0; }
 #gauge .good { background: #3ecb93; }
 #gauge .just { background: #ffe04a; }
+#gauge .fill { display: none; left: 0; background: linear-gradient(#ffffff70, #fff0 55%) var(--heat); opacity: .7; }
+#gauge:not([data-heat="-1"]) { --heat: #3ecb93; height: 24px; border-radius: 12px; }
+#gauge[data-heat="1"] { --heat: #ff9420; }
+#gauge[data-heat="2"] { --heat: #ff3b30; }
+#gauge:not([data-heat="-1"]) .fill { display: block; }
+#gauge:not([data-heat="-1"]) .good { background: var(--heat); opacity: .32; border-left: 3px solid #fff; }
+#gauge:not([data-heat="-1"]) .just { opacity: .5; }
+#gauge.full { box-shadow: 0 0 16px 3px var(--heat); }
+#gauge.full .fill { opacity: 1; }
+#gauge[data-heat="2"].full { animation: rattle .09s infinite alternate; }
 #gauge b { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #0b2c3c; }
 .pad { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); width: 112px; height: 112px; border-radius: 50%; pointer-events: auto; font-size: 44px; font-weight: 900; line-height: 1; opacity: .62; border: 4px solid #ffffff90; box-shadow: 0 7px 0 #0b2c3c70; }
 #a { left: calc(22px + env(safe-area-inset-left)); background: #ef5b4a; }
@@ -122,6 +132,7 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
 @keyframes fade { to { opacity: 0; } }
 @keyframes part-up { 25% { transform: translate(2%, -.3%); } to { transform: translate(8%, -62%); } }
 @keyframes part-down { 25% { transform: translate(-2%, .3%); } to { transform: translate(-8%, 62%); } }
+@keyframes rattle { from { transform: translate(-2px, 1px); } to { transform: translate(2px, -1px); } }
 @keyframes beat { to { transform: scale(1.08); } }
 @keyframes pop { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-20px); } }
 @keyframes slam { from { opacity: 0; transform: scale(2.6); } }
@@ -154,6 +165,7 @@ h1 { font-family: "Shinobi Title", "Hiragino Maru Gothic ProN", sans-serif; font
   .opening #foot { grid-row: 4; }
 }
 @media (prefers-reduced-motion: reduce) {
+  #gauge { animation: none !important; }
   #logo * { animation: none !important; }
   .star, #cutin .blade { display: none; }
   #cutin * { animation: none; }

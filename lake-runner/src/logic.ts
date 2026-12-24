@@ -16,12 +16,12 @@ export type GameEvent =
     | { type: 'rate'; just: boolean; points: number }
     | { type: 'clear'; bonus: number };
 
-/** 画面に 出す 操作の 案内。gauge は 0〜1 の 目印と 緑の 範囲 */
+/** 画面に 出す 操作の 案内。gauge は 0〜1 の 目印と 緑の 範囲。heat が あると 目印まで ぬりつぶし、数が 大きいほど 熱い 色に する */
 export interface Prompt {
     text: string;
     button: Button | 'AB' | null;
     mash?: boolean;
-    gauge?: { at: number; from: number; to: number; just?: number; justTo?: number };
+    gauge?: { at: number; from: number; to: number; just?: number; justTo?: number; heat?: number };
 }
 
 interface Arc { x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; h: number; t: number; T: number; then: string }
@@ -1571,9 +1571,9 @@ export function promptOf(w: World): Prompt | null {
             return w.phase === 'approach' || w.arc?.then === 'leave' ? null : { text: 'とまるな！ A で もう いっぽ', button: 'A' };
         }
         case 'tackle': {
-            if (w.phase !== 'push') return { text: 'B れんだで ダッシュ！ いきおいを ためろ', button: 'B', mash: true, gauge: { at: w.power, from: TACKLING.good, to: 1, just: TACKLING.just } };
+            if (w.phase !== 'push') return { text: 'B れんだで ダッシュ！ いきおいを ためろ', button: 'B', mash: true, gauge: { at: w.power, from: TACKLING.good, to: 1, just: TACKLING.just, heat: 0 } };
             const text = ['A れんだで おしきれ！', '2まいだ！ もっと はやく A れんだ', '3まいだ！ ぜんりょくで A れんだ'][w.n];
-            return { text, button: 'A', mash: true, gauge: { at: w.power, from: TACKLING.need[w.n], to: 1 } };
+            return { text, button: 'A', mash: true, gauge: { at: w.power, from: TACKLING.need[w.n], to: 1, heat: w.n } };
         }
         case 'swim': return w.phase === 'swim' ? { text: 'A・B こうごに みずを かけ！', button: nextHand(w), mash: true } : { text: 'さかながれの すいそうへ！', button: null };
         case 'belt': {

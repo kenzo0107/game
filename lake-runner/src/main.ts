@@ -267,6 +267,20 @@ function drawArea(name: string) {
     if ($('area').textContent !== name) $('area').textContent = name;
 }
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+let filled = { at: 0, heat: -1 };
+function drawFill(at: number, from: number, heat = -1) {
+    const gauge = $('gauge');
+    const last = filled;
+    filled = { at, heat };
+    gauge.dataset.heat = String(heat);
+    gauge.classList.toggle('full', heat >= 0 && at >= from);
+    if (heat < 0 || calm.matches) return;
+    const fill = gauge.querySelector<HTMLElement>('.fill')!;
+    if (at - last.at > 0.03) fill.animate([{ boxShadow: 'inset 0 0 0 24px #ffffff73' }, { boxShadow: 'inset 0 0 0 24px #fff0' }], 160);
+    if (heat > Math.max(0, last.heat)) gauge.animate([{ transform: 'scale(1.18, 2)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2, 1.6, .4, 1)' });
+}
+
 function drawHud() {
     const prompt = promptOf(world);
     $('time').textContent = world.practice ? '∞' : world.time.toFixed(1);
@@ -287,14 +301,16 @@ function drawHud() {
     }
     const gauge = prompt?.gauge;
     $('gauge').hidden = !gauge;
+    drawFill(gauge?.at ?? 0, gauge?.from ?? 0, gauge?.heat);
     if (!gauge) return;
     const percent = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
-    const [good, just, mark] = [...$('gauge').children] as HTMLElement[];
+    const [good, just, fill, mark] = [...$('gauge').children] as HTMLElement[];
     good.style.left = percent(gauge.from);
     good.style.right = percent(1 - gauge.to);
     just.hidden = gauge.just === undefined;
     just.style.left = percent(gauge.just ?? 1);
     just.style.right = percent(1 - (gauge.justTo ?? gauge.to));
+    fill.style.width = percent(gauge.at);
     mark.style.left = percent(gauge.at);
 }
 
