@@ -2391,6 +2391,17 @@ describe('影を 突く の トラップ', () => {
 describe('横へ 運んで 前を あける', () => {
   const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
 
+  it('となりの CB には FW が ついていて、どの 味方へ パスを 出しても ステージが 終わる', () => {
+    const beats = Object.values(stage('bd-carry-side').beats);
+    expect(beats.map((b) => b.id)).toEqual(['bd9-1', 'bd9-2']);
+    for (const b of beats) {
+      const passes = b.options.filter((o) => o.kind === 'pass');
+      expect(passes.map((o) => o.to).sort()).toEqual(['h10', 'h4', 'h8']);
+      expect(passes.find((o) => o.to === 'h4')!.result, b.id).toMatchObject({ type: 'lost', by: 'a9' });
+      for (const o of passes) expect(o.result.type, `${b.id} ${o.to}`).not.toBe('next');
+    }
+  });
+
   it('寄せる 相手の MF は、ボールより 左の MF の 側に 残り、パスを 警戒しながら 前へ 出る', () => {
     const [from, to] = [before.positions.a6, after.positions.a6];
     expect(to.x).toBeLessThan(after.positions.h5.x);

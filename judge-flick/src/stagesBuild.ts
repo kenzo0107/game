@@ -490,7 +490,7 @@ function carrySideStage(): Stage {
       id: 'bd9-1',
       caption: '前の MF への 道に 相手が いる。どかすには？',
       holder: 'h5',
-      positions: at({ h5: [8, -22], h4: [-12, -26], h8: [-8, -6], h10: [12, -4], a6: [-3, -12], a8: [10, -7], a10: [12, -18] }),
+      positions: at({ h5: [8, -22], h4: [-12, -26], h8: [-8, -6], h10: [12, -4], a6: [-3, -12], a8: [10, -7], a9: [-9.3, -24.3], a10: [12, -18] }),
       tags: { h5: { name: 'CB', role: 'うしろの まん中' }, h8: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       options: [
         { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd9-2' }, note: '横へ 運んで さそった！ ボールを とりに 出てくれば、ふさがれていた 前への 道が あく' },
@@ -501,7 +501,7 @@ function carrySideStage(): Stage {
       id: 'bd9-2',
       caption: '相手が 寄せてきた！ 広がって 下がった 味方は？',
       holder: 'h5',
-      positions: at({ h5: [1, -21], h4: [-12, -26], h8: [-12.5, -8.5], h10: [12, -4], a6: [-1.3, -16], a8: [9, -7], a10: [8, -19] }),
+      positions: at({ h5: [1, -21], h4: [-12, -26], h8: [-12.5, -8.5], h10: [12, -4], a6: [-1.3, -16], a8: [9, -7], a9: [-8.8, -23.6], a10: [8, -19] }),
       backSteps: ['h8'],
       timeLimit: 3,
       options: [
@@ -519,7 +519,7 @@ function carrySideStage(): Stage {
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ④ 相手の 間（横）', text: '横に 向かって 運ぶと、相手は 出るべきか ついていくべきか 迷う。プレスに 出た 相手の うしろで 受けられる。' },
     ],
-    players: roster(['h5', 'h4', 'h8', 'h10'], ['a6', 'a8', 'a10']),
+    players: roster(['h5', 'h4', 'h8', 'h10'], ['a6', 'a8', 'a9', 'a10']),
     start: 'bd9-1',
     beats: byId(beats),
   };
