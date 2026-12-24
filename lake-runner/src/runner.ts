@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { DIAMOND_SHARP, DIAMOND_WIDE, GRIP_Z, REACH, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SCALE, SPIDER_SEC, cliffSec, crouching, diamondClock, diamondTilt, ladderPower, onFace, onTrampoline, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -185,6 +185,7 @@ export class Runner {
         const { pose, speed, since } = w.body;
         if (sec && (onPlate(w, sec) || (sec.kind === 'steps' && pose === 'air'))) return this.play('Sprint', 0.12, 0, strideAt(w, sec));
         if (sec?.kind === 'glider' && onTrampoline(w)) return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - sinking(w)));
+        if (w.phase === 'crouch') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * (1 - crouching(w)));
         switch (pose) {
             case 'run': {
                 const gait = speed > 4.4 ? 'Sprint' : 'Jog';
@@ -274,9 +275,9 @@ export class Runner {
         return sec?.kind === 'diamond' && (w.body.pose === 'walk' || w.body.pose === 'scramble');
     }
 
-    /** まるたの おかの 頂上で、はった 姿勢から 走りへ うつる 間か */
+    /** まるたの おかの 頂上で、はった 姿勢から 立ち上がる 間か */
     private gettingUp(w: World, sec: Section | undefined): boolean {
-        return sec?.kind === 'hill' && w.body.pose === 'run' && this.lying > 0.02;
+        return sec?.kind === 'hill' && w.body.pose !== 'crawl' && this.lying > 0.02;
     }
 
     private bend(w: World, sec: Section | undefined) {

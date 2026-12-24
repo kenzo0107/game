@@ -16,7 +16,7 @@ export const SPIDER_STEP = 0.42;
 export const SPIDER_HALF = 0.78;
 const SPIDER_DROP = 1.4;
 /** land は、とびうつって 立つ のぼりの 位置（m） */
-export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5 };
+export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
 export const SCREW_R = 2.2;
@@ -118,6 +118,8 @@ const ropeSpacing = 4.8;
 const ledgeSpan = HOLD_GAP * (HOLDS - 1) + LEDGE_GAP;
 export const pivotOf = (sec: Section, i: number) => ({ x: sec.start + 2.8 + ropeSpacing * i, y: sec.y + 1.9 + ROPE_LEN });
 export const hillHeight = (d: number) => HILL.high * Math.max(0, Math.min(1, d / HILL.up, (HILL.len - d) / (HILL.len - HILL.flat)));
+/** 手前から i 本目の まるたの、のぼりくちからの 距離（m） */
+export const logOf = (i: number) => HILL.r + ((HILL.len - HILL.r * 2) * i) / (HILL.logs - 1);
 export const onHill = (sec: Section, d: number) => ({ x: sec.start + d, y: sec.y + hillHeight(d) });
 export const prismOf = (sec: Section) => ({ x: sec.start + 1 + PRISM.half, y: sec.y });
 /** 三角柱の 上の 面で、まんなかから 前へ lead 進んだ ところ。tilt は むこう側が 下がる 向きが 正（rad） */

@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_STEP, STAGES, TACKLE, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, onHill, onPrism, pillarOf, pivotOf, plateOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_GAP, DIAMOND_SHARP, DIAMOND_WIDE, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_STEP, STAGES, TACKLE, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, pillarOf, pivotOf, plateOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
@@ -40,7 +40,7 @@ export interface World {
     phase: string;
     pt: number;
     n: number;
-    /** いまの ひしがたで のりかえた 角の 数 */
+    /** いまの ひしがたで のりかえた 角の 数。まるたの おかでは おりた 段の 数 */
     hops: number;
     /** ひしがたの 中心から 前へ 進んだ 距離（m）。手前の はしでは 負に なる */
     lead: number;
@@ -109,8 +109,10 @@ const BEAT = { early: 0.18, just: 0.1, late: 0.25, echo: 0.12, slide: 0.35 };
 const lateSec = (sec: Section & { kind: 'steps' }) => sec.hold * BEAT.late;
 const BUMP = 2;
 const FALL_LIMIT = 5;
-/** period は のぼりの ゲージの 目印が 1往復する 時間、from〜to は その みどりの 範囲 */
-const HILLING = { stride: 0.5, back: 0.15, period: 1.8, from: 0.28, to: 0.72, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
+/** period は のぼりの ゲージの 目印が 1往復する 時間（1歩は その 半分）、from〜to は その みどりの 範囲 */
+const HILLING = { stride: 0.5, back: 0.15, period: 1.2, from: 0.2, to: 0.8 };
+/** top は くだりはじめの まるた。ready 段 おりると 大ジャンプを ためられ、last 段より 下へは おりない */
+const DESCENT = { top: 6, ready: 3, last: 4, hop: 0.26, period: 1.8 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
 const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
@@ -210,7 +212,10 @@ function chargeLadder(w: World, input: Input, dt: number) {
 export function cancelCharge(w: World) {
     w.charge = 0;
     if (w.phase === 'charge') go(w, 'bounce');
+    if (w.phase === 'crouch') go(w, 'down');
 }
+/** まるたの おかで 大ジャンプを ためた ぐあい（0〜1） */
+export const crouching = (w: World) => (w.phase === 'crouch' ? kip(w.pt, DESCENT.period) : 0);
 export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
 export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
@@ -300,6 +305,7 @@ function expected(w: World): Button | null {
         return w.n === 0 || early || w.phase === 'skid' || w.arc?.then === 'skid' ? null : w.letters[w.n - 1];
     }
     if (kind === 'cliff' && crossesLedge(w.n + 1)) return null;
+    if (kind === 'hill') return w.arc?.then === 'down' ? 'A' : null;
     if (kind === 'board') return w.letters[w.n];
     return kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
 }
@@ -411,17 +417,38 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.power = Math.max(HILL.land, w.power - HILLING.back * dt);
             w.lead += (w.power - w.lead) * Math.min(1, dt * 10);
             if (w.lead >= (HILL.up + HILL.flat) / 2) go(w, 'down');
-        } else {
-            setPose(w, 'run');
-            w.body.speed = HILLING.fast + HILLING.accel * w.pt;
-            w.lead += w.body.speed * dt;
-            const left = HILL.len - w.lead;
-            // 早い B で 落とすと、のぼりの 交互押しの 勢いが 残っただけで 落ちる
-            if (input.pressed.includes('B') && left <= HILLING.good) {
-                rate(w, left <= HILLING.just, events);
-                return jump(w, sec.end + 0.7, sec.endY, 0.7, 0.9, 'leave', events);
+        } else if (w.lead < logOf(DESCENT.top)) {
+            setPose(w, 'walk');
+            w.body.speed = WALK;
+            w.lead = Math.min(logOf(DESCENT.top), w.lead + WALK * dt);
+        } else if (w.phase === 'down') {
+            setPose(w, 'idle');
+            w.body.speed = 0;
+            const press = take(w, input, true);
+            if (input.b && w.hops >= DESCENT.ready) go(w, 'crouch');
+            else if (press === 'A' && w.hops < DESCENT.last) {
+                w.hops += 1;
+                w.lead = logOf(DESCENT.top + w.hops);
+                const { x, y } = onHill(sec, w.lead);
+                events.push({ type: 'step' });
+                // jump だと 1段ごとに かけ声が 出て、さいごの 大ジャンプが 目立たない
+                w.arc = { x0: w.body.x, y0: w.body.y, z0: 0, x1: x, y1: y, z1: 0, h: 0.22, t: 0, T: DESCENT.hop, then: 'down' };
+                w.body.since = 0;
+                setPose(w, 'air');
+                return go(w, 'air');
             }
-            if (left <= 0) return drop(w, 1.2, 0);
+        } else if (!input.b) {
+            const power = crouching(w);
+            if (w.pt < CHARGE.tap) {
+                wrong(events);
+                return go(w, 'down');
+            }
+            if (power < KIP.good) {
+                events.push({ type: 'slide' });
+                return jump(w, sec.end - 0.5, sec.endY, 0.7, 0.5, 'drown', events);
+            }
+            rate(w, power >= KIP.just, events);
+            return jump(w, sec.end + 0.7, sec.endY, 0.9, 1.2, 'leave', events);
         }
         Object.assign(w.body, onHill(sec, w.lead));
     },
@@ -1396,10 +1423,14 @@ export function promptOf(w: World): Prompt | null {
         }
         case 'hill': {
             if (w.phase === 'up') return { text: `みどりで ${nextHand(w)}！ はって のぼれ`, button: hillOpen(w) ? nextHand(w) : null, gauge: { at: hillGauge(w), from: HILLING.from, to: HILLING.to } };
-            if (w.phase !== 'down') return null;
-            const at = (left: number) => 1 - left / HILL.len;
-            const left = HILL.len - w.lead;
-            return { text: 'みどりで B！ むこうぎしへ とべ', button: left <= HILLING.good ? 'B' : null, gauge: { at: at(left), from: at(HILLING.good), to: 1, just: at(HILLING.just) } };
+            if (w.phase === 'crouch') {
+                const power = crouching(w);
+                const enough = power >= KIP.good;
+                return { text: enough ? 'いまだ！ B を はなせ' : 'まだ はなすな！ みどりまで ためろ', button: enough ? null : 'B', gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
+            }
+            if (w.phase !== 'down' && w.arc?.then !== 'down') return null;
+            if (w.hops < DESCENT.ready) return { text: `A で 1だんずつ おりろ！ あと ${DESCENT.ready - w.hops}だん`, button: w.phase === 'down' ? 'A' : null };
+            return { text: 'B を ながおしして おおジャンプ！', button: w.phase === 'down' ? 'B' : null };
         }
         case 'screw': {
             if (w.phase === 'watch') {

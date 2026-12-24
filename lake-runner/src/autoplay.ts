@@ -22,6 +22,7 @@ export function player() {
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }
         if (sec.kind === 'glider' && onTrampoline(w)) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
+        if (sec.kind === 'hill' && prompt.button !== 'A' && (w.phase === 'crouch' || (w.phase === 'down' && prompt.button))) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         const press = (button: Button, wait: number): Input => {
             cool = wait;
             return { a: false, b: false, pressed: [button] };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE_ARMS, BONE_GAP, BONE_LEN, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GRIP_Z, HILL, HOLDS, LIFTS, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SCREW_R, SPIDER_HALF, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, boneOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAngle, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -252,7 +252,7 @@ export class Course {
     }
 
     private hill(sec: Of<'hill'>) {
-        const r = 0.27;
+        const { r } = HILL;
         const shape = new THREE.Shape().moveTo(0, -0.7);
         for (const d of [0, HILL.up, HILL.flat, HILL.len]) shape.lineTo(d, hillHeight(d) - r);
         shape.lineTo(HILL.len, -0.7);
@@ -260,15 +260,14 @@ export class Course {
         for (const z of [-1.5, 1.42]) this.add(new THREE.Mesh(side.clone(), paint(0x8d97a3, 0.5)), sec.start, sec.y, z);
         side.dispose();
         for (const x of [0.3, HILL.up, HILL.flat, HILL.len - 0.3]) this.truss([sec.start + x, -1, -1.2], [sec.start + x, sec.y - 0.6, -1.2], 0.26);
-        const count = 12;
-        const logs = Array.from({ length: count }, (_, i) => {
-            const d = r + ((HILL.len - r * 2) * i) / (count - 1);
+        const logs = Array.from({ length: HILL.logs }, (_, i) => {
+            const d = logOf(i);
             const cap = new THREE.MeshStandardMaterial({ map: rings.clone(), roughness: 0.6 });
             const log = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 3.1, 20).rotateX(Math.PI / 2), [new THREE.MeshStandardMaterial({ map: grooves.clone(), roughness: 0.7 }), cap, cap]);
             return this.add(log, sec.start + d, sec.y + hillHeight(d) - r);
         });
         this.updaters.push((w, dt) => {
-            const moving = this.here(w, sec) && ['up', 'down'].includes(w.phase);
+            const moving = this.here(w, sec) && w.phase === 'up';
             for (const log of logs) log.rotation.z += dt * (moving && Math.abs(log.position.x - w.body.x) < 0.9 ? 5 : 0.8);
         });
     }

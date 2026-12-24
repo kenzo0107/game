@@ -271,9 +271,18 @@ describe('あたらしい 障害', () => {
 
     const climbing = (w: World) => (w.phase === 'up' && promptOf(w)?.button ? pressing(nextHand(w)) : none);
 
-    test('まるたの おかで 落ちると、まるたの 上から 始まる', () => {
+    const descended = (steps: number) => {
         const w = at('hill');
-        run(w, climbing, lost, 20);
+        run(w, climbing, () => w.phase === 'down', 20);
+        run(w, () => (w.hops < steps && w.phase === 'down' ? pressing('A') : none), () => w.hops === steps && w.phase === 'down', 5);
+        expect(w.hops).toBe(steps);
+        return w;
+    };
+    const holding = (until: number) => (w: World): Input => ({ a: false, b: w.phase === 'down' || (w.phase === 'crouch' && w.pt < until), pressed: [] });
+
+    test('まるたの おかで 落ちると、まるたの 上から 始まる', () => {
+        const w = descended(3);
+        run(w, holding(0.3), lost, 5);
         run(w, () => none, () => w.status === 'play', 5);
         expect(w.phase).toBe('up');
         expect(w.body.y).toBeGreaterThan(sectionOf(w)!.y);
@@ -315,7 +324,7 @@ describe('あたらしい 障害', () => {
         expect(events.some((e) => e.type === 'slip')).toBe(true);
     });
 
-    test('まるたの おかは みどりで 交互に 押すと、はって 10秒 以内に のぼれる', () => {
+    test('まるたの おかは みどりで 交互に 押すと、はって 5秒 以内に のぼれる', () => {
         const w = at('hill');
         const poses = new Set<string>();
         const start = w.t;
@@ -324,7 +333,7 @@ describe('あたらしい 障害', () => {
             return climbing(w);
         }, () => w.phase === 'down' || lost(w), 20);
         expect(w.phase).toBe('down');
-        expect(w.t - start).toBeLessThan(10);
+        expect(w.t - start).toBeLessThan(5);
         expect([...poses]).toEqual(['crawl']);
     });
 
@@ -351,11 +360,76 @@ describe('あたらしい 障害', () => {
         expect(w.power).toBeLessThan(before - 0.2);
     });
 
-    test('まるたの おかは 頂上を こえた 直後に 押しても 落ちない', () => {
+    test('まるたの おかは みどりで 押しつづけると、一定の 拍で のぼる', () => {
+        const w = at('hill');
+        const beats: number[] = [];
+        run(w, () => {
+            const input = climbing(w);
+            if (input.pressed.length) beats.push(w.t);
+            return input;
+        }, () => w.phase === 'down', 20);
+        const gaps = beats.slice(1).map((t, i) => t - beats[i]);
+        expect(gaps.length).toBeGreaterThan(3);
+        expect(Math.max(...gaps)).toBeLessThan(0.65);
+        expect(Math.min(...gaps)).toBeGreaterThan(0.55);
+    });
+
+    test('まるたの おかの くだりは A 1回で 1段だけ、なめらかに おりる', () => {
         const w = at('hill');
         run(w, climbing, () => w.phase === 'down', 20);
-        run(w, () => (w.pt < 0.3 ? pressing('B') : promptOf(w)?.button === 'B' ? pressing('B') : none), () => w.phase === 'leave' || lost(w), 10);
+        run(w, () => none, () => promptOf(w)?.button === 'A' && w.body.pose === 'idle', 2);
+        const { x, y } = w.body;
+        let last = x;
+        let widest = 0;
+        step(w, pressing('A'), DT);
+        run(w, () => {
+            widest = Math.max(widest, Math.abs(w.body.x - last));
+            last = w.body.x;
+            return none;
+        }, () => false, 2);
+        expect(w.hops).toBe(1);
+        expect(w.body.x - x).toBeGreaterThan(0.4);
+        expect(w.body.x - x).toBeLessThan(0.6);
+        expect(w.body.y).toBeLessThan(y);
+        expect(widest).toBeLessThan(0.05);
+    });
+
+    test.each([3, 4])('まるたの おかは %i段 おりて B を ながおしし、みどりで はなすと とびこえる', (steps) => {
+        const w = descended(steps);
+        const events = run(w, (now) => ({ ...none, b: promptOf(now)?.button === 'B' }), () => w.phase === 'leave' || lost(w), 5);
         expect(w.phase).toBe('leave');
+        expect(events.some((e) => e.type === 'rate')).toBe(true);
+    });
+
+    test('まるたの おかは 2段までしか おりて いないと ためられない', () => {
+        const w = descended(2);
+        run(w, () => ({ ...none, b: true }), () => false, 1);
+        expect(w.phase).toBe('down');
+    });
+
+    test('まるたの おかは 4段より 下へは おりない', () => {
+        const w = descended(4);
+        run(w, () => pressing('A'), () => false, 1);
+        expect([w.hops, w.phase]).toEqual([4, 'down']);
+    });
+
+    test.each([['ためが たりずに', 0.35], ['ためすぎて', 1.6]])('まるたの おかは %s はなすと とどかずに 落ちる', (_, sec) => {
+        const w = descended(3);
+        const events = run(w, holding(sec), () => w.phase === 'leave' || lost(w), 6);
+        expect(w.status).toBe('down');
+        expect(events.some((e) => e.type === 'slide')).toBe(true);
+    });
+
+    test('まるたの おかは B に さわっただけや、ポーズでは とばない', () => {
+        const w = descended(3);
+        run(w, () => ({ ...none, b: true }), () => w.phase === 'crouch' && w.pt > 0.05, 1);
+        step(w, none, DT);
+        expect(w.phase).toBe('down');
+        run(w, () => ({ ...none, b: true }), () => w.pt > 0.8, 2);
+        expect(w.phase).toBe('crouch');
+        cancelCharge(w);
+        step(w, none, DT);
+        expect(w.phase).toBe('down');
     });
 
     test('バーごと とんで 早めに A を 押しても 体は 受け皿まで なめらかに うごく', () => {
