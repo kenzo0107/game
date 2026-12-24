@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -937,6 +937,25 @@ describe('本から 足した ステージ', () => {
     expect(cool('ro10-6')).toMatchObject({ kind: 'pass', to: 'h2', result: { type: 'clear' } });
     expect(beat('ro-cancel', 'ro10-6').options.find((o) => o.kind === 'dribble')!.result.type).toBe('lost');
     expect(nearest('ro10-6')).toBeLessThan(nearest('ro10-2') - 1);
+  });
+
+  it('3人目は まにあう？：待つ ときは、体を 左へ 向けたまま、横へ ステップして 上へ 運ぶ', () => {
+    const [from, to] = [beat('ro-cancel', 'ro10-2'), beat('ro-cancel', 'ro10-3')].map((b) => b.positions.h2);
+    expect(to.y).toBeGreaterThan(from.y);
+    expect(beat('ro-cancel', 'ro10-3').sideSteps).toEqual({ x: -1, y: 0 });
+    const cuts = buildDemo(stage('ro-cancel')).cuts.filter((c) => c.sideSteps);
+    expect(cuts.map((c) => [c.carrier, c.sideSteps])).toEqual([['h2', { x: -1, y: 0 }]]);
+    expect(dist(from, to) / cuts[0].duration).toBeLessThanOrEqual(SIDE_STEP.maxMps + 1e-9);
+  });
+
+  it('横への ステップは、体の 向きと 直角に 運ぶ ドリブルだけで 使う', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
+      const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
+      if (!next?.sideSteps) continue;
+      const [from, to] = [b.positions[b.holder], next.positions[b.holder]];
+      expect([o.kind, o.duel, next.holder], b.id).toEqual(['dribble', undefined, b.holder]);
+      expect((to.x - from.x) * next.sideSteps.x + (to.y - from.y) * next.sideSteps.y, b.id).toBeCloseTo(0);
+    }
   });
 
   it('3人目は まにあう？：つながる パスの 道は あいていて、カットされる パスの 道は その 相手が ふさいでいる', () => {
@@ -2194,6 +2213,23 @@ describe('ライン上で 受けて ターン', () => {
 
     it('お手本では、左、右の 順に 体を 開いてから ボールへ 向き直る', () => {
       expect([0, 0.3, 0.66, 1].map(demoGlance)).toEqual([0, -1, 1, 0]);
+    });
+  });
+
+  describe('体の 向きを 保って 横へ 動く ステップ', () => {
+    const phases = Array.from({ length: 100 }, (_, i) => i / 100);
+
+    it('どちらかの 足が いつも 地面に つき、ついて いる 足は すべらない', () => {
+      const speed = 1.5;
+      expect(phases.every((p) => Math.min(sideStepFeet(p, speed).left.lift, sideStepFeet(p, speed).right.lift) === 0)).toBe(true);
+      const onGround = phases.filter((p) => p < SIDE_STEP.planted).map((p) => sideStepFeet(p, speed).left.along + speed * p * SIDE_STEP.periodS);
+      for (const at of onGround) expect(at).toBeCloseTo(onGround[0]);
+    });
+
+    it('いちばん 速い ときも、よせた 足は 反対の 足と 交差しない', () => {
+      const peak = SIDE_STEP.maxMps * 1.5;
+      const gaps = phases.map((p) => sideStepFeet(p, peak)).map(({ left, right }) => Math.abs(left.along - right.along));
+      expect(Math.max(...gaps)).toBeLessThan(0.6);
     });
   });
 

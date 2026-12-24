@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -109,6 +109,7 @@ interface Motion {
   shoulderChecks?: string[];
   /** ボールを 見たまま、両足で はねる ステップで 動く 選手 */
   backSteps?: string[];
+  sideSteps?: Vec;
   runOn?: RunOn;
   /** 走りを 止めずに パスを 出せるよう、この 動きの 終わりに 足が ボールへ 当たるように 蹴り始める */
   windsUp?: { id: string; style: KickStyle; dir: Vec | null; started: boolean };
@@ -735,7 +736,12 @@ class Game {
         moving.add(m.receiver.id);
       }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
-      for (const id of m.backSteps ?? []) this.pitch.standSideOn(id, 0, 0, t < 1);
+      for (const id of m.backSteps ?? []) this.pitch.standSideOn(id, 0, 0, t < 1 ? 'back' : null);
+      if (m.sideSteps && m.carrier) {
+        this.facing[m.carrier] = m.sideSteps;
+        moving.add(m.carrier);
+        this.pitch.standSideOn(m.carrier, 0, 0, t < 1 ? 'side' : null);
+      }
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
       if (m.runOn) {
         const me = this.positions[m.runOn.id];
@@ -800,7 +806,7 @@ class Game {
     const pose = sideOnPose(this.positions[s.id], this.pitch.ballPos, closed ? 0 : s.turn);
     this.facing[s.id] = pose.body;
     moving.add(s.id);
-    this.pitch.standSideOn(s.id, pose.look, closed ? 0 : s.sight, !closed);
+    this.pitch.standSideOn(s.id, pose.look, closed ? 0 : s.sight, closed ? null : 'back');
     if (closed) this.sideOn = null;
   }
 
@@ -1301,6 +1307,13 @@ class Game {
     if (this.motion) this.motion.backSteps = ids;
   }
 
+  private stepAside(facing: Vec, holder: string, next: Beat): void {
+    const receivers = next.options.flatMap((o) => (o.kind === 'pass' && o.to ? [o.to] : []));
+    const points = [holder, ...receivers].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
+    this.cameraShot = { points, overview: { actor: next.positions[holder], points } };
+    if (this.motion) this.motion.sideSteps = facing;
+  }
+
   private frameLookBack(mover: string, spot: Vec, shoulderChecks: string[] | undefined, run: number): number {
     if (!shoulderChecks?.includes(mover)) return run;
     const points = [{ ...this.positions[mover] }, spot];
@@ -1386,7 +1399,7 @@ class Game {
       this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : 'うまく 止めた！') : '運べた！', option.note, true);
       this.enterBeat(next);
       this.phase = 'moving';
-      const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions));
+      const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions), next.sideSteps ? sideStepDuration(from, next.positions[holder]) : 0);
       const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo) : undefined;
       const reacts = option.kind === 'touch' ? (next.reacts ?? []) : [];
       if (reacts.length > 0) {
@@ -1396,6 +1409,7 @@ class Game {
         this.showCaption('');
       }
       this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
+      if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       return;

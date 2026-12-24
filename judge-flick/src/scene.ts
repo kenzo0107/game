@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFeet, curveDashes, dashCenters, trapMotion } from './motion';
+import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFeet, sideStepFeet, SIDE_STEP, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -417,6 +417,9 @@ const KICK_FADE_S = 0.12;
 
 /** 選手の 表示倍率を かける 前の 寸法 */
 const BACK_STEP_POSE = { width: 0.21, ankleY: 0.1, lift: 0.24, rise: 0.06, bounce: 0.17, fadeS: 0.2 };
+const SIDE_STEP_POSE = { width: 0.26, lift: 0.2 };
+
+export type StepStyle = 'back' | 'side';
 
 interface Limb {
   upper: THREE.Object3D;
@@ -551,7 +554,8 @@ class PlayerView {
   private spine: THREE.Object3D | null = null;
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
-  private backward = false;
+  private stepping: StepStyle | null = null;
+  private stepStyle: StepStyle = 'back';
   private velocity: Vec = { x: 0, y: 0 };
   private stepPhase = 0;
   private stepWeight = 0;
@@ -760,9 +764,10 @@ class PlayerView {
     this.gaze.material.opacity = GAZE.opacity * Math.min(1, Math.abs(yaw) / SHOULDER_CHECK.maxRad);
   }
 
-  standSideOn(look: number, sight: number, backward: boolean): void {
+  standSideOn(look: number, sight: number, stepping: StepStyle | null): void {
     this.lookYaw = look;
-    this.backward = backward;
+    this.stepping = stepping;
+    if (stepping) this.stepStyle = stepping;
     this.periphery.visible = sight > 0;
     this.periphery.material.opacity = PERIPHERY.opacity * sight;
   }
@@ -789,10 +794,10 @@ class PlayerView {
     }
   }
 
-  private poseBackStep(dt: number): void {
+  private poseStep(dt: number): void {
     const change = dt / BACK_STEP_POSE.fadeS;
     const before = this.stepWeight;
-    this.stepWeight = THREE.MathUtils.clamp(before + (this.backward ? change : -change), 0, 1);
+    this.stepWeight = THREE.MathUtils.clamp(before + (this.stepping ? change : -change), 0, 1);
     if (before === 0 && this.stepWeight === 0) return;
     if (this.trapping || this.kicking || this.jump || this.dive) {
       this.stepWeight = 0;
@@ -800,24 +805,29 @@ class PlayerView {
       return;
     }
     const weight = this.stepWeight;
-    this.stepPhase += dt / BACK_STEP.periodS;
-    const { width, ankleY, lift, rise, bounce } = BACK_STEP_POSE;
-    const height = backStepBounce(this.stepPhase);
+    const side = this.stepStyle === 'side';
+    this.stepPhase += dt / (side ? SIDE_STEP : BACK_STEP).periodS;
+    const { ankleY, rise, bounce } = BACK_STEP_POSE;
+    const { width, lift } = side ? SIDE_STEP_POSE : BACK_STEP_POSE;
+    // 横への ステップは 足が 交互に つくので、体を はずませると うかんで 見える。ひざを 曲げた 高さに 保つ
+    const height = side ? -1 : backStepBounce(this.stepPhase);
     this.figure.position.y = weight * (bounce * height + rise);
     this.group.updateWorldMatrix(true, true);
     const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
     const speed = Math.hypot(this.velocity.x, this.velocity.y);
     const heading = speed > 0 ? toWorld({ x: this.velocity.x / speed, y: this.velocity.y / speed }) : new THREE.Vector3();
-    const feet = backStepFeet(this.stepPhase, speed);
+    const both = backStepFeet(this.stepPhase, speed);
+    const feet = side ? sideStepFeet(this.stepPhase, speed) : { left: both, right: both };
     for (const leg of this.legs) {
+      const foot = leg.side < 0 ? feet.left : feet.right;
       this.keepRest(leg.upper, leg.lower, leg.end);
       const sole = leg.end.getWorldQuaternion(new THREE.Quaternion());
-      const target = this.group.localToWorld(new THREE.Vector3(leg.side * width, ankleY + lift * feet.lift, this.figure.position.z)).addScaledVector(heading, feet.along);
+      const target = this.group.localToWorld(new THREE.Vector3(leg.side * width, ankleY + lift * foot.lift, this.figure.position.z)).addScaledVector(heading, foot.along);
       reachLimb(leg, target, new THREE.Vector3(leg.side * 0.25, 0, -1).applyQuaternion(facing), weight);
       setWorldRotation(leg.end, sole, weight);
     }
     // 左右を 逆に 振ると、両足で はねて いても 歩いて 見える
-    const swing = -0.35 * height;
+    const swing = side ? 0 : -0.35 * height;
     for (const arm of this.arms) {
       this.keepRest(arm.upper, arm.lower);
       aimBone(arm.upper, new THREE.Vector3(arm.side * 0.45, -1, 0.15 + swing).normalize().applyQuaternion(facing), weight);
@@ -1028,8 +1038,8 @@ class PlayerView {
     } else {
       this.gait = this.nextGait();
       const rate = this.gait === 'Idle' ? 1 : THREE.MathUtils.clamp(this.speed / (GAIT_SPEED[this.gait] * PLAYER_SCALE), 0.6, 1.8);
-      // Walk を 逆に 回すと 棒立ちで 歩いて 見え、横へ 開いた ときに 足も すべるため、足は poseBackStep で 動かす
-      if (this.backward) this.play(this.restClip, CROSS_FADE_S, 1);
+      // Walk を 逆に 回すと 棒立ちで 歩いて 見え、横へ 開いた ときに 足も すべるため、足は poseStep で 動かす
+      if (this.stepping) this.play(this.restClip, CROSS_FADE_S, 1);
       else this.play(this.gait === 'Idle' ? this.restClip : this.gait, CROSS_FADE_S, rate);
     }
     this.mixer.update(dt);
@@ -1065,7 +1075,7 @@ class PlayerView {
     this.animate(dt);
     this.group.position.copy(toWorld({ x: p.x + this.dived.x, y: p.y + this.dived.y }));
     this.poseThrow(dt);
-    this.poseBackStep(dt);
+    this.poseStep(dt);
     this.poseTrap();
     this.poseDive();
     this.poseLook();
@@ -1463,8 +1473,8 @@ export class Pitch {
   }
 
   /** id の 選手の 顔を 体の 向きから look だけ そらし、目の はしで 見えている 範囲を sight の 割合の 濃さで 出す */
-  standSideOn(id: string, look: number, sight: number, backward: boolean): void {
-    this.views.get(id)?.standSideOn(look, sight, backward);
+  standSideOn(id: string, look: number, sight: number, stepping: StepStyle | null): void {
+    this.views.get(id)?.standSideOn(look, sight, stepping);
   }
 
   /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */

@@ -528,6 +528,7 @@ function cancelThirdStage(): Stage {
       id: 'ro10-3',
       caption: '下が 間に合った！',
       holder: 'h2',
+      sideSteps: { x: -1, y: 0 },
       positions: at({ h1: [-11, 0], h2: [11, 2], h3: [9, -8], h4: [-3, 8], a1: [6, 2.8], a2: [5, -4.5] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'next', beat: 'ro10-4' }, note: '中 → 外 の 3人目！ 待ったから つながった' }],

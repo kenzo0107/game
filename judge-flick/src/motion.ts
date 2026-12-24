@@ -269,8 +269,34 @@ export function backStepBounce(phase: number): number {
 }
 
 /** 両足で はねる ときの 足の、体から 見た 進む 向きの ずれ（m）と 上げ具合（0〜1）。phase は 1 で 1回 はねる */
-export function backStepFeet(phase: number, speed: number): { along: number; lift: number } {
-  const { periodS, planted } = BACK_STEP;
+export function backStepFeet(phase: number, speed: number): StepFoot {
+  return stepFoot(BACK_STEP, phase, speed);
+}
+
+export const SIDE_STEP = {
+  /** 同じ 足が 地面に ついて から、つぎに つく まで */
+  periodS: 0.56,
+  /** 半分より 長くして、どちらかの 足が いつも 地面に つくように する */
+  planted: 0.55,
+  /** これより 速く 動かすと、よせた 足が 反対の 足と 交差する */
+  maxMps: 1.3,
+};
+
+export function sideStepDuration(from: Vec, to: Vec): number {
+  return Math.hypot(to.x - from.x, to.y - from.y) / SIDE_STEP.maxMps;
+}
+
+/** 横へ ステップする ときの 足。左右を 半周期 ずらし、開く・よせるを くり返す */
+export function sideStepFeet(phase: number, speed: number): { left: StepFoot; right: StepFoot } {
+  return { left: stepFoot(SIDE_STEP, phase, speed), right: stepFoot(SIDE_STEP, phase + 0.5, speed) };
+}
+
+interface StepFoot {
+  along: number;
+  lift: number;
+}
+
+function stepFoot({ periodS, planted }: { periodS: number; planted: number }, phase: number, speed: number): StepFoot {
   const reach = (speed * periodS * planted) / 2;
   const p = phase - Math.floor(phase);
   if (p < planted) return { along: reach * (1 - (2 * p) / planted), lift: 0 };

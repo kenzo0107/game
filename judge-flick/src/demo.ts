@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot } from './judge';
 import { strikeAt } from './duel';
-import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, sideStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, Stage, Vec } from './types';
 
@@ -26,6 +26,8 @@ export interface DemoCut {
   /** ボールを 見ながら 左右へ 体を 開いて 下がる 選手 */
   sideOn?: string;
   backSteps?: string[];
+  /** ボールを 運ぶ 選手が、体の 向きを 保ったまま 横へ ステップする ときの その 向き */
+  sideSteps?: Vec;
   runOn?: RunOn;
   /** タップで ぬく 相手と、ぬく しゅん間の 進みぐあい */
   duel?: { id: string; at: number };
@@ -70,7 +72,7 @@ export function buildDemo(stage: Stage): Demo {
   const cut = (c: Omit<DemoCut, 'duration' | 'curves'> & { curves?: Record<string, Vec> }) => {
     const farthest = Math.max(...Object.keys(c.to).map((id) => dist(c.from[id], c.to[id])));
     const base = Math.max(MIN_CUT_S, dist(c.ballFrom, c.ballTo) / BALL_MPS, farthest / RUN_MPS);
-    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.sideOn ? SIDE_ON.runS : 0, backStepDuration(c.backSteps ?? [], c.from, c.to)), c.from, c.to) });
+    cuts.push({ ...c, curves: c.curves ?? {}, duration: motionDuration(Math.max(base, c.shoulderChecks ? SHOULDER_CHECK.runS : 0, c.sideOn ? SIDE_ON.runS : 0, backStepDuration(c.backSteps ?? [], c.from, c.to), c.sideSteps && c.carrier ? sideStepDuration(c.from[c.carrier], c.to[c.carrier]) : 0), c.from, c.to) });
   };
 
   const showTrap = (id: string, at: Vec, next: Vec, opensTo?: Vec) => {
@@ -139,7 +141,7 @@ export function buildDemo(stage: Stage): Demo {
     const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
     const reacts = option.kind === 'touch' || option.kind === 'pass' ? next?.reacts : undefined;
     const settled = beforeReaction(now, to, reacts ?? []);
-    cut({ ...shared, from: now, to: settled, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps });
+    cut({ ...shared, from: now, to: settled, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps, sideSteps: next?.sideSteps });
     if (option.kind === 'touch' && reacts && body) cut({ ...shared, from: settled, to, ballFrom: to[beat.holder], ballTo: to[beat.holder], carrier, body: { id: body.id, trap: { from: body.trap.to, to: body.trap.to } }, lured: reacts });
     if (option.kind === 'pass' && next && reacts) cut({ ...shared, from: settled, to, ballFrom: to[next.holder], ballTo: to[next.holder], carrier: next.holder });
   });
@@ -250,6 +252,8 @@ export class DemoPlayer {
       const ball = cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t));
       this.drawNose(ctx, at(p), { x: ball.x - p.x, y: ball.y - p.y }, radius);
     }
+
+    if (cut.sideSteps && cut.carrier) this.drawNose(ctx, at(place(cut.carrier)), cut.sideSteps, radius);
 
     if (cut.sideOn) {
       const p = place(cut.sideOn);
