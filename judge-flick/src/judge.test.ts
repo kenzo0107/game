@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1656,6 +1656,28 @@ describe('トラップと 同時の ターン', () => {
     expect(press.ballTo).toEqual(positions.h4);
     expect(press.to.a1).toEqual(to.a1);
     expect(pass.ballTo).toEqual(positions.h1);
+  });
+
+  it('「あいてる 場所へ」は、下への コースを 切りながら 寄せて きて、時間切れの ころには ボールの すぐ そばに いる', () => {
+    const [run, pass] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
+    for (const b of [run, pass]) {
+      const { h3, h5 } = b.positions;
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const a2 = lerpVec(b.positions.a2, b.closes!.a2, t);
+        expect(distanceToSegment(a2, h3, h5), `${b.id} ${t}`).toBeLessThan(SHOT_BLOCK_M);
+        expect(distanceToSegment(a2, h3, pass.positions.h6), `${b.id} ${t}`).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+      expect(dist(b.closes!.a2, h3)).toBeLessThan(dist(b.positions.a2, h3) - 2);
+    }
+    expect(dist(pass.closes!.a2, pass.positions.h3)).toBeLessThan(2.5);
+    expect(pass.options.find((o) => o.to === 'h5')!.result).toEqual({ type: 'lost', by: 'a2' });
+  });
+
+  it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
+    const [run, pass] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
+    const settle = (a2: Vec) => keepClosing({ ...run.positions, a2 }, pass.positions, ['a2'], run.positions.h3).a2;
+    expect(settle(run.positions.a2)).toEqual(pass.positions.a2);
+    expect(settle(run.closes!.a2)).toEqual(run.closes!.a2);
   });
 
   it('「かくして 通す」は、右へ 止めたのを 見てから 右の 相手が つられ、それまで 間は あかない', () => {

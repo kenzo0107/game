@@ -42,6 +42,12 @@ export function beforeReaction(from: Record<string, Vec>, to: Record<string, Vec
   return { ...to, ...Object.fromEntries(reacts.map((id) => [id, from[id]])) };
 }
 
+/** 前の 場面で 寄せた 相手を、つぎの 場面の 位置まで うしろへ 下げない 並び */
+export function keepClosing(now: Record<string, Vec>, next: Record<string, Vec>, closers: string[], ball: Vec): Record<string, Vec> {
+  const gap = (p: Vec) => Math.hypot(p.x - ball.x, p.y - ball.y);
+  return { ...next, ...Object.fromEntries(closers.filter((id) => gap(now[id]) < gap(next[id])).map((id) => [id, now[id]])) };
+}
+
 export const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export const ARRIVAL_SPEED_RATIO = 0.65;

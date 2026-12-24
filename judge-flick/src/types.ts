@@ -56,6 +56,8 @@ export interface Beat {
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;
+  /** 選ぶ あいだ、残り 時間に 合わせて 寄せて くる 相手と、時間切れの ときに いる 位置 */
+  closes?: Record<string, Vec>;
   options: ActionOption[];
   /** holder が パスを 待つ あいだから 体を 開いて おく 向き。左右 どちらの 味方も 見える 半身で、相手から 遠い 足で 止める */
   opensTo?: Vec;

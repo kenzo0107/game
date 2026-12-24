@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -28,6 +28,8 @@ const GLANCE_HOLD_AT = 0.7;
 const GLANCE_TURN_RATE = 9;
 const GLANCE_KEEP_S = 0.6;
 const DEFAULT_TIME_LIMIT = 8;
+/** 残り 時間が この 割合を 切ると、急がせる */
+const HURRY_RATIO = 0.35;
 const CARRY_SPEED = 7;
 /** 動かす 選手の 頭の 上に 浮く 三角の 高さ */
 const POINTER_TOP_M = 5;
@@ -205,6 +207,7 @@ class Game {
   private sideOn: SideOn | null = null;
   private looked = new Set<LookSide>();
   private timeLeft = 0;
+  private closing: { from: Record<string, Vec>; elapsed: number; alerted: boolean } | null = null;
   /** まだ クリアしていない ステージ。説明を 読みながら 進められるよう 時間制限を つけない */
   private practice = false;
   private lastTickSecond = -1;
@@ -596,6 +599,7 @@ class Game {
       this.popup('あいた！', '#8ff7ff');
     }
     this.timeLeft = this.timeLimit();
+    this.closing = this.beat.closes ? { from: { ...this.positions }, elapsed: 0, alerted: false } : null;
     this.lastTickSecond = -1;
     const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
     if (guide) this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
@@ -667,7 +671,7 @@ class Game {
     bar.hidden = ratio === null;
     if (ratio !== null) {
       bar.style.setProperty('--ratio', String(ratio));
-      bar.classList.toggle('hurry', ratio < 0.35);
+      bar.classList.toggle('hurry', ratio < HURRY_RATIO);
     }
   }
 
@@ -749,6 +753,7 @@ class Game {
     if (this.duel) this.tickDuel(this.duel);
     if (this.sideOn) this.tickSideOn(this.sideOn, dt, moving);
     if (this.phase === 'decide' && (traps(this.beat) || this.beat.header)) rolling = this.rollToReceiver(dt);
+    if (this.phase === 'decide') this.tickClosing(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
       this.tickDecision(dt);
@@ -833,6 +838,19 @@ class Game {
       const face = (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
       this.pitch.placePlayer(p.id, pos, face, dt);
     }
+  }
+
+  private tickClosing(dt: number): void {
+    const { closing } = this;
+    if (!closing) return;
+    closing.elapsed += dt;
+    const k = Math.min(1, closing.elapsed / this.timeLimit());
+    const ids = Object.entries(this.beat.closes ?? {});
+    for (const [id, to] of ids) this.positions[id] = lerp(closing.from[id], to, k);
+    // 練習中は 時間切れで とられる ことが ないため、あぶない 合図は 出さない
+    if (this.practice || closing.alerted || k < 1 - HURRY_RATIO) return;
+    closing.alerted = true;
+    for (const [id] of ids) this.pitch.alert(id);
   }
 
   private tickDecision(dt: number): void {
@@ -1194,6 +1212,7 @@ class Game {
         this.showDrawn(option, option.draws, next, run);
         return;
       }
+      const settled = keepClosing(this.positions, next.positions, Object.keys(this.beat.closes ?? {}), ballAt);
       this.enterBeat(next);
       const seconds = this.frameLookBack(mover, spot, next.shoulderChecks, run);
       const reacts = next.reacts ?? [];
@@ -1203,9 +1222,9 @@ class Game {
       }
       const react = () => {
         const slide = Math.max(...reacts.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED;
-        this.startMotion(next.positions, ballAt, ballAt, Math.max(0.6, slide), 0, undefined, () => this.beginDecision());
+        this.startMotion(settled, ballAt, ballAt, Math.max(0.6, slide), 0, undefined, () => this.beginDecision());
       };
-      this.startMotion(beforeReaction(this.positions, next.positions, reacts), ballAt, ballAt, seconds, 0, undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
+      this.startMotion(beforeReaction(this.positions, settled, reacts), ballAt, ballAt, seconds, 0, undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }
