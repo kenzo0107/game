@@ -926,6 +926,28 @@ describe('本から 足した ステージ', () => {
     }
   });
 
+  it('3人目は まにあう？：相手が 遠ければ 1タッチ 待って 3人目へ 出し、近ければ 3人目を やめて まん中を 通す', () => {
+    const cool = (id: string) => beat('ro-cancel', id).options.find((o) => o.grade === 'cool')!;
+    const nearest = (id: string) => {
+      const b = beat('ro-cancel', id);
+      return Math.min(...['a1', 'a2'].map((a) => dist(b.positions[a], b.positions[b.holder])));
+    };
+    expect(cool('ro10-2').kind).toBe('dribble');
+    expect(cool('ro10-3').to).toBe('h3');
+    expect(cool('ro10-6')).toMatchObject({ kind: 'pass', to: 'h2', result: { type: 'clear' } });
+    expect(beat('ro-cancel', 'ro10-6').options.find((o) => o.kind === 'dribble')!.result.type).toBe('lost');
+    expect(nearest('ro10-6')).toBeLessThan(nearest('ro10-2') - 1);
+  });
+
+  it('3人目は まにあう？：つながる パスの 道は あいていて、カットされる パスの 道は その 相手が ふさいでいる', () => {
+    for (const b of Object.values(stage('ro-cancel').beats)) {
+      for (const o of b.options.filter((x) => x.kind === 'pass')) {
+        const blocking = ['a1', 'a2'].filter((a) => distanceToSegment(b.positions[a], b.positions[b.holder], b.positions[o.to!]) <= PASS_CLEARANCE_M);
+        expect(blocking, `${b.id} ${o.to}`).toEqual(o.result.type === 'lost' ? [o.result.by] : []);
+      }
+    }
+  });
+
   it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
     const connected = ['dy-1', 'dy-2', 'dy-3'].map((id) => beat('dynamic-rondo', id).options.filter((o) => o.grade !== 'risky').map((o) => o.to));
     expect(connected).toEqual([['l2'], ['c'], ['r1', 'r2']]);
