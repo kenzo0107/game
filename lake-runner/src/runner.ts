@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { DRIVER, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -22,6 +22,8 @@ const CROUCH_AT = 0.25;
 const CRAWL_HALF = 0.55;
 /** すわった ときの、まるたの 上から 腰の 骨までの 高さ（m） */
 const SEAT = 0.15;
+/** ぼうに おぶさった ときの、ぼうの 芯から 体の 芯までの 距離（m） */
+const CHEST_GAP = DRIVER.r + 0.1;
 
 interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
 
@@ -99,6 +101,7 @@ export class Runner {
     private turn = 0;
     private dip = 0;
     private perching = 0;
+    private draped = 0;
 
     static async load(url: string): Promise<Runner> {
         const gltf = await new GLTFLoader().loadAsync(url);
@@ -262,10 +265,13 @@ export class Runner {
         const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.high;
         const uphill = sec?.kind === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant');
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
-        const facing = uphill ? Math.PI / 2 : mounting ? -Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const facing = uphill ? Math.PI / 2 : mounting ? Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
-        if (pose === 'hang') f.rotation.y = this.turn = w.swingT - Math.PI / 2;
+        if (pose === 'hang') f.rotation.y = this.turn = Math.atan2(Math.cos(w.swingT), -Math.sin(w.swingT));
+        this.draped += ((pose === 'hang' ? 1 : 0) - this.draped) * Math.min(1, dt * 14);
+        // ぼうの うしろに つくと、とびつく ときに ぼうが 体を つきぬける
+        if (sec?.kind === 'screw') f.position.add(v(Math.sin(w.swingT), 0, Math.cos(w.swingT)).multiplyScalar(CHEST_GAP * this.draped));
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
@@ -336,7 +342,7 @@ export class Runner {
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
         if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
-        if (body.pose === 'hang') return this.hangOnArm(w);
+        if (body.pose === 'hang') return this.drapeOverArm(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
         if (body.pose === 'ledge' && sec) return this.pullUp(w, sec);
@@ -348,8 +354,10 @@ export class Runner {
         if (body.pose === 'air' && w.arc?.then === 'hang' && sec?.kind !== 'spider') {
             const k = smooth(w.arc.t / w.arc.T);
             this.keep(this.arms);
-            for (const arm of this.arms) aimBone(arm.upper, v(0.45, 1, arm.side * 0.15), k);
-            for (const arm of this.arms) aimBone(arm.lower, v(0.25, 1, 0), k);
+            const over = sec?.kind === 'screw';
+            const aim = (x: number, y: number, z: number) => v(x, y, z).applyAxisAngle(UP, this.turn);
+            for (const arm of this.arms) aimBone(arm.upper, over ? aim(1, 0.7, arm.side * 0.25) : v(0.45, 1, arm.side * 0.15), k);
+            for (const arm of this.arms) aimBone(arm.lower, over ? aim(1, 0.3, arm.side * 0.1) : v(0.25, 1, 0), k);
         }
         if (body.pose === 'cheer') {
             this.keep(this.arms);
@@ -453,22 +461,21 @@ export class Runner {
         }
     }
 
-    private hangOnArm(w: World) {
+    private drapeOverArm(w: World) {
         this.keep([...this.arms, ...this.legs]);
-        this.lookUp(0.15);
         const { x, y, z } = w.body;
-        const ahead = v(Math.sin(w.swingT), 0, Math.cos(w.swingT));
-        const out = v(-Math.cos(w.swingT), 0, Math.sin(w.swingT));
+        const facing = v(-Math.sin(w.swingT), 0, -Math.cos(w.swingT));
+        const across = v(-Math.cos(w.swingT), 0, Math.sin(w.swingT));
         for (const arm of this.arms) {
-            const hand = v(x, y + REACH + 0.02, z).addScaledVector(out, arm.side * 0.28);
-            reachLimb(arm, hand, out.clone().multiplyScalar(arm.side).addScaledVector(ahead, -0.3).setY(-0.5), this.armBlend);
-            aimBone(arm.end, ahead.clone().multiplyScalar(0.25).setY(1), this.armBlend);
+            const hand = v(x, y + DRIVER.chest + 0.1, z).addScaledVector(facing, DRIVER.r + 0.05).addScaledVector(across, -arm.side * 0.24);
+            reachLimb(arm, hand, UP, this.armBlend);
+            aimBone(arm.end, facing.clone().multiplyScalar(0.3).setY(-1), this.armBlend);
         }
         const sway = Math.sin(w.pt * 5) * 0.08;
         for (const leg of this.legs) {
-            const trail = (back: number) => ahead.clone().multiplyScalar(-back).addScaledVector(out, 0.2 + leg.side * 0.05).setY(-1);
-            aimBone(leg.upper, trail(0.1 + sway), 0.9);
-            aimBone(leg.lower, trail(0.5 + sway), 0.9);
+            const trail = (ahead: number) => facing.clone().multiplyScalar(ahead).addScaledVector(across, 0.15 - leg.side * 0.06).setY(-1);
+            aimBone(leg.upper, trail(0.25 + sway), 0.9);
+            aimBone(leg.lower, trail(sway - 0.1), 0.9);
         }
     }
 

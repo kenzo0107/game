@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, GATES, HILL, PERCH, PRISM, RAMP, REACH, SLANT, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, onPrism, onSlant, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, RAMP, REACH, SLANT, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, onPrism, onSlant, perchOf, plateOf, restOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
 import type { World } from './logic';
@@ -57,7 +57,7 @@ function solidsIn(sec: Section, w: World): Solid[] {
             const { x, y } = screwOf(sec);
             const slope = Math.atan(RAMP.rise / RAMP.len);
             return [
-                box(x - 0.17, x + 0.17, -1, y + REACH + 1.2, 0, 0.17),
+                box(x - 0.17, x + 0.17, -1, y + DRIVER.chest + 1.2, 0, 0.17),
                 { at: [sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2 - 0.1, 0], half: [Math.hypot(RAMP.len, RAMP.rise) / 2, 0.1, 1.2], axis: 'z', angle: slope },
                 { at: [x, onSlant(sec, 0.5).y - 0.1, onSlant(sec, 0.5).z], half: [SLANT.half, 0.1, Math.hypot(SLANT.low - SLANT.high, SLANT.rise) / 2], axis: 'x', angle: Math.atan(SLANT.rise / (SLANT.low - SLANT.high)) },
                 box(x - SLANT.half, sec.end + 0.4 + SLANT.turn, sec.y - 0.24, sec.y, SLANT.high - SLANT.path / 2, SLANT.path / 2),

@@ -276,14 +276,14 @@ export class Course {
     private screw(sec: Of<'screw'>) {
         const { x, y } = screwOf(sec);
         const index = this.stage.sections.indexOf(sec);
-        const bar = y + REACH;
+        const bar = y + DRIVER.chest;
         const top = bar + 1.2;
         const map = candy.clone();
         this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, top + 1, 24), new THREE.MeshStandardMaterial({ map, roughness: 0.4 })), x, (top - 1) / 2);
         const rotor = new THREE.Group();
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.7, 24), paint(DARK, 0.4)));
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r, DRIVER.r, DRIVER.arm, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm / 2, 0, 0), paint(YELLOW, 0.45)));
-        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.03, DRIVER.r + 0.03, 0.08, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm, 0, 0), paint(RED, 0.4)));
+        rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.04, DRIVER.r + 0.04, 0.1, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm, 0, 0), paint(RED, 0.4)));
         this.add(rotor, x, bar);
 
         const shape = new THREE.Shape().moveTo(-RAMP.len, 0).lineTo(0, RAMP.rise).lineTo(0, 0);
