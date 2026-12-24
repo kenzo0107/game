@@ -498,6 +498,20 @@ describe('あたらしい 障害', () => {
             expect(events.some((e) => e.type === 'slip')).toBe(true);
         });
 
+        test('はしりだしてから いつ B を 押しても、早すぎて 落ちる ことは ない', () => {
+            const outcomes = Array.from({ length: 60 }, (_, ticks): string | null => {
+                const w = until('dash');
+                for (let i = 0; i < ticks; i++) step(w, none, DT);
+                if (w.phase !== 'dash') return null;
+                step(w, pressing('B'), DT);
+                if (w.phase === 'dash') return 'wait';
+                run(w, () => holdB, () => w.phase === 'hang' || lost(w), 3);
+                return w.phase;
+            }).filter((outcome) => outcome !== null);
+            expect(new Set(outcomes)).toEqual(new Set(['wait', 'hang']));
+            expect(outcomes.lastIndexOf('wait')).toBeLessThan(outcomes.indexOf('hang'));
+        });
+
         test('のりおくれると 落ちる', () => {
             const w = until('dash');
             const events = run(w, () => none, lost, 8);

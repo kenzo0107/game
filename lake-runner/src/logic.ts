@@ -537,7 +537,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.body.y = sec.y + rampHeight(sec, w.body.x);
             const landing = screwTurn(w, sec, SCREW.reach);
             const leaps = input.pressed.includes('B');
-            if (leaps && !onRamp(w, sec)) return wrong(events);
+            if (leaps && (!onRamp(w, sec) || landing < SCREW.early)) return wrong(events);
             // ぼうは 1周しか 回らず、のりおくれると 二度と とびつけないので、待たせずに とばせる
             if (!leaps && landing <= SCREW.late) return;
             if (screwOpen(landing)) {
