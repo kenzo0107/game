@@ -668,6 +668,32 @@ describe('まわる ひしがた', () => {
         expect(farthest).toBeLessThan(0.15);
     });
 
+    test('みどりの どこで 乗っても、よじのぼる 体が 飛んで うごかない', () => {
+        const boarded = at('diamond');
+        run(boarded, () => none, () => boarded.phase === 'stand' && !lit(boarded, 'B'), 10);
+        run(boarded, () => none, () => lit(boarded, 'B'), 10);
+        const copy = () => ({ ...structuredClone({ ...boarded, random: undefined }), random: seeded(7) }) as unknown as World;
+        const green = copy();
+        let length = 0;
+        run(green, () => none, () => !lit(green, 'B') || ++length > 600, 11);
+        const jumps = Array.from({ length }, (_, delay) => {
+            const w = copy();
+            const board = pressAfter('B', delay);
+            const tap = mashing(8);
+            let farthest = 0;
+            let [x, y] = [w.body.x, w.body.y];
+            run(w, (now) => (now.n ? tap(now) : board(now)), () => {
+                farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
+                [x, y] = [w.body.x, w.body.y];
+                return w.hops === 1 || lost(w) || w.phase === 'falling';
+            }, 12);
+            expect(w.hops, `${delay} コマ目`).toBe(1);
+            return farthest;
+        });
+        expect(jumps.length).toBeGreaterThan(10);
+        expect(Math.max(...jumps)).toBeLessThan(0.15);
+    });
+
     test('一度も のりかえて いない ときの B では とべない', () => {
         const w = riding(1);
         step(w, pressing('B'), DT);

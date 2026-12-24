@@ -96,8 +96,8 @@ const DEG = Math.PI / 180;
 export const DIAMOND = { flight: 1.15, high: 2, wide: 22 * DEG, land: 30 * DEG, caught: 45 * DEG, faster: 4 / 3 };
 /** ひしがたの 上の 立ち位置（m、m/s）。near より 手前からは つぎへ 届かず、brink を こえると すべり落ちる */
 export const LEAD = { land: -1.6, near: 0.9, brink: 2.4, settle: 3, walk: 2.2, stride: 0.2, back: 0.5, from: -60 * DEG };
-/** とがった角の よじのぼり。もとの 回転の ままだと 連打が 間に 合わないので、登る 間は slow 倍に 遅らせる */
-export const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3, pull: 0.092, slide: 0.076 };
+/** とがった角の よじのぼり。もとの 回転の ままだと 連打が 間に 合わないので、登る 間は slow 倍に 遅らせる。rush は 体が 面を 登る 速さの 上限（面の 長さ/秒） */
+export const SCALE = { from: 40 * DEG, slip: 84 * DEG, just: 66 * DEG, slow: 0.3, pull: 0.092, slide: 0.076, rush: 1.6 };
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
@@ -865,7 +865,8 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             const taps = w.phase === 'climb' ? input.pressed.filter((b) => b === 'A').length : 0;
             if (taps) events.push({ type: 'step' });
             if (w.phase === 'climb') w.power = Math.max(0, w.power + taps * SCALE.pull - dt * SCALE.slide);
-            w.reach += (Math.min(1, w.power) - w.reach) * Math.min(1, dt * 18);
+            // 手前の はしに いる うちに 登り はじめると 差が 大きく、割合だけで 追うと 体が 一瞬で 飛ぶ
+            w.reach += Math.min(SCALE.rush * dt, (Math.min(1, w.power) - w.reach) * Math.min(1, dt * 18));
             // とがった角が 真上を すぎると、tilt は つぎの 広い角から はかった 負の 値に 変わる
             const passed = tilt < 0;
             if (!passed) {
