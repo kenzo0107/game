@@ -26,10 +26,10 @@ const SPIDER_DROP = 1.4;
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };
 /** 三角柱の 半分の 長さ・はばと、かいてん軸から みた 頂上と はしの 高さ（m） */
 export const PRISM = { half: 2.6, wide: 1.2, top: 0.8, low: -0.2 };
-/** 柱から よこに のびる ぼうに、両腕を 上から かぶせて ぶら下がる。arm は ぼうの 長さ、chest は つかまった 足から ぼうまでの 高さ、hold は 柱から つかまった 体までの 距離、lift は 回りはじめる 前の、つかまる 足の デッキからの 高さ、sink は 1周で 下がる 高さ、run は ボタンから デッキの はしまでの 助走、leap は B で とべる はしからの 距離（m） */
-export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, sink: 0.8, run: 6, leap: 1.5 };
+/** 柱から よこに のびる ぼうに、両腕を 上から かぶせて ぶら下がる。arm は ぼうの 長さ、chest は つかまった 足から ぼうまでの 高さ、hold は 柱から つかまった 体までの 距離、lift は 回りはじめる 前の、つかまる 足の デッキからの 高さ、sink は 1周で 下がる 高さ、run は ボタンから デッキの はしまでの 助走、leap は B で とべる はしからの 距離、off は デッキの はしから 柱までの 距離（m）。柱は hold だけ 奥に あり、90° 回った ぼうが 走者の 正面で 横むきに なる */
+export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, sink: 0.8, run: 6, leap: 0.9, off: 2.1 };
 /** スクリュードライバーの 奥に ある、とびおりる 足場。z は おりる ところの 奥ゆき、deep は 足場の 奥ゆきの はば、half は 横はばの 半分、turn は コースの まんなかへ もどる 間に 進む 距離（m） */
-export const LANDING = { z: -3.4, deep: 1.6, half: 1.3, turn: 2.2 };
+export const LANDING = { z: -5.8, deep: 1.6, half: 1.3, turn: 3.6 };
 /** thick は かべの あつさ、last は ぜんぶ 重なってから 倒れるまでに 押す 距離（m） */
 export const TACKLE = { count: 3, gap: 3.2, thick: 0.73, last: 1.5 };
 const TACKLE_CLOSE = TACKLE.gap - TACKLE.thick;
@@ -110,7 +110,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'glider': return { before: 5, gap: RAILS[1].from + RAILS[1].len + 1.2, after: 3, rise: 0 };
         case 'seesaw': return { before: 4, gap: PRISM.half * 2 + 2.2, after: 0, rise: 0 };
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
-        case 'screw': return { before: DRIVER.run + 1.9, gap: DRIVER.hold * 2 + 1.9, after: 3, rise: 0 };
+        case 'screw': return { before: DRIVER.run + 1.9, gap: DRIVER.off + DRIVER.hold + 1, after: 5, rise: 0 };
         case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
         case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
@@ -145,7 +145,7 @@ export const onPrism = (sec: Section, lead: number, tilt: number) => {
 /** 回りはじめる ボタンの 上の 面の まんなか。sink だけ 押しこめる */
 export const BUTTON = { sink: 0.06, sec: 0.08 };
 export const buttonOf = (sec: Section) => ({ x: sec.start - DRIVER.run + 0.35, y: sec.y + 1.14, z: -0.55 });
-export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.hold + 0.9, y: sec.y + DRIVER.lift });
+export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.off, y: sec.y + DRIVER.lift, z: -DRIVER.hold });
 /** 奥の 足場に おりてから、コースの まんなかへ もどる 通り道 */
 export const landingPath = (sec: Section, x: number) => LANDING.z * (1 - Math.max(0, Math.min(1, (x - sec.end - 0.4) / LANDING.turn)));
 /** 手前から n 番目の 足場の 上。0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
@@ -200,7 +200,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 0.85 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 10.5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 0.85 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 12 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

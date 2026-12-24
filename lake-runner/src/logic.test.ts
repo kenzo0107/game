@@ -523,6 +523,20 @@ describe('あたらしい 障害', () => {
             expect(promptOf(w)!.gauge!.at).toBeLessThan(tapped);
         });
 
+        test('ぼうが 90° あたりまで 回って 横むきに なる まで とびつけず、とびつくと 走ってきた むきの 正面で つかまる', () => {
+            const w = until('dash');
+            const sec = sectionOf(w) as Section & { kind: 'screw' };
+            Object.assign(w, { power: 1 });
+            w.body.x = sec.start - 0.5;
+            step(w, pressing('B'), DT);
+            expect(w.phase).toBe('dash');
+            const grabbed = until('hang');
+            const turned = (screwTurn(grabbed, sec) * 180) / Math.PI;
+            expect(turned).toBeGreaterThan(75);
+            expect(turned).toBeLessThan(125);
+            expect(Math.abs(grabbed.body.z)).toBeLessThan(0.4);
+        });
+
         test('はしに いても ゲージが 基準に たりないと とびつけず、れんだで ためなおせば とびつける', () => {
             const w = until('dash');
             w.body.x = sectionOf(w)!.start - 0.5;
@@ -553,7 +567,7 @@ describe('あたらしい 障害', () => {
         });
 
         test('ダッシュ中の いつ B を 押しても、早すぎて 落ちる ことは ない', () => {
-            const outcomes = Array.from({ length: 130 }, (_, ticks): string => {
+            const outcomes = Array.from({ length: 150 }, (_, ticks): string => {
                 const w = until('dash');
                 for (let i = 0; i < ticks; i++) step(w, i % 8 ? none : pressing('A'), DT);
                 step(w, pressing('B'), DT);

@@ -267,10 +267,11 @@ export class Runner {
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
         const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > LANDING.z;
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
-        const facing = mounting ? -Math.PI / 2 : crossing ? Math.atan2(LANDING.z, LANDING.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const abreast = Math.atan2(-Math.cos(w.swingT), Math.sin(w.swingT));
+        const facing = mounting ? abreast : crossing ? Math.atan2(LANDING.z, LANDING.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
-        if (pose === 'hang') f.rotation.y = this.turn = Math.atan2(-Math.cos(w.swingT), Math.sin(w.swingT));
+        if (pose === 'hang') f.rotation.y = this.turn = abreast;
         this.draped += ((pose === 'hang' || mounting ? 1 : 0) - this.draped) * Math.min(1, dt * 14);
         // ぼうの 前に つくと、遠ざかる ぼうを 追って とびつく ときに ぼうが 体を つきぬける
         if (sec?.kind === 'screw') f.position.add(v(Math.sin(w.swingT), 0, Math.cos(w.swingT)).multiplyScalar(-CHEST_GAP * this.draped));

@@ -54,9 +54,9 @@ function solidsIn(sec: Section, w: World): Solid[] {
             return [box(x - TRAMPOLINE_R, x + TRAMPOLINE_R, y - 0.09, y + 0.09, 0, TRAMPOLINE_R)];
         }
         case 'screw': {
-            const { x, y } = screwOf(sec);
+            const { x, y, z } = screwOf(sec);
             return [
-                box(x - 0.17, x + 0.17, -1, y + DRIVER.chest + 1.2, 0, 0.17),
+                box(x - 0.17, x + 0.17, -1, y + DRIVER.chest + 1.2, z, 0.17),
                 box(x - LANDING.half, sec.end + 0.4 + LANDING.turn, sec.y - 0.24, sec.y, LANDING.z, LANDING.deep / 2),
             ];
         }

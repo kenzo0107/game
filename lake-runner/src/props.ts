@@ -169,10 +169,12 @@ export class Course {
         const { sections, goalX, goalY } = this.stage;
         const height = (x: number) => sections.find((sec) => x < sec.end)?.y ?? goalY;
         const back = -3.6;
+        // スクリュードライバーは 奥まで 回るので、ほかと 同じ 列に 立てると ぼうと 選手が 塔を すりぬける
+        const footOf = (x: number) => (sections.some((sec) => sec.kind === 'screw' && x > sec.start - 0.5 && x < sec.end + LANDING.turn + 0.9) ? LANDING.z - LANDING.deep / 2 - 0.6 : back);
         for (let x = -5; x < goalX + 4; x += ARCH) {
             const top = height(x) + 6.6;
-            this.truss([x, -1, back], [x, top, back]);
-            this.truss([x, top, back], [x, top, back + 2.4]);
+            this.truss([x, -1, footOf(x)], [x, top, footOf(x)]);
+            this.truss([x, top, footOf(x)], [x, top, back + 2.4]);
             if (x + ARCH < goalX + 4 && height(x + ARCH) === height(x)) this.truss([x, top, back], [x + ARCH, top, back]);
             for (const z of [back + 0.9, back + 2]) {
                 const lamp = this.add(new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.3, 0.4), paint(DARK)), x, top - 0.36, z);
@@ -274,17 +276,17 @@ export class Course {
     }
 
     private screw(sec: Of<'screw'>) {
-        const { x, y } = screwOf(sec);
+        const { x, y, z } = screwOf(sec);
         const index = this.stage.sections.indexOf(sec);
         const bar = y + DRIVER.chest;
         const top = bar + 1.2;
         const map = candy.clone();
-        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, top + 1, 24), new THREE.MeshStandardMaterial({ map, roughness: 0.4 })), x, (top - 1) / 2);
+        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, top + 1, 24), new THREE.MeshStandardMaterial({ map, roughness: 0.4 })), x, (top - 1) / 2, z);
         const rotor = new THREE.Group();
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.7, 24), paint(DARK, 0.4)));
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r, DRIVER.r, DRIVER.arm, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm / 2, 0, 0), paint(YELLOW, 0.45)));
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.04, DRIVER.r + 0.04, 0.1, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm, 0, 0), paint(RED, 0.4)));
-        this.add(rotor, x, bar);
+        this.add(rotor, x, bar, z);
 
         const floor = (w: number, d: number, h: number, at: [number, number, number]) => {
             const map = mat.clone();

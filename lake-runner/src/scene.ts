@@ -135,7 +135,9 @@ export class Scene {
     private aim(w: World, dt: number) {
         const { x, y, z } = w.body;
         const goal = sectionOf(w)?.kind ?? 'goal';
-        const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : goal === 'screw' && (w.phase === 'cross' || w.arc?.then === 'cross') ? 'landing' : goal];
+        // 着地してから 横へ ずらすのでは、手を はなす ころに 選手が 柱に かくれる
+        const behindPole = goal === 'screw' && ((w.phase === 'hang' && w.swingT > Math.PI) || w.phase === 'cross' || w.arc?.then === 'cross');
+        const view = VIEWS[w.status === 'clear' || w.status === 'done' ? 'cheer' : behindPole ? 'landing' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));
