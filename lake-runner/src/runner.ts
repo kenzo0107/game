@@ -97,6 +97,8 @@ export class Runner {
     private armBlend = 0;
     private pitch = 0;
     private lying = 0;
+    private clinging = 0;
+    private readonly clingHip = new THREE.Vector3();
     private turn = 0;
 
     static async load(url: string): Promise<Runner> {
@@ -165,7 +167,7 @@ export class Runner {
         const sec = sectionOf(w);
         if (body.pose !== this.lastPose) {
             if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
-            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'scramble', 'swim', 'crawl', 'shove', 'heave', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
+            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'swim', 'crawl', 'shove', 'heave', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
             this.lastPose = body.pose;
         }
         this.landing = Math.max(0, this.landing - dt);
@@ -251,9 +253,10 @@ export class Runner {
         if (pose === 'hug') f.rotation.y = w.swingT;
         if (pose === 'cheer') f.rotation.y = -1.35 * smooth(since * 2.5);
         f.rotation.z += this.pitch;
+        this.clinging += ((pose === 'scramble' ? 1 : 0) - this.clinging) * Math.min(1, dt * 10);
         if (pose === 'scramble' && sec) {
             const slope = slopeOf(w, sec);
-            f.position.copy(v(-Math.sin(slope) * 0.55, Math.cos(slope) * 0.55, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+            this.clingHip.set(-Math.sin(slope) * 0.55, Math.cos(slope) * 0.55, 0);
         }
         const prone = pose === 'swim' || pose === 'crawl';
         this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
@@ -262,8 +265,13 @@ export class Runner {
             const hip = THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, this.lying);
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
+        if (this.onRhombus(w, sec)) f.position.copy(v(0, 0.95, 0).lerp(this.clingHip, this.clinging).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
-        if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+        if (pose === 'fall') f.position.copy(v(0, 0.95, 0).lerp(this.clingHip, this.clinging).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
+    }
+
+    private onRhombus(w: World, sec: Section | undefined): boolean {
+        return sec?.kind === 'diamond' && (w.body.pose === 'walk' || w.body.pose === 'scramble');
     }
 
     /** まるたの おかの 頂上で、はった 姿勢から 走りへ うつる 間か */
@@ -273,7 +281,7 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
-        if (body.pose === 'balance' || (sec?.kind === 'diamond' && body.pose === 'walk')) {
+        if (body.pose === 'balance' || this.onRhombus(w, sec)) {
             this.keep(this.arms);
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;
@@ -281,6 +289,7 @@ export class Runner {
                 aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side), 0.95);
                 aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side), 0.95);
             }
+            if (sec && ['climb', 'over'].includes(w.phase) && this.clinging > 0.02) this.scramble(w, sec, this.clinging);
             return;
         }
         if (onSeesaw(w, sec)) {
@@ -311,7 +320,6 @@ export class Runner {
         if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
-        if (body.pose === 'scramble' && sec) return this.scramble(w, sec);
         if (body.pose === 'ledge' && sec) return this.pullUp(w, sec);
         if (body.pose === 'wallrun' && w.phase === 'scale' && w.n) {
             const k = smooth(w.pt / 0.6 - 0.25);
@@ -334,9 +342,9 @@ export class Runner {
         }
     }
 
-    private scramble(w: World, sec: Section) {
+    private scramble(w: World, sec: Section, weight: number) {
         this.keep([...this.arms, ...this.legs]);
-        this.lookUp(0.4);
+        this.lookUp(0.4 * weight);
         const slope = slopeOf(w, sec);
         const along = v(Math.cos(slope), Math.sin(slope), 0);
         const out = v(-Math.sin(slope), Math.cos(slope), 0);
@@ -344,8 +352,8 @@ export class Runner {
         const left = (1 - w.reach) * FACE;
         const stride = Math.sin((w.reach / SCALE.pull) * Math.PI) * 0.2;
         const on = (d: number, lift: number, z: number) => foot.clone().addScaledVector(along, Math.min(d, left)).addScaledVector(out, lift).setZ(z);
-        for (const arm of this.arms) reachLimb(arm, on(0.72 + stride * arm.side, 0.04, arm.side * 0.26), v(-0.2, 0.4, arm.side), this.armBlend);
-        for (const leg of this.legs) reachLimb(leg, on(-0.1 - stride * leg.side, ANKLE, leg.side * 0.2), along.clone().addScaledVector(out, 0.5).setZ(leg.side * 0.6), this.armBlend);
+        for (const arm of this.arms) reachLimb(arm, on(0.72 + stride * arm.side, 0.04, arm.side * 0.26), v(-0.2, 0.4, arm.side), weight);
+        for (const leg of this.legs) reachLimb(leg, on(-0.1 - stride * leg.side, ANKLE, leg.side * 0.2), along.clone().addScaledVector(out, 0.5).setZ(leg.side * 0.6), weight);
     }
 
     private lookUp(rad: number) {
