@@ -277,7 +277,7 @@ function advance(scene: Scene) {
 }
 
 function drawMute() {
-    $('mute').textContent = `♪: ${sound ? 'ON' : 'OFF'}`;
+    $('mute').textContent = `♪ ${sound ? 'ON' : 'OFF'}`;
     $('mute').setAttribute('aria-pressed', String(sound));
 }
 $('mute').onclick = () => {
