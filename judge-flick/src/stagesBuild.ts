@@ -488,34 +488,34 @@ function carrySideStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'bd9-1',
-      caption: '前の MF への 道に 相手が いる。どかすには？',
+      caption: '前の MF への 道に 相手が いる。引きつけるには？',
       holder: 'h5',
       positions: at({ h5: [8, -22], h4: [-12, -26], h8: [-8, -6], h10: [12, -4], a6: [-3, -12], a8: [10, -7], a9: [-9.3, -24.3], a10: [12, -18] }),
       tags: { h5: { name: 'CB', role: 'うしろの まん中' }, h8: { name: 'MF', role: 'まん中と サイドの あいだ' } },
       options: [
-        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd9-2' }, note: '横へ 運んで さそった！ ボールを とりに 出てくれば、ふさがれていた 前への 道が あく' },
-        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が 通り道に いた。先に 横へ 運んで、道から どかそう' },
+        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'bd9-2' }, note: '横へ 運んで 相手を 引きつけた！ ボールを とりに 出てくれば、ふさがれていた 前への 道が あく' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '相手の MF が 通り道に いた。先に 運んで、相手を 引きつけよう' },
       ],
     },
     {
       id: 'bd9-2',
-      caption: '相手が 寄せてきた！ 広がって 下がった 味方は？',
+      caption: '相手を 引きつけた！ 広がって 下がった 味方は？',
       holder: 'h5',
       positions: at({ h5: [1, -21], h4: [-12, -26], h8: [-12.5, -8.5], h10: [12, -4], a6: [-1.3, -16], a8: [9, -7], a9: [-8.8, -23.6], a10: [8, -19] }),
       backSteps: ['h8'],
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'あいた 道を 通して 前の MF へ！ 横へ 運んで 相手を さそい出し、MF も 広がって 下がったから、パスが 通った' },
-        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '運びすぎた。相手が 出てきたら はなそう' },
+        { kind: 'pass', to: 'h8', grade: 'cool', result: { type: 'clear' }, note: 'あいた 道を 通して 前の MF へ！ 相手を 引きつけ、MF も 広がって 下がったから、パスが 通った' },
+        { kind: 'dribble', dir: { x: -1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'a6' }, note: '運びすぎた。相手を 引きつけたら はなそう' },
       ],
     },
   ];
   return {
     id: 'bd-carry-side',
-    title: '横へ 運んで 前を あける',
-    theme: '横への 運ぶ ドリブル',
-    tip: '前の 味方への 道が ふさがれていたら、横へ 運んで 相手を さそおう。ねらいは、道を ふさぐ 相手を どかす こと。相手は 味方への パスも 気に しながら 寄せてくる。味方は 少し 広がりながら 下がって、パスの 道を 作ろう。',
-    mission: { goal: '道を あけて、前の MF へ！', key: '横へ 運んで、相手を どかす' },
+    title: '引きつけて 前を あける',
+    theme: '引きつける ドリブル',
+    tip: '前の 味方への 道が ふさがれていたら、ドリブルで 相手を 引きつけよう。横へ 運ぶのは、その ための 方法。相手が ボールに 出てくると、ふさがれていた 道が あく。相手は 味方への パスも 気に しながら 寄せてくる。味方は 少し 広がりながら 下がって、パスの 道を 作ろう。',
+    mission: { goal: '道を あけて、前の MF へ！', key: '運んで、相手を 引きつける' },
     book: [
       { pages: '54-55', title: '固定する ための 運ぶドリブル ④ 相手の 間（横）', text: '横に 向かって 運ぶと、相手は 出るべきか ついていくべきか 迷う。プレスに 出た 相手の うしろで 受けられる。' },
     ],

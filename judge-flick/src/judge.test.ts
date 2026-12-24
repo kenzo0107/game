@@ -2388,7 +2388,7 @@ describe('影を 突く の トラップ', () => {
   });
 });
 
-describe('横へ 運んで 前を あける', () => {
+describe('引きつけて 前を あける', () => {
   const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
 
   it('となりの CB には FW が ついていて、どの 味方へ パスを 出しても ステージが 終わる', () => {
