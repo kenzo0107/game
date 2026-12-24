@@ -1046,9 +1046,28 @@ describe('バー とびのぼり', () => {
         expect(y - w.body.y).toBeCloseTo(LADDER_STEP, 1);
     });
 
-    test.each([['早すぎる B', pressing('B')], ['B を 押さない', none]])('くだりは %s だと 落ちる', (_, input) => {
+    test('くだりは のぼりの 逆で、A を ためて B で はずし、A で はめる', () => {
         const w = descending();
+        const { n } = w;
+        run(w, () => ({ ...none, a: true }), () => w.charge > 0.8, 2);
+        step(w, { a: true, b: true, pressed: ['B'] }, DT);
+        expect(w.phase).toBe('sink');
+        run(w, () => none, () => hookable(w), 3);
         step(w, pressing('A'), DT);
+        expect([w.phase, w.n]).toEqual(['hang', n + 1]);
+    });
+
+    test('くだりで のぼりと おなじく B を ためて A を 押しても はずれない', () => {
+        const w = descending();
+        const { n } = w;
+        chargeFor(w, 0.8);
+        step(w, { a: true, b: true, pressed: ['A'] }, DT);
+        expect([w.phase, w.n]).toEqual(['hang', n]);
+    });
+
+    test.each([['早すぎる A', pressing('A')], ['A を 押さない', none], ['ためる ときから A を 押しっぱなし', { ...none, a: true }]])('くだりは %s だと 落ちる', (_, input) => {
+        const w = descending();
+        run(w, player(), () => w.phase === 'sink', 3);
         expect(w.phase).toBe('sink');
         run(w, () => input, () => w.phase === 'falling', 6);
         expect(w.spilled).toBe(true);

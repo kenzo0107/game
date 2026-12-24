@@ -290,9 +290,11 @@ function spill(w: World) {
     w.spilled = true;
     drop(w, -0.3, w.vy);
 }
-function chargeLadder(w: World, input: Input, dt: number) {
-    w.slack = input.b ? 0 : w.slack + dt;
-    if (input.b) w.charge += dt;
+/** ためて はめる ボタンと、とぶ ボタン。くだりは のぼりの 逆に なる */
+const ladderKeys = (w: World, sec: Section & { kind: 'ladder' }): { hold: Button; leap: Button } => (w.n > sec.n ? { hold: 'A', leap: 'B' } : { hold: 'B', leap: 'A' });
+function chargeLadder(w: World, held: boolean, dt: number) {
+    w.slack = held ? 0 : w.slack + dt;
+    if (held) w.charge += dt;
     else if (w.slack > LADDER.slack) w.charge = 0;
 }
 
@@ -1185,24 +1187,23 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             return;
         }
         setPose(w, 'ladder');
+        const { hold, leap } = ladderKeys(w, sec);
         w.grip -= dt / 30;
         if (w.phase === 'hang') {
             if (w.pt === 0) events.push({ type: 'grab' });
             w.lift *= Math.max(0, 1 - dt * 10);
             if (w.n >= lastBar(sec)) {
                 if (w.pt >= LADDER.rest) return jump(w, sec.end + 0.7, sec.endY, 0.55, 0.3, 'leave', events);
-            } else if (w.n > sec.n) {
-                if (input.pressed.includes('A')) {
-                    w.vy = LADDER.sunk.hop;
-                    go(w, 'sink');
-                    events.push({ type: 'step' });
-                }
-            } else if (input.pressed.includes('A')) {
+            } else if (input.pressed.includes(leap)) {
                 const ready = ladderPower(w) >= KIP.good;
                 w.charge = 0;
                 if (!ready) {
                     w.grip -= 0.1;
                     wrong(events);
+                } else if (w.n > sec.n) {
+                    w.vy = LADDER.sunk.hop;
+                    go(w, 'sink');
+                    events.push({ type: 'step' });
                 } else if (w.n === sec.n) {
                     w.n += 1;
                     w.lift = 0;
@@ -1214,12 +1215,12 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                     go(w, 'rise');
                     events.push({ type: 'jump' });
                 }
-            } else chargeLadder(w, input, dt);
+            } else chargeLadder(w, hold === 'A' ? input.a : input.b, dt);
         } else {
             const { gravity, just } = w.n > sec.n ? LADDER.sunk : LADDER;
             w.vy -= gravity * dt;
             w.lift += w.vy * dt;
-            const hit = input.pressed.includes('B');
+            const hit = input.pressed.includes(hold);
             const missed = w.n > sec.n ? w.lift < -LADDER.sunk.to : w.vy < 0 && w.lift < 0;
             if (w.phase === 'miss') {
                 if (w.pt >= LADDER.topple) return spill(w);
@@ -1703,14 +1704,14 @@ export function promptOf(w: World): Prompt | null {
                 const { from, just, to } = LADDER.sunk;
                 const at = (lift: number) => (0.12 - lift) / (0.12 + to);
                 const gauge = { at: at(w.lift), from: at(-from), to: 1, just: at(-just) };
-                return { text: 'みどりで B！ したの だんに はめろ', button: hookable(w) ? 'B' : null, gauge };
+                return hookable(w) ? { text: 'いまだ！ A で したの だんに はめろ', button: 'A', gauge } : { text: 'A を はなして… みどりで もういちど A！', button: null, gauge };
             }
             if (w.phase === 'miss') return { text: 'かたがわしか かからない！', button: null };
             if (w.phase !== 'hang') return { text: w.arc?.then === 'leave' ? 'むこうぎしへ！' : w.n > sec.n ? 'くだりの ラダーへ！' : 'バーへ とびつけ！', button: null };
             if (w.n >= lastBar(sec)) return { text: sec.down ? 'おりきった！' : 'のぼりきった！', button: null };
-            if (w.n > sec.n) return { text: 'くだりだ！ A で バーを はずせ', button: 'A' };
             const power = ladderPower(w);
             const gauge = { at: power, from: KIP.good, to: 1 };
+            if (w.n > sec.n) return power >= KIP.good ? { text: 'いまだ！ B で バーを はずせ', button: 'B', gauge } : { text: 'くだりは ぎゃく！ A を ながおしして ためろ', button: 'A', gauge };
             return power >= KIP.good ? { text: w.n === sec.n ? 'いまだ！ A で となりの バーへ とびうつれ' : 'いまだ！ A で とびあがれ', button: 'A', gauge } : { text: w.n === sec.n ? 'てっぺんだ！ B を ながおしして ためろ' : 'B を ながおしして みどりまで ためろ！', button: 'B', gauge };
         }
         case 'cliff': {
