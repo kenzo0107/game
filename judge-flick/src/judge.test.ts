@@ -841,7 +841,12 @@ describe('本から 足した ステージ', () => {
     expect(risky.result).toEqual({ type: 'lost', by: 'a1' });
     expect(blockers(early, risky.spot!)).toEqual(['a1']);
     expect(blockers(drop, drop.positions.h2)).toEqual([]);
+    for (const up of ['h4', 'h5']) expect(blockers(drop, drop.positions[up]), up).toContain('a1');
+    expect(drop.options.filter((o) => o.result.type === 'next').map((o) => o.to)).toEqual(['h2']);
     expect(blockers(now, spotOf(now, 'cool'))).toEqual([]);
+    const last = beat('ro-notyet', 'ro8-4');
+    for (const id of ['h1', 'h5']) expect(blockers(last, last.positions[id]), id).toEqual(['a1']);
+    expect(blockers(last, last.positions.h4)).toEqual([]);
   });
 
   it('集めてから 反対へ：相手を 左に 集めて まん中を 通す 道だけが つながり、ほかの 味方へは カットされる', () => {
