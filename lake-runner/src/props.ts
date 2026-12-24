@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, RAMP, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -286,11 +286,6 @@ export class Course {
         rotor.add(new THREE.Mesh(new THREE.CylinderGeometry(DRIVER.r + 0.04, DRIVER.r + 0.04, 0.1, 20).rotateZ(Math.PI / 2).translate(-DRIVER.arm, 0, 0), paint(RED, 0.4)));
         this.add(rotor, x, bar);
 
-        const shape = new THREE.Shape().moveTo(-RAMP.len, 0).lineTo(0, RAMP.rise).lineTo(0, 0);
-        this.add(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 2.4, bevelEnabled: false }), paint(RED, 0.6)), sec.start, sec.y, -1.2);
-        const face = this.box(Math.hypot(RAMP.len, RAMP.rise) - 0.06, 0.02, 2.2, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2);
-        face.rotation.z = Math.PI / 6;
-
         const deep = SLANT.low - SLANT.high;
         const wedge = new THREE.Shape().moveTo(0, -0.2).lineTo(0, 0).lineTo(deep, SLANT.rise).lineTo(deep, -0.2);
         const slant = new THREE.ExtrudeGeometry(wedge, { depth: SLANT.half * 2, bevelEnabled: false }).rotateY(Math.PI / 2);
@@ -312,7 +307,7 @@ export class Course {
             this.truss([x + way, -1, back + 0.3], [x + way, sec.y - 0.25, back + 0.3], 0.26);
         }
 
-        const stand = sec.start - RAMP.len - DRIVER.run + 0.35;
+        const stand = sec.start - DRIVER.run + 0.35;
         this.pole(stand, sec.y, sec.y + 0.95, -0.55, steel, 0.06);
         this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 24), paint(DARK)), stand, sec.y + 0.98, -0.55);
         const button = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 24), glow(RED)), stand, sec.y + 1.08, -0.55);

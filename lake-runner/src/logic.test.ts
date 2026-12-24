@@ -476,38 +476,70 @@ describe('あたらしい 障害', () => {
             expect(screwTurn(w, sec, 60)).toBe(screwTurn(w, sec, 90));
         });
 
-        test('ボタンを 押すと すぐに 走りだし、立ちどまらずに よこぼうへ とびつける', () => {
-            const w = until('watch');
-            const { x } = w.body;
-            step(w, pressing('A'), DT);
-            step(w, none, DT);
-            expect(w.body.x).toBeGreaterThan(x);
+        const dash = (every: number, leap: (w: World) => boolean) => {
+            const w = until('dash');
             const poses = new Set<string>();
+            let ticks = 0;
             run(w, () => {
                 poses.add(w.body.pose);
-                return promptOf(w)?.button === 'B' ? pressing('B') : none;
-            }, () => w.phase === 'hang', 3);
-            expect(w.phase).toBe('hang');
-            expect([...poses]).toEqual(['run', 'air']);
+                return leap(w) ? pressing('B') : ++ticks % every ? none : pressing('A');
+            }, () => w.phase === 'hang' || lost(w), 8);
+            return { w, poses };
+        };
+        const lit = (w: World) => promptOf(w)?.button === 'B';
+
+        test('ボタンを 押しただけでは 走らず、A を れんだするほど 速く 走る', () => {
+            const ran = (every: number) => {
+                const w = until('dash');
+                const { x } = w.body;
+                let ticks = 0;
+                run(w, () => (++ticks % every ? none : pressing('A')), () => false, 1);
+                return w.body.x - x;
+            };
+            expect(ran(Infinity)).toBe(0);
+            expect(ran(15)).toBeGreaterThan(0.5);
+            expect(ran(8)).toBeGreaterThan(ran(15) * 1.5);
         });
 
-        test('坂に つく 前に B を 押しても とばない', () => {
+        test.each([8, 10, 12, 15, 20])('%iコマに 1回 A を れんだすれば まにあい、B で よこぼうへ とびつける', (every) => {
+            expect(dash(every, lit).w.phase).toBe('hang');
+        });
+
+        test('毎秒 6回の れんだなら、立ちどまらずに とびつける', () => {
+            const { w, poses } = dash(10, lit);
+            expect(w.phase).toBe('hang');
+            expect([...poses].slice(-2)).toEqual(['run', 'air']);
+        });
+
+        test('れんだが おそいと、ぼうに のりおくれて 落ちる', () => {
+            expect(dash(30, lit).w.status).toBe('down');
+        });
+
+        test('のりおくれて 落ちる ときは、ぼうが 通りすぎてから とぶ', () => {
+            const w = until('dash');
+            let ticks = 0;
+            run(w, () => (++ticks % 8 ? none : pressing('A')), () => w.phase === 'air', 8);
+            expect(screwTurn(w, sectionOf(w) as Section & { kind: 'screw' })).toBeGreaterThan(0);
+            run(w, () => none, () => lost(w), 8);
+            expect(w.status).toBe('down');
+        });
+
+        test('はしに 近づく 前に B を 押しても とばない', () => {
             const w = until('dash');
             const events = step(w, pressing('B'), DT);
             expect(w.phase).toBe('dash');
             expect(events.some((e) => e.type === 'slip')).toBe(true);
         });
 
-        test('はしりだしてから いつ B を 押しても、早すぎて 落ちる ことは ない', () => {
-            const outcomes = Array.from({ length: 60 }, (_, ticks): string | null => {
+        test('ダッシュ中の いつ B を 押しても、早すぎて 落ちる ことは ない', () => {
+            const outcomes = Array.from({ length: 125 }, (_, ticks): string => {
                 const w = until('dash');
-                for (let i = 0; i < ticks; i++) step(w, none, DT);
-                if (w.phase !== 'dash') return null;
+                for (let i = 0; i < ticks; i++) step(w, i % 8 ? none : pressing('A'), DT);
                 step(w, pressing('B'), DT);
                 if (w.phase === 'dash') return 'wait';
                 run(w, () => holdB, () => w.phase === 'hang' || lost(w), 3);
                 return w.phase;
-            }).filter((outcome) => outcome !== null);
+            });
             expect(new Set(outcomes)).toEqual(new Set(['wait', 'hang']));
             expect(outcomes.lastIndexOf('wait')).toBeLessThan(outcomes.indexOf('hang'));
         });

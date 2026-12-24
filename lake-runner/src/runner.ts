@@ -141,6 +141,11 @@ export class Runner {
         this.play('Idle', 0, 1);
     }
 
+    // れんだで 速さが こきざみに ゆれると、さかい目を またぐ たびに 足の 動きが はじめから やりなおしに なる
+    private faster(speed: number, border: number, gait: Clip) {
+        return speed > border - (this.active === this.actions.get(gait) ? 0.6 : 0);
+    }
+
     private play(name: Clip, fade: number, rate: number, holdAt?: number) {
         const next = this.actions.get(name)!;
         if (next !== this.active) {
@@ -191,11 +196,11 @@ export class Runner {
         if (w.phase === 'crouch') return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.12 * (1 - crouching(w)));
         switch (pose) {
             case 'run': {
-                const gait = speed > 4.4 ? 'Sprint' : 'Jog';
+                const gait = this.faster(speed, 4.4, 'Sprint') ? 'Sprint' : 'Jog';
                 return this.play(gait, 0.15, speed / GAIT_SPEED[gait]);
             }
             case 'walk': {
-                const gait = Math.abs(speed) > 2.4 ? 'Jog' : 'Walk';
+                const gait = this.faster(Math.abs(speed), 2.4, 'Jog') ? 'Jog' : 'Walk';
                 return this.play(gait, 0.2, speed / GAIT_SPEED[gait]);
             }
             case 'balance': return this.play('Walk', 0.2, 1.25);
