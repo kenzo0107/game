@@ -881,6 +881,18 @@ describe('本から 足した ステージ', () => {
     expect(Object.keys(now.thoughts!)).toEqual([nearest]);
   });
 
+  it('いまは 待って：左を 切った DF は、左への 道を ふさいだまま ボールを 持つ 味方へ 寄せつづけ、影への 道は ふさがない', () => {
+    const [now, last] = ['ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
+    const { h2: ball, h3: left } = now.positions;
+    const path = [now.positions.a2, now.closes!.a2, last.positions.a2, last.closes!.a2];
+    path.slice(1).forEach((p, i) => expect(dist(p, ball), `${i}`).toBeLessThan(dist(path[i], ball) - 0.5));
+    expect(dist(path[3], ball)).toBeLessThan(2.5);
+    for (const p of path) {
+      expect(distanceToSegment(p, ball, left)).toBeLessThan(1);
+      expect(distanceToSegment(p, ball, spotOf(now, 'cool'))).toBeGreaterThan(PASS_CLEARANCE_M);
+    }
+  });
+
   it('いまは 待って：影へ 入ると DF が ついてきて、早いと ぴったり つかれ、落とした あとなら パスが 先に とどく', () => {
     const [early, now, last] = ['ro8-1', 'ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
     const risky = early.options.find((o) => o.grade === 'risky')!;
