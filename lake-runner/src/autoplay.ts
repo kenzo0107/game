@@ -35,7 +35,7 @@ export function player() {
             return cool <= 0 ? press('A', 8) : none;
         }
         if (sec.kind === 'steps') return w.phase === 'stand' && w.pt >= 0.05 && prompt.button && cool <= 0 ? press(prompt.button as Button, 20) : none;
-        if (sec.kind === 'diamond' && prompt.mash) return cool <= 0 ? press('A', 8) : none;
+        if (sec.kind === 'diamond' && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 8) : none;
         if (sec.kind === 'ladder' && w.phase === 'hang' && w.n < sec.n) return { a: false, b: !!prompt.button, pressed: gauge && gauge.at > gauge.from + 0.05 ? ['A'] : [] };
         const key = `${w.phase}${w.n}`;
         if (key !== lastKey) cool = ['climb', 'swim'].includes(sec.kind) && prompt.mash ? 9 : REACTION_TICKS;

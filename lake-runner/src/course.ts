@@ -176,7 +176,7 @@ export const GRIP_Z = 0.24;
 export const gripY = (i: number) => 0.3 + GRIP_STEP * (i + 1) + 1.5;
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
 export const isCross = (i: number) => i % 2 === 1;
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - (isCross(i) ? 1.5 : 2.2) - DIAMOND_DROP * i });
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + (DIAMOND_EDGE * 2 + DIAMOND_REST) * i, y: sec.y - (isCross(i) ? 0.8 : 2.2) - DIAMOND_DROP * i });
 /** ひしがたを n こ わたった あとの 足場。0 は 手前の デッキ */
 export const restOf = (sec: Section, n: number) => {
     const from = n ? diamondOf(sec, n - 1).x + DIAMOND_EDGE : sec.x0;

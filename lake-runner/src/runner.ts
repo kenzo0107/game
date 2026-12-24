@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, detourHeading, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { leanOf } from './solids';
 
@@ -59,6 +59,7 @@ function reachLimb({ upper, lower, end }: Limb, target: THREE.Vector3, outward: 
     aimBone(lower, line.clone().multiplyScalar(d - along).addScaledVector(side, -bend), weight);
 }
 
+const ledgeOf = (w: World, sec: Section) => (sec.kind === 'diamond' ? heldCorner(w, sec) : { x: sec.end, y: sec.endY });
 const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathUtils.clamp((y - sec.y) / WALL_H, 0, 1) ** (1 / 2.4);
 
 const onPlate = (w: World, sec: Section | undefined) => sec?.kind === 'steps' && w.phase === 'stand' && w.n > 0;
@@ -260,7 +261,7 @@ export class Runner {
         } else if (pose === 'shove') {
             pitch = -0.45;
         } else if (pose === 'ledge' && sec) {
-            f.position.x = -0.32 * (1 - smooth((w.body.y - (sec.endY - REACH)) / REACH));
+            f.position.x = -0.32 * (1 - smooth((w.body.y - (ledgeOf(w, sec).y - REACH)) / REACH));
         } else if (this.onRhombus(w, sec)) pitch = -0.22;
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
@@ -356,7 +357,7 @@ export class Runner {
             for (const arm of this.arms) reachLimb(arm, v(sec!.end + 0.05, sec!.endY + 0.02, arm.side * 0.24), v(-0.3, -0.4, arm.side), k);
         }
         if (sec?.kind === 'screw' && (w.phase === 'watch' || w.phase === 'dash')) this.pressButton(w, sec);
-        if (body.pose === 'air' && w.arc?.then === 'hang' && sec?.kind !== 'spider') {
+        if (body.pose === 'air' && (w.arc?.then === 'hang' || w.arc?.then === 'cling') && sec?.kind !== 'spider') {
             const k = smooth(w.arc.t / w.arc.T);
             this.keep(this.arms);
             const over = sec?.kind === 'screw';
@@ -624,17 +625,21 @@ export class Runner {
 
     private pullUp(w: World, sec: Section) {
         this.keep([...this.arms, ...this.legs]);
-        const k = THREE.MathUtils.clamp((w.body.y - (sec.y + WALL_H - REACH)) / REACH, 0, 1);
+        const ledge = ledgeOf(w, sec);
+        const hand = (side: number) => v(ledge.x + 0.08, ledge.y + 0.03, w.body.z + side * (0.24 + k * 0.08));
+        const k = THREE.MathUtils.clamp((w.body.y - (ledge.y - REACH)) / REACH, 0, 1);
         const fade = 1 - smooth((k - 0.75) / 0.25);
-        for (const arm of this.arms) reachLimb(arm, v(sec.end + 0.08, sec.endY + 0.03, arm.side * (0.24 + k * 0.08)), v(-0.7, 0.2, arm.side * 0.6), this.armBlend * fade);
+        for (const arm of this.arms) reachLimb(arm, hand(arm.side), v(-0.7, 0.2, arm.side * 0.6), this.armBlend * fade);
         for (const leg of this.legs) {
-            const step = Math.sin(w.n * 2.2 + (leg.side > 0 ? 0 : Math.PI)) * 0.16;
-            reachLimb(leg, v(wallAt(sec, w.body.y + 0.3 + step) - 0.1, w.body.y + 0.3 + step, leg.side * 0.13), v(0.2, 0.6, leg.side), 0.85 * fade);
+            const dangling = sec.kind === 'diamond';
+            const step = Math.sin((dangling ? w.reach * 16 : w.n * 2.2) + (leg.side > 0 ? 0 : Math.PI)) * 0.16;
+            const foot = w.body.y + 0.3 + step;
+            reachLimb(leg, v(dangling ? w.body.x + step * 0.8 : wallAt(sec, foot) - 0.1, foot, w.body.z + leg.side * 0.13), v(0.2, 0.6, leg.side), 0.85 * fade);
         }
         this.posed.push({ bone: this.spine, rest: this.spine.quaternion.clone() });
         const lean = new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -0.7 * Math.sin(k * Math.PI));
         setWorldRotation(this.spine, lean.multiply(this.spine.getWorldQuaternion(new THREE.Quaternion())), 1);
         // 背骨を 倒すと 肩が 動いて 手が 縁から 外れるため、腕だけ もう一度 合わせる
-        for (const arm of this.arms) reachLimb(arm, v(sec.end + 0.08, sec.endY + 0.03, arm.side * (0.24 + k * 0.08)), v(-0.7, 0.2, arm.side * 0.6), fade);
+        for (const arm of this.arms) reachLimb(arm, hand(arm.side), v(-0.7, 0.2, arm.side * 0.6), fade);
     }
 }
