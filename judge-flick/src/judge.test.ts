@@ -2337,6 +2337,15 @@ describe('影を 突く の トラップ', () => {
     }
   });
 
+  it('前を 向いた あとは、反対側の 味方への パスで クリアし、ほかの 味方への コースは 相手が 切っている', () => {
+    const b = s.beats['sg-5'];
+    const passes = b.options.filter((o) => o.kind === 'pass');
+    expect(Object.fromEntries(passes.map((o) => [o.to, o.result.type]))).toEqual({ r0: 'lost', r1: 'lost', r2: 'lost', r4: 'lost', r5: 'clear' });
+    for (const o of passes.filter((x) => x.result.type === 'lost')) {
+      expect(Math.min(...defenders(b).map((d) => distanceToSegment(d, b.positions.r3, b.positions[o.to!]))), o.to).toBeLessThan(PASS_CLEARANCE_M);
+    }
+  });
+
   it('寄せてきた 相手の ほうへ 止めると とられる', () => {
     expect(flick(s.beats['sg-4'], { x: -1, y: 1 })?.result).toMatchObject({ type: 'lost', by: 'd3' });
   });
