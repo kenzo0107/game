@@ -176,7 +176,7 @@ function title(scene: Scene) {
     scene.setStage(world);
     $('hud').hidden = true;
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
-    panel('SHINOBI', 'A・B の 2つの ボタンで、よるの みずうみに そびえる てっこつの とりでを こえろ。\nひかった ボタンを おせば OK！', [
+    panel('SHINOBI', '', [
         ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => void start(scene, i)]),
         ['デバッグ モード', openDebug],
     ]);

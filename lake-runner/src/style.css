@@ -75,6 +75,7 @@ h1 { font-size: 32px; font-weight: 900; line-height: 1.3; color: #ffc93c; text-s
 #logo .lg-star { transform-box: fill-box; transform-origin: center; animation: throw .5s .3s cubic-bezier(.2, .7, .3, 1) backwards; }
 #logo .lg-slash { animation: slash .22s .74s ease-out backwards; }
 .opening #lead { font-weight: bold; }
+#lead:empty { display: none; }
 .opening #choices, .opening #foot { flex: none; width: min(400px, 100%); margin-inline: auto; }
 #cutin { position: fixed; inset: 0; overflow: hidden; touch-action: none; --edge: 24vh; }
 #cutin i { position: absolute; }
