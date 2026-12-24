@@ -5,6 +5,7 @@ import { store } from '../../shared/store.js';
 import './style.css';
 import { STAGES } from './course';
 import logo from './logo.svg?raw';
+import { rankSvg } from './rank';
 import { playCutin } from './cutin';
 import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf, step, usesGrip } from './logic';
 import type { Button, GameEvent, World } from './logic';
@@ -75,13 +76,13 @@ type Choice = [string | DocumentFragment, () => void];
 
 function stageLabel(name: string) {
     const [rank, ...rest] = name.split(' ');
+    const badge = document.createElement('span');
+    badge.className = 'rank';
+    badge.role = 'img';
+    badge.ariaLabel = rank;
+    badge.innerHTML = rankSvg(rank);
     const label = document.createDocumentFragment();
-    for (const [className, text] of [['rank', rank], ['stage', rest.join(' ')]]) {
-        const part = document.createElement('span');
-        part.className = className;
-        part.textContent = text;
-        label.append(part, ' ');
-    }
+    label.append(badge, rest.join(' '));
     return label;
 }
 
