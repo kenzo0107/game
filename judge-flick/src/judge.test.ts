@@ -2046,9 +2046,10 @@ describe('ライン上で 受けて ターン', () => {
     expect(dist(turned.positions.h8, opened.positions.h8) / cut.duration).toBeLessThanOrEqual(BACK_STEP.maxMps + 1e-9);
   });
 
-  it('ステップで 動く 選手が いる 場面へは、ドリブルだけで 移る', () => {
+  it('ステップで 動く 選手が 場面の あいだに 動くのは、ドリブルで 移る ときだけ', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
-      if (o.result.type === 'next' && s.beats[o.result.beat].backSteps) expect([o.kind, o.duel], b.id).toEqual(['dribble', undefined]);
+      const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
+      if (next?.backSteps?.some((id) => dist(b.positions[id], next.positions[id]) > 0)) expect([o.kind, o.duel], b.id).toEqual(['dribble', undefined]);
     }
   });
 
@@ -2384,5 +2385,26 @@ describe('影を 突く の トラップ', () => {
     expect(trap.from.x * trap.to.y - trap.from.y * trap.to.x).toBeLessThan(0);
     expect(next.options.find((o) => o.to === 'r5')!.result.type).toBe('clear');
     expect(distanceToSegment(next.positions.d3, to, next.positions.r4)).toBeLessThan(PASS_CLEARANCE_M);
+  });
+});
+
+describe('横へ 運んで 前を あける', () => {
+  const [before, after] = ['bd9-1', 'bd9-2'].map((id) => beat('bd-carry-side', id));
+
+  it('寄せる 相手の MF は、ボールより 左の MF の 側に 残り、パスを 警戒しながら 前へ 出る', () => {
+    const [from, to] = [before.positions.a6, after.positions.a6];
+    expect(to.x).toBeLessThan(after.positions.h5.x);
+    expect(from.y - to.y).toBeGreaterThan(Math.abs(to.x - from.x));
+    expect(dist(to, after.positions.h5)).toBeLessThan(dist(from, after.positions.h5));
+  });
+
+  it('左の MF は、ボールを 見たまま 広がりながら 下がり、パスの 道を あける', () => {
+    const [from, to] = [before.positions.h8, after.positions.h8];
+    expect(to.x).toBeLessThan(from.x);
+    expect(to.y).toBeLessThan(from.y);
+    expect(after.backSteps).toEqual(['h8']);
+    const lane = (receiver: Vec) => distanceToSegment(after.positions.a6, after.positions.h5, receiver);
+    expect(lane(from)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(lane(to)).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 });
