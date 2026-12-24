@@ -157,7 +157,7 @@ function waitStage(): Stage {
       id: 'ro4-1',
       caption: '相手が 内側を 切って 来る。左は まだ 手前',
       holder: 'h1',
-      positions: at({ h1: [31, -11], h2: [15, -5], h4: [31, 10], a1: [22.5, -7.5], a2: [30, 1] }),
+      positions: at({ h1: [31, -10], h2: [15, -11], h4: [31, 10], a1: [23.5, -9.3], a2: [30, 1] }),
       tags: { h2: { name: '左', role: 'これから 上がる' } },
       timeLimit: 3.5,
       options: [
@@ -170,7 +170,7 @@ function waitStage(): Stage {
       id: 'ro4-2',
       caption: '左が 相手より 奥へ 上がった！',
       holder: 'h1',
-      positions: at({ h1: [31, -7], h2: [15, 2.5], h4: [31, 10], a1: [26.5, -7.5], a2: [30, 0] }),
+      positions: at({ h1: [31, -6], h2: [15, 0], h4: [31, 10], a1: [26.5, -7], a2: [30, 0] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: '相手を こえた 高さの 味方へ！ ちょっと 待つ あいだに、味方が 上がって きた' }],
     },
