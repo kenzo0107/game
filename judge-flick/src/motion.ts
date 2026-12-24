@@ -137,6 +137,9 @@ export function trapFor(ballFrom: Vec, at: Vec, next: Vec): Trap {
   return { from: incoming ? unit(come) : to, to };
 }
 
+/** 先に 体を 開いて 待ち、向きを 変えずに その場で 止める トラップ */
+export const openTrap = (dir: Vec): Trap => ({ from: unit(dir), to: unit(dir) });
+
 /** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
 export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ballM: number } {
   const t = Math.min(1, Math.max(0, elapsed / TRAP_S));

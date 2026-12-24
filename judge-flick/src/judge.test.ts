@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, firstSentence, praiseFor } from './praise';
-import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, lerpVec, meetsBall, motionDuration, openTrap, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -2281,6 +2281,26 @@ describe('遠い 足で 受ける', () => {
         for (const d of fieldDefenders(s, b)) expect(distanceToSegment(d, b.positions[b.holder], b.positions[o.to!]), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
       }
     }
+  });
+});
+
+describe('影を 突く の 外で 受ける 2人の トラップ', () => {
+  const left = (dir: Vec, at: Vec, p: Vec) => dir.x * (p.y - at.y) - dir.y * (p.x - at.x);
+
+  it.each(['sg-2', 'sg-3'])('%s: 寄せる 相手から 遠い 右足で 止める', (id) => {
+    const b = beat('shadow', id);
+    expect(trapFoot(openTrap(b.opensTo!), b.positions[b.holder], ['d1', 'd2', 'd3'].map((d) => b.positions[d]))).toBe('right');
+  });
+
+  it.each([
+    ['sg-2', 'r0', 'r2'],
+    ['sg-3', 'r1', 'r3'],
+  ])('%s: 半身の 左に %s、右に %s が 見えていて、どちらへも 通る', (id, leftId, rightId) => {
+    const b = beat('shadow', id);
+    const at = b.positions[b.holder];
+    expect(left(b.opensTo!, at, b.positions[leftId])).toBeGreaterThan(0);
+    expect(left(b.opensTo!, at, b.positions[rightId])).toBeLessThan(0);
+    for (const to of [leftId, rightId]) expect(b.options.find((o) => o.to === to)!.result.type, to).toBe('next');
   });
 });
 

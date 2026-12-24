@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, Pitch, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, openTrap, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { firstSentence, praiseFor } from './praise';
@@ -90,7 +90,7 @@ interface Motion {
   /** carrier が ボールを 止めながら 体の 向きを 変える */
   trap?: Trap;
   /** パスを 足で 止める 選手 */
-  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean };
+  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean; opensTo?: Vec };
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
@@ -505,7 +505,7 @@ class Game {
       beat.curves,
     );
     if (this.motion) this.motion.passing = true;
-    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt), receiveAt, this.defendersAt(beat.positions)), trapping: false };
+    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(beat.opensTo ? openTrap(beat.opensTo) : trapFor(ballFrom, receiveAt, receiveAt), receiveAt, this.defendersAt(beat.positions)), trapping: false, opensTo: beat.opensTo };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
@@ -694,6 +694,10 @@ class Game {
         if (via && this.isHome(id)) this.leaveTrail(id, next);
       }
       if (m.receiver?.trapping) moving.delete(m.receiver.id);
+      if (m.receiver?.opensTo) {
+        this.facing[m.receiver.id] = m.receiver.opensTo;
+        moving.add(m.receiver.id);
+      }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.backSteps ?? []) this.pitch.standSideOn(id, 0, 0, t < 1);
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));

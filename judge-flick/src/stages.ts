@@ -774,7 +774,8 @@ function shadowStage(): Stage {
       id: 'sg-2',
       caption: '飛び出してきた！ 縦が あいた',
       holder: 'r1',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [7, -2.5], d2: [2, -6], d3: [-4, 3] }),
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [7, -3.5], d2: [2, -5], d3: [-4, 3] }),
+      opensTo: { x: -0.85, y: 0.55 },
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'r2', grade: 'good', result: { type: 'next', beat: 'sg-3' }, note: '縦へ つないで、飛び出した 相手を 置き去りに した' },
@@ -786,6 +787,7 @@ function shadowStage(): Stage {
       caption: '出ていった うしろ（影）へ 走りこんだ！',
       holder: 'r2',
       positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [8, 1.5], d2: [3, -5], d3: [-4, 4] }),
+      opensTo: { x: -0.65, y: -0.76 },
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'r3', grade: 'cool', result: { type: 'next', beat: 'sg-4' }, note: '飛び出した 相手の 影で 受けた！ 相手が いなくなった 場所を ねらう サポート' },
