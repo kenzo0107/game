@@ -77,6 +77,8 @@ export interface Beat {
   tags?: Record<string, { name: string; role: string }>;
   /** 選手の そばに 出す 心の声。名札と ちがい、役割の 説明は 出さない */
   thoughts?: Record<string, string>;
+  /** holder が 出したいのに、相手に 道を ふさがれて 出せない 味方。そこまでの 道を とぎれた 線で 見せる */
+  shut?: string;
   /** この 場面で あく スペース。走りが 終わると 光り、そこへ パスを 通すと はじける */
   opening?: { at: Vec; radius: number };
   /** 動く 先に えらべる、だれも いない マーカー。lit なら 光らせ、lit で なければ 行き先の 輪も 出さず、自分で 見つけて もらう */

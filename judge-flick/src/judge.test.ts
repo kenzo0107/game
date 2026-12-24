@@ -849,6 +849,19 @@ describe('本から 足した ステージ', () => {
     expect(blockers(last, last.positions.h4)).toEqual([]);
   });
 
+  it('いまは 待って：はじめに 動かす 味方へは 出したくても 相手が 道を ふさいでいて、左へ 動くと 近くの DF も 少し つられる', () => {
+    const [first, drop] = ['ro8-1', 'ro8-2'].map((id) => beat('ro-notyet', id));
+    expect(first.shut).toBe(first.mover);
+    expect(distanceToSegment(first.positions.a1, first.positions[first.holder], first.positions.h4)).toBeLessThanOrEqual(PASS_CLEARANCE_M);
+    const lured = dist(first.positions.a3, drop.positions.a3);
+    expect(drop.reacts).toEqual(['a3']);
+    expect(lured).toBeGreaterThan(1);
+    expect(lured).toBeLessThan(2.5);
+    expect(drop.positions.a3.x).toBeLessThan(first.positions.a3.x);
+    expect(dist(drop.positions.a3, drop.positions.h4)).toBeLessThan(dist(first.positions.a3, drop.positions.h4));
+    expect(dist(drop.positions.a3, drop.positions.h4)).toBeGreaterThan(2.5);
+  });
+
   it('いまは 待って：影へ 入ると DF が ついてきて、早いと ぴったり つかれ、落とした あとなら パスが 先に とどく', () => {
     const [early, now, last] = ['ro8-1', 'ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
     const risky = early.options.find((o) => o.grade === 'risky')!;

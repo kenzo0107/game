@@ -349,14 +349,16 @@ function notYetStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro8-1',
-      caption: '影が あいた。でも 相手が 間に いる。どうする？',
+      caption: '上へ 出したい！ でも 相手が 道を ふさいで 出せない。どうする？',
       holder: 'h1',
       mover: 'h4',
       positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-2, 10], h5: [8, 8], a1: [8.8, -3.1], a2: [-3, -3], a3: [-4, 4] }),
       tags: { h4: { name: '上', role: '影を ねらう' } },
+      thoughts: { h1: '出せない', a1: '通さない！' },
+      shut: 'h4',
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h4', spot: { x: -4, y: 10.5 }, grade: 'good', result: { type: 'next', beat: 'ro8-2' }, note: 'いまは 待った！ 寄せた 相手が、影への パスの 道を ふさいでいる' },
+        { kind: 'support', to: 'h4', spot: { x: -4, y: 10.5 }, grade: 'good', result: { type: 'next', beat: 'ro8-2' }, note: '左へ 動いて 待つと、近くの DF も 少し つられた！ 影が もっと 広く なる' },
         { kind: 'support', to: 'h4', spot: { x: 0, y: 1 }, onRun: { positions: at({ a3: [-0.7, 2.4] }) }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'DF が ついてきて、パスの 道も ふさがれていた。まだ 早い' },
       ],
     },
@@ -364,7 +366,8 @@ function notYetStage(): Stage {
       id: 'ro8-2',
       caption: '道が あいている 下へ',
       holder: 'h1',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [9, -3.3], a2: [-3, -3], a3: [-4, 4] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [9, -3.3], a2: [-3, -3], a3: [-5, 5.6] }),
+      reacts: ['a3'],
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro8-3' }, note: '影への 道が 見える 味方へ 落とした' },
@@ -376,10 +379,10 @@ function notYetStage(): Stage {
       caption: '下からは 影への 道が ある！ どこへ？',
       holder: 'h2',
       mover: 'h4',
-      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [8.4, -4], a2: [-2.5, -4.5], a3: [-4.5, 2.5] }),
+      positions: at({ h1: [10, -5], h2: [5, -11], h3: [-10, -5], h4: [-4, 10.5], h5: [8, 8], a1: [8.4, -4], a2: [-2.5, -4.5], a3: [-4.8, 4.8] }),
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h4', spot: { x: 1, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro8-4' }, note: 'DF が ボールを 見ている すきに 影へ 入った！' },
+        { kind: 'support', to: 'h4', spot: { x: 1, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro8-4' }, note: 'つられた DF が もどる 前に、影へ 入った！' },
         { kind: 'support', to: 'h4', spot: { x: -1, y: -5 }, grade: 'risky', result: { type: 'lost', by: 'a2', how: 'pressed' }, note: '影では ない 場所。相手の すぐ そばで、すぐ つめられた' },
       ],
     },

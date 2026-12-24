@@ -68,6 +68,7 @@ export const TAG_COLORS = { home: 0x1e63d6, away: 0xc07a00 };
 const FOOT_MARK_COLOR = 0x3ee08f;
 const FOOT_MARK_RADIUS = 0.55;
 const RUN_COLOR = 0xffd23f;
+const SHUT_COLOR = 0xff5a4f;
 const RUN_STOP_SHORT = 1.2;
 const CARRY_DASH_M = 1.3;
 const ARROW_TAIL = 1;
@@ -1299,7 +1300,7 @@ export class Pitch {
     });
   }
 
-  setMarks(tags: Record<string, string>, runs: { from: Vec; to: Vec }[]): void {
+  setMarks(tags: Record<string, string>, runs: { from: Vec; to: Vec; shut?: boolean }[]): void {
     for (const { sprite, ring } of this.tags) {
       sprite.material.map?.dispose();
       sprite.material.dispose();
@@ -1320,10 +1321,11 @@ export class Pitch {
       this.scene.add(sprite, ring);
       return { id, above, sprite, ring };
     });
-    this.runArrows = runs.map(({ from, to }) => {
-      const arrow = new GroundArrow(RUN_COLOR, 0.85);
+    this.runArrows = runs.map(({ from, to, shut }) => {
+      const arrow = new GroundArrow(shut ? SHUT_COLOR : RUN_COLOR, 0.85);
       const dir = { x: to.x - from.x, y: to.y - from.y };
       arrow.show(from, dir, Math.hypot(dir.x, dir.y) - ARROW_TAIL - ARROW_HEAD - RUN_STOP_SHORT, 0.04);
+      if (shut) arrow.setDashed(true);
       this.scene.add(arrow.group);
       return arrow;
     });

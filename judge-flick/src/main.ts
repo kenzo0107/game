@@ -470,11 +470,18 @@ class Game {
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
     this.showLegend(beat);
+    this.showMarks(beat, beat.shut ? beat.positions[beat.shut] : null);
+    this.showCaption(beat.caption);
+  }
+
+  private showMarks(beat: Beat, shutTo: Vec | null): void {
     this.pitch.setMarks(
       { ...Object.fromEntries(Object.entries(beat.tags ?? {}).map(([id, tag]) => [id, tag.name])), ...beat.thoughts },
-      Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
+      [
+        ...Object.entries(beat.from ?? {}).map(([id, from]) => ({ from, to: beat.positions[id] })),
+        ...(shutTo ? [{ from: beat.positions[beat.holder], to: shutTo, shut: true }] : []),
+      ],
     );
-    this.showCaption(beat.caption);
   }
 
   private showLegend(beat: Beat): void {
@@ -1248,6 +1255,7 @@ class Game {
     const followed = result.type === 'lost' && option.onRun !== undefined;
     const wide = this.beat.free || followed ? this.decisionShot() : null;
     if (wide) this.cameraShot = wide;
+    if (this.beat.shut === mover) this.showMarks(this.beat, spot);
     this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
       this.cameraShot = wide;
       this.sendBall(1.5, dist(ballAt, spot));
