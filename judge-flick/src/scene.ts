@@ -74,6 +74,7 @@ const ARROW_TAIL = 1;
 const ARROW_HEAD = 1.6;
 const OPENING_COLOR = 0x8ff7ff;
 const OPENING_OPACITY = 0.42;
+const LIGHT_RADIUS = 2.2;
 const OPENING_CLOSE_PER_SEC = 2.5;
 const NET_CELLS_PER_M = 4;
 const NET_MESH_M = 0.4;
@@ -1137,6 +1138,8 @@ export class Pitch {
   private tags: { id: string; above: boolean; sprite: THREE.Sprite; ring: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> }[] = [];
   private feet: { sprite: THREE.Sprite; ring: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial> }[] = [];
   private runArrows: GroundArrow[] = [];
+  private readonly lightMaterial = new THREE.MeshBasicMaterial({ color: OPENING_COLOR, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  private readonly lights = [0, 1].map(() => new THREE.Mesh(new THREE.CircleGeometry(LIGHT_RADIUS, 48), this.lightMaterial));
   private readonly openingMaterial = new THREE.MeshBasicMaterial({ color: OPENING_COLOR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   private readonly openingDisc = new THREE.Mesh(new THREE.CircleGeometry(1, 48), this.openingMaterial);
   private readonly waveMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false });
@@ -1189,7 +1192,7 @@ export class Pitch {
     this.pathDashes.count = 0;
     this.showSight(null);
     this.scene.add(this.pathDashes, this.actorPointer, this.trail, ...this.sights.map(({ mesh }) => mesh));
-    for (const mesh of [this.openingDisc, this.openingWave]) {
+    for (const mesh of [this.openingDisc, this.openingWave, ...this.lights]) {
       mesh.rotation.x = -Math.PI / 2;
       mesh.visible = false;
       this.scene.add(mesh);
@@ -1251,6 +1254,7 @@ export class Pitch {
       this.stageObjects.add(mesh);
     }
     this.setRuns([]);
+    this.lightUp([]);
     this.pointAt(null);
     this.showSight(null);
     this.showTiming(null);
@@ -1412,6 +1416,14 @@ export class Pitch {
     });
   }
 
+  /** だれも いない マーカーを 光らせる */
+  lightUp(places: Vec[]): void {
+    this.lights.forEach((light, i) => {
+      light.visible = i < places.length;
+      if (light.visible) light.position.copy(toWorld(places[i], 0.04));
+    });
+  }
+
   private renderPaths(): void {
     const matrix = new THREE.Matrix4();
     let n = 0;
@@ -1560,6 +1572,7 @@ export class Pitch {
     this.ball.position.copy(toWorld(this.ballPos, BALL_RADIUS + this.ballHeight));
     this.guidePulse += dt;
     this.guide.setOpacity(0.55 + 0.35 * Math.sin(this.guidePulse * 5));
+    this.lightMaterial.opacity = OPENING_OPACITY + 0.15 * Math.sin(this.guidePulse * 5);
     this.spotMaterial.opacity = 0.7 + 0.3 * Math.sin(this.guidePulse * 6);
     this.renderPaths();
     this.renderSight();

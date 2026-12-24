@@ -1658,49 +1658,55 @@ describe('トラップと 同時の ターン', () => {
     expect(pass.ballTo).toEqual(positions.h1);
   });
 
-  it('「あいてる 場所へ」は、下への コースを 切りながら 寄せて きて、時間切れの ころには ボールの すぐ そばに いる', () => {
-    const [run, pass] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
-    for (const b of [run, pass]) {
-      const { h3, h5 } = b.positions;
-      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-        const a2 = lerpVec(b.positions.a2, b.closes!.a2, t);
-        expect(distanceToSegment(a2, h3, h5), `${b.id} ${t}`).toBeLessThan(SHOT_BLOCK_M);
-        expect(distanceToSegment(a2, h3, pass.positions.h6), `${b.id} ${t}`).toBeGreaterThan(PASS_CLEARANCE_M);
+  describe('「あいてる 場所へ」', () => {
+    const s = stage('ro-space');
+    const [first, pass, second] = ['ro6-1', 'ro6-2', 'ro6-3'].map((id) => beat('ro-space', id));
+    const same = (a: Vec, b: Vec) => dist(a, b) < 1e-6;
+    const vacant = (b: Beat) => s.markers!.filter((m) => !s.players.some((p) => p.team === 'home' && same(b.positions[p.id], m)));
+    const sorted = (ps: Vec[]) => ps.map((p) => `${p.x},${p.y}`).sort();
+    const spotOf = (b: Beat, grade: Grade) => b.options.find((o) => o.grade === grade)!.spot!;
+    /** 寄せて くる あいだの どの しゅん間でも、ボールから to への 道に いちばん 近い 相手との きょり */
+    const gaps = (b: Beat, to: Vec) => [0, 0.25, 0.5, 0.75, 1].map((t) => Math.min(...['a1', 'a2'].map((id) => distanceToSegment(lerpVec(b.positions[id], b.closes?.[id] ?? b.positions[id], t), b.positions[b.holder], to))));
+
+    it('味方 6人は いつも 8つの マーカーの 上に いて、だれも いない 所が 2つ ある', () => {
+      expect(s.markers).toHaveLength(8);
+      for (const b of [first, pass, second]) expect(vacant(b), b.id).toHaveLength(2);
+    });
+
+    it('はじめは あいている 2つが 光り、つぎは 場所が かわって 光らない', () => {
+      for (const b of [first, second]) expect(sorted(b.free!.at), b.id).toEqual(sorted(vacant(b)));
+      expect([first.free!.lit, second.free!.lit]).toEqual([true, false]);
+      expect(sorted(first.free!.at)).not.toEqual(sorted(second.free!.at));
+    });
+
+    it('あいていて ボールから 見える 所なら 通り、動かない ままや ほかの 所では 相手に かくれる', () => {
+      for (const b of [first, second]) {
+        const good = spotOf(b, 'cool');
+        expect(vacant(b).some((m) => same(m, good)), b.id).toBe(true);
+        expect(Math.min(...gaps(b, good)), b.id).toBeGreaterThan(PASS_CLEARANCE_M);
+        for (const bad of [b.positions[b.mover!], spotOf(b, 'risky')]) expect(Math.max(...gaps(b, bad)), `${b.id} ${bad.x},${bad.y}`).toBeLessThan(SHOT_BLOCK_M);
       }
-      expect(dist(b.closes!.a2, h3)).toBeLessThan(dist(b.positions.a2, h3) - 2);
-    }
-    expect(dist(pass.closes!.a2, pass.positions.h3)).toBeLessThan(2.5);
-    expect(pass.options.find((o) => o.to === 'h5')!.result).toEqual({ type: 'lost', by: 'a2' });
-  });
+    });
 
-  it('「あいてる 場所へ」は、左で 受けた あと、相手が まん中を しめ、下への コースを 切りながら 寄せて くる', () => {
-    const [pass, receive, carry] = ['ro6-2', 'ro6-3', 'ro6-4'].map((id) => beat('ro-space', id));
-    const gap = (b: Beat, by: string, to: string, t: number) => distanceToSegment(lerpVec(b.positions[by], b.closes?.[by] ?? b.positions[by], t), b.positions.h6, b.positions[to]);
-    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
-      expect(gap(receive, 'a1', 'h5', t), `下 ${t}`).toBeLessThan(SHOT_BLOCK_M);
-      expect(gap(receive, 'a2', 'h3', t), `まん中 ${t}`).toBeLessThan(SHOT_BLOCK_M);
-      expect(gap(carry, 'a1', 'h5', t), `運んだ あとの 下 ${t}`).toBeLessThan(SHOT_BLOCK_M);
-      for (const by of ['a1', 'a2']) expect(gap(carry, by, 'h3', t), `前 ${by} ${t}`).toBeGreaterThan(PASS_CLEARANCE_M);
-    }
-    const cuts = buildDemo(stage('ro-space')).cuts;
-    const at = cuts.findIndex((c) => c.to.a1 === receive.positions.a1);
-    expect(cuts[at - 1].to).toEqual({ ...receive.positions, a1: pass.positions.a1 });
-    expect(cuts[at].ballFrom).toEqual(receive.positions.h6);
-  });
+    it('下で 受けた あとは、右下への 道だけが あいている', () => {
+      for (const o of pass.options) {
+        const all = gaps(pass, pass.positions[o.to!]);
+        if (o.grade === 'risky') expect(Math.max(...all), o.to).toBeLessThan(SHOT_BLOCK_M);
+        else expect(Math.min(...all), o.to).toBeGreaterThan(PASS_CLEARANCE_M);
+      }
+    });
 
-  it('「あいてる 場所へ」は、パスを 選べる どの 場面でも、だれへ 出しても 結果が 決まっている', () => {
-    for (const id of ['ro6-2', 'ro6-3', 'ro6-4']) {
-      const b = beat('ro-space', id);
-      const mates = ['h3', 'h5', 'h6'].filter((p) => p !== b.holder);
-      expect(b.options.flatMap((o) => (o.kind === 'pass' ? [o.to] : [])).sort(), id).toEqual(mates);
-    }
+    it('相手は 時間と ともに ボールへ 寄せて くる', () => {
+      for (const b of [first, pass, second]) for (const [id, to] of Object.entries(b.closes!)) expect(dist(to, b.positions[b.holder]), `${b.id} ${id}`).toBeLessThan(dist(b.positions[id], b.positions[b.holder]) - 0.5);
+    });
   });
 
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
-    const [run, pass] = ['ro6-1', 'ro6-2'].map((id) => beat('ro-space', id));
-    const settle = (a2: Vec) => keepClosing({ ...run.positions, a2 }, pass.positions, ['a2'], run.positions.h3).a2;
-    expect(settle(run.positions.a2)).toEqual(pass.positions.a2);
-    expect(settle(run.closes!.a2)).toEqual(run.closes!.a2);
+    const now = { a2: { x: 7, y: -4 } };
+    const closed = { a2: { x: 9.3, y: -1.7 } };
+    const settle = (p: typeof now) => keepClosing(p, now, ['a2'], { x: 11, y: 0 }).a2;
+    expect(settle(now)).toEqual(now.a2);
+    expect(settle(closed)).toEqual(closed.a2);
   });
 
   it('「かくして 通す」は、右へ 止めたのを 見てから 右の 相手が つられ、それまで 間は あかない', () => {

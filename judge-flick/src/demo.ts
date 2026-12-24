@@ -149,6 +149,7 @@ export function buildDemo(stage: Stage): Demo {
 }
 
 const COLORS = { home: '#1e63d6', away: '#f5b400', keeper: '#a06bff' };
+const MARKER_COLOR = '#ffffff';
 const MARGIN_M = 3;
 
 /** お手本を くり返し 再生する。canvas が 隠れたら 止まる */
@@ -345,6 +346,13 @@ export class DemoPlayer {
       }
       ctx.fillStyle = '#ff7a1a';
       ctx.fill();
+      ctx.fillStyle = MARKER_COLOR;
+      for (const marker of stage.markers ?? []) {
+        const p = at(marker);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
       return;
     }
     const box = (x: number, y: number, width: number, height: number) => {

@@ -457,7 +457,7 @@ class Game {
     this.pitch.setHolder(beat.holder);
     this.pitch.raiseBall(beat.throwIn ? beat.holder : null);
     this.pitch.setRuns(
-      beat.options.flatMap((o) => {
+      (beat.free?.lit === false ? [] : beat.options).flatMap((o) => {
         const to = o.space ?? o.spot;
         if (!to) return [];
         const id = o.space ? o.to! : actorOf(beat);
@@ -466,6 +466,7 @@ class Game {
         return [{ id, to, bend: via && { from: beat.positions[id], via } }];
       }),
     );
+    this.pitch.lightUp(beat.free?.lit ? beat.free.at : []);
     this.pitch.pointAt(actorOf(beat));
     if (beat.opening) this.pitch.setOpening(beat.opening);
     this.showLegend(beat);
@@ -1104,6 +1105,7 @@ class Game {
     this.revealAll();
     this.pitch.closeOpening();
     this.pitch.setRuns([]);
+    this.pitch.lightUp([]);
     this.pitch.pointAt(null);
     if (option?.kind === 'support') {
       this.doSupport(option);
@@ -1241,8 +1243,11 @@ class Game {
       return;
     }
     const seconds = this.frameLookBack(mover, spot, option.onRun?.shoulderChecks, run);
+    // ボールを 追うと、遠くの マーカーへ 走る 選手も、そこへ 通る 長い パスの 道も 画面の 外に なるため、全体を 写したままに する
+    const wide = this.beat.free ? this.decisionShot() : null;
+    if (wide) this.cameraShot = wide;
     this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
-      this.cameraShot = null;
+      this.cameraShot = wide;
       this.sendBall(1.5, dist(ballAt, spot));
       if (result.type === 'lost' && result.how === 'escaped') {
         this.escape(result, LOST_HEADLINE.escaped);
@@ -1253,7 +1258,10 @@ class Game {
       } else if (result.type === 'next') {
         this.goTo(this.stage.beats[result.beat], ballAt, { speed: SUPPORT_PASS_SPEED });
       } else {
-        this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => this.clearWith(mover));
+        this.startMotion(this.positions, ballAt, spot, Math.max(0.6, dist(ballAt, spot) / SUPPORT_PASS_SPEED), 0, undefined, () => {
+          this.cameraShot = null;
+          this.clearWith(mover);
+        });
       }
     });
     if (this.motion) this.motion.shoulderChecks = option.onRun?.shoulderChecks;
@@ -1592,6 +1600,7 @@ class Game {
     const holder = this.positions[this.beat.holder];
     const by = this.nearestDefender(holder);
     this.pitch.setRuns([]);
+    this.pitch.lightUp([]);
     this.pitch.pointAt(null);
     if (this.beat.throwIn) {
       const late = '投げるのに 時間を かけすぎて、相手の ボールに なった。受ける 味方と 早めに 合わせよう';

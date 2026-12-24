@@ -239,58 +239,53 @@ function hiddenPassStage(): Stage {
   };
 }
 
+const EDGE_MIDDLES: Vec[] = [{ x: 0, y: -11 }, { x: 11, y: 0 }, { x: 0, y: 11 }, { x: -11, y: 0 }];
+
 function openSpotStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro6-1',
-      caption: 'だれも いない 場所は どこ？',
-      holder: 'h3',
+      caption: '光る 2つが あいている。どっちで 受ける？',
+      holder: 'h4',
       mover: 'h6',
-      positions: at({ h3: [11, 0], h5: [0, -11], h6: [-11, 11], a1: [-1, 4], a2: [4, -7] }),
-      closes: at({ a2: [8.2, -2.8] }),
-      tags: { h6: { name: '左上', role: 'あいている 場所を さがす' } },
+      positions: at({ h1: [-11, 11], h2: [0, 11], h3: [11, 11], h4: [11, 0], h5: [11, -11], h6: [-11, -11], a1: [1, 0.3], a2: [3, -4] }),
+      closes: at({ a1: [8.4, 0.2] }),
+      free: { at: [{ x: 0, y: -11 }, { x: -11, y: 0 }], lit: true },
+      tags: { h6: { name: '左下', role: 'あいている 場所へ 動く' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h6', spot: { x: -11, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro6-2' }, note: 'だれも いない 場所へ！ ボールから まっすぐ 見える 場所' },
-        { kind: 'support', to: 'h6', spot: { x: -3, y: 6 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '相手の 近くへ 寄ると、パスの 通り道に 相手が いた' },
+        { kind: 'support', to: 'h6', spot: { x: 0, y: -11 }, grade: 'cool', result: { type: 'next', beat: 'ro6-2' }, note: 'あいている 下へ！ 相手の かげから 出て、ななめの パスの 道が できた' },
+        { kind: 'support', to: 'h6', spot: { x: -11, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'あいて いたけど、ボールとの 間に 相手が いた。ボールから 見える ほうを えらぼう' },
       ],
     },
     {
       id: 'ro6-2',
-      caption: 'あいた 場所に 着いた！',
-      holder: 'h3',
-      positions: at({ h3: [11, 0], h5: [0, -11], h6: [-11, 0], a1: [-2, 2], a2: [7, -4] }),
-      closes: at({ a2: [9.3, -1.7] }),
+      caption: '受けた！ もう 寄せて きた。だれに パス？',
+      holder: 'h6',
+      positions: at({ h1: [-11, 11], h2: [0, 11], h3: [11, 11], h4: [11, 0], h5: [11, -11], h6: [0, -11], a1: [6.5, -4], a2: [0, -8.4] }),
+      closes: at({ a1: [4, -7], a2: [0, -9.2] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h6', grade: 'cool', result: { type: 'next', beat: 'ro6-3' }, note: '相手 2人の 間を 通して 反対の 味方へ！ あいた 場所を 見つけたから 通った' },
-        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '寄せて きた 相手が、下への コースを 切って いた' },
+        { kind: 'pass', to: 'h5', grade: 'good', result: { type: 'next', beat: 'ro6-3' }, note: 'となりの 右下へ すぐ つないだ。寄せて きた 相手は ボールに さわれない' },
+        { kind: 'pass', to: 'h4', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '出して くれた 味方への 道は、もう 相手が 切って いた' },
+        { kind: 'pass', to: 'h1', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '目の 前まで 寄せて きた 相手に 当たった' },
+        { kind: 'pass', to: 'h2', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '目の 前まで 寄せて きた 相手に 当たった' },
+        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '目の 前まで 寄せて きた 相手に 当たった' },
       ],
     },
     {
       id: 'ro6-3',
-      caption: '受けた！ 前が あいている',
-      holder: 'h6',
-      positions: at({ h3: [11, 3], h5: [0, -9], h6: [-11, 0], a1: [-6.5, -3.7], a2: [3, 1] }),
-      reacts: ['a1'],
-      closes: at({ a1: [-9.2, -1.5], a2: [0, 1] }),
-      timeLimit: 3.5,
+      caption: 'あく 場所が かわった！ どこで 受ける？',
+      holder: 'h5',
+      mover: 'h1',
+      positions: at({ h1: [-11, 11], h2: [0, 11], h3: [11, 11], h4: [11, 0], h5: [11, -11], h6: [0, -11], a1: [7.5, -6.1], a2: [2.6, -9.5] }),
+      closes: at({ a1: [8.8, -8] }),
+      free: { at: [{ x: -11, y: -11 }, { x: -11, y: 0 }], lit: false },
+      tags: { h1: { name: '左上', role: 'あいている 場所を 見つける' } },
+      timeLimit: 4.5,
       options: [
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro6-4' }, note: '前へ 運んだ！ 相手が まん中と 下を しめに きたから、前が あいた' },
-        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '下への コースは、寄せて きた 相手が 切って いた。あいて いるのは 前' },
-        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: 'まん中は もう 1人の 相手が しめて いた。あいて いるのは 前' },
-      ],
-    },
-    {
-      id: 'ro6-4',
-      caption: '右の 味方も 前へ 走った！',
-      holder: 'h6',
-      positions: at({ h3: [6, 11], h5: [-3, -4], h6: [-10, 5], a1: [-7.5, 1.8], a2: [1, 1] }),
-      closes: at({ a1: [-8.9, 3.6] }),
-      timeLimit: 3.5,
-      options: [
-        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '前へ 走った 味方へ！ 相手 2人を うしろに 置いて、みんなで 前へ 進めた' },
-        { kind: 'pass', to: 'h5', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '下への コースは、追って きた 相手が 切って いた。前の 味方が あいて いる' },
+        { kind: 'support', to: 'h1', spot: { x: -11, y: 0 }, grade: 'cool', result: { type: 'clear' }, note: 'あいている 左を 見つけた！ 1人 とばした 長い パスが、相手 2人の 間を ぬけた' },
+        { kind: 'support', to: 'h1', spot: { x: -1.6, y: 11 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'そこには もう 味方が いた。2人が 重なって、相手の かげからも 出られない' },
       ],
     },
   ];
@@ -298,13 +293,15 @@ function openSpotStage(): Stage {
     id: 'ro-space',
     title: 'あいてる 場所へ',
     theme: 'スペースを 見つける',
-    tip: 'まわりを 見て、だれも いない 場所を 見つけよう。そこへ 動けば、ボールの 味方から まっすぐ 見える パスコースが できる。受けたら、あいている 前へ 運ぼう。相手の 近くへ 寄ると、かえって コースが なくなる。',
-    mission: { goal: 'あいた 場所で 受けて 前へ 進め！', key: 'だれも いない 場所を 見つける' },
+    tip: '8つの 場所に 味方は 6人。いつも 2つ あいている。だれかが 動くと、あく 場所も かわるから、パスの たびに 見なおそう。あいていて、ボールから 見える 場所へ 動けば、相手を こえる ななめの パスを 受けられる。',
+    mission: { goal: 'あいてる 場所で 受けて 相手を こえろ！', key: 'いつも 2つ、だれも いない 場所が ある' },
     clearHeadline: CLEAR,
     book: [{ pages: '168-169', title: '「ポジション移動式」ロンド', text: '8つの マーカーに 6人。だれも いない マーカーを いつも 見つけて 動く。となりを 1人 とばした ななめの パスで、相手の 列を こえる。' }],
-    players: roster(['h3', 'h5', 'h6'], ['a1', 'a2']),
+    players: roster(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], ['a1', 'a2']),
     start: 'ro6-1',
-    cones: grid(11, 11),
+    // 角にも 選手が 立ち、コーンだと 足元に 刺さって 見えるため、8つとも 平たい マーカーに する
+    cones: [],
+    markers: [...grid(11, 11), ...EDGE_MIDDLES],
     beats: byId(beats),
   };
 }
