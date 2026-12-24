@@ -291,23 +291,26 @@ export class Course {
         const face = this.box(Math.hypot(RAMP.len, RAMP.rise) - 0.06, 0.02, 2.2, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2);
         face.rotation.z = Math.PI / 6;
 
-        const slope = Math.atan(SLANT.rise / SLANT.len);
-        const long = Math.hypot(SLANT.len, SLANT.rise);
-        const slant = new THREE.Group();
-        slant.add(new THREE.Mesh(new THREE.BoxGeometry(long, 0.2, SLANT.wide).translate(0, -0.1, 0), paint(YELLOW, 0.5)));
-        const grip = mat.clone();
-        grip.repeat.set(long / 1.4, 0.4);
-        slant.add(new THREE.Mesh(new THREE.BoxGeometry(long - 0.16, 0.02, SLANT.wide - 0.16), new THREE.MeshStandardMaterial({ map: grip, roughness: 0.9 })));
-        this.add(slant, x, onSlant(sec, 0.5).y, SLANT.z).rotation.z = slope;
-        const [low, high] = [onSlant(sec, 0), onSlant(sec, 1)];
+        const deep = SLANT.low - SLANT.high;
+        const wedge = new THREE.Shape().moveTo(0, -0.2).lineTo(0, 0).lineTo(deep, SLANT.rise).lineTo(deep, -0.2);
+        const slant = new THREE.ExtrudeGeometry(wedge, { depth: SLANT.half * 2, bevelEnabled: false }).rotateY(Math.PI / 2);
+        this.add(new THREE.Mesh(slant, paint(YELLOW, 0.5)), x - SLANT.half, sec.y - SLANT.rise, SLANT.low);
+        const middleOf = onSlant(sec, 0.5);
+        const floor = (w: number, d: number, h: number, at: [number, number, number]) => {
+            const map = mat.clone();
+            map.repeat.set(w / 1.4, d / DECK_W);
+            return this.box(w, h, d, new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), ...at);
+        };
+        floor(SLANT.half * 2 - 0.16, Math.hypot(deep, SLANT.rise) - 0.16, 0.02, [x, middleOf.y, middleOf.z]).rotation.x = Math.atan(SLANT.rise / deep);
         const far = sec.end + 0.4 + SLANT.turn;
-        const path = mat.clone();
-        path.repeat.set((far - high.x) / 1.4, 0.4);
-        this.box(far - high.x, 0.24, SLANT.wide, new THREE.MeshStandardMaterial({ map: path, roughness: 0.9 }), (far + high.x) / 2, sec.y - 0.12, SLANT.z);
-        const [inner, outer] = [-DECK_W / 2, SLANT.z + SLANT.wide / 2];
-        this.box(far - sec.end, 0.24, inner - outer, new THREE.MeshStandardMaterial({ map: mat.clone(), roughness: 0.9 }), (far + sec.end) / 2, sec.y - 0.115, (inner + outer) / 2);
-        this.truss([low.x + 0.4, -1, SLANT.z], [low.x + 0.4, low.y - 0.15, SLANT.z], 0.26);
-        this.truss([high.x, -1, SLANT.z], [high.x, high.y - 0.25, SLANT.z], 0.26);
+        const [side, back, front] = [x + SLANT.half, SLANT.high - SLANT.path, SLANT.high + 0.25];
+        floor(SLANT.half * 2, SLANT.path, 0.24, [x, sec.y - 0.12, (back + SLANT.high) / 2]);
+        floor(far - side, front - back, 0.24, [(far + side) / 2, sec.y - 0.12, (front + back) / 2]);
+        floor(far - sec.end, -DECK_W / 2 - front, 0.24, [(far + sec.end) / 2, sec.y - 0.115, (front - DECK_W / 2) / 2]);
+        for (const way of [-1, 1]) {
+            this.truss([x + way, -1, SLANT.low - 0.3], [x + way, sec.y - SLANT.rise - 0.2, SLANT.low - 0.3], 0.26);
+            this.truss([x + way, -1, back + 0.3], [x + way, sec.y - 0.25, back + 0.3], 0.26);
+        }
 
         const stand = sec.start - RAMP.len - 0.15;
         this.pole(stand, sec.y, sec.y + 0.95, -0.55, steel, 0.06);

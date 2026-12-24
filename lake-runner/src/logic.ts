@@ -394,7 +394,9 @@ function balance(w: World, sec: Screw, input: Input, dt: number, events: GameEve
     Object.assign(w.body, onSlant(sec, w.reach), { tilt: Math.sin(w.pt * 8) * (1 - w.reach) * 0.8 });
     if (w.power <= 0) {
         events.push({ type: 'skid' });
-        return drop(w, -1.6, 0.3);
+        drop(w, 0, 0.3);
+        w.vz = 1.6;
+        return;
     }
     if (w.power < 1 || w.reach < 0.97) return;
     w.body.tilt = 0;
@@ -525,7 +527,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         if (w.phase === 'slant') return balance(w, sec, input, dt, events);
         if (w.phase === 'cross') {
             const before = w.body.z;
-            const pace = RUN / Math.hypot(1, before > SLANT.z ? SLANT.z / SLANT.turn : 0);
+            const pace = RUN / Math.hypot(1, before > SLANT.high ? SLANT.high / SLANT.turn : 0);
             const done = runTo(w, sec.end + 0.4 + SLANT.turn, dt, pace);
             w.body.speed = RUN;
             w.body.y = sec.endY;
@@ -549,9 +551,9 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             return;
         }
         rate(w, w.swingT >= SCREW.just && w.swingT <= SCREW.justTo, events);
-        const { x, y } = onSlant(sec, FOOTING.land);
+        const { x, y, z } = onSlant(sec, FOOTING.land);
         w.power = w.reach = FOOTING.land;
-        jump(w, x, y, 0.45, 0.3, 'slant', events, SLANT.z);
+        jump(w, x, y, 0.45, 0.3, 'slant', events, z);
     },
     bones(w, sec, input, dt, events) {
         if (w.phase === 'approach') {

@@ -57,8 +57,8 @@ function solidsIn(sec: Section, w: World): Solid[] {
             return [
                 box(x - 0.17, x + 0.17, -1, y + 2, 0, 0.17),
                 { at: [sec.start - RAMP.len / 2, sec.y + RAMP.rise / 2 - 0.1, 0], half: [Math.hypot(RAMP.len, RAMP.rise) / 2, 0.1, 1.2], axis: 'z', angle: slope },
-                { at: [x, onSlant(sec, 0.5).y - 0.1, SLANT.z], half: [Math.hypot(SLANT.len, SLANT.rise) / 2, 0.1, SLANT.wide / 2], axis: 'z', angle: Math.atan(SLANT.rise / SLANT.len) },
-                box(onSlant(sec, 1).x, sec.end + 0.4 + SLANT.turn, sec.y - 0.24, sec.y, SLANT.z, SLANT.wide / 2),
+                { at: [x, onSlant(sec, 0.5).y - 0.1, onSlant(sec, 0.5).z], half: [SLANT.half, 0.1, Math.hypot(SLANT.low - SLANT.high, SLANT.rise) / 2], axis: 'x', angle: Math.atan(SLANT.rise / (SLANT.low - SLANT.high)) },
+                box(x - SLANT.half, sec.end + 0.4 + SLANT.turn, sec.y - 0.24, sec.y, SLANT.high - SLANT.path / 2, SLANT.path / 2),
             ];
         }
         case 'bones': return [

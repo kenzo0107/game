@@ -543,6 +543,16 @@ describe('あたらしい 障害', () => {
             expect(taps).toBeGreaterThanOrEqual(4);
         });
 
+        test('しゃめんは 奥が 高く、ふんばれないと スクリュードライバーの ある 手前へ すべる', () => {
+            const w = letGo(Math.PI * 1.5);
+            run(w, () => none, () => w.phase === 'slant', 2);
+            const { x, y, z } = w.body;
+            run(w, () => none, () => w.phase === 'falling', 5);
+            expect(w.body.x).toBeCloseTo(x);
+            expect(w.body.y).toBeLessThan(y - 0.2);
+            expect(w.body.z).toBeGreaterThan(z + 0.5);
+        });
+
         test.each([0, 1, 2])('しゃめんで A を %i回しか おさないと すべり落ちる', (most) => {
             expect(mash(12, most).w.status).toBe('down');
         });

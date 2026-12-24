@@ -220,7 +220,8 @@ export class Runner {
         const { pose, tilt, since } = w.body;
         const f = this.figure;
         f.position.set(0, 0, 0);
-        f.rotation.set(0, 0, 0);
+        // 奥を むいた 体は、向きを 変えた あとの 軸で かたむけないと、左右では なく 前後に ゆれる
+        f.rotation.set(0, 0, 0, sec?.kind === 'screw' && pose === 'balance' ? 'YXZ' : 'XYZ');
         let pitch = 0;
         if (pose === 'rope' || pose === 'glide') {
             f.rotation.z = tilt;
@@ -231,8 +232,7 @@ export class Runner {
             f.position.copy(v(0, REACH, 0).sub(v(0, REACH, 0).applyEuler(f.rotation)));
         } else if (pose === 'balance') {
             f.rotation.x = tilt * 0.55;
-            // 真横から 写すので、横の ゆれだけでは ふらついて 見えない
-            if (sec?.kind === 'screw') pitch = tilt * 0.6 - 0.12;
+            if (sec?.kind === 'screw') pitch = -0.2;
         } else if (pose === 'fall') {
             pitch = leanOf(w).pitch;
             f.rotation.x = leanOf(w).roll;
@@ -256,8 +256,9 @@ export class Runner {
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
-        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.z;
-        const facing = crossing ? Math.atan2(SLANT.z, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
+        const crossing = sec?.kind === 'screw' && w.phase === 'cross' && w.body.z > SLANT.high;
+        const uphill = sec?.kind === 'screw' && (w.phase === 'slant' || w.arc?.then === 'slant');
+        const facing = uphill ? Math.PI / 2 : crossing ? Math.atan2(SLANT.high, SLANT.turn) : sec?.kind === 'cliff' && (pose === 'cliff' || w.arc?.then === 'hang') ? Math.PI / 2 : 0;
         this.turn += (facing - this.turn) * Math.min(1, dt * 9);
         f.rotation.y = this.turn;
         if (pose === 'hug') f.rotation.y = this.turn = Math.atan2(Math.sin(w.swingT), Math.cos(w.swingT));
@@ -303,8 +304,8 @@ export class Runner {
             for (const arm of this.arms) {
                 const lift = body.tilt * arm.side * 0.7;
                 const wave = Math.sin(w.pt * 6 + arm.side) * 0.06;
-                aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side), 0.95);
-                aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side), 0.95);
+                aimBone(arm.upper, v(0.1, -0.05 - lift + wave, arm.side).applyAxisAngle(v(0, 1, 0), this.turn), 0.95);
+                aimBone(arm.lower, v(0.15, 0.1 - lift + wave, arm.side).applyAxisAngle(v(0, 1, 0), this.turn), 0.95);
             }
             if (sec && ['climb', 'over'].includes(w.phase) && this.clinging > 0.02) this.scramble(w, sec, this.clinging);
             return;
