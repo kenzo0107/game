@@ -870,6 +870,17 @@ describe('本から 足した ステージ', () => {
     }
   });
 
+  it('いまは 待って：下へ 落とすと、いちばん 近い DF が 左どなりへの パスの 道に 立ち、ふさがれた 道が 見える', () => {
+    const [drop, now] = ['ro8-2', 'ro8-3'].map((id) => beat('ro-notyet', id));
+    const gap = (b: Beat, id: string) => distanceToSegment(b.positions[id], now.positions.h2, now.positions.h3);
+    const [nearest] = ['a1', 'a2', 'a3'].sort((a, b) => gap(drop, a) - gap(drop, b));
+    expect(now.holder).toBe('h2');
+    expect(now.shut).toBe('h3');
+    expect(gap(drop, nearest)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(gap(now, nearest)).toBeLessThan(1);
+    expect(Object.keys(now.thoughts!)).toEqual([nearest]);
+  });
+
   it('いまは 待って：影へ 入ると DF が ついてきて、早いと ぴったり つかれ、落とした あとなら パスが 先に とどく', () => {
     const [early, now, last] = ['ro8-1', 'ro8-3', 'ro8-4'].map((id) => beat('ro-notyet', id));
     const risky = early.options.find((o) => o.grade === 'risky')!;
