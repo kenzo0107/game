@@ -32,6 +32,7 @@ const CARRY_SPEED = 7;
 /** 動かす 選手の 頭の 上に 浮く 三角の 高さ */
 const POINTER_TOP_M = 5;
 const OPENING_RUN_S = 1.6;
+const PRESS_RUN_S = 1.1;
 const KICKOFF_SPEED = 16;
 const MIN_PASS_SPEED = 11;
 const MAX_PASS_SPEED = 30;
@@ -338,7 +339,7 @@ class Game {
     this.records = [];
     this.trailFrom = {};
     this.runFocus = [];
-    this.cameraShot = null;
+    this.cameraShot = this.pressShot(stage);
     this.motion = null;
     this.sideOn = null;
     this.endDuel();
@@ -346,7 +347,7 @@ class Game {
     this.looked.clear();
     this.pitch.setStage(stage);
     this.pitch.framing = stage.cones ? 0.72 : 1;
-    this.positions = { ...this.beat.positions, ...this.beat.from };
+    this.positions = { ...this.beat.positions, ...this.beat.from, ...stage.press?.from };
     this.facing = {};
     for (const p of stage.players) this.pitch.setVisible(p.id, true, true);
     const ballStart = this.positions[stage.kickFrom ?? this.beat.holder];
@@ -399,11 +400,31 @@ class Game {
     this.sfx.shakin();
   }
 
+  /** 出し手へ 寄せる 相手と、つぎに 受ける 選手を いっしょに 写す */
+  private pressShot({ kickFrom, press, beats, start }: Stage): typeof this.cameraShot {
+    if (!kickFrom || !press) return null;
+    const { holder, positions } = beats[start];
+    const [passer, receiver] = [positions[kickFrom], positions[holder]];
+    const points = [passer, receiver, ...Object.values(press.from), ...Object.values(press.to)];
+    return { points, overview: { actor: lerp(passer, receiver, 0.5), points } };
+  }
+
   private kickoff(): void {
     this.show(null);
     this.sfx.whistle();
-    const from = this.stage.kickFrom;
-    if (from) {
+    const { kickFrom: from, press } = this.stage;
+    if (from && press) {
+      const [ball, receiver] = [from, this.beat.holder].map((id) => ({ ...this.positions[id] }));
+      const style = passStyleFor(dist(ball, receiver));
+      this.phase = 'moving';
+      this.startMotion({ ...this.positions, ...press.to }, ball, ball, PRESS_RUN_S, 0, undefined, () => {
+        this.sfx.kick(2);
+        this.goTo(this.beat, ball, { speed: KICKOFF_SPEED });
+      });
+      // 寄せ終わってから 蹴る 動きを 始めると、相手が 目の前で 止まって 待って 見えるため、寄せて いる あいだに 足を 振る
+      if (this.motion) this.motion.windsUp = { id: from, style, dir: kickDirection(ball, receiver), started: false };
+      this.sfx.hey(voicePitch(this.beat.holder));
+    } else if (from) {
       this.sfx.hey(voicePitch(this.beat.holder));
       this.kickNext(from, 2, passStyleFor(dist(this.positions[from], this.positions[this.beat.holder])));
       this.goTo(this.beat, this.positions[from], { speed: KICKOFF_SPEED });

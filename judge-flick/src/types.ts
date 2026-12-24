@@ -96,6 +96,8 @@ export interface Stage {
   players: PlayerDef[];
   start: string;
   kickFrom?: string;
+  /** kickFrom の 選手へ 相手が 寄せて くる 動き。to に 着く とき、最初の パスが 出る */
+  press?: { from: Record<string, Vec>; to: Record<string, Vec> };
   cones?: Vec[];
   markers?: Vec[];
   beats: Record<string, Beat>;

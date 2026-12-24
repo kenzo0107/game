@@ -1639,6 +1639,25 @@ describe('トラップと 同時の ターン', () => {
     }
   });
 
+  it('「かくして 通す」は、出し手へ 寄せた 相手が そのまま 受け手へ 向かい、もう1人が まん中を 切りながら 右を 見る', () => {
+    const s = stage('ro-hide');
+    const { positions } = beat('ro-hide', 'ro5-1');
+    const { from, to } = s.press!;
+    expect(dist(to.a1, positions.h4)).toBeLessThan(dist(from.a1, positions.h4) - 3);
+    expect(closestApproach(positions.h4, positions.h1, to.a1, positions.a1)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(dist(positions.a1, positions.h1)).toBeLessThan(dist(to.a1, positions.h1) - 3);
+    for (const id of ['ro5-2', 'ro5-2b']) {
+      const next = beat('ro-hide', id).positions;
+      expect(dist(next.a1, next.h1), id).toBeLessThan(dist(positions.a1, positions.h1));
+    }
+    expect(distanceToSegment(positions.a2, positions.h1, positions.h2)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(positions.a2.x).toBeGreaterThan(0);
+    const [press, pass] = buildDemo(s).cuts;
+    expect(press.ballTo).toEqual(positions.h4);
+    expect(press.to.a1).toEqual(to.a1);
+    expect(pass.ballTo).toEqual(positions.h1);
+  });
+
   it('体の向きの お手本は、うしろからの パスで 始まり、受けながら 前へ 向きを 変える', () => {
     const [pass, touch, next] = buildDemo(stage('body')).cuts;
     expect(pass.ballFrom).toEqual(beat('body', 's3-1').positions.h4);
