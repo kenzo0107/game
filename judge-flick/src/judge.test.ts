@@ -2294,16 +2294,15 @@ describe('影を 突く の まん中での トラップ', () => {
     expect(at).toEqual(beat('shadow', 'sg-3').positions.r3);
   });
 
-  it('近い 2人の 相手から 遠い 足で 止め、その 2人から はなれる ほうへ 持ち出す', () => {
+  it('後ろから 詰める 相手から 遠い 右足で 止め、時計回りに 相手から はなれる ほうへ 持ち出す', () => {
     const trap = trapFor(beat('shadow', 'sg-3').positions.r2, at, to);
-    const { dir } = trapPose(trap, TRAP_CATCH_S);
-    const near = [...defenders].sort((p, q) => dist(p, at) - dist(q, at)).slice(0, 2);
-    expect(near).toEqual(expect.arrayContaining([b.positions.d1, b.positions.d2]));
-    expect(trapFoot(trap, at, defenders)).toBe('left');
-    for (const d of near) {
-      expect(dir.x * (d.y - at.y) - dir.y * (d.x - at.x)).toBeLessThan(0);
-      expect(dist(d, to)).toBeGreaterThan(dist(d, at) + 1);
-    }
+    const near = [...defenders].sort((p, q) => dist(p, at) - dist(q, at))[0];
+    expect(near).toEqual(b.positions.d3);
+    expect(dist(near, at)).toBeLessThan(2.5);
+    expect(trap.from.x * (near.x - at.x) + trap.from.y * (near.y - at.y)).toBeLessThan(0);
+    expect(trapFoot(trap, at, defenders)).toBe('right');
+    expect(trap.from.x * trap.to.y - trap.from.y * trap.to.x).toBeLessThan(0);
+    expect(dist(near, to)).toBeGreaterThan(dist(near, at) + 0.8);
   });
 
   it('持ち出した あと、反対側の フリーの 味方へ 通り、寄せた 相手の いる 味方へは 通らない', () => {
