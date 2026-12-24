@@ -51,7 +51,7 @@ export function farFootStage(): Stage {
       id: 'ff-5',
       caption: 'うしろから 足音…！ どっちの 足？',
       holder: 'h10',
-      positions: at({ h4: [0, -16], h6: [2, -9], h8: [13.5, -1.5], h10: [1, 2], h9: [4, 13], a8: [-6, -5], a9: [11, -5.5], a6: [-0.9, 5.2], a4: [7.5, 12] }),
+      positions: at({ h4: [0, -16], h6: [2, -9], h8: [13.5, -1.5], h10: [1, 2], h9: [4, 13], a8: [-3, -4.5], a9: [9, -4], a6: [-0.9, 5.2], a4: [7.5, 12] }),
       hidden: { left: ['a6'] },
       timeLimit: 4,
       options: [
@@ -63,9 +63,12 @@ export function farFootStage(): Stage {
       id: 'ff-6',
       caption: '相手が 出てきて、前が あいた！',
       holder: 'h10',
-      positions: at({ h4: [0, -14], h6: [2, -9], h8: [13, 1], h10: [1.6, -0.2], h9: [3.5, 13], a8: [-5, -3], a9: [9, -4], a6: [-1.2, 2.6], a4: [8.5, 13] }),
+      positions: at({ h4: [0, -14], h6: [2, -9], h8: [13, 1], h10: [1.6, -0.2], h9: [3.5, 13], a8: [1.4, -5], a9: [6.5, 0.2], a6: [-1.2, 2.6], a4: [8.5, 13] }),
       timeLimit: 4,
-      options: [{ kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'clear' }, note: '遠い 足で 守ったから、よゆうを もって 前へ 出せた！' }],
+      options: [
+        { kind: 'pass', to: 'h9', grade: 'cool', result: { type: 'clear' }, note: '遠い 足で 守ったから、よゆうを もって 前へ 出せた！' },
+        { kind: 'pass', to: 'h8', grade: 'risky', result: { type: 'lost', by: 'a9' }, note: '右への コースは 相手に 切られていた。あいているのは 前' },
+      ],
     },
   ];
   return {

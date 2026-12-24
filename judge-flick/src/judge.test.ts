@@ -2275,6 +2275,15 @@ describe('遠い 足で 受ける', () => {
     expect(gradeWithScan('cool', s.beats['ff-5'], false)).toBe('good');
   });
 
+  it('まん中で 前を 向いた あとは、前の 味方への パスで クリアし、ほかの 味方への コースは 相手が 切っている', () => {
+    const b = s.beats['ff-6'];
+    const passes = b.options.filter((o) => o.kind === 'pass');
+    expect(Object.fromEntries(passes.map((o) => [o.to, o.result.type]))).toEqual({ h4: 'lost', h6: 'lost', h8: 'lost', h9: 'clear' });
+    for (const o of passes.filter((x) => x.result.type === 'lost')) {
+      expect(Math.min(...fieldDefenders(s, b).map((d) => distanceToSegment(d, b.positions.h10, b.positions[o.to!]))), o.to).toBeLessThan(PASS_CLEARANCE_M);
+    }
+  });
+
   it('つなぐ パスの コースは あいている', () => {
     for (const b of Object.values(s.beats)) {
       for (const o of b.options.filter((x) => x.kind === 'pass' && !x.implicit && x.grade !== 'risky')) {
