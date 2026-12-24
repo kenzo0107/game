@@ -142,6 +142,9 @@ export const onPrism = (sec: Section, lead: number, tilt: number) => {
     const high = PRISM.top - ((PRISM.top - PRISM.low) * Math.abs(lead)) / PRISM.half;
     return { x: x + lead * Math.cos(tilt) + high * Math.sin(tilt), y: y - lead * Math.sin(tilt) + high * Math.cos(tilt) };
 };
+/** 回りはじめる ボタンの 上の 面の まんなか。sink だけ 押しこめる */
+export const BUTTON = { sink: 0.06, sec: 0.08 };
+export const buttonOf = (sec: Section) => ({ x: sec.start - DRIVER.run + 0.35, y: sec.y + 1.14, z: -0.55 });
 export const screwOf = (sec: Section) => ({ x: sec.start + DRIVER.hold + 0.9, y: sec.y + DRIVER.lift });
 /** しゃめんを 手前の はしから k（0〜1）だけ 奥へ のぼった ところ */
 export const onSlant = (sec: Section, k: number) => ({ x: screwOf(sec).x, y: sec.y - SLANT.rise * (1 - k), z: SLANT.low + (SLANT.high - SLANT.low) * k });

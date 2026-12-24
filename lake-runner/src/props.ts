@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, SLANT, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, logOf, liftOf, onSlant, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, restOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -307,10 +307,10 @@ export class Course {
             this.truss([x + way, -1, back + 0.3], [x + way, sec.y - 0.25, back + 0.3], 0.26);
         }
 
-        const stand = sec.start - DRIVER.run + 0.35;
-        this.pole(stand, sec.y, sec.y + 0.95, -0.55, steel, 0.06);
-        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 24), paint(DARK)), stand, sec.y + 0.98, -0.55);
-        const button = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 24), glow(RED)), stand, sec.y + 1.08, -0.55);
+        const stand = buttonOf(sec);
+        this.pole(stand.x, sec.y, sec.y + 0.95, stand.z, steel, 0.06);
+        this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.1, 24), paint(DARK)), stand.x, sec.y + 0.98, stand.z);
+        const button = this.add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.12, 24), glow(RED)), stand.x, stand.y - 0.06, stand.z);
 
         let since = 0;
         this.updaters.push((w, dt) => {
@@ -319,7 +319,7 @@ export class Course {
             const turn = this.here(w, sec) ? screwTurn(w, sec) : screwAt(sec, since);
             rotor.rotation.y = turn;
             rotor.position.y = bar - DRIVER.sink * screwSunk(turn);
-            button.position.y = sec.y + (since > 0 ? 1.04 : 1.08);
+            button.position.y = stand.y - 0.06 - BUTTON.sink * Math.min(1, since / BUTTON.sec);
         });
     }
 

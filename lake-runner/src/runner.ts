@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { DRIVER, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { BUTTON, DRIVER, GRIP_Z, REACH, SLANT, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
 import { BOARD_SEC, SPIDER_SEC, cliffSec, crouching, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
@@ -356,6 +356,7 @@ export class Runner {
             this.keep(this.arms);
             for (const arm of this.arms) reachLimb(arm, v(sec!.end + 0.05, sec!.endY + 0.02, arm.side * 0.24), v(-0.3, -0.4, arm.side), k);
         }
+        if (sec?.kind === 'screw' && (w.phase === 'watch' || w.phase === 'dash')) this.pressButton(w, sec);
         if (body.pose === 'air' && w.arc?.then === 'hang' && sec?.kind !== 'spider') {
             const k = smooth(w.arc.t / w.arc.T);
             this.keep(this.arms);
@@ -464,6 +465,19 @@ export class Runner {
             reachLimb(arm, v(w.body.x + ahead, w.body.y + height, arm.side * (lifting ? 0.3 : 0.42)), v(-0.4, -0.4, arm.side), this.armBlend);
             aimBone(arm.end, lifting ? v(1, 0.1, 0) : v(0.3, 1, 0), this.armBlend);
         }
+    }
+
+    private pressButton(w: World, sec: Section) {
+        const pushed = w.phase === 'dash';
+        // 押してから 手を 動かしはじめると、ぼうが 先に 回りだして 見えるので、待つ 間から かざして おく
+        const weight = pushed ? 1 - smooth((w.pt - 0.2) / 0.2) : smooth(w.pt / 0.25);
+        if (weight === 0) return;
+        this.keep(this.arms);
+        const { x, y, z } = buttonOf(sec);
+        const down = pushed ? Math.min(1, w.pt / BUTTON.sec) : 0;
+        const [arm] = this.arms;
+        reachLimb(arm, v(x - 0.08, y + THREE.MathUtils.lerp(0.2, 0.04 - BUTTON.sink, down), z), v(-0.5, 0.3, arm.side), weight);
+        aimBone(arm.end, v(1, -0.25, 0), weight);
     }
 
     private drapeOverArm(w: World) {
