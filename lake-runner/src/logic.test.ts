@@ -1094,7 +1094,7 @@ describe('まわる ひしがた', () => {
         let ticks = 0;
         return (w: World) => {
             if (w.phase === 'poise') return promptOf(w)?.button ? pressing('A') : none;
-            return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing(w.phase === 'ride' ? 'A' : 'B') : none;
+            return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
     };
     const clinging = () => {
@@ -1185,7 +1185,7 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.status]).toEqual([1, 'down']);
     });
 
-    test('おりて きた 角に つかまり、B の 連打で 体が 角の 上まで あがる', () => {
+    test('おりて きた 角に つかまり、A の 連打で 体が 角の 上まで あがる', () => {
         const w = clinging();
         const hanging = w.body.y;
         run(w, mashing(9), () => w.phase !== 'cling', 5);
@@ -1195,9 +1195,9 @@ describe('まわる ひしがた', () => {
         expect(w.phase).toBe('leave');
     });
 
-    test('つかまった あと A を 連打しても のぼれない', () => {
+    test('つかまった あと B を 連打しても のぼれない', () => {
         const w = clinging();
-        run(w, () => pressing('A'), () => w.phase === 'leave' || lost(w), 14);
+        run(w, () => pressing('B'), () => w.phase === 'leave' || lost(w), 14);
         expect(w.status).toBe('down');
     });
 
