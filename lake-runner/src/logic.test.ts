@@ -206,7 +206,7 @@ describe('あたらしい 障害', () => {
         expect(w.phase).toBe('edge');
     });
 
-    test.each([0.2, 0.3, 0.4])('プリズム シーソーは 反応が %f 秒 おくれても 渡れて、A・B を 6回 以上 押しかえる', (delay) => {
+    test.each([0.2, 0.3, 0.4])('プリズム シーソーは 反応が %f 秒 おくれても 渡れて、A・B を 9回 以上 押しかえる', (delay) => {
         const w = at('seesaw');
         const seen: (Button | null)[] = [];
         let held: Button | null = null;
@@ -221,13 +221,13 @@ describe('あたらしい 障害', () => {
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
         }, () => w.phase === 'edge' || lost(w), 15);
         expect(w.phase).toBe('edge');
-        expect(presses).toBeGreaterThanOrEqual(6);
+        expect(presses).toBeGreaterThanOrEqual(9);
     });
 
-    test('プリズム シーソーは なにも 押さないと 3.5秒 以内に くずれる', () => {
+    test('プリズム シーソーは なにも 押さないと 3秒 以内に くずれる', () => {
         const w = at('seesaw');
         run(w, () => none, () => w.phase === 'near');
-        run(w, () => none, () => w.phase === 'falling', 3.5);
+        run(w, () => none, () => w.phase === 'falling', 3);
         expect(w.phase).toBe('falling');
     });
 

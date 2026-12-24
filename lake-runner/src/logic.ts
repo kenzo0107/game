@@ -112,7 +112,7 @@ const FALL_LIMIT = 5;
 /** period は のぼりの ゲージの 目印が 1往復する 時間、from〜to は その みどりの 範囲 */
 const HILLING = { stride: 0.5, back: 0.15, period: 1.8, from: 0.28, to: 0.72, fast: 1.8, accel: 1.2, good: 1.5, just: 0.6 };
 /** 立ち位置は まんなかから 前への 距離（m）。limit は かたむききった ときの、edge は はしで ゆれる 間の かたむき（rad、むこう側が 下がる 向きが 正）。grace までの 押下は、バランスの はずみと みなす */
-const SEESAW = { land: -1.7, foot: 1.9, walk: 0.5, sway: { roll: 1.6, pace: 1.7, push: 5 }, kick: 0.25, tip: 0.6, limit: 0.42, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
+const SEESAW = { land: -1.7, foot: 1.9, walk: 0.42, sway: { fall: 1.2, roll: 4, pace: 2.6, push: 4.5 }, kick: 0.25, tip: 0.6, limit: 0.6, period: 2.2, edge: { low: 0.26, high: -0.14 }, grace: 0.5, good: 0.7, just: 0.9 };
 /** 角度は、つかむ がわの 水平を 0、むこうぎしの がわの 水平を π と した 腕の 回り（rad） */
 const SCREW = { reach: 0.5, early: -0.45, late: 0.55, from: 2.3, just: 2.75, to: 3.6 };
 const TACKLING = { speed: 3.2, good: 1.2, just: 0.45, head: 0.45, tap: 0.12, back: 0.35 };
@@ -343,14 +343,14 @@ export const seesawTilt = (w: World) => w.reach * SEESAW.limit;
 /** はしで ゆれる ゲージの 目印（0〜1）。はしが 上がるほど 大きい */
 const seesawGauge = (w: World) => kip(w.pt, SEESAW.period);
 
-/** roll は ゆれの 強さ、pace は ゆれの 速さの 倍率、push は A・B で おし返す 強さ */
-type Sway = { roll: number; pace: number; push: number };
+/** fall は かたむくほど たおれこむ 強さ、roll は ゆれの 強さ、pace は ゆれの 速さの 倍率、push は A・B で おし返す 強さ */
+type Sway = { fall: number; roll: number; pace: number; push: number };
 
 /** A で 左、B で 右へ おし返す、ほうって おくと たおれる ゆれ。±1 で たおれきる */
-function teeter(w: World, tilt: number, clock: number, { roll, pace, push: power }: Sway, input: Input, dt: number): number {
+function teeter(w: World, tilt: number, clock: number, { fall, roll, pace, push: power }: Sway, input: Input, dt: number): number {
     const push = (input.b ? 1 : 0) - (input.a ? 1 : 0);
     const sway = Math.sin(clock * pace * 2.1 + w.stage) + 0.6 * Math.sin(clock * pace * 3.7);
-    w.tiltV += (2.2 * tilt + roll * sway + power * push - 1.6 * w.tiltV) * dt;
+    w.tiltV += (fall * tilt + roll * sway + power * push - 1.6 * w.tiltV) * dt;
     return tilt + w.tiltV * dt;
 }
 
@@ -777,7 +777,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         setPose(w, 'balance');
         w.body.speed = WALK;
-        w.body.tilt = teeter(w, w.body.tilt, w.pt, { roll: sec.roll, pace: 1, push: 3.4 }, input, dt);
+        w.body.tilt = teeter(w, w.body.tilt, w.pt, { fall: 2.2, roll: sec.roll, pace: 1, push: 3.4 }, input, dt);
         w.power = Math.max(w.power, Math.abs(w.body.tilt));
         w.body.x += WALK * dt;
         if (Math.abs(w.body.tilt) > 1) {
