@@ -14,7 +14,7 @@ import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, typ
 import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
-import { firstSentence, praiseFor } from './praise';
+import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, STAGES, areaOf, fieldDefenders, lessonPoints, shownPoints, openingPoints, shotOnly, shotPoints } from './stages';
 import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage, Vec } from './types';
@@ -90,7 +90,7 @@ interface Motion {
   /** carrier が ボールを 止めながら 体の 向きを 変える */
   trap?: Trap;
   /** パスを 足で 止める 選手 */
-  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean };
+  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean; opensTo?: Vec };
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
@@ -504,7 +504,7 @@ class Game {
       beat.curves,
     );
     if (this.motion) this.motion.passing = true;
-    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt), receiveAt, this.defendersAt(beat.positions)), trapping: false };
+    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt, beat.opensTo), receiveAt, this.defendersAt(beat.positions)), trapping: false, opensTo: beat.opensTo };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
@@ -669,6 +669,7 @@ class Game {
       if (m.receiver && !m.receiver.trapping && m.elapsed >= m.duration - TRAP_CUSHION_S - TRAP_CATCH_S) {
         m.receiver.trapping = true;
         this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
+        if (m.receiver.opensTo) this.tell(FAR_FOOT, farFootNote(m.receiver.foot), true);
       }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
@@ -683,6 +684,10 @@ class Game {
         if (via && this.isHome(id)) this.leaveTrail(id, next);
       }
       if (m.receiver?.trapping) moving.delete(m.receiver.id);
+      if (m.receiver?.opensTo) {
+        this.facing[m.receiver.id] = m.receiver.opensTo;
+        moving.add(m.receiver.id);
+      }
       if (this.beat.opening) this.pitch.growOpening(smooth(t));
       for (const id of m.backSteps ?? []) this.pitch.standSideOn(id, 0, 0, t < 1);
       for (const id of m.shoulderChecks ?? []) this.pitch.turnHead(id, shoulderCheckYaw(t));
@@ -800,7 +805,7 @@ class Game {
     for (const p of this.stage.players) {
       const pos = this.positions[p.id];
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
-      const face = (p.id === this.beat.holder && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
+      const face = (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
       this.pitch.placePlayer(p.id, pos, face, dt);
     }
   }
@@ -1299,7 +1304,7 @@ class Game {
         return;
       }
       this.record(option, next.positions[holder], option.note);
-      this.tell(option.kind === 'touch' ? 'うまく 止めた！' : '運べた！', option.note, true);
+      this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : 'うまく 止めた！') : '運べた！', option.note, true);
       this.enterBeat(next);
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions));

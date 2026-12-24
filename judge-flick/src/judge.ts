@@ -130,7 +130,7 @@ export function holdsDribble(beat: Beat, dir: Vec, stillMs: number, holding: boo
 // 走る 選手を 動かす 場面で ずれた ねらいを 失敗に すると、動かして いない ボールの 選手が 変な 方へ パスを 出してしまうため、やり直させる
 // 足や 止める 向きを 選ぶ 場面は まだ ボールに ふれて いないため、ずれた ねらいで ボールを 蹴り出さず、同じく やり直させる
 export function missesRun(beat: Beat, flick: Flick): boolean {
-  return (beat.mover !== undefined || picksFoot(beat) || beat.opensTo !== undefined) && matchOption(beat, flick) === null;
+  return (beat.mover !== undefined || picksFoot(beat) || (beat.opensTo !== undefined && beat.options.some((o) => o.kind === 'touch'))) && matchOption(beat, flick) === null;
 }
 
 const AIM_NAME: Record<ActionOption['kind'], string> = { support: '動く 先', pass: '味方', shoot: 'ゴール', dribble: '運べる ほう', touch: '止められる ほう' };

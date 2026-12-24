@@ -23,6 +23,7 @@ import {
   threeZoneStage,
 } from './bookStages';
 import { farFootStage } from './farFootStage';
+import { farFootNote } from './praise';
 import { type Spots, at, roster } from './stageKit';
 import { attackStages } from './stagesAttack';
 import { buildStages } from './stagesBuild';
@@ -772,88 +773,43 @@ function shadowStage(): Stage {
     },
     {
       id: 'sg-2',
-      caption: '相手が 飛び出してきた！',
+      caption: '飛び出してきた！ 縦が あいた',
       holder: 'r1',
       positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [7, -3.5], d2: [2, -5], d3: [-4, 3] }),
       opensTo: { x: -0.85, y: 0.55 },
-      timeLimit: 4,
-      options: [
-        { kind: 'touch', dir: { x: 0.2, y: 1 }, grade: 'good', result: { type: 'next', beat: 'sg-3' }, note: '遠い 足で 前へ 止めた！ 飛び出した 相手を かわして、縦が あいた' },
-        { kind: 'touch', dir: { x: -0.1, y: -1 }, grade: 'ok', result: { type: 'next', beat: 'sg-3b' }, note: '遠い 足で うしろへ 止めた。とられないけれど、縦は 相手に しめられた' },
-        { kind: 'touch', dir: { x: -1, y: 0.1 }, grade: 'risky', result: { type: 'lost', by: 'd1', how: 'pressed' }, note: '寄せてきた 相手の ほうへ 止めて、とられた' },
-      ],
-    },
-    {
-      id: 'sg-3',
-      caption: '前へ 止めた！ 縦が あいた',
-      holder: 'r1',
-      positions: at({ r0: [-3, -10], r1: [10.4, -2.5], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [7.6, -3.2], d2: [2, -5], d3: [-4, 3] }),
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'r2', grade: 'good', result: { type: 'next', beat: 'sg-4' }, note: '縦へ つないで、飛び出した 相手を 置き去りに した' },
+        { kind: 'pass', to: 'r2', grade: 'good', result: { type: 'next', beat: 'sg-3' }, note: '縦へ つないで、飛び出した 相手を 置き去りに した' },
         { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '寄せてきた 相手に つかまった。すぐ はなそう' },
       ],
     },
     {
-      id: 'sg-3b',
-      caption: '縦は しめられた。戻して やり直そう',
-      holder: 'r1',
-      positions: at({ r0: [-3, -10], r1: [9.8, -5.8], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [8.8, -3], d2: [2, -5], d3: [-4, 3] }),
-      timeLimit: 3,
-      options: [
-        { kind: 'pass', to: 'r0', grade: 'ok', result: { type: 'next', beat: 'sg-1' }, note: '戻して やり直し。つぎは 前へ 止めてみよう' },
-        { kind: 'pass', to: 'r2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '縦の コースには 相手が いた' },
-      ],
-    },
-    {
-      id: 'sg-4',
-      caption: '飛び出した 相手が 追ってくる',
-      holder: 'r2',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [2, 8], r4: [-10, 6], r5: [-10, -4], d1: [8, 1.5], d2: [3, -5], d3: [-4, 4] }),
-      opensTo: { x: -0.65, y: -0.76 },
-      timeLimit: 4,
-      options: [
-        { kind: 'touch', dir: { x: -1, y: 0.25 }, grade: 'good', result: { type: 'next', beat: 'sg-5' }, note: '遠い 足で 中へ 止めた！ 相手が 出ていった まん中が 見える' },
-        { kind: 'touch', dir: { x: 0.1, y: -1 }, grade: 'ok', result: { type: 'next', beat: 'sg-5b' }, note: '遠い 足で 手前へ 止めた。とられないけれど、まん中への コースは しめられた' },
-      ],
-    },
-    {
-      id: 'sg-5',
+      id: 'sg-3',
       caption: '出ていった うしろ（影）へ 走りこんだ！',
       holder: 'r2',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [8.4, 6.4], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [7.2, 2.4], d2: [3, -5], d3: [-4, 4] }),
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, 0], d1: [8, 1.5], d2: [3, -5], d3: [-4, 4] }),
+      opensTo: { x: -0.65, y: -0.76 },
       timeLimit: 3,
       options: [
-        { kind: 'pass', to: 'r3', grade: 'cool', result: { type: 'next', beat: 'sg-6' }, note: '飛び出した 相手の 影で 受けた！ 相手が いなくなった 場所を ねらう サポート' },
+        { kind: 'pass', to: 'r3', grade: 'cool', result: { type: 'next', beat: 'sg-4' }, note: '飛び出した 相手の 影で 受けた！ 相手が いなくなった 場所を ねらう サポート' },
         { kind: 'pass', to: 'r1', grade: 'ok', result: { type: 'next', beat: 'sg-2' }, note: '戻して やり直し。でも まん中が あいていた' },
       ],
     },
     {
-      id: 'sg-5b',
-      caption: 'まん中は しめられた。戻して やり直そう',
-      holder: 'r2',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10.2, 4.4], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [7.8, 2.8], d2: [3, -5], d3: [-4, 4] }),
-      timeLimit: 3,
-      options: [
-        { kind: 'pass', to: 'r1', grade: 'ok', result: { type: 'next', beat: 'sg-2' }, note: '戻して やり直し。つぎは 中へ 止めてみよう' },
-        { kind: 'pass', to: 'r3', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まん中への コースには 相手が いた' },
-      ],
-    },
-    {
-      id: 'sg-6',
+      id: 'sg-4',
       caption: 'うしろから 相手が つめてくる！',
       holder: 'r3',
-      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [8.4, 6.4], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [6, 2], d2: [4.5, -4.2], d3: [-1.1, 1.7] }),
+      positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [1, 1], r4: [-10, 6], r5: [-10, -4], d1: [6, 2], d2: [4.5, -4.2], d3: [-1.1, 1.7] }),
       opensTo: { x: 0.9, y: 0.2 },
       hidden: { left: ['r4', 'r5', 'd3'] },
       timeLimit: 4,
       options: [
-        { kind: 'touch', dir: { x: -0.2, y: -1 }, grade: 'good', result: { type: 'next', beat: 'sg-7' }, note: '相手から 遠い 足で、相手と 反対へ 止めた！' },
+        { kind: 'touch', dir: { x: -0.2, y: -1 }, grade: 'good', result: { type: 'next', beat: 'sg-5' }, note: `${farFootNote('right')}！ しかも 相手と 反対へ 止めたから、前を 向けた` },
         { kind: 'touch', dir: { x: -0.5, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'd3', how: 'pressed' }, note: 'うしろの 相手が いる ほうへ 止めて、とられた。受ける 前に 左を 見よう' },
       ],
     },
     {
-      id: 'sg-7',
+      id: 'sg-5',
       caption: '前を 向けた！ さっき 見た 反対側は？',
       holder: 'r3',
       positions: at({ r0: [-3, -10], r1: [10, -4], r2: [10, 6], r3: [0.6, -1], r4: [-10, 6], r5: [-10, -4], d1: [6, 2], d2: [4.5, -4.2], d3: [-1.1, 1.7] }),

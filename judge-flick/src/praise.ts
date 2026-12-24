@@ -120,3 +120,7 @@ export function praiseFor(stage: Stage, records: DecisionRecord[]): string {
   const best = records.reduce((a, b) => (RANK[b.grade] > RANK[a.grade] ? b : a));
   return RANK[best.grade] >= RANK.good ? best.note.split(/[！。（]/)[0] : 'あきらめずに 最後まで つないだ';
 }
+
+export const FAR_FOOT = '遠い 足で 止めた！';
+
+export const farFootNote = (foot: 'left' | 'right'): string => `相手から 遠い ${foot === 'right' ? '右足' : '左足'}で 止めて、とられる リスクを へらした`;

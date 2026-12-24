@@ -57,7 +57,7 @@ export interface Beat {
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;
   options: ActionOption[];
-  /** touch で、holder が パスを 待つ あいだから 体を 開いて おく 向き。左右 どちらの 味方も 見える 半身で、相手から 遠い 足で 止める */
+  /** holder が パスを 待つ あいだから 体を 開いて おく 向き。左右 どちらの 味方も 見える 半身で、相手から 遠い 足で 止める */
   opensTo?: Vec;
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */
   curves?: Record<string, Vec>;
