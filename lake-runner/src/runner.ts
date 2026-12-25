@@ -127,6 +127,7 @@ export class Runner {
     /** かべを ささえて いた ときの、体から みた 手足の 位置 */
     private braced = new Map<Limb, THREE.Vector3>();
     private crouch = 0;
+    private stoop = 0;
     private duck = 0;
     private raised = 0;
     private perching = 0;
@@ -273,8 +274,9 @@ export class Runner {
         if (pose === 'hoist') {
             const crouch = w.phase === 'under' ? 0.3 : w.phase === 'pass' || w.lead > 0 ? Math.min(0.64, 1.13 - w.lift) : THREE.MathUtils.lerp(0.64, 0.13, smooth(w.lift));
             this.crouch += (crouch - this.crouch) * Math.min(1, dt * 14);
+            this.stoop = w.phase === 'under' ? 0 : 1 - smooth((HOIST.foot + w.lift * HOIST.rise) / 0.8);
         }
-        f.position.set(0, -this.dip - this.crouch * smooth(this.squat), 0);
+        f.position.set(-0.3 * this.stoop * smooth(this.squat), -this.dip - this.crouch * smooth(this.squat), 0);
         f.rotation.set(0, 0, 0);
         f.position.y += pose === 'air' ? GRIP.rise * this.clung : 0;
         let pitch = 0;
@@ -654,7 +656,7 @@ export class Runner {
         const holding = w.body.pose === 'hoist';
         const lifting = holding && w.phase !== 'under';
         if (holding) this.duck = lifting ? 0 : smooth(w.pt / HOISTING.duck);
-        const { duck } = this;
+        const { duck, stoop } = this;
         if (lifting) this.raised = smooth(w.lift);
         const up = this.raised;
         const hold = weight * (1 - duck);
@@ -665,8 +667,8 @@ export class Runner {
             rest: end.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, this.crouch * weight),
         }));
         this.keep([...this.arms, ...this.legs]);
-        this.lean(this.pelvis, 0.25 * duck * weight, 0);
-        this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.02, up), 0.55, duck) * weight + strain, 0);
+        this.lean(this.pelvis, (0.25 * duck + 0.3 * stoop) * weight, 0);
+        this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.02, up) + 0.38 * stoop, 0.55, duck) * weight + strain, 0);
         this.lookUp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.55, 0.15, up), 0.25, duck) * weight);
 
         const passing = w.phase === 'pass';

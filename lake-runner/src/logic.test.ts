@@ -806,6 +806,14 @@ describe('あたらしい 障害', () => {
     };
 
     describe.each(['hoist', 'lift'] as const)('おもかべを もちあげる（%s）', (kind) => {
+        test('もちあげる 前の かべは ほぼ 地面に つき、もちあげきると 下を くぐれる 高さに なる', () => {
+            const w = squatted(kind);
+            const bottom = () => HOIST.foot + w.lift * HOIST.rise;
+            expect(bottom()).toBeLessThan(0.1);
+            run(w, mash(8, ['A']), () => w.phase === 'pass' || w.phase === 'crawl', 10);
+            expect(bottom()).toBeGreaterThan(0.9);
+        });
+
         test('B の れんだでは もちあがらない', () => {
             const w = squatted(kind);
             run(w, mash(6, ['B']), () => false, 3);
