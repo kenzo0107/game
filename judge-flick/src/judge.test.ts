@@ -493,6 +493,33 @@ describe('壁パスで ぬけた あとの 向こうの フリーマン', () => 
   });
 });
 
+describe('3つの 高さ で 最初に 受ける フリーマン', () => {
+  const b = beat('diamond', 'dm-2');
+  const [me, rival] = [b.positions[b.holder], b.positions[b.fendsOff!]];
+
+  it('相手に 腕が とどく ところで、相手を 右、パスを 出した 味方を 左に 見る 半身で 受ける', () => {
+    expect(b.fendsOff).toBe('d2');
+    const side = (p: Vec) => (b.opensTo!.x * (p.y - me.y) - b.opensTo!.y * (p.x - me.x)) / dist(p, me);
+    expect(side(rival)).toBeLessThan(-0.6);
+    expect(side(b.positions.h1)).toBeGreaterThan(0.8);
+    expect(dist(me, rival)).toBeLessThan(1.7);
+  });
+
+  it('相手から 遠い 左足で 止める', () => {
+    const from = beat('diamond', 'dm-1').positions.h1;
+    expect(trapFoot(trapFor(from, me, me, b.opensTo), me, [b.positions.d1, rival])).toBe('left');
+  });
+
+  it('腕で おさえる 相手は、止める 足が 決まる いちばん 近い 相手', () => {
+    for (const s of STAGES) for (const x of Object.values(s.beats)) {
+      if (!x.fendsOff) continue;
+      expect(x.opensTo, x.id).toBeDefined();
+      const at = x.positions[x.holder];
+      for (const d of fieldDefenders(s, x)) expect(dist(x.positions[x.fendsOff], at), x.id).toBeLessThanOrEqual(dist(d, at));
+    }
+  });
+});
+
 describe('スペースへの パスで クリアする お手本', () => {
   it('受け手が スペースまで 走り、ボールに 追いついて 終わる', () => {
     const last = buildDemo(stage('bd-wall3')).cuts.at(-1)!;

@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { BACK_RUN, BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backRunBounce, backRunFeet, backStepBounce, backStepFeet, sideStepFeet, SIDE_STEP, curveDashes, dashCenters, trapMotion } from './motion';
+import { BACK_RUN, BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_CATCH_S, TRAP_S, backRunBounce, backRunFeet, backStepBounce, backStepFeet, sideStepFeet, SIDE_STEP, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -451,6 +451,15 @@ interface TrapState {
   ball: () => THREE.Vector3;
 }
 
+interface FendState {
+  /** ボールを ふむ 足の 側。腕は 反対側を のばす */
+  side: number;
+  weight: number;
+  releasing: boolean;
+  ball: () => THREE.Vector3;
+  chest: () => THREE.Vector3;
+}
+
 interface KickState {
   style: KickStyle;
   dir: Vec | null;
@@ -521,6 +530,16 @@ const TRAP_POSE = {
   maxReach: 0.55,
   plant: { x: -0.15, y: 0.08, z: 0 },
 };
+/** 選手の 表示倍率を かける 前の 寸法。x は ボールを ふむ 足の ほうが プラス、z は 前が マイナス */
+const FEND_POSE = {
+  releaseS: 0.15,
+  drop: 0.07,
+  /** 胸の 骨から、手を 当てる 体の 表面まで */
+  chestDepth: 0.2,
+  /** ボールの 上に 足の 裏を のせた ときの、ボールの 中心から 見た 足首 */
+  ankle: { y: 0.33, z: 0.12 },
+  plant: { x: -0.16, y: 0.08, z: 0.02 },
+};
 const GAZE = { radius: 4, halfRad: 0.95, opacity: 0.45 };
 const PERIPHERY = { radius: 6, opacity: 0.3 };
 /** 首だけで うしろまで 回すと 人の 首に 見えないため、肩から 順に 分けて ひねる */
@@ -551,10 +570,12 @@ class PlayerView {
   private yaw = 0;
   private kicking: KickState | null = null;
   private trapping: TrapState | null = null;
+  private fending: FendState | null = null;
   private readonly legs: Arm[] = [];
   private head: THREE.Object3D | null = null;
   private readonly twistBones: { bone: THREE.Object3D; share: number }[] = [];
   private spine: THREE.Object3D | null = null;
+  private chest: THREE.Object3D | null = null;
   private readonly posed: { bone: THREE.Object3D; rest: THREE.Quaternion }[] = [];
   private lookYaw = 0;
   private stepping: StepStyle | null = null;
@@ -605,6 +626,7 @@ class PlayerView {
       }
       this.head = model.getObjectByName('Head') ?? null;
       this.spine = model.getObjectByName('spine_01') ?? null;
+      this.chest = model.getObjectByName('spine_03') ?? null;
       for (const [name, share] of LOOK_SHARES) {
         const bone = model.getObjectByName(name);
         if (bone) this.twistBones.push({ bone, share });
@@ -706,6 +728,7 @@ class PlayerView {
 
   kick(style: KickStyle, dir: Vec | null): void {
     if (!this.mixer) return;
+    this.stopFending();
     this.trapping = null;
     this.busy = 0;
     this.jump = null;
@@ -892,6 +915,62 @@ class PlayerView {
     }
   }
 
+  /** from の ほうを 向いた、胸の 表面 */
+  chestToward(from: THREE.Vector3): THREE.Vector3 {
+    const at = this.chest ? this.chest.getWorldPosition(new THREE.Vector3()) : this.group.localToWorld(new THREE.Vector3(0, 1.3, 0));
+    const out = from.clone().sub(at).setY(0).normalize();
+    return at.addScaledVector(out, FEND_POSE.chestDepth * PLAYER_SCALE);
+  }
+
+  fendOff(foot: KickFoot, ball: () => THREE.Vector3, chest: () => THREE.Vector3): void {
+    if (!this.mixer) return;
+    this.trapping = null;
+    this.fending = { side: foot === 'left' ? -1 : 1, weight: 0, releasing: false, ball, chest };
+  }
+
+  stopFending(): void {
+    if (this.fending) this.fending.releasing = true;
+  }
+
+  private poseFend(dt: number): void {
+    const fend = this.fending;
+    if (!fend) return;
+    fend.weight = THREE.MathUtils.clamp(fend.weight + (fend.releasing ? -dt / FEND_POSE.releaseS : dt / TRAP_CATCH_S), 0, 1);
+    const weight = THREE.MathUtils.smoothstep(fend.weight, 0, 1);
+    this.figure.position.y = -FEND_POSE.drop * weight;
+    if (fend.releasing && fend.weight === 0) {
+      this.fending = null;
+      return;
+    }
+    this.group.updateWorldMatrix(true, true);
+    const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
+    const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(facing);
+    for (const leg of this.legs) {
+      this.keepRest(leg.upper, leg.lower, leg.end);
+      if (leg.side !== fend.side) {
+        const { x, y, z } = FEND_POSE.plant;
+        reachLimb(leg, this.group.localToWorld(new THREE.Vector3(fend.side * x, y, this.figure.position.z + z)), dir(leg.side * 0.3, 0, -1), weight);
+        aimBone(leg.end, dir(leg.side * 0.25, -0.45, -1), weight);
+        continue;
+      }
+      const target = this.group.worldToLocal(fend.ball());
+      // ボールが まだ 遠い うちに 足を のばしきらない ように、前への 限りを 決める
+      target.set(THREE.MathUtils.clamp(target.x, -0.2, 0.2), target.y + FEND_POSE.ankle.y, Math.max(this.figure.position.z - TRAP_POSE.maxReach, target.z + FEND_POSE.ankle.z));
+      reachLimb(leg, this.group.localToWorld(target), dir(leg.side * 0.3, 0, -1), weight);
+      aimBone(leg.end, dir(leg.side * 0.1, -0.15, -1), weight);
+    }
+    for (const arm of this.arms) {
+      this.keepRest(arm.upper, arm.lower, arm.end);
+      if (arm.side === fend.side) {
+        aimBone(arm.upper, dir(arm.side * 0.7, -0.7, 0.1), weight);
+        aimBone(arm.lower, dir(arm.side * 0.6, -0.3, -0.6), weight);
+        continue;
+      }
+      reachLimb(arm, fend.chest(), dir(0, -1, 0.3), weight);
+      aimBone(arm.end, dir(arm.side * 0.35, 1, 0), weight);
+    }
+  }
+
   raiseBall(on: boolean): void {
     this.raised = on;
     if (on) this.throwTime = -1;
@@ -921,6 +1000,7 @@ class PlayerView {
   }
 
   react(kind: Reaction, delay: number): void {
+    this.stopFending();
     this.kicking = null;
     this.jump = null;
     this.figure.position.y = 0;
@@ -937,6 +1017,7 @@ class PlayerView {
     this.busy = 0;
     this.kicking = null;
     this.trapping = null;
+    this.stopFending();
     this.jump = { phase: 'crouch', time: 0, left: jumps };
     this.play('JumpStart', 0.15, 0, true);
   }
@@ -1082,6 +1163,7 @@ class PlayerView {
     this.poseThrow(dt);
     this.poseStep(dt);
     this.poseTrap();
+    this.poseFend(dt);
     this.poseDive();
     this.poseLook();
     if (this.alertTime > 0) {
@@ -1485,6 +1567,17 @@ export class Pitch {
   /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */
   trap(id: string, foot: KickFoot, standOff = 0): void {
     this.views.get(id)?.trap(foot, standOff, () => toWorld(this.ballPos, BALL_RADIUS));
+  }
+
+  /** id の 選手が、foot の 裏で ボールを ふみ、反対の 腕で rival の 胸を おさえる。蹴るか stopFending まで 続ける */
+  fendOff(id: string, foot: KickFoot, rival: string): void {
+    const [me, other] = [this.views.get(id), this.views.get(rival)];
+    if (!me || !other) return;
+    me.fendOff(foot, () => toWorld(this.ballPos, BALL_RADIUS), () => other.chestToward(me.chestToward(other.group.position)));
+  }
+
+  stopFending(id: string): void {
+    this.views.get(id)?.stopFending();
   }
 
   /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */

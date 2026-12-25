@@ -727,7 +727,8 @@ class Game {
       const rolled = received?.travel ?? t;
       if (m.receiver && !m.receiver.trapping && m.elapsed >= m.duration - TRAP_CUSHION_S - TRAP_CATCH_S) {
         m.receiver.trapping = true;
-        this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
+        if (this.beat.fendsOff) this.pitch.fendOff(m.receiver.id, m.receiver.foot, this.beat.fendsOff);
+        else this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
         if (m.receiver.opensTo) this.tell(FAR_FOOT, farFootNote(m.receiver.foot), true);
       }
       for (const id of Object.keys(m.to)) {
@@ -1610,6 +1611,7 @@ class Game {
   private loseBall(from: Vec, to: Vec, by: string, headline: string, carrier?: string): void {
     const target = { ...this.positions, [by]: to };
     if (carrier) {
+      this.pitch.stopFending(carrier);
       target[carrier] = to;
       const toward = norm({ x: this.positions[by].x - to.x, y: this.positions[by].y - to.y });
       target[by] = { x: to.x + toward.x * PRESS_GAP_M, y: to.y + toward.y * PRESS_GAP_M };

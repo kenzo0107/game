@@ -2314,7 +2314,9 @@ function diamondStage(): Stage {
       caption: '縦パスが 入った！ どの 高さで 受ける？',
       holder: 'f',
       mover: 'h2',
-      positions: at({ h1: [4, -8], h2: [-5, -6], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-1, -4.5], d2: [1.5, 2.5] }),
+      positions: at({ h1: [4, -8], h2: [-5, -6], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-1, -4.5], d2: [2.9, 1.36] }),
+      opensTo: { x: -0.98, y: -0.2 },
+      fendsOff: 'd2',
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: -5, y: -2 }, grade: 'cool', result: { type: 'next', beat: 'dm-3' }, note: '高さを 上げて、3人が ちがう 高さに ならんだ！ 落としの パスを 前を 向いて 受けられる' },
