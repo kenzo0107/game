@@ -1392,7 +1392,7 @@ describe('まわる ひしがた', () => {
         let ticks = 0;
         const balance = player();
         return (w: World) => {
-            if (w.phase === 'over' || w.phase === 'brace') return balance(w);
+            if (['over', 'brace', 'rock'].includes(w.phase)) return balance(w);
             if (w.phase === 'poise') return promptOf(w)?.button ? pressing('B') : none;
             return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
@@ -1446,7 +1446,7 @@ describe('まわる ひしがた', () => {
                 if (visited.at(-1) !== w.phase) visited.push(w.phase);
                 return ['leave', 'falling'].includes(w.phase);
             }, 20);
-            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'brace', 'air', 'crest', 'brace', 'air', 'leave']);
+            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'brace', 'air', 'rock', 'cross', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
@@ -1556,23 +1556,63 @@ describe('まわる ひしがた', () => {
         expect(w.body.y - hanging).toBeGreaterThan(1.5);
     });
 
-    test.each([0, 1])('「X」の うでを %i 回 とびうつった あと B を おさないと、うでから 落ちる', (hops) => {
+    test('「X」の うでの はしで B を おさないと、うでから 落ちる', () => {
         const w = clinging();
-        const climb = mashing(9);
-        let jumps = 0;
-        run(w, (now) => {
-            if (now.phase !== 'brace') return climb(now);
-            return jumps < hops ? (jumps++, pressing('B')) : none;
-        }, lost, 14);
-        expect([jumps, w.n, w.status]).toEqual([hops, 2, 'down']);
+        run(w, mashing(9), () => w.phase === 'brace', 5);
+        run(w, () => none, lost, 14);
+        expect([w.n, w.status]).toEqual([2, 'down']);
     });
 
-    test('「X」の うでの はしで B を 2回 おすと 足場へ うつれる', () => {
+    const inValley = () => {
         const w = clinging();
-        const climb = mashing(9);
-        let jumps = 0;
-        run(w, (now) => (now.phase === 'brace' ? (jumps++, pressing('B')) : climb(now)), () => w.phase === 'leave' || lost(w), 14);
-        expect([jumps, w.phase]).toEqual([2, 'leave']);
+        run(w, mashing(9), () => w.phase === 'rock' || lost(w), 14);
+        expect(w.phase).toBe('rock');
+        return w;
+    };
+
+    test('「X」の たにで ゆれに あわせて A・B を おすと、ゆれが 大きく なって 足場へ わたれる', () => {
+        const w = inValley();
+        const pressed: string[] = [];
+        const auto = player();
+        run(w, (now) => {
+            const input = auto(now);
+            pressed.push(...input.pressed);
+            return input;
+        }, () => w.phase !== 'rock', 14);
+        expect(w.phase).toBe('cross');
+        expect(pressed.join('')).toMatch(/^(AB){2,4}B?$/);
+        run(w, () => none, () => w.phase === 'leave' || lost(w), 5);
+        expect(w.phase).toBe('leave');
+    });
+
+    test('「X」の たにで 何も しないと、「X」が 回りだして 落ちる', () => {
+        const w = inValley();
+        const visited = new Set<string>();
+        run(w, () => none, () => (visited.add(w.phase), lost(w)), 14);
+        expect([visited.has('spun'), w.n, w.status]).toEqual([true, 2, 'down']);
+    });
+
+    test.each([['A だけ', ['A']], ['B だけ', ['B']], ['A と B の 同時', ['A', 'B']]] as [string, Button[]][])('「X」の たにで ゆれを 見ずに %s を 連打しても わたれない', (_, buttons) => {
+        const start = inValley();
+        for (let every = 3; every <= 30; every++) {
+            const w = { ...structuredClone({ ...start, random: undefined }), random: seeded(7) } as unknown as World;
+            let ticks = 0;
+            run(w, () => (ticks++ % every === 0 ? { a: false, b: false, pressed: buttons } : none), () => w.phase === 'cross' || lost(w), 20);
+            expect(w.status, `${every} コマごと`).toBe('down');
+        }
+    });
+
+    test('「X」の たにから 回りだして 落ちるまで、体が とばない', () => {
+        const w = inValley();
+        let [x, y] = [w.body.x, w.body.y];
+        let farthest = 0;
+        run(w, () => none, () => {
+            if (w.phase === 'falling') return true;
+            farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
+            [x, y] = [w.body.x, w.body.y];
+            return false;
+        }, 14);
+        expect(farthest).toBeLessThan(0.16);
     });
 
     test('バランスを くずして 落ちはじめる ときに、体の むきと 腰の 位置が とばない', () => {

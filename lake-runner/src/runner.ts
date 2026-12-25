@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, HOIST, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, hoistOf, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BEARING, BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BEARING, BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, inRock, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle, valleyFeet } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { LEAN, leanOf } from './solids';
@@ -308,7 +308,7 @@ export class Runner {
             pitch = 0.22 + Math.sin(w.t * 31) * 0.012;
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (ledgeOf(w, sec).y - REACH)) / REACH));
-        } else if (this.onRhombus(w, sec)) pitch = w.phase === 'over' || w.phase === 'brace' ? -LEAN * tilt : -0.22;
+        } else if (this.onRhombus(w, sec)) pitch = ['over', 'brace', 'rock', 'spun'].includes(w.phase) ? -LEAN * tilt : -0.22;
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
@@ -359,6 +359,7 @@ export class Runner {
 
     private bend(w: World, sec: Section | undefined) {
         const { body } = w;
+        if (sec?.kind === 'diamond' && inRock(w)) return this.straddle(w, sec);
         if (body.pose === 'balance' || this.onRhombus(w, sec)) {
             this.keep(this.arms);
             for (const arm of this.arms) {
@@ -877,6 +878,23 @@ export class Runner {
                 const target = v(rope, w.body.y + base + offset, limb.side * (limbs === this.arms ? 0.03 : 0.08));
                 reachLimb(limb, target, bend.clone().setZ(limb.side * (limbs === this.arms ? 1 : 0.7)), this.armBlend);
             }
+        }
+    }
+
+    /** 「X」の たにで、前と 後ろの うでに 足を かけて ふんばる */
+    private straddle(w: World, sec: Section & { kind: 'diamond' }) {
+        this.keep([...this.arms, ...this.legs]);
+        const k = smooth(w.pt / 0.2);
+        const feet = valleyFeet(w, sec, ANKLE);
+        for (const leg of this.legs) {
+            const { x, y } = leg.side > 0 ? feet.front : feet.back;
+            reachLimb(leg, v(x, y, w.body.z + leg.side * 0.1), v(1, 0.2, leg.side * 0.4), k);
+        }
+        // 真横から 写すので、横へ 広げた 腕は 重なって 見えない
+        for (const arm of this.arms) {
+            const lift = -w.body.tilt * arm.side;
+            aimBone(arm.upper, v(arm.side, lift - 0.05, arm.side * 0.35), 0.95 * k);
+            aimBone(arm.lower, v(arm.side, lift + 0.15, arm.side * 0.2), 0.95 * k);
         }
     }
 
