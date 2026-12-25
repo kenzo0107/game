@@ -1012,7 +1012,17 @@ describe('本から 足した ステージ', () => {
     expect(after.h3.y, '味方へ 近づかずに 待つ').toBeGreaterThan(before.h3.y);
     expect(dist(before.h3, after.h3)).toBeLessThan(1);
     for (const a of ['a1', 'a2']) expect(dist(received[a], received.h4), a).toBeGreaterThan(5);
-    expect(option('ro12-2', 'pass', 'h4').result.type).toBe('lost');
+    const lane = (p: Record<string, Vec>, to: Vec, who: string) => distanceToSegment(p[who], p.h3, to);
+    const quick = beat('ro-rhythm', 'ro12-2').options.filter((o) => o.kind === 'pass' && o.to === 'h4');
+    const [feet, space] = [quick.find((o) => !o.space)!, quick.find((o) => o.space)!];
+    expect(dist(before.h3, before.h4), '受けた ときは 味方が 近すぎる').toBeLessThan(7);
+    expect(dist(after.h3, after.h4), '待つと 味方が はなれる').toBeGreaterThan(10);
+    expect(feet.result).toEqual({ type: 'lost', by: 'a2' });
+    expect(lane(before, before.h4, 'a2'), '味方は 相手の かげ').toBeLessThan(0.5);
+    expect(space.result).toEqual({ type: 'lost', by: 'a1', how: 'pressed' });
+    const [run, chase] = [{ x: space.space!.x - before.h4.x, y: space.space!.y - before.h4.y }, { x: before.a1.x - before.h4.x, y: before.a1.y - before.h4.y }];
+    expect(run.x * chase.x + run.y * chase.y, 'うしろから 追われる').toBeLessThan(0);
+    for (const a of ['a1', 'a2']) expect(lane(after, after.h4, a), a).toBeGreaterThan(PASS_CLEARANCE_M);
     expect(moves('ro12-4', 'ro12-5', 'h1')).toBe(false);
     for (const [id, to] of [['ro12-3', 'h4'], ['ro12-5', 'h1']]) {
       expect(option(id, 'pass', to).grade, id).toBe('cool');
