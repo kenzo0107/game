@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_RUN, BACK_STEP, backRunBounce, backRunFeet, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -456,6 +456,40 @@ describe('壁パスの 返し', () => {
     const feet = returns.filter((o) => !o.space);
     expect(feet).toHaveLength(1);
     expect(['ok', 'risky']).toContain(feet[0].grade);
+  });
+});
+
+describe('壁パスで ぬけた あとの 向こうの フリーマン', () => {
+  const [before, after] = ['ro13-2', 'ro13-3'].map((id) => beat('ro-wall', id));
+
+  it('壁パスが 届いてから、右の、ボールと 反対の 背中側へ 下がって 距離を とる', () => {
+    expect(after.reacts).toEqual(['h3']);
+    expect(after.backRuns).toEqual(['h3']);
+    expect(after.tracks, '下がる 動きを 画面に 入れて おく').toEqual(['h3']);
+    const [from, to, ball] = [before.positions.h3, after.positions.h3, after.positions.h1];
+    expect(to.x).toBeGreaterThan(from.x);
+    expect(dist(to, ball)).toBeGreaterThan(dist(from, ball) + 2);
+    const run = { x: to.x - from.x, y: to.y - from.y };
+    const away = { x: from.x - ball.x, y: from.y - ball.y };
+    const cos = (run.x * away.x + run.y * away.y) / (dist(from, to) * dist(from, ball));
+    expect(cos, 'ほぼ まうしろへ 下がる').toBeGreaterThan(Math.cos(Math.PI / 6));
+  });
+
+  it('お手本でも、パスの あとに 足の 届く 速さで 下がる', () => {
+    const cuts = buildDemo(stage('ro-wall')).cuts;
+    const i = cuts.findIndex((c) => c.backRuns);
+    expect(cuts[i - 1].to.h3).toEqual(before.positions.h3);
+    expect(cuts[i].to.h3).toEqual(after.positions.h3);
+    expect(dist(cuts[i].from.h3, cuts[i].to.h3) / cuts[i].duration).toBeLessThanOrEqual(BACK_RUN.maxMps + 1e-9);
+  });
+
+  it('うしろ向きに 走る 選手は、パスで 移った あとに 動き出す 選手に 含まれる', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
+      const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
+      if (!next?.backRuns) continue;
+      expect(o.kind, b.id).toBe('pass');
+      expect(next.reacts, next.id).toEqual(expect.arrayContaining(next.backRuns));
+    }
   });
 });
 
@@ -2394,6 +2428,21 @@ describe('ライン上で 受けて ターン', () => {
     it('その場で 待つ あいだも はね 続ける', () => {
       expect(phases.every((p) => Math.abs(backStepFeet(p, 0).along) === 0)).toBe(true);
       expect(Math.max(...phases.map((p) => backStepFeet(p, 0).lift))).toBeCloseTo(1, 1);
+    });
+  });
+
+  describe('うしろ向きの 走り', () => {
+    const phases = Array.from({ length: 100 }, (_, i) => i / 100);
+
+    it('ついて いる 足は すべらず、左右の 足は 交互に 地面に つく', () => {
+      const speed = 3;
+      const onGround = phases.filter((p) => p < BACK_RUN.planted).map((p) => backRunFeet(p, speed).left.along + speed * p * BACK_RUN.periodS);
+      for (const at of onGround) expect(at).toBeCloseTo(onGround[0]);
+      for (const p of phases) expect(backRunFeet(p, speed).left.lift === 0 && backRunFeet(p, speed).right.lift === 0, String(p)).toBe(false);
+    });
+
+    it('体は 左右 どちらの 足で 踏む ときも しずむ', () => {
+      for (const p of [BACK_RUN.planted / 2, BACK_RUN.planted / 2 + 0.5]) expect(backRunBounce(p)).toBeCloseTo(-1);
     });
   });
 

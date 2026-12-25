@@ -273,6 +273,29 @@ export function backStepFeet(phase: number, speed: number): StepFoot {
   return stepFoot(BACK_STEP, phase, speed);
 }
 
+export const BACK_RUN = {
+  /** 同じ 足が 地面に ついて から、つぎに つく まで */
+  periodS: 0.6,
+  /** 半分より 短くして、両足が うく しゅん間を 作る。長いと 歩いて 見える */
+  planted: 0.4,
+  /** これより 速く 動かすと、1歩が 広がりすぎて 足が 届かない */
+  maxMps: 3.2,
+};
+
+export function backRunDuration(ids: string[], from: Record<string, Vec>, to: Record<string, Vec>): number {
+  return Math.max(0, ...ids.map((id) => Math.hypot(to[id].x - from[id].x, to[id].y - from[id].y) / BACK_RUN.maxMps));
+}
+
+/** うしろ向きに 走る ときの 足。左右を 半周期 ずらして 交互に 出す */
+export function backRunFeet(phase: number, speed: number): { left: StepFoot; right: StepFoot } {
+  return { left: stepFoot(BACK_RUN, phase, speed), right: stepFoot(BACK_RUN, phase + 0.5, speed) };
+}
+
+/** うしろ向きに 走る ときの 体の 高さ（-1〜1）。1歩ごとに、踏む まん中で いちばん しずむ */
+export function backRunBounce(phase: number): number {
+  return -Math.cos(4 * Math.PI * (phase - BACK_RUN.planted / 2));
+}
+
 export const SIDE_STEP = {
   /** 同じ 足が 地面に ついて から、つぎに つく まで */
   periodS: 0.56,
