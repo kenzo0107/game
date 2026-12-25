@@ -1389,15 +1389,40 @@ describe('まわる ひしがた', () => {
     const tiltOf = (w: World) => diamondTilt(sectionOf(w) as Diamond, 0, diamondClock(w));
     /** 「D」が ひとまわりする 間を こまかく 分けた、着く ときの ずれ（秒） */
     const arrivals = Array.from({ length: 38 }, (_, i) => i * 0.2);
+    /** A を every コマごとに おし、とびどきに B を ながおしして、とどく 角度の まん中で はなす */
     const mashing = (every: number) => {
         let ticks = 0;
         const balance = player();
         return (w: World) => {
             if (w.phase === 'over') return balance(w);
-            if (w.phase === 'poise' || w.phase === 'brink') return promptOf(w)?.button ? pressing('B') : none;
-            return ['ride', 'cling', 'dash'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
+            if (w.phase === 'aim') {
+                const { at, from, to } = promptOf(w)!.gauge!;
+                return at < (from + to) / 2 ? holdB : none;
+            }
+            const jumping = w.phase === 'brink' || (w.n === 1 && promptOf(w)?.button === 'B');
+            if (jumping) return pressing('B');
+            return ['ride', 'poise', 'cling', 'dash'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
     };
+    const DEG = Math.PI / 180;
+    /** 「D」が tilt（度）まで かたむいたら B を おし、hold コマ おしつづけて はなす */
+    const leaping = (tilt: number, hold: number, every = 9) => {
+        let ticks = 0;
+        let held = 0;
+        return (w: World) => {
+            if (w.phase === 'aim') return held++ < hold ? holdB : none;
+            if (w.phase !== 'ride' && w.phase !== 'poise') return none;
+            if (tiltOf(w) >= tilt * DEG) return pressing('B');
+            return ticks++ % every === 0 ? pressing('A') : none;
+        };
+    };
+    const landed = (tilt: number, hold: number, every = 9) => {
+        const w = riding();
+        run(w, leaping(tilt, hold, every), () => w.phase === 'cling' || w.phase === 'over' || lost(w), 14);
+        return w;
+    };
+    /** ためる 長さを 変えて ためして、「X」に とどいた もの */
+    const holds = (tilt: number, every = 9) => Array.from({ length: 24 }, (_, i) => i * 3).filter((hold) => landed(tilt, hold, every).phase === 'cling');
     const clinging = () => {
         const w = riding();
         run(w, mashing(9), () => w.phase === 'cling' || lost(w), 12);
@@ -1411,14 +1436,14 @@ describe('まわる ひしがた', () => {
         return w;
     };
 
-    test('ボタンを おさなくても、ゆるい 面が きた ときに とびのる', () => {
+    test('ボタンを おさなくても、右の 先が とがった ゆるい 面が きた ときに とびのる', () => {
         const sides = new Set<boolean>();
         for (const late of arrivals) {
             const w = riding(late);
             expect(Math.abs(tiltOf(w)), `${late}秒`).toBeLessThan(DIAMOND.just * 1.3);
             sides.add(Math.sin(2 * diamondTurn(sectionOf(w) as Diamond, 0, diamondClock(w))) > 0);
         }
-        expect(sides.size).toBe(2);
+        expect([...sides]).toEqual([true]);
     });
 
     test.each([1, 2])('%i つめで 何も しないと ふり落とされる', (n) => {
@@ -1428,7 +1453,7 @@ describe('まわる ひしがた', () => {
         expect(events.some((e) => e.type === 'skid')).toBe(true);
     });
 
-    test('いつ 着いても、はしで 待って とびつけば 「X」へ よじのぼって 足場へ わたれて、体が 飛んで うごかない', () => {
+    test('いつ 着いても、A の 連打で 走り、B を はなして とびつけば 「X」へ よじのぼって 足場へ わたれて、体が 飛んで うごかない', () => {
         for (const late of arrivals) {
             const w = riding(late);
             const visited: string[] = [];
@@ -1440,7 +1465,7 @@ describe('まわる ひしがた', () => {
                 if (visited.at(-1) !== w.phase) visited.push(w.phase);
                 return ['leave', 'falling'].includes(w.phase);
             }, 25);
-            expect(visited, `${late}秒`).toEqual(['ride', 'poise', 'air', 'cling', 'dash', 'brink', 'air', 'dash', 'brink', 'air', 'leave']);
+            expect(visited.filter((phase) => phase !== 'poise'), `${late}秒`).toEqual(['ride', 'aim', 'air', 'cling', 'dash', 'brink', 'air', 'dash', 'brink', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
@@ -1459,9 +1484,15 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.status]).toEqual([n, 'down']);
     });
 
+    /** B を おさずに、はしで 角を こえるのを 待つ */
+    const skipping = () => {
+        let ticks = 0;
+        const balance = player();
+        return (w: World) => (w.phase === 'over' ? balance(w) : w.phase === 'ride' && ticks++ % 9 === 0 ? pressing('A') : none);
+    };
     const poised = () => {
         const w = riding();
-        run(w, mashing(9), () => w.phase === 'poise' || lost(w), 12);
+        run(w, skipping(), () => w.phase === 'poise' || lost(w), 12);
         expect(w.phase).toBe('poise');
         return w;
     };
@@ -1480,23 +1511,63 @@ describe('まわる ひしがた', () => {
         expect(reached).toEqual([]);
     });
 
-    test('はしで 角が くる 前に B を おすと、早く とびだして 落ちる', () => {
-        const w = poised();
-        expect(promptOf(w)?.button).toBeNull();
-        step(w, pressing('B'), DT);
-        run(w, () => none, lost, 12);
-        expect([w.n, w.status]).toEqual([1, 'down']);
+    test.each([10, 15, 20])('右の 角が %i度 上がった ときに とびだすと、「X」に とどく 角度が ある', (tilt) => {
+        expect(holds(tilt).length).toBeGreaterThan(3);
     });
 
-    // 「D」の 2つの 面は 形が ちがうので、両方の 角を こえる 回数だけ 見のがす
-    test.each([1, 2, 3])('はしで とびつく ときを %i 回 見のがしても、つぎの 面で もういちど とびつける', (misses) => {
+    test.each([0, 35])('右の 角が %i度の ときに とびだすと、どの 角度でも とどかない', (tilt) => {
+        expect(holds(tilt)).toEqual([]);
+    });
+
+    test('ダッシュしないと、どの 角度でも 「X」に とどかない', () => {
+        for (const tilt of [10, 15, 20]) expect(holds(tilt, Infinity)).toEqual([]);
+    });
+
+    test('B を おす 長さで とぶ 角度が 変わり、ひくすぎても 高すぎても とどかない', () => {
+        const good = holds(15);
+        expect(good[0]).toBeGreaterThan(0);
+        expect(good.at(-1)).toBeLessThan(69);
+        expect(good.at(-1)! - good[0]).toBe((good.length - 1) * 3);
+    });
+
+    test('ためて いる 間は、A を おしても 助走の 速さが 変わらない', () => {
+        const w = riding();
+        run(w, leaping(12, 999), () => w.phase === 'aim' || lost(w), 12);
+        expect(w.phase).toBe('aim');
+        const speed = w.reach;
+        for (let i = 0; i < 20; i++) step(w, { a: true, b: true, pressed: ['A'] }, DT);
+        expect([w.phase, w.reach]).toEqual(['aim', speed]);
+    });
+
+    test('ためて いる ときに ポーズしても、かってに とびださない', () => {
+        const w = riding();
+        run(w, leaping(12, 999), () => w.phase === 'aim' || lost(w), 12);
+        cancelCharge(w);
+        step(w, none, DT);
+        expect([w.phase, w.n]).toEqual(['ride', 1]);
+    });
+
+    test('右の 先が みじかい 角の 面では、とびつく 合図が 出ない', () => {
+        const w = crossingOver();
+        run(w, player(), () => w.phase !== 'over', 10);
+        const buttons = new Set<string | null>();
+        run(w, skipping(), () => {
+            if (w.phase === 'ride' || w.phase === 'poise') buttons.add(promptOf(w)!.button);
+            return w.phase === 'over' || lost(w);
+        }, 20);
+        expect([w.phase, ...buttons]).toEqual(['over', 'A']);
+    });
+
+    // 角を 2回 こえると、また 右の 先が とがった 面に なる
+    test.each([2, 4])('とびつく ときを のがしても、角を %i 回 こえれば もういちど とびつける', (misses) => {
         const w = poised();
         const tap = mashing(9);
+        const missing = skipping();
         let missed = 0;
         let farthest = 0;
         let phase = w.phase;
         let [x, y] = [w.body.x, w.body.y];
-        run(w, (now) => (now.phase === 'poise' && missed < misses ? none : tap(now)), () => {
+        run(w, (now) => (missed < misses ? missing(now) : tap(now)), () => {
             if (w.phase === 'over' && phase !== 'over') missed++;
             phase = w.phase;
             farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
@@ -1510,10 +1581,10 @@ describe('まわる ひしがた', () => {
     /** misses 回 角を こえてから、つぎの 角に さしかかった ところ */
     const crossingOver = (misses = 0) => {
         const w = poised();
-        const tap = mashing(9);
+        const missing = skipping();
         let met = 0;
         let phase = w.phase;
-        run(w, (now) => (now.phase === 'poise' ? none : tap(now)), () => {
+        run(w, (now) => missing(now), () => {
             if (w.phase === 'over' && phase !== 'over') met++;
             phase = w.phase;
             return met > misses || lost(w);
@@ -1569,8 +1640,8 @@ describe('まわる ひしがた', () => {
         expect([w.phase, w.body.tilt]).toEqual(['ride', 0]);
     });
 
-    test('角を こえた あと、A の 連打と B だけで 「X」へ とびうつれる', () => {
-        const w = crossingOver();
+    test('角を 2回 こえた あと、A の 連打と B だけで 「X」へ とびうつれる', () => {
+        const w = crossingOver(1);
         run(w, player(), () => w.phase !== 'over', 10);
         const phases: string[] = [];
         const tap = mashing(9);
@@ -1578,7 +1649,7 @@ describe('まわる ひしがた', () => {
             if (phases.at(-1) !== w.phase) phases.push(w.phase);
             return w.phase === 'cling' || lost(w);
         }, 12);
-        expect(phases).toEqual(['ride', 'poise', 'air', 'cling']);
+        expect(phases.filter((phase) => phase !== 'poise')).toEqual(['ride', 'aim', 'air', 'cling']);
     });
 
     test('つぎの 面に のった あと 何も しないと ふり落とされる', () => {
@@ -1591,6 +1662,7 @@ describe('まわる ひしがた', () => {
     test('「X」の 角に 手で ぶらさがり、A の 連打で うでの 上へ よじのぼれる', () => {
         const w = clinging();
         const sec = sectionOf(w) as Diamond;
+        w.reach = w.power = 0;
         step(w, none, DT);
         const corner = heldCorner(w, sec);
         expect(w.body.pose).toBe('ledge');
@@ -1600,6 +1672,12 @@ describe('まわる ひしがた', () => {
         expect(w.phase).toBe('dash');
         expect(w.body.y - from).toBeGreaterThan(1.5);
         expect(w.body.y - diamondOf(sec, 1).y).toBeGreaterThan(CROSS.half * 2);
+    });
+
+    test('高く とぶほど、「X」の 高い ところに つかまれる', () => {
+        const good = holds(15);
+        const [low, high] = [good[0], good.at(-1)!].map((hold) => landed(15, hold).reach);
+        expect(high).toBeGreaterThan(low + 0.2);
     });
 
     test('「X」に ぶらさがった まま B を 連打しても のぼれない', () => {

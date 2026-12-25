@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { PLATE_SLOPE, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
+import { PLATE_SLOPE, aimAngle, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
 import { canvasTexture } from './scenery';
 
@@ -723,6 +723,17 @@ export class Course {
             this.truss([x, -1, -DIAMOND_W / 2 - 0.3], [x, y + 0.1, -DIAMOND_W / 2 - 0.3], 0.6);
             this.updaters.push((w) => { block.rotation.z = diamondTurn(sec, i, diamondClock(w)); });
         }
+        const arrow = new THREE.Group();
+        const red = paint(RED, 0.5);
+        arrow.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 12).rotateZ(Math.PI / 2).translate(1, 0, 0), red));
+        arrow.add(new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.36, 16).rotateZ(-Math.PI / 2).translate(1.65, 0, 0), red));
+        this.add(arrow, 0, 0);
+        this.updaters.push((w) => {
+            arrow.visible = stageOf(w).sections[w.index] === sec && w.phase === 'aim';
+            if (!arrow.visible) return;
+            arrow.position.set(w.body.x, w.body.y + 1, 0);
+            arrow.rotation.z = aimAngle(w);
+        });
     }
 
     private glider(sec: Of<'glider'>) {
