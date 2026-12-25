@@ -5,7 +5,7 @@ import { buildDemo, modelPath } from './demo';
 import { BALL_RADIUS, NET_DEPTH_M, advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DUEL_LEAD_S, DUEL_SLOW, TAP_WINDOW_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
-import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, glancePrompt } from './prompt';
+import { ballAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, glancePrompt } from './prompt';
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
@@ -1955,17 +1955,19 @@ describe('トラップと 同時の ターン', () => {
 
   it('「3つの 高さ」で 落としを 受ける 3人目は、転がって くる ボールを 止めずに 上の 味方へ 出す', () => {
     const b = beat('diamond', 'dm-3');
-    expect([b.holder, b.oneTouch, b.onTheRoll]).toEqual(['h2', true, true]);
+    expect([b.holder, b.oneTouch]).toEqual(['h2', true]);
     const best = b.options.find((o) => o.grade === 'cool')!;
     expect([best.kind, best.to]).toEqual(['pass', 't1']);
     expect(b.positions.t1.y).toBeGreaterThan(b.positions.h2.y);
   });
 
-  it('転がって くる ボールを 蹴る 場面は、どれも 止めない 場面で、選ぶのは 蹴る こと だけ', () => {
+  it('止めずに 蹴る 場面へは、どこから 移っても ほかの 選手の パスで 入る', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) {
-      if (!b.onTheRoll) continue;
-      expect(b.oneTouch, b.id).toBe(true);
-      for (const o of b.options) expect(['pass', 'shoot'], b.id).toContain(o.kind);
+      if (!b.oneTouch) continue;
+      if (s.start === b.id) expect(s.kickFrom, b.id).toBeDefined();
+      for (const prev of Object.values(s.beats)) for (const o of prev.options) {
+        if (o.result.type === 'next' && o.result.beat === b.id) expect(prev.holder, `${prev.id} → ${b.id}`).not.toBe(b.holder);
+      }
     }
   });
 
@@ -2186,6 +2188,16 @@ describe('動かす 選手の そばの 案内', () => {
 
   it('わずかな 差では 反対側へ うつらない', () => {
     expect(placeBubble(scene(), { side: 'right', shift: 0 }).side).toBe('right');
+  });
+
+  it('転がって くる ボールを かくさない', () => {
+    const px = (p: Vec) => ({ x: p.x * 20, y: p.y * 20 });
+    const s = scene();
+    const hidden = placeBubble(s, null);
+    const ball = { x: (hidden.x + s.size.w / 2) / 20, y: (hidden.y + s.size.h / 2) / 20 };
+    const { x, y } = placeBubble(scene({ avoid: [ballAvoid(ball, px)] }), null);
+    const at = px(ball);
+    expect(at.x > x && at.x < x + s.size.w && at.y > y && at.y < y + s.size.h).toBe(false);
   });
 
   it('どの 場面でも、選ぶ 輪や パスの 受け手を かくさない', () => {

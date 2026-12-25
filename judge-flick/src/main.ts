@@ -7,7 +7,7 @@ import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsD
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
-import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { arrowAvoid, ballAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
@@ -167,7 +167,7 @@ const FOOT_LOST_M = 1;
 const traps = (beat: Beat) => beat.options.some((o) => o.kind === 'touch');
 /** ボールが 届く 前に 判断する 場面で、ボールが 向かって くる 先 */
 /** 選ぶ あいだ、ボールが まだ 足元に 着いて いない 場面 */
-const incoming = (beat: Beat) => traps(beat) || beat.header === true || beat.onTheRoll === true;
+const incoming = (beat: Beat) => traps(beat) || beat.header === true || beat.oneTouch === true;
 const meetingPoint = (beat: Beat, receiver: Vec): Vec => (beat.header ? { x: receiver.x, y: receiver.y + DIVE.reach } : receiver);
 const norm = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y) || 1;
@@ -532,7 +532,7 @@ class Game {
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
-    const stops = !traps(beat) && !beat.header && !beat.throwIn && !beat.oneTouch && dist(ballFrom, receiveAt) > TRAP_BALL_M.catch && meetsBall(ballFrom, this.positions[beat.holder], receiveAt);
+    const stops = !incoming(beat) && !beat.throwIn && dist(ballFrom, receiveAt) > TRAP_BALL_M.catch && meetsBall(ballFrom, this.positions[beat.holder], receiveAt);
     if (stops) duration += TRAP_CUSHION_S;
     document.body.classList.toggle('slowmo', scan);
     if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
@@ -669,7 +669,7 @@ class Game {
         tag: this.beat.tags?.[actor] ? TAG_HEIGHT_PX : 0,
         size: { w: box.offsetWidth, h: box.offsetHeight },
         area: { left: 0, top: $('messages').getBoundingClientRect().bottom, right: innerWidth, bottom: innerHeight },
-        avoid: [...bubbleAvoid(this.beat, this.positions, actor, ring, project), ...(aiming ? arrowAvoid(at, aiming.dir, aiming.length, project) : []), ...(finger ? fingerAvoid({ x: finger.x, y: finger.y }, { x: finger.lastX, y: finger.lastY }) : [])],
+        avoid: [...bubbleAvoid(this.beat, this.positions, actor, ring, project), ...(incoming(this.beat) ? [ballAvoid(this.pitch.ballPos, project)] : []), ...(aiming ? arrowAvoid(at, aiming.dir, aiming.length, project) : []), ...(finger ? fingerAvoid({ x: finger.x, y: finger.y }, { x: finger.lastX, y: finger.lastY }) : [])],
       },
       this.bubblePlace,
     );
@@ -1461,7 +1461,7 @@ class Game {
     const to = { x: from.x + d.x * reach, y: from.y + d.y * reach };
     this.record(option, to, option.note);
     this.tell('とられた', option.note, false);
-    if (result.type === 'lost') this.loseBall(option.kind === 'touch' ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
+    if (result.type === 'lost') this.loseBall(incoming(this.beat) ? this.pitch.ballPos : from, to, result.by, '取られた！', holder);
     if (option.foot) this.pitch.trap(holder, option.foot);
   }
 

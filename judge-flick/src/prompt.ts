@@ -123,6 +123,15 @@ export function placeBubble(s: BubbleScene, current: Pick<BubblePlace, 'side' | 
   return best!;
 }
 
+const BALL_RADIUS_M = 0.6;
+const BALL_COST = 5;
+
+/** 転がって くる ボールを かくすと、いつ 着くのか 見えない */
+export function ballAvoid(ball: Vec, project: (p: Vec) => Vec): Obstacle {
+  const at = project(ball);
+  return { at, radius: Math.max(CLEAR, Math.abs(project({ x: ball.x + BALL_RADIUS_M, y: ball.y }).x - at.x)), weight: BALL_COST };
+}
+
 const ARROW_COST = 8;
 
 /** なぞっている 矢印を かくすと ねらいが 見えないので、矢印に そって さける 点を 並べる */

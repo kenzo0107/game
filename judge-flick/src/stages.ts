@@ -2328,7 +2328,6 @@ function diamondStage(): Stage {
       caption: '落としが 来る！ 止めずに ダイレクトで 前へ',
       holder: 'h2',
       oneTouch: true,
-      onTheRoll: true,
       positions: at({ h1: [4, -8], h2: [-5, -2], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-2, -3.5], d2: [1.5, 2] }),
       timeLimit: 3.5,
       options: [

@@ -664,7 +664,7 @@ function rhythmStage(): Stage {
     },
     {
       id: 'ro12-5',
-      caption: '受けた！ 左上を 見て。待つ？ すぐ 出す？',
+      caption: 'パスが 来る！ 左上を 見て。待つ？ すぐ 出す？',
       holder: 'h2',
       oneTouch: true,
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [-7, -4.6], a2: [-5, 1] }),
