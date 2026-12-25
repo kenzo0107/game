@@ -1915,7 +1915,7 @@ describe('トラップと 同時の ターン', () => {
         for (const o of b.options) {
           if (o.kind !== 'touch' || o.result.type !== 'next') continue;
           const here = b.positions[b.holder];
-          const from = Object.values(s.beats).flatMap((prev) => prev.options.filter((p) => p.kind === 'pass' && p.result.type === 'next' && p.result.beat === b.id).map(() => prev.positions[prev.holder]))[0] ?? b.positions[s.kickFrom!];
+          const from = Object.values(s.beats).flatMap((prev) => prev.options.filter((p) => (p.kind === 'pass' || (p.kind === 'support' && prev.holder !== b.holder)) && p.result.type === 'next' && p.result.beat === b.id).map(() => prev.positions[prev.holder]))[0] ?? b.positions[s.kickFrom!];
           const trap = trapFor(from, here, s.beats[o.result.beat].positions[b.holder], b.opensTo);
           const defenders = fieldDefenders(s, b);
           const near = [...defenders].sort((p, q) => dist(p, here) - dist(q, here))[0];
@@ -2094,6 +2094,20 @@ describe('トラップと 同時の ターン', () => {
     expect(positions.d2.x).toBeLessThan(ball.x - 2);
     expect(Math.abs(closes!.d2.x - ball.x)).toBeLessThan(Math.abs(positions.d2.x - ball.x));
     expect(dist(closes!.d2, ball)).toBeLessThan(dist(positions.d2, ball) - 2);
+  });
+
+  it('ななめに 顔を 出す：右から 来る 相手と 反対へ 止めると、相手から はなれて 遠くへの 道も あき、相手の ほうへ 止めると とられる', () => {
+    const b = STAGES.find((s) => s.id === 'diagonal')!.beats['dg-2'];
+    const next = STAGES.find((s) => s.id === 'diagonal')!.beats['dg-3'];
+    const [away, toward] = ['cool', 'risky'].map((grade) => b.options.find((o) => o.grade === grade)!);
+    const { h2, d3 } = b.positions;
+    const towardRival = (o: ActionOption) => o.dir!.x * (d3.x - h2.x) + o.dir!.y * (d3.y - h2.y);
+    expect(d3.x).toBeGreaterThan(h2.x);
+    expect(towardRival(away)).toBeLessThan(0);
+    expect(towardRival(toward)).toBeGreaterThan(0);
+    expect(toward.result).toMatchObject({ type: 'lost', by: 'd3' });
+    expect(dist(next.positions.h2, next.positions.d3)).toBeGreaterThan(dist(h2, d3) + 2);
+    for (const id of ['d1', 'd2', 'd3']) expect(distanceToSegment(next.positions[id], next.positions.h2, next.positions.h3), id).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {

@@ -2263,9 +2263,20 @@ function diagonalStage(): Stage {
     },
     {
       id: 'dg-2',
-      caption: '寄せてくる。どこへ 出す？',
+      caption: '右から 相手が 来る！ どっちへ 止める？',
       holder: 'h2',
-      positions: at({ h1: [-8, -8], h2: [0, 8], h3: [8, -8], d1: [-3, -5], d2: [-7, -0.5], d3: [4, 6.5] }),
+      positions: at({ h1: [-8, -8], h2: [0, 8], h3: [8, -8], d1: [-3, -5], d2: [-7, -0.5], d3: [3.2, 6.8] }),
+      timeLimit: 3.5,
+      options: [
+        { kind: 'touch', dir: { x: -1, y: 0.12 }, grade: 'cool', result: { type: 'next', beat: 'dg-3' }, note: '相手と 反対へ 止めて、きょりを とった！ 顔を 上げて 遠くを 見る 時間が できた' },
+        { kind: 'touch', dir: { x: 1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'd3', how: 'pressed' }, note: '相手の 来る ほうへ 止めて、とられた。来る ほうと 反対へ 止めよう' },
+      ],
+    },
+    {
+      id: 'dg-3',
+      caption: 'きょりが できた！ どこへ 出す？',
+      holder: 'h2',
+      positions: at({ h1: [-8, -8], h2: [-4, 8.5], h3: [8, -8], d1: [-3, -3.5], d2: [-6.5, 2], d3: [2, 7.2] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: 'ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },
@@ -2276,7 +2287,7 @@ function diagonalStage(): Stage {
     id: 'diagonal',
     title: 'ななめに 顔を 出す',
     theme: '相手の 真うしろに かくれない',
-    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。受けたら、ななめの 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
+    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。止める ときは、寄せてくる 相手と 反対へ。きょりが できたら、ななめの 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
     mission: { goal: '相手 3人を こえて 遠くへ！', key: '相手の 真うしろから ななめに ずれる' },
     clearHeadline: 'ロンド クリア！',
     book: [
