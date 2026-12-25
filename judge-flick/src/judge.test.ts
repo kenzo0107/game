@@ -1023,6 +1023,9 @@ describe('本から 足した ステージ', () => {
     const [run, chase] = [{ x: space.space!.x - before.h4.x, y: space.space!.y - before.h4.y }, { x: before.a1.x - before.h4.x, y: before.a1.y - before.h4.y }];
     expect(run.x * chase.x + run.y * chase.y, 'うしろから 追われる').toBeLessThan(0);
     for (const a of ['a1', 'a2']) expect(lane(after, after.h4, a), a).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(option('ro12-4', 'pass', 'h3').result, '出し手へ もどす 道は 切られている').toEqual({ type: 'lost', by: 'a2' });
+    expect(distanceToSegment(received.a2, received.h4, received.h3)).toBeLessThan(0.5);
+    for (const a of ['a1', 'a2']) expect(distanceToSegment(received[a], received.h4, received.h2), a).toBeGreaterThan(PASS_CLEARANCE_M);
     expect(moves('ro12-4', 'ro12-5', 'h1')).toBe(false);
     for (const [id, to] of [['ro12-3', 'h4'], ['ro12-5', 'h1']]) {
       expect(option(id, 'pass', to).grade, id).toBe('cool');

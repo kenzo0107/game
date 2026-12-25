@@ -652,23 +652,26 @@ function rhythmStage(): Stage {
     },
     {
       id: 'ro12-4',
-      caption: '相手が 右へ 集まった。左の ゾーンへ もどそう！',
+      caption: '右上への 道は 切られた。左の ゾーンへ！',
       holder: 'h4',
-      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [3.5, -0.8], a2: [7.5, -1.5] }),
+      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [3.5, -0.8], a2: [11, -0.5] }),
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro12-5' }, note: '左の ゾーンへ。相手 2人も 走って もどってくる' }],
+      options: [
+        { kind: 'pass', to: 'h2', grade: 'good', result: { type: 'next', beat: 'ro12-5' }, note: '左の ゾーンへ。相手 2人も 走って もどってくる' },
+        { kind: 'pass', to: 'h3', grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '右上への 道には、パスを 追ってきた 相手が 立っていて カットされた' },
+      ],
     },
     {
       id: 'ro12-5',
       caption: '受けた！ 左上を 見て。待つ？ すぐ 出す？',
       holder: 'h2',
       oneTouch: true,
-      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [-5, 1], a2: [-7, -4.6] }),
+      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [-7, -4.6], a2: [-5, 1] }),
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h1', grade: 'cool', result: { type: 'clear' }, note: '味方は もう 着いていた！ 待たずに ダイレクト（1タッチ）で 出して、相手を 遅れさせた' },
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '味方は もう 着いていたのに 待って、寄せてきた 相手に とられた' },
-        { kind: 'dribble', dir: { x: 0, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '味方は もう 着いていたのに 待って、寄せてきた 相手に とられた' },
+        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '味方は もう 着いていたのに 待って、寄せてきた 相手に とられた' },
+        { kind: 'dribble', dir: { x: 0, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '味方は もう 着いていたのに 待って、寄せてきた 相手に とられた' },
       ],
     },
   ];
