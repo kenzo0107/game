@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, HOIST, LADDER_STEP, REACH, STAGES, diamondOf, hoistOf, onHill, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, SPIDER, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, heldCorner, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
+import { SPIDER, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, heldCorner, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { HIP, LEAN, leanOf } from './solids';
 import { player } from './autoplay';
@@ -1447,38 +1447,57 @@ describe('まわる ひしがた', () => {
         expect([w.phase, w.n, promptOf(w)?.button]).toEqual(['stand', 0, 'B']);
     });
 
-    test('B を おした ときに とび、着く ときの かたむきで のれるかが きまり、どちらの 面にも のれる', () => {
-        const seen = new Set<string>();
-        for (const late of arrivals) {
-            const w = standing(late);
-            const sec = sectionOf(w) as Diamond;
-            step(w, pressing('B'), DT);
-            expect(w.phase).toBe('air');
-            run(w, () => none, () => w.phase === 'ride' || lost(w), 12);
-            if (w.phase !== 'ride') {
-                expect([w.n, w.status], `${late}秒`).toEqual([0, 'down']);
-                seen.add('落ちる');
-                continue;
+    /** late 秒 おそく 着いて すぐに B を おし、「D」へ とんで 着いた ところ。clear は、とんで いる 間の 足と 角の いちばん 小さい はなれ */
+    const hopped = (late: number) => {
+        const w = standing(late);
+        const sec = sectionOf(w) as Diamond;
+        const o = diamondOf(sec, 0);
+        let clear = Infinity;
+        step(w, pressing('B'), DT);
+        expect(w.phase, `${late}秒`).toBe('air');
+        run(w, () => none, () => {
+            const turn = diamondTurn(sec, 0, diamondClock(w));
+            for (let k = 0; k < 4; k++) {
+                const [r, angle] = [k % 2 ? DIAMOND_WIDE : DIAMOND_SHARP, turn + (k * Math.PI) / 2];
+                if (Math.abs(o.x + r * Math.cos(angle) - w.body.x) < 0.15) clear = Math.min(clear, w.body.y - o.y - r * Math.sin(angle));
             }
-            expect(tiltOf(w), `${late}秒`).toBeGreaterThan(DIAMOND.early - 0.02);
-            expect(tiltOf(w), `${late}秒`).toBeLessThan(DIAMOND.late + 0.02);
-            seen.add(Math.sin(2 * diamondTurn(sec, 0, diamondClock(w))) > 0 ? 'とがった 面' : 'みじかい 面');
+            return w.phase !== 'air';
+        }, 2);
+        return { w, clear, tilt: tiltOf(w) / DEG };
+    };
+
+    test('よほど きつい かたむきで なければ、どちらの 面にも とびのれて、手前の 角を つきぬけない', () => {
+        const faces = new Set<boolean>();
+        for (const late of arrivals) {
+            const { w, clear, tilt } = hopped(late);
+            if (tilt < -33 || tilt > 30) continue;
+            expect(w.phase, `${late}秒 ${tilt}度`).toBe('ride');
+            expect(clear, `${late}秒 ${tilt}度`).toBeGreaterThan(-0.1);
+            faces.add(Math.sin(2 * diamondTurn(sectionOf(w) as Diamond, 0, diamondClock(w))) > 0);
         }
-        expect([...seen].sort()).toEqual(['とがった 面', 'みじかい 面', '落ちる'].sort());
+        expect(faces.size).toBe(2);
     });
 
-    test('のれる ところなら どこで とびのっても、連打と 角ごえで 「X」へ とびうつれる', () => {
-        let boarded = 0;
+    test('きつい かたむきの ときに とびのると、すべり落ちる', () => {
+        let slipped = 0;
         for (const late of arrivals) {
-            const w = standing(late);
-            step(w, pressing('B'), DT);
-            run(w, () => none, () => w.phase === 'ride' || lost(w), 12);
+            const { w, tilt } = hopped(late);
+            if (tilt > -38 && tilt < 35) continue;
+            slipped++;
+            const events = run(w, () => none, lost, 12);
+            expect(events.some((e) => e.type === 'skid'), `${late}秒 ${tilt}度`).toBe(true);
+            expect(w.status).toBe('down');
+        }
+        expect(slipped).toBeGreaterThan(3);
+    });
+
+    test.each([9, 12])('とびのれれば、どこで のっても %i コマおきの 連打で わたりきれる', (every) => {
+        for (const late of arrivals) {
+            const { w } = hopped(late);
             if (w.phase !== 'ride') continue;
-            boarded++;
-            run(w, mashing(9), () => w.phase === 'leave' || lost(w), 60);
+            run(w, mashing(every), () => w.phase === 'leave' || lost(w), 60);
             expect(w.phase, `${late}秒`).toBe('leave');
         }
-        expect(boarded).toBeGreaterThan(4);
     });
 
     test.each([1, 2])('%i つめで 何も しないと ふり落とされる', (n) => {
