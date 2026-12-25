@@ -12,6 +12,7 @@ import { cancelCharge, createPractice, createWorld, promptOf, sectionOf, stageOf
 import type { Button, GameEvent, World } from './logic';
 import { createMusic } from './music';
 import { PSYCH_SEC, SHOUT_AT, SLAPS, STRETCH_SEC } from './opening';
+import { DEBUG_HASH, practiceHash, routeOf } from './route';
 import { Runner } from './runner';
 import { Scene } from './scene';
 import { createSting } from './sting';
@@ -32,7 +33,8 @@ let world: World = createWorld();
 let mode: 'title' | 'opening' | 'cutin' | 'play' | 'pause' | 'end' = 'title';
 let pressed: Button[] = [];
 let flicked: Button[] = [];
-let openDebug = () => {};
+let openUrl = () => {};
+let unlocked = false;
 let leftDuringCutin = false;
 const held: Record<Button, Set<string>> = { A: new Set(), B: new Set() };
 const pads: Record<Button, HTMLElement> = { A: $('a'), B: $('b') };
@@ -114,13 +116,34 @@ function choiceButton([label, run]: Choice) {
     button.type = 'button';
     button.append(label);
     button.onclick = () => {
-        audio.unlock();
-        music.unlock();
-        voice.unlock();
-        sting.unlock();
+        unlock();
         run();
     };
     return button;
+}
+
+function unlock() {
+    unlocked = true;
+    audio.unlock();
+    music.unlock();
+    voice.unlock();
+    sting.unlock();
+}
+
+function navigate(hash: string) {
+    // おなじ ハッシュを 入れなおしても hashchange は おきない
+    if (location.hash === hash) openUrl();
+    else location.hash = hash;
+}
+
+function route(scene: Scene) {
+    // カットインは とちゅうで やめられず、おわると 本編が はじまって しまう
+    if (mode === 'cutin') return location.reload();
+    const next = routeOf(location.hash);
+    if (next.to === 'practice') return practice(scene, next.stage, next.index);
+    if (next.to === 'debug') return debug();
+    music.stop();
+    title(scene);
 }
 
 function panel(title: string, lead: string, choices: Choice[]) {
@@ -204,7 +227,7 @@ function pause() {
     mode = 'pause';
     cancelCharge(world);
     music.pause();
-    panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ...(world.practice ? [['しょうがいを えらぶ', openDebug] as Choice] : []), ['タイトルへ', () => location.reload()]]);
+    panel('ひとやすみ', stageOf(world).name, [['つづける', resume], ...(world.practice ? [['しょうがいを えらぶ', () => navigate(DEBUG_HASH)] as Choice] : []), ['タイトルへ', () => navigate('')]]);
 }
 
 function leave() {
@@ -228,21 +251,21 @@ function title(scene: Scene) {
     const open = Math.min(number('lake-runner-open'), STAGES.length - 1);
     panel('SHINOBI', '', [
         ...STAGES.slice(0, open + 1).map((s, i): Choice => [stageLabel(s.name), () => i === 0 ? warmUp(scene) : void start(scene, i)]),
-        [metal('デバッグ モード'), openDebug],
+        [metal('デバッグ モード'), () => navigate(DEBUG_HASH)],
     ]);
     $('panel').className = 'opening';
 }
 
-function debug(scene: Scene) {
+function debug() {
     mode = 'title';
     music.stop();
     $('hud').hidden = true;
-    panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => title(scene)]]);
+    panel('デバッグ モード', 'えらんだ しょうがいだけを、なんどでも くりかえせる。\nライフと じかんは へらない。', [['タイトルへ', () => navigate('')]]);
     $('choices').append(...STAGES.map((stage, i) => {
         const group = document.createElement('section');
         const heading = document.createElement('h2');
         heading.append(stageLabel(stage.name));
-        group.append(heading, ...stage.sections.map((sec, index) => choiceButton([sec.name, () => practice(scene, i, index)])));
+        group.append(heading, ...stage.sections.map((sec, index) => choiceButton([sec.name, () => navigate(practiceHash(i, index))])));
         return group;
     }));
     $('choices').className = 'list';
@@ -402,16 +425,26 @@ drawMute();
 
 async function boot() {
     const scene = new Scene($<HTMLCanvasElement>('view'), await Runner.load(`${import.meta.env.BASE_URL}models/player.glb`));
-    openDebug = () => debug(scene);
+    openUrl = () => route(scene);
+    addEventListener('hashchange', openUrl);
+    // URL から じかに れんしゅうが はじまると、音を 出す ゆるしを もらう ボタンを 通らない
+    const wake = () => {
+        if (unlocked || mode !== 'play') return;
+        unlock();
+        void music.play();
+    };
+    for (const type of ['pointerup', 'keydown'] as const) addEventListener(type, wake);
     const skip = () => { if (mode === 'opening') void start(scene, 0); };
     addEventListener('pointerdown', skip);
     addEventListener('keydown', (e) => { if (!e.repeat && !e.metaKey && !e.ctrlKey) skip(); });
     title(scene);
+    if (location.hash) openUrl();
     let last = performance.now();
     let debt = 0;
     const frame = (now: number) => {
         requestAnimationFrame(frame);
-        const real = Math.min(0.1, (now - last) / 1000);
+        // さいしょの コマの now は performance.now() より 前の ことが あり、負の まま わたすと 姿勢の 計算が こわれる
+        const real = Math.max(0, Math.min(0.1, (now - last) / 1000));
         last = now;
         const dt = world.phase === 'falling' && world.status === 'play' && world.pt < SLOW_SEC ? real * SLOW : real;
         if (mode === 'play') {
