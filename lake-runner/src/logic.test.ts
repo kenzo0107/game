@@ -40,14 +40,14 @@ describe('コース', () => {
 });
 
 describe('何も しないと', () => {
-    test.each(['steps', 'seesaw', 'beam', 'swing', 'ladder', 'cliff', 'spider', 'climb', 'fly', 'pillar', 'pipe', 'board', 'swim', 'belt', 'diamond'] as const)('%s では 水に 落ちる', (kind) => {
+    test.each(['steps', 'seesaw', 'beam', 'swing', 'ladder', 'cliff', 'spider', 'climb', 'fly', 'pillar', 'pipe', 'board', 'swim', 'belt'] as const)('%s では 水に 落ちる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 40);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
 
-    test.each(['hill', 'screw', 'bones', 'glider', 'hoist', 'lift', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
+    test.each(['hill', 'screw', 'bones', 'diamond', 'glider', 'hoist', 'lift', 'wall'] as const)('%s では 落ちずに 待てる', (kind) => {
         const w = at(kind);
         run(w, () => none, lost, 8);
         expect(w.status).toBe('play');
@@ -1377,12 +1377,17 @@ const pressWhenButton = (button: Button, ok: (w: World) => boolean) => {
 
 describe('まわる ひしがた', () => {
     type Diamond = Section & { kind: 'diamond' };
-    /** late 秒 おそく 着いて、ひとりでに「D」へ とびのった ところ */
-    const riding = (late = 0) => {
+    /** late 秒 おそく 着いて、とびのる 前 */
+    const standing = (late = 0) => {
         const w = at('diamond');
         run(w, () => none, () => w.phase === 'stand', 30);
         w.t += late;
-        run(w, () => none, () => w.phase === 'ride' || lost(w), 12);
+        return w;
+    };
+    /** とがった 角が 右に くる ゆるい 面へ B で とびのった ところ */
+    const riding = (late = 0) => {
+        const w = standing(late);
+        run(w, player(), () => w.phase === 'ride' || lost(w), 12);
         expect([w.phase, w.n]).toEqual(['ride', 1]);
         return w;
     };
@@ -1436,14 +1441,44 @@ describe('まわる ひしがた', () => {
         return w;
     };
 
-    test('ボタンを おさなくても、右の 先が とがった ゆるい 面が きた ときに とびのる', () => {
-        const sides = new Set<boolean>();
+    test('B を おさなければ、いつまでも 足場で 待てる', () => {
+        const w = standing();
+        run(w, () => pressing('A'), () => w.phase !== 'stand', 20);
+        expect([w.phase, w.n, promptOf(w)?.button]).toEqual(['stand', 0, 'B']);
+    });
+
+    test('B を おした ときに とび、着く ときの かたむきで のれるかが きまり、どちらの 面にも のれる', () => {
+        const seen = new Set<string>();
         for (const late of arrivals) {
-            const w = riding(late);
-            expect(Math.abs(tiltOf(w)), `${late}秒`).toBeLessThan(DIAMOND.just * 1.3);
-            sides.add(Math.sin(2 * diamondTurn(sectionOf(w) as Diamond, 0, diamondClock(w))) > 0);
+            const w = standing(late);
+            const sec = sectionOf(w) as Diamond;
+            step(w, pressing('B'), DT);
+            expect(w.phase).toBe('air');
+            run(w, () => none, () => w.phase === 'ride' || lost(w), 12);
+            if (w.phase !== 'ride') {
+                expect([w.n, w.status], `${late}秒`).toEqual([0, 'down']);
+                seen.add('落ちる');
+                continue;
+            }
+            expect(tiltOf(w), `${late}秒`).toBeGreaterThan(DIAMOND.early - 0.02);
+            expect(tiltOf(w), `${late}秒`).toBeLessThan(DIAMOND.late + 0.02);
+            seen.add(Math.sin(2 * diamondTurn(sec, 0, diamondClock(w))) > 0 ? 'とがった 面' : 'みじかい 面');
         }
-        expect([...sides]).toEqual([true]);
+        expect([...seen].sort()).toEqual(['とがった 面', 'みじかい 面', '落ちる'].sort());
+    });
+
+    test('のれる ところなら どこで とびのっても、連打と 角ごえで 「X」へ とびうつれる', () => {
+        let boarded = 0;
+        for (const late of arrivals) {
+            const w = standing(late);
+            step(w, pressing('B'), DT);
+            run(w, () => none, () => w.phase === 'ride' || lost(w), 12);
+            if (w.phase !== 'ride') continue;
+            boarded++;
+            run(w, mashing(9), () => w.phase === 'leave' || lost(w), 60);
+            expect(w.phase, `${late}秒`).toBe('leave');
+        }
+        expect(boarded).toBeGreaterThan(4);
     });
 
     test.each([1, 2])('%i つめで 何も しないと ふり落とされる', (n) => {

@@ -107,7 +107,7 @@ const SWING_MAX = 0.75;
 export const SWING_NEED = 0.5;
 export const PLATE_SLOPE = 0.45;
 const DEG = Math.PI / 180;
-/** 角度は、上の 面が 平らに なる ときを 0 とした かたむき（rad）。early〜late は 乗って いられる 角度、just は とびのる ときの ずれ。slow は 乗って いる 間の 回る 速さの 倍率 */
+/** 角度は、上の 面が 平らに なる ときを 0 とした かたむき（rad）。early〜late は 乗れる 角度で、これより 早いと 手前の 角が とぶ 体に 当たる。just は うまく とびのれたと みとめる ずれ。slow は 乗って いる 間の 回る 速さの 倍率 */
 export const DIAMOND = { flight: 0.62, high: 0.47, early: -6 * DEG, late: 15 * DEG, just: 5 * DEG, slow: 0.3 };
 /** 「D」の 上の 立ち位置（m）。A 1回で stride 進み、回転に 1秒 back ずつ もどされる。せり上がる 角の brink 手前で 止まり、そこから leap までに 入ると ふみとどまって「X」を 待つ。steep（rad）より かたむくか、手前の 角まで もどされると すべり落ちるが、ふみとどまって いれば 角を こえて つぎの 面へ うつる。over は 角へ ふみだす 速さ（m/s） */
 export const RIDE = { land: -1.6, brink: 0.15, leap: 0.35, stride: 0.55, grip: 4, fast: 6, start: 2.2, back: 0.9, steep: 43 * DEG, over: 2 };
@@ -286,7 +286,7 @@ export const heldCorner = (w: World, sec: Diamond) => cornerAt(sec, w.n - 1, cro
 const crossing = (w: World) => w.n > 0 && isCross(w.n - 1) && w.arc?.then !== 'cling';
 
 /** いま とぶと、右の 先が とがった 角の、ゆるい 面に 着くか */
-const hoppable = (w: World, sec: Diamond) => Math.abs(nearest(diamondTurn(sec, 0, diamondClock(w) + DIAMOND.flight) - FACE, Math.PI)) <= DIAMOND.just;
+export const hoppable = (w: World, sec: Diamond) => Math.abs(nearest(diamondTurn(sec, 0, diamondClock(w) + DIAMOND.flight) - FACE, Math.PI)) <= DIAMOND.just;
 /** 連打で 走る 速さ（m/s） */
 const sprint = (speed: number, taps: number, dt: number) => Math.min(RIDE.fast, speed + taps * RIDE.stride * RIDE.grip) * Math.exp(-RIDE.grip * dt);
 const boardable = (tilt: number) => tilt >= DIAMOND.early && tilt <= DIAMOND.late;
@@ -1101,7 +1101,12 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         }
         if (w.phase === 'stand') {
             setPose(w, 'idle');
-            if (!hoppable(w, sec)) return;
+            if (!input.pressed.includes('B')) return;
+            if (!boardable(diamondTilt(sec, 0, diamondClock(w) + DIAMOND.flight))) {
+                events.push({ type: 'slide' });
+                return jump(w, diamondOf(sec, 0).x + RIDE.land, w.body.y - 1, DIAMOND.flight, DIAMOND.high, 'drown', events);
+            }
+            rate(w, hoppable(w, sec), events);
             w.n += 1;
             w.lead = RIDE.land;
             w.power = RIDE.start;
@@ -1753,9 +1758,9 @@ export function promptOf(w: World): Prompt | null {
             }
             if (w.phase === 'brink') return { text: last ? 'B で あしばへ とべ！' : 'B で つぎの うでへ とべ！', button: 'B' };
             if (w.arc?.then === 'dash') return { text: 'つぎの うでへ！', button: null };
-            if (w.arc?.then === 'drown') return { text: 'とどかない！', button: null };
+            if (w.arc?.then === 'drown') return { text: w.n ? 'とどかない！' : 'タイミングが あわない！', button: null };
             if (w.phase !== 'stand') return { text: w.arc && w.arc.then !== 'ride' ? 'あしばへ！' : 'まわる ひしがたへ！', button: null };
-            return { text: 'ゆるい めんが きたら じどうで とびのる！', button: null };
+            return { text: 'すきな ところで B！ とびのれ！', button: 'B' };
         }
         case 'glider': {
             if (w.phase === 'approach') return { text: 'トランポリンへ！', button: null };
