@@ -1177,6 +1177,16 @@ describe('本から 足した ステージ', () => {
     expect(option('ro12-5', 'pass', 'h1').result.type).toBe('clear');
   });
 
+  it('リズムを 変える：右下は ダイレクトで 出し、左下は 相手が 追っても 寄せきれない うちに 止めてから 出す', () => {
+    expect(beat('ro-rhythm', 'ro12-4').oneTouch).toBe(true);
+    const { oneTouch, holder, positions, closes } = beat('ro-rhythm', 'ro12-5');
+    expect(oneTouch).toBeUndefined();
+    for (const a of ['a1', 'a2']) {
+      expect(dist(closes![a], positions[holder]), `${a} は 追いかける`).toBeLessThan(dist(positions[a], positions[holder]) - 1);
+      expect(dist(closes![a], positions[holder]), `${a} は とどかない`).toBeGreaterThan(4);
+    }
+  });
+
   it('横への ステップは、体の 向きと 直角に 運ぶ ドリブルだけで 使う', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
       const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
