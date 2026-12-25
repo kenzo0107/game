@@ -335,7 +335,7 @@ export class Runner {
         this.sitting += ((pose === 'sit' ? 1 : 0) - this.sitting) * Math.min(1, dt * 8);
         if (prone || this.gettingUp(w, sec) || this.seated(w, sec)) {
             const slope = pose === 'swim' ? 0 : crawlSlope(w, sec) * this.lying;
-            const up = THREE.MathUtils.lerp(0.95, pose === 'swim' ? 0.35 : 0.46, this.lying);
+            const up = THREE.MathUtils.lerp(0.95 - this.crouch * smooth(this.squat), pose === 'swim' ? 0.35 : 0.46, this.lying);
             const hip = this.seated(w, sec) ? THREE.MathUtils.lerp(up, SEAT, this.sitting) : up;
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
@@ -352,9 +352,9 @@ export class Runner {
         return sec?.kind === 'hill' && w.body.pose !== 'crawl' && this.sitting > 0.02;
     }
 
-    /** まるたの おかの 頂上で、はった 姿勢から すわりなおす 間か */
+    /** はった 姿勢から すわりなおすか 立ちあがる 間か */
     private gettingUp(w: World, sec: Section | undefined): boolean {
-        return sec?.kind === 'hill' && w.body.pose !== 'crawl' && this.lying > 0.02;
+        return (sec?.kind === 'hill' || sec?.kind === 'lift') && w.body.pose !== 'crawl' && this.lying > 0.02;
     }
 
     private bend(w: World, sec: Section | undefined) {
@@ -580,9 +580,10 @@ export class Runner {
         const { x } = w.body;
         const k = smooth(w.beat / (sec?.kind === 'hill' ? 0.25 : 0.12));
         const run = Math.cos(crawlSlope(w, sec));
+        const strokes = sec?.kind === 'lift' ? w.hops : w.n;
         for (const [limbs, at, height] of [[this.arms, CRAWL_HALF, 0.05], [this.legs, -CRAWL_HALF, ANKLE]] as const) {
             for (const limb of limbs) {
-                const ahead = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
+                const ahead = (strokes % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
                 const step = (ahead ? 2 * k - 1 : 1 - 2 * k) * 0.15;
                 const lift = ahead ? Math.sin(k * Math.PI) * 0.1 : 0;
                 const reach = x + (at + step) * run;

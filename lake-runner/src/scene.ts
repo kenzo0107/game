@@ -146,7 +146,7 @@ export class Scene {
         // ぶらさがる ときと おなじ 高さから 写すと、奥で 待つ 選手が ぼうに かくれる
         const onBank = goal === 'screw' && ['approach', 'watch', 'dash'].includes(w.phase);
         // もちあげる ときと おなじ うしろから 写すと、落ちて くる かべの 下を ぬける 体が かべに かくれる
-        const ducking = (goal === 'hoist' || goal === 'lift') && ['lock', 'pass', 'under'].includes(w.phase);
+        const ducking = (goal === 'hoist' || goal === 'lift') && ['lock', 'pass', 'under', 'duck', 'crawl', 'rise'].includes(w.phase);
         const warming = isWarming(w);
         const view = VIEWS[warming ? w.body.pose === 'psych' ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : ducking ? 'dash' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;

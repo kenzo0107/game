@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, HOIST, LADDER_STEP, REACH, STAGES, diamondOf, hoistOf, onHill, plateOf, trampolineOf } from './course';
+import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, HOIST, LADDER_STEP, LATCH, REACH, STAGES, diamondOf, hoistOf, onHill, plateOf, trampolineOf } from './course';
 import type { Section } from './course';
 import { SPIDER, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, heldCorner, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
@@ -794,19 +794,49 @@ describe('あたらしい 障害', () => {
         });
     });
 
-    describe.each(['hoist', 'lift'] as const)('おもかべ（%s）', (kind) => {
-        const mash = (gap: number, buttons: Button[]) => {
-            let ticks = 0;
-            return () => (++ticks % gap ? none : pressing(buttons[(ticks / gap) % buttons.length]));
-        };
-        const squatted = () => {
-            const w = at(kind);
-            run(w, () => none, () => w.phase === 'heave', 10);
+    const mash = (gap: number, buttons: Button[]) => {
+        let ticks = 0;
+        return () => (++ticks % gap ? none : pressing(buttons[(ticks / gap) % buttons.length]));
+    };
+    const squatted = (kind: 'hoist' | 'lift') => {
+        const w = at(kind);
+        run(w, () => none, () => w.phase === 'heave', 10);
+        expect(w.phase).toBe('heave');
+        return w;
+    };
+
+    describe.each(['hoist', 'lift'] as const)('おもかべを もちあげる（%s）', (kind) => {
+        test('B の れんだでは もちあがらない', () => {
+            const w = squatted(kind);
+            run(w, mash(6, ['B']), () => false, 3);
+            expect([w.phase, w.power]).toEqual(['heave', 0]);
+        });
+
+        test('もちあげる とちゅうで れんだを やめると かべが 下がる', () => {
+            const w = squatted(kind);
+            run(w, mash(8, ['A']), () => w.power > 0.5, 5);
+            const { lift } = w;
+            run(w, () => none, () => false, 1);
+            expect(w.lift).toBeLessThan(lift);
             expect(w.phase).toBe('heave');
-            return w;
-        };
+        });
+
+        test('おくの かべほど おもく、もちあげるのに 時間が かかる', () => {
+            const w = squatted(kind);
+            const secs = [0, 1, 2].map((n) => {
+                run(w, player(), () => w.phase === 'heave' && w.n === n, 20);
+                const from = w.t;
+                run(w, mash(8, ['A']), () => w.phase === 'lock', 10);
+                return w.t - from;
+            });
+            expect(secs[0]).toBeLessThan(secs[1]);
+            expect(secs[1]).toBeLessThan(secs[2]);
+        });
+    });
+
+    describe('おもかべ くぐり', () => {
         const lifted = () => {
-            const w = squatted();
+            const w = squatted('hoist');
             run(w, mash(8, ['A']), () => w.phase === 'pass', 10);
             expect(w.phase).toBe('pass');
             return w;
@@ -819,27 +849,12 @@ describe('あたらしい 障害', () => {
         };
 
         test.each([6, 9, 15])('A で もちあげ、A と B を %i コマおきに かわるがわる 押すと 3まいとも くぐれる', (gap) => {
-            const w = squatted();
+            const w = squatted('hoist');
             const [heave, pass] = [mash(gap, ['A']), mash(gap, ['A', 'B'])];
             const events = run(w, () => (w.phase === 'pass' ? pass() : heave()), () => w.phase === 'leave', 60);
             expect([w.phase, w.n]).toEqual(['leave', HOIST.count]);
             expect(events.filter((e) => e.type === 'knock')).toHaveLength(HOIST.count);
             expect(events.filter((e) => e.type === 'bump')).toHaveLength(0);
-        });
-
-        test('B の れんだでは もちあがらない', () => {
-            const w = squatted();
-            run(w, mash(6, ['B']), () => false, 3);
-            expect([w.phase, w.power]).toEqual(['heave', 0]);
-        });
-
-        test('もちあげる とちゅうで れんだを やめると かべが 下がる', () => {
-            const w = squatted();
-            run(w, mash(8, ['A']), () => w.power > 0.5, 5);
-            const { lift } = w;
-            run(w, () => none, () => false, 1);
-            expect(w.lift).toBeLessThan(lift);
-            expect(w.phase).toBe('heave');
         });
 
         test('頭の 上まで もちあげきってから 下へ 進みはじめる', () => {
@@ -897,17 +912,48 @@ describe('あたらしい 障害', () => {
             expect(w.body.pose).toBe('run');
             expect(w.body.speed).toBeGreaterThan(3);
         });
+    });
 
-        test('おくの かべほど おもく、もちあげるのに 時間が かかる', () => {
-            const w = squatted();
-            const secs = [0, 1, 2].map((n) => {
-                run(w, player(), () => w.phase === 'heave' && w.n === n, 20);
-                const from = w.t;
-                run(w, mash(8, ['A']), () => w.phase === 'lock', 10);
-                return w.t - from;
-            });
-            expect(secs[0]).toBeLessThan(secs[1]);
-            expect(secs[1]).toBeLessThan(secs[2]);
+    describe('おもかべ もちあげ', () => {
+        const latched = () => {
+            const w = squatted('lift');
+            const events = run(w, mash(8, ['A']), () => w.phase === 'crawl', 10);
+            expect(w.phase).toBe('crawl');
+            expect(events.filter((e) => e.type === 'latch')).toHaveLength(1);
+            return w;
+        };
+
+        test('もちあげきった かべは、A を はなしても とちゅうの 高さで 止まった まま', () => {
+            const w = latched();
+            expect(w.lift).toBe(LATCH.lift);
+            run(w, () => none, () => false, 10);
+            expect([w.phase, w.lift]).toEqual(['crawl', LATCH.lift]);
+        });
+
+        test('かべが 止まった あとは A では 進まず、B で はって 進む', () => {
+            const w = latched();
+            const { x } = w.body;
+            run(w, mash(6, ['A']), () => false, 2);
+            expect(w.body.x).toBe(x);
+            run(w, mash(6, ['B']), () => false, 0.5);
+            expect(w.body.x).toBeGreaterThan(x + 0.5);
+            expect(w.body.pose).toBe('crawl');
+        });
+
+        test.each([4, 9, 20])('A の あと B だけを %i コマおきに 押すと 3まいとも くぐれる', (gap) => {
+            const w = squatted('lift');
+            const [heave, crawl] = [mash(Math.min(gap, 9), ['A']), mash(gap, ['B'])];
+            const events = run(w, () => (w.phase === 'crawl' ? crawl() : heave()), () => w.phase === 'leave', 60);
+            expect([w.phase, w.n]).toEqual(['leave', HOIST.count]);
+            expect(events.filter((e) => e.type === 'latch')).toHaveLength(HOIST.count);
+            expect(events.filter((e) => e.type === 'bump')).toHaveLength(0);
+        });
+
+        test('かべの 下に いる あいだは はい、ぬけきってから 立つ', () => {
+            const w = latched();
+            const wall = hoistOf(sectionOf(w)!, 0);
+            run(w, mash(6, ['B']), () => w.body.pose !== 'crawl', 5);
+            expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2 + 0.7);
         });
     });
 

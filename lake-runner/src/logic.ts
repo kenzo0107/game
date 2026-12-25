@@ -1,4 +1,4 @@
-import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, LATCH, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { HIP, LEAN, collide } from './solids';
 
@@ -152,6 +152,8 @@ const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0
 export const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, lock: 0.3, duck: 0.12, dash: 0.3, fall: 0.62, speed: 4.4 };
 /** もちあげた かべの 下を、A で ささえながら B 1回で stride（m）ずつ、かべの 芯の 先 past（m）まで 進む。A 1回で taps ささえなおし、1秒に back と、B の 1歩ごとに load だけ さがる。B だけでは ぬけきれない 重さに して ある。hold を わると ふりだしへ もどり、warn より 下がったら 知らせる。just より 上で ぬければ しっかり ささえたと みとめる。shove は おしもどされる 速さ（m/s） */
 export const BEARING = { taps: [0.17, 0.16, 0.15], back: 0.25, load: 0.07, stride: 0.116, past: 0.45, hold: 0.5, warn: 0.65, just: 0.8, shove: 4 };
+/** 止まった かべの 下を、B 1回で stride（m）ずつ はって 進む。lock は かべが 止まってから 手を はなすまで、duck は さがって はうまで、rise は 起きあがる 時間、just は しっかり くぐったと みとめる 時間（秒） */
+const CRAWLING = { lock: 0.4, duck: 0.35, rise: 0.3, stride: 0.22, just: 2.2 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -560,6 +562,70 @@ function struck(w: World, sec: Bones, events: GameEvent[]): boolean {
     return true;
 }
 
+const tapsOf = (input: Input, button: Button) => input.pressed.filter((b) => b === button).length;
+
+/** おもかべを A れんだで もちあげる。もちあげきったかを 返す */
+function heave(w: World, input: Input, dt: number, events: GameEvent[]): boolean {
+    const taps = tapsOf(input, 'A');
+    if (taps) events.push({ type: 'step' });
+    w.power = Math.min(1, Math.max(0, w.power + taps * HOISTING.taps[w.n] - dt * HOISTING.back));
+    return w.power >= 1;
+}
+
+/** A で もちあげると かべが 止まり、手を はなして B で 下を はって ぬける */
+function crawlUnder(w: World, sec: Section, input: Input, dt: number, events: GameEvent[]) {
+    const wall = hoistOf(sec, w.n);
+    const from = wall + HOIST.from;
+    if (w.phase === 'approach') {
+        if (runTo(w, from, dt, HOISTING.speed)) go(w, 'heave');
+        return;
+    }
+    if (w.phase === 'heave' || w.phase === 'lock') {
+        setPose(w, 'hoist');
+        if (w.phase === 'heave' && heave(w, input, dt, events)) {
+            events.push({ type: 'latch' });
+            go(w, 'lock');
+        }
+        w.lift += (w.power * LATCH.lift - w.lift) * Math.min(1, dt * 9);
+        w.body.x = from + HOIST.sway * w.lift ** 2;
+        if (w.phase === 'lock' && w.pt >= CRAWLING.lock) {
+            w.lift = LATCH.lift;
+            w.lead = w.reach = w.body.x - wall;
+            go(w, 'duck');
+        }
+        return;
+    }
+    if (w.phase === 'rise') {
+        setPose(w, 'idle');
+        if (w.pt < CRAWLING.rise) return;
+        Object.assign(w, { n: w.n + 1, power: 0, lift: 0, lead: 0, reach: 0 });
+        go(w, w.n >= HOIST.count ? 'leave' : 'approach');
+        return;
+    }
+    setPose(w, 'crawl');
+    w.body.speed = 0;
+    if (w.phase === 'duck') {
+        // その場で ふせたり、ゆっくり さがりはじめたり すると、頭が かべを つきぬける
+        w.body.x = LATCH.from + wall + (w.lead - LATCH.from) * Math.max(0, 1 - w.pt / CRAWLING.duck) ** 3;
+        if (w.pt < CRAWLING.duck) return;
+        w.lead = w.reach = LATCH.from;
+        go(w, 'crawl');
+        return;
+    }
+    const taps = tapsOf(input, 'B');
+    if (taps) {
+        w.hops += taps;
+        w.beat = 0;
+        events.push({ type: 'step' });
+    }
+    w.reach = Math.min(LATCH.past, w.reach + taps * CRAWLING.stride);
+    w.lead += (w.reach - w.lead) * Math.min(1, dt * 14);
+    w.body.x = wall + w.lead;
+    if (w.lead < LATCH.past - 0.02) return;
+    rate(w, w.pt <= CRAWLING.just, events);
+    go(w, 'rise');
+}
+
 /** A で もちあげ、A で ささえながら B で 下へ 進み、ぬけたら 手を はなして 落ちる かべの 先へ かけぬける */
 function carry(w: World, sec: Section, input: Input, dt: number, events: GameEvent[]) {
     const from = hoistOf(sec, w.n) + HOIST.from;
@@ -579,13 +645,11 @@ function carry(w: World, sec: Section, input: Input, dt: number, events: GameEve
         go(w, w.n >= HOIST.count ? 'leave' : 'approach');
         return;
     }
-    const taps = (button: Button) => input.pressed.filter((b) => b === button).length;
-    const load = (change: number) => { w.power = Math.min(1, Math.max(0, w.power + change)); };
     w.lift += (w.power - w.lift) * Math.min(1, dt * 9);
     if (w.phase === 'pass') {
-        const steps = taps('B');
-        if (taps('A') + steps) events.push({ type: 'step' });
-        load(taps('A') * BEARING.taps[w.n] - steps * BEARING.load - dt * BEARING.back);
+        const [props, steps] = [tapsOf(input, 'A'), tapsOf(input, 'B')];
+        if (props + steps) events.push({ type: 'step' });
+        w.power = Math.min(1, Math.max(0, w.power + props * BEARING.taps[w.n] - steps * BEARING.load - dt * BEARING.back));
         const end = BEARING.past - HOIST.from - HOIST.sway;
         w.reach = Math.min(end, w.reach + steps * BEARING.stride);
         w.lead += (w.reach - w.lead) * Math.min(1, dt * 14);
@@ -603,10 +667,8 @@ function carry(w: World, sec: Section, input: Input, dt: number, events: GameEve
         return;
     }
     if (w.phase === 'heave') {
-        if (taps('A')) events.push({ type: 'step' });
-        load(taps('A') * HOISTING.taps[w.n] - dt * HOISTING.back);
         w.lead = Math.max(0, w.lead - BEARING.shove * dt);
-        if (w.power >= 1) go(w, 'lock');
+        if (heave(w, input, dt, events)) go(w, 'lock');
     }
     w.body.x = from + HOIST.sway * w.lift ** 2 + w.lead;
     if (w.phase !== 'lock' || w.pt < HOISTING.lock) return;
@@ -614,7 +676,10 @@ function carry(w: World, sec: Section, input: Input, dt: number, events: GameEve
     go(w, 'pass');
 }
 
-function carryPrompt(w: World): Prompt {
+function carryPrompt(w: World, sec: Section): Prompt {
+    if (sec.kind === 'lift' && (w.phase === 'lock' || w.phase === 'duck')) return { text: 'かべが とまった！ A を はなして ふせろ', button: null };
+    if (w.phase === 'crawl') return { text: 'B れんだ！ はって くぐりぬけろ', button: 'B', mash: true };
+    if (w.phase === 'rise') return { text: 'くぐった！', button: null };
     if (w.phase === 'lock') return { text: 'うでを のばしきれ！', button: null };
     if (w.phase === 'under') return { text: 'かがんで かけぬけろー！', button: null };
     if (w.phase === 'heave') {
@@ -853,7 +918,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.vz = 2.4;
         } else if (w.body.x >= sec.end + 0.3) go(w, 'leave');
     },
-    lift: carry,
+    lift: crawlUnder,
     fly(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
             const { x, y } = cradleOf(sec, 0);
@@ -1840,7 +1905,7 @@ export function promptOf(w: World): Prompt | null {
             if (boneOpen(w, sec)) return { text: 'いまだ！ A で すりぬけろ', button: 'A' };
             return { text: w.n === PERCH.pocket ? 'こんどは ぎゃくまわり！ ほねを やりすごせ' : 'ほねの あいだで まて', button: null };
         }
-        case 'hoist': case 'lift': return carryPrompt(w);
+        case 'hoist': case 'lift': return carryPrompt(w, sec);
         case 'swim': return w.phase === 'swim' ? { text: 'A・B こうごに みずを かけ！', button: nextHand(w), mash: true } : { text: 'さかながれの すいそうへ！', button: null };
         case 'belt': {
             if (w.phase !== 'crawl') return { text: 'ぎゃくそう ベルトへ！', button: null };

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, LATCH, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, aimAngle, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -499,9 +499,10 @@ export class Course {
             this.truss([x, sec.y + height + 2, -1.5], [x, sec.y + height + 2, 1.5], 0.16);
             this.add(wall, x, sec.y);
             this.updaters.push((w, dt) => {
-                const mine = this.here(w, sec) && w.n === i && ['heave', 'lock', 'pass', 'under'].includes(w.phase);
+                const mine = this.here(w, sec) && w.n === i && w.phase !== 'approach';
+                const rest = sec.y + (sec.kind === 'lift' && this.past(w, sec, i) ? LATCH.lift * HOIST.rise : 0);
                 if (mine) wall.position.y = sec.y + w.lift * HOIST.rise;
-                else wall.position.y += (sec.y - wall.position.y) * Math.min(1, dt * 20);
+                else wall.position.y += (rest - wall.position.y) * Math.min(1, dt * 20);
             });
         }
     }

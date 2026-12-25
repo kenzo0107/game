@@ -39,7 +39,7 @@ export function player() {
         if (sec.kind === 'hoist' || sec.kind === 'lift') {
             if (!prompt.mash || cool > 0) return none;
             if (prompt.button === 'AB') turn = turn === 'A' ? 'B' : 'A';
-            else turn = 'A';
+            else turn = prompt.button as Button;
             return press(turn, w.phase === 'pass' ? 6 : 9);
         }
         if (prompt.button === 'AB') {
