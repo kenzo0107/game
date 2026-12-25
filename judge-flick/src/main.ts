@@ -166,6 +166,8 @@ const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
 const FOOT_LOST_M = 1;
 const traps = (beat: Beat) => beat.options.some((o) => o.kind === 'touch');
 /** ボールが 届く 前に 判断する 場面で、ボールが 向かって くる 先 */
+/** 選ぶ あいだ、ボールが まだ 足元に 着いて いない 場面 */
+const incoming = (beat: Beat) => traps(beat) || beat.header === true || beat.onTheRoll === true;
 const meetingPoint = (beat: Beat, receiver: Vec): Vec => (beat.header ? { x: receiver.x, y: receiver.y + DIVE.reach } : receiver);
 const norm = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y) || 1;
@@ -526,7 +528,7 @@ class Game {
     this.enterBeat(beat);
     const receiveAt = beat.positions[beat.holder];
     const meetAt = meetingPoint(beat, receiveAt);
-    const ballTo = traps(beat) || beat.header ? lerp(meetAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(meetAt, ballFrom))) : receiveAt;
+    const ballTo = incoming(beat) ? lerp(meetAt, ballFrom, Math.min(1, TRAP_WAIT_M.from / dist(meetAt, ballFrom))) : receiveAt;
     const scan = hasHidden(beat);
     let duration = Math.max(0.7, dist(ballFrom, ballTo) / opts.speed);
     if (scan) duration = Math.max(duration, 1.3) * SLOWMO;
@@ -789,7 +791,7 @@ class Game {
     } else if (this.goalBall) rolling = this.moveInGoal(this.goalBall, dt);
     if (this.duel) this.tickDuel(this.duel);
     if (this.sideOn) this.tickSideOn(this.sideOn, dt, moving);
-    if (this.phase === 'decide' && (traps(this.beat) || this.beat.header)) rolling = this.rollToReceiver(dt);
+    if (this.phase === 'decide' && incoming(this.beat)) rolling = this.rollToReceiver(dt);
     if (this.phase === 'decide') this.tickClosing(dt);
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
@@ -1709,7 +1711,7 @@ class Game {
     const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 行き先を 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
     this.record(null, this.beat.mover ? this.positions[this.beat.mover] : holder, note);
     this.tell('相手に つめられた', note, false);
-    this.loseBall(traps(this.beat) || this.beat.header ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
+    this.loseBall(incoming(this.beat) ? this.pitch.ballPos : holder, holder, by, '時間切れ！', this.beat.holder);
   }
 
   private finish(success: boolean, headline: string, delay = RESULT_DELAY_MS): void {

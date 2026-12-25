@@ -2325,12 +2325,14 @@ function diamondStage(): Stage {
     },
     {
       id: 'dm-3',
-      caption: '3人目で 前を 向いた！ 向こうの ゾーンへ',
+      caption: '落としが 来る！ 止めずに ダイレクトで 前へ',
       holder: 'h2',
+      oneTouch: true,
+      onTheRoll: true,
       positions: at({ h1: [4, -8], h2: [-5, -2], f: [2, 0], t1: [-4, 7], t2: [4, 7], d1: [-2, -3.5], d2: [1.5, 2] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'clear' }, note: '縦パス → 落とし → 前へ。3人目の 動きで 相手 2人を こえて、向こうの ゾーンへ！' },
+        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'clear' }, note: '縦パス → 落とし → ダイレクトで 前へ。止めないから、相手 2人は 寄せる 時間が ない！' },
       ],
     },
   ];

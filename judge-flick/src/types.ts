@@ -53,6 +53,8 @@ export interface Beat {
   header?: boolean;
   /** holder が 来た ボールを 止めずに、そのまま 蹴る 場面 */
   oneTouch?: boolean;
+  /** oneTouch の うち、選ぶ あいだも ボールが 足元へ 転がりつづけ、止まる 前に 蹴る 場面 */
+  onTheRoll?: boolean;
   positions: Record<string, Vec>;
   hidden?: { left?: string[]; right?: string[] };
   timeLimit?: number;

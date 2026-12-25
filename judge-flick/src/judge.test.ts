@@ -1953,6 +1953,22 @@ describe('トラップと 同時の ターン', () => {
     }
   });
 
+  it('「3つの 高さ」で 落としを 受ける 3人目は、転がって くる ボールを 止めずに 上の 味方へ 出す', () => {
+    const b = beat('diamond', 'dm-3');
+    expect([b.holder, b.oneTouch, b.onTheRoll]).toEqual(['h2', true, true]);
+    const best = b.options.find((o) => o.grade === 'cool')!;
+    expect([best.kind, best.to]).toEqual(['pass', 't1']);
+    expect(b.positions.t1.y).toBeGreaterThan(b.positions.h2.y);
+  });
+
+  it('転がって くる ボールを 蹴る 場面は、どれも 止めない 場面で、選ぶのは 蹴る こと だけ', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) {
+      if (!b.onTheRoll) continue;
+      expect(b.oneTouch, b.id).toBe(true);
+      for (const o of b.options) expect(['pass', 'shoot'], b.id).toContain(o.kind);
+    }
+  });
+
   it('ボールに ふれる 瞬間に、受ける 足も 軸足も 踏みこみも 形に なっている', () => {
     for (const [part, weight] of Object.entries(trapMotion(TRAP_CATCH_S))) expect(weight, part).toBeCloseTo(1);
   });
