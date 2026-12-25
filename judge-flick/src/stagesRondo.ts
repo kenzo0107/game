@@ -877,47 +877,60 @@ function drawDropStage(): Stage {
 }
 
 function carryInsideStage(): Stage {
+  const tags = {
+    h1: { name: '出し手', role: 'うしろから 攻めを 始める' },
+    h2: { name: 'まん中', role: 'ここから 前へ 出せる' },
+    h5: { name: '前', role: '最後に とどけたい ところ' },
+  };
   const beats: Beat[] = [
     {
       id: 'ro16-1',
-      caption: 'まん中への コースが ふさがれている',
+      caption: 'まん中への 道が ふさがれた！ どうする？',
       holder: 'h1',
-      positions: at({ h1: [-3, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-2, -4], a2: [3, -4], a3: [-3, 5] }),
-      tags: { h1: { name: 'CB', role: 'うしろ' }, h2: { name: 'MF', role: 'まん中' } },
-      timeLimit: 3.5,
+      positions: at({ h1: [-3, -10], h2: [0, 0], h5: [5, 11], a1: [-2.1, -6.8], a2: [0.9, -5.6], a3: [-2.5, 4.5] }),
+      tags,
+      thoughts: { a1: '通さない！' },
+      shut: 'h2',
+      timeLimit: 4.5,
       options: [
-        { kind: 'dribble', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro16-2' }, note: '横へ 運んだ！ 相手 2人が 自分を 見て、その場に くぎづけ' },
-        { kind: 'pass', to: 'h2', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'ふさがれた コースへ むりに 出して、カットされた' },
+        { kind: 'dribble', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro16-2' }, note: '横へ 運んだから、相手が 1人 止めに 出てきた！' },
+        { kind: 'pass', to: 'h2', grade: 'risky', result: { type: 'lost', by: 'a1' }, note: 'まん中への 道には 相手が いた。横へ 運んで、相手を 動かそう' },
       ],
     },
     {
       id: 'ro16-2',
-      caption: '右が 寄ってきた！ 間が あいた',
+      caption: '相手が 出てきた！ どこが あいた？',
       holder: 'h1',
-      positions: at({ h1: [1, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-3, -4], a2: [5, -5.5], a3: [-3, 5] }),
-      timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'ro16-3' }, note: 'あいた まん中へ 縦パス！ 横に 運んで 相手を 動かしたから 通った' }],
+      positions: at({ h1: [4, -10], h2: [0, 0], h5: [5, 11], a1: [-1.8, -6.4], a2: [5.4, -7.6], a3: [-2.5, 4.5] }),
+      tags,
+      thoughts: { a2: '止めなきゃ！' },
+      timeLimit: 4,
+      options: [
+        { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'next', beat: 'ro16-3' }, note: '相手が 自分の ほうへ 出てきたから、まん中への 道が あいた！' },
+        { kind: 'dribble', dir: { x: 1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'a2' }, note: '運びすぎて、出てきた 相手に つかまった。道が あいたら すぐ 出そう' },
+      ],
     },
     {
       id: 'ro16-3',
-      caption: '前を 向いた！',
+      caption: 'まん中で もらえた！ 前へ 出そう',
       holder: 'h2',
-      positions: at({ h1: [1, -11], h2: [0, 0], h3: [-11, -2], h4: [11, -2], h5: [6, 11], h6: [8, -11], a1: [-3, -3], a2: [4, -4], a3: [-3, 5] }),
+      positions: at({ h1: [4, -10], h2: [0, 0], h5: [5, 11], a1: [-1.6, -3.4], a2: [4.2, -5.5], a3: [-2, 4] }),
+      tags,
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'clear' }, note: 'まん中から FW へ！' }],
+      options: [{ kind: 'pass', to: 'h5', grade: 'cool', result: { type: 'clear' }, note: '前へ とどいた！ 運んで 相手を 動かしたから、ふさがれて いた まん中を 使えた' }],
     },
   ];
   return {
     id: 'ro-carry',
-    title: '横に 運んで まん中へ',
-    theme: '運んで 相手を 動かす',
-    tip: 'まん中への コースが ふさがれていたら、横に 運ぼう。相手は ボールを 持った 人に 寄ってきて、相手 2人の 間が あく。そこへ 縦パス。パスだけで なく、運ぶ ことでも 相手は 動かせる。',
-    mission: { goal: '運んで あけて、まん中から FW へ！', key: '横に 運ぶと、間が あく' },
+    title: '運んで 道を あける',
+    theme: 'ふさがれた まん中を あける',
+    tip: 'まん中へ 出したいのに、相手 2人が 道を ふさいで いる。そんな ときは、ボールを 横へ 運ぼう。ほうって おけないから、相手の 1人が 止めに 出てくる。その 相手が いた ところが あくから、まん中へ 出せる。',
+    mission: { goal: '「前」の 味方へ とどけろ！', key: '横へ 運んで、相手を 1人 出てこさせる' },
     clearHeadline: CLEAR,
     book: [{ pages: '196-197', title: '「六角形」ロンド', text: 'CB や MF は 横に 運ぶ ことで 相手 2人を くぎづけに して、あいた まん中へ パスを 出す。MF は まん中で 受けにくい ときは 外へ 出て、SB を 高い 位置へ 押し上げる。' }],
-    players: roster(['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], ['a1', 'a2', 'a3']),
+    players: roster(['h1', 'h2', 'h5'], ['a1', 'a2', 'a3']),
     start: 'ro16-1',
-    cones: grid(11, 11),
+    cones: grid(8, 12),
     beats: byId(beats),
   };
 }

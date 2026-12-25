@@ -2222,6 +2222,18 @@ describe('トラップと 同時の ターン', () => {
     expect(clearance(last, 'w2')).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
+  it('運んで 道を あける：横へ 運ぶ だけでは 道は ふさがれた ままで、相手が 止めに 出てくるから まん中への 道が あく', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'ro-carry')!;
+    const [first, second, last] = [beats[start], beats['ro16-2'], beats['ro16-3']];
+    const clearance = (b: Beat, to: string) => Math.min(...['a1', 'a2', 'a3'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
+    expect(first.shut).toBe('h2');
+    expect(clearance(first, 'h2')).toBeLessThan(PASS_CLEARANCE_M);
+    expect(distanceToSegment(first.positions.a2, second.positions.h1, second.positions.h2)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(dist(second.positions.a2, second.positions.h1)).toBeLessThan(dist(first.positions.a2, second.positions.h1));
+    expect(clearance(second, 'h2')).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(clearance(last, 'h5')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };
