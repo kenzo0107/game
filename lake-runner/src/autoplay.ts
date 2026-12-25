@@ -57,7 +57,7 @@ export function player() {
             return cool <= 0 ? press('A', 8) : none;
         }
         if (sec.kind === 'steps') return w.phase === 'stand' && w.pt >= 0.05 && prompt.button && cool <= 0 ? press(prompt.button as Button, 20) : none;
-        if (sec.kind === 'diamond' && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 8) : none;
+        if (sec.kind === 'diamond' && (prompt.mash || w.phase === 'over')) return prompt.button && cool <= 0 ? press(prompt.button as Button, 8) : none;
         if (sec.kind === 'ladder' && w.phase === 'hang') {
             const down = w.n > sec.n;
             return { a: down && !!prompt.button, b: !down && !!prompt.button, pressed: gauge && gauge.at > gauge.from + 0.05 ? [down ? 'B' : 'A'] : [] };

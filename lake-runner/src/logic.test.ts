@@ -1508,41 +1508,82 @@ describe('まわる ひしがた', () => {
         expect(farthest).toBeLessThan(0.16);
     });
 
-    const crossingOver = (seed: number) => {
+    /** misses 回 角を こえてから、つぎの 角に さしかかった ところ */
+    const crossingOver = (misses = 0) => {
         const w = poised();
-        w.random = seeded(seed);
-        run(w, () => none, () => w.phase === 'over' || lost(w), 12);
+        const tap = mashing(9);
+        let met = 0;
+        let phase = w.phase;
+        run(w, (now) => (now.phase === 'poise' ? none : tap(now)), () => {
+            if (w.phase === 'over' && phase !== 'over') met++;
+            phase = w.phase;
+            return met > misses || lost(w);
+        }, 60);
         expect(w.phase).toBe('over');
         return w;
     };
+    const greenWidth = (w: World) => {
+        const { from, to } = promptOf(w)!.gauge!;
+        return to - from;
+    };
 
-    test.each([
-        ['何も しない', none],
-        ['A を 押しっぱなしに する', { ...none, a: true }],
-        ['B を 押しっぱなしに する', { ...none, b: true }],
-    ])('角を こえる ときに %s と、バランスを くずして 落ちる', (_, input) => {
-        // よろける 向きは 乱数で きまる
-        for (const seed of [1, 99999999]) {
-            const w = crossingOver(seed);
-            const events = run(w, () => input, () => w.phase !== 'over', 10);
-            expect(w.phase).toBe('falling');
-            expect(events.some((e) => e.type === 'skid')).toBe(true);
-            run(w, () => none, lost, 10);
-            expect([w.n, w.status]).toEqual([1, 'down']);
-        }
+    test('とがった 角の ほうが、バーを たもつ みどりが せまい', () => {
+        const [first, second] = [crossingOver(0), crossingOver(1)];
+        const sharpFirst = Math.abs(Math.sin(diamondTurn(sectionOf(first) as Diamond, 0, diamondClock(first)))) > Math.SQRT1_2;
+        const [sharp, wide] = sharpFirst ? [first, second] : [second, first];
+        expect(greenWidth(sharp)).toBeLessThan(greenWidth(wide) * 0.7);
     });
 
-    test('角を こえる ときに かたむきと 逆の ボタンで おし返すと、つぎの 面に のれる', () => {
-        for (const seed of [1, 99999999]) {
-            const w = crossingOver(seed);
-            expect(promptOf(w)?.button).toBe('AB');
-            run(w, player(), () => w.phase !== 'over', 10);
-            expect([w.phase, w.body.tilt]).toEqual(['ride', 0]);
-        }
+    test.each([0, 1])('角を こえる ときに 何も しないと、バーが 左へ はみだして 落ちる（%i 番目の 角）', (corner) => {
+        const w = crossingOver(corner);
+        let at = 1;
+        const events = run(w, () => none, () => {
+            if (w.phase === 'over') at = promptOf(w)!.gauge!.at;
+            return w.phase !== 'over';
+        }, 10);
+        expect(at).toBeLessThan(0.5);
+        expect(w.phase).toBe('falling');
+        expect(events.some((e) => e.type === 'skid')).toBe(true);
+        run(w, () => none, lost, 10);
+        expect([w.n, w.status]).toEqual([1, 'down']);
+    });
+
+    test.each([0, 1])('角を こえる ときに A を 連打しすぎると、バーが 右へ はみだして 落ちる（%i 番目の 角）', (corner) => {
+        const w = crossingOver(corner);
+        let ticks = 0;
+        let at = 0;
+        run(w, () => (ticks++ % 8 === 0 ? pressing('A') : none), () => {
+            if (w.phase === 'over') at = promptOf(w)!.gauge!.at;
+            return w.phase !== 'over';
+        }, 10);
+        expect(at).toBeGreaterThan(0.5);
+        expect(w.phase).toBe('falling');
+    });
+
+    test.each([0, 1])('バーが 左へ よるたびに 0.2秒 おくれて A を おせば、角を こえて つぎの 面に のれる（%i 番目の 角）', (corner) => {
+        const w = crossingOver(corner);
+        let waited = 0;
+        run(w, (now) => {
+            waited = promptOf(now)?.button === 'A' ? waited + 1 : 0;
+            return waited > 0 && waited % 12 === 0 ? pressing('A') : none;
+        }, () => w.phase !== 'over', 10);
+        expect([w.phase, w.body.tilt]).toEqual(['ride', 0]);
+    });
+
+    test('角を こえた あと、A の 連打と B だけで 「X」へ とびうつれる', () => {
+        const w = crossingOver();
+        run(w, player(), () => w.phase !== 'over', 10);
+        const phases: string[] = [];
+        const tap = mashing(9);
+        run(w, tap, () => {
+            if (phases.at(-1) !== w.phase) phases.push(w.phase);
+            return w.phase === 'dash' || lost(w);
+        }, 12);
+        expect(phases).toEqual(['ride', 'poise', 'air', 'dash']);
     });
 
     test('つぎの 面に のった あと 何も しないと ふり落とされる', () => {
-        const w = crossingOver(1);
+        const w = crossingOver();
         run(w, player(), () => w.phase === 'ride' || lost(w), 10);
         run(w, () => none, lost, 20);
         expect([w.n, w.status]).toEqual([1, 'down']);
@@ -1579,7 +1620,7 @@ describe('まわる ひしがた', () => {
     });
 
     test('角の 上で バランスを くずして 落ちはじめる ときに、体の むきと 腰の 位置が とばない', () => {
-        const w = crossingOver(1);
+        const w = crossingOver();
         const hip = () => [w.body.x + Math.sin(LEAN * w.body.tilt) * HIP, w.body.y + Math.cos(LEAN * w.body.tilt) * HIP];
         let before = hip();
         run(w, () => none, () => {
