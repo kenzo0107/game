@@ -74,10 +74,14 @@ const HOLD_SLOP_PX = 8;
 const ARROW_TIP_EXTRA_M = 2.6;
 /** ボールを 持つ 選手に 寄せた 相手が 体を 重ねずに 立つ きょり */
 const PRESS_GAP_M = 0.9;
-const LOST_EFFECT = { pressed: '受けたけど 寄せられた', offside: 'オフサイド', rule: 'きまり違反', escaped: '相手に つながれた' } as const;
+/** サイドライン（34m）を ボールが はっきり こえて 見える 所 */
+const OUT_X = 36.5;
+const OUT_PASS_SPEED = 16;
+const OUT_RUN_SPEED = 4;
+const LOST_EFFECT = { pressed: '受けたけど 寄せられた', offside: 'オフサイド', rule: 'きまり違反', escaped: '相手に つながれた', out: '外に 出た' } as const;
 const SHOT_EFFECT = { goal: 'ゴール！', saved: 'キーパーに 止められた', wide: '外れた', weak: '弱くて 届かなかった', blocked: 'DF に 当たった' } as const;
 const SHOT_ADVICE = { saved: 'キーパーの いない ほうの すみを ねらおう', wide: 'ゴールの 中へ なぞろう', weak: 'もう少し 長く なぞって 強く 蹴ろう', blocked: 'DF の いない コースを ねらおう' } as const;
-const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！' } as const;
+const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！', out: '相手の スローイン！' } as const;
 
 type LookSide = 'left' | 'right';
 
@@ -198,6 +202,8 @@ class Game {
   private runFocus: Vec[] = [];
   /** 判断の 前に、カメラを 向けて おく ところ */
   private cameraShot: Shot | null = null;
+  /** パスに 気づかず、蹴られた あとも ボールを 見ない 味方 */
+  private unaware: string | null = null;
   private starTimers: number[] = [];
   private endTimers: number[] = [];
   private prompt: Prompt | null = null;
@@ -452,6 +458,7 @@ class Game {
 
   private enterBeat(beat: Beat): void {
     this.beat = beat;
+    this.unaware = null;
     this.looked.clear();
     for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
     for (const id of [...(beat.hidden?.left ?? []), ...(beat.hidden?.right ?? [])]) this.pitch.setVisible(id, false);
@@ -525,6 +532,7 @@ class Game {
     if (stops) duration += TRAP_CUSHION_S;
     document.body.classList.toggle('slowmo', scan);
     if (scan) this.pitch.showSight(beat.holder, beat.positions[beat.holder]);
+    this.track(beat);
     this.setPrompt(scan ? scanPrompt(guideFor(beat, null)?.lookSides ?? [], this.guided, this.practice) : null);
     this.phase = 'moving';
     const reacts = beat.reacts ?? [];
@@ -617,7 +625,7 @@ class Game {
       this.popup('あいた！', '#8ff7ff');
     }
     this.timeLeft = this.timeLimit();
-    this.closing = this.beat.closes ? { from: { ...this.positions }, elapsed: 0, alerted: false } : null;
+    this.closing = this.beat.closes || this.beat.drifts ? { from: { ...this.positions }, elapsed: 0, alerted: false } : null;
     this.lastTickSecond = -1;
     const guide = this.guided ? guideFor(this.beat, this.keeperPos(), fieldDefenders(this.stage, this.beat)) : null;
     if (guide) this.pitch.showGuide(this.positions[actorOf(this.beat)], guide.dir, guide.length);
@@ -860,8 +868,22 @@ class Game {
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
       const starts = p.id === this.beat.holder && this.beat.id === this.stage.start && !moving.has(p.id) && dist(target, pos) < 1e-3;
       const face = (starts && startFacing(this.stage)) || (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
-      this.pitch.placePlayer(p.id, pos, face, dt);
+      this.pitch.placePlayer(p.id, pos, this.driftDir(p.id) ?? face, dt);
     }
+  }
+
+  /** 走りつづける 味方は、場面の はじめの 位置では なく 見えて いる 位置で ねらわせる */
+  private aimedBeat(): Beat {
+    const { beat } = this;
+    if (!beat.drifts) return beat;
+    const drifted = Object.fromEntries(Object.keys(beat.drifts).map((id) => [id, this.positions[id]]));
+    return { ...beat, positions: { ...beat.positions, ...drifted } };
+  }
+
+  private driftDir(id: string): Vec | null {
+    const to = this.phase === 'decide' || this.unaware === id ? this.beat.drifts?.[id] : undefined;
+    const from = this.beat.positions[id];
+    return to ? { x: to.x - from.x, y: to.y - from.y } : null;
   }
 
   private tickClosing(dt: number): void {
@@ -870,7 +892,7 @@ class Game {
     closing.elapsed += dt;
     const k = Math.min(1, closing.elapsed / this.timeLimit());
     const ids = Object.entries(this.beat.closes ?? {});
-    for (const [id, to] of ids) this.positions[id] = lerp(closing.from[id], to, k);
+    for (const [id, to] of [...ids, ...Object.entries(this.beat.drifts ?? {})]) this.positions[id] = lerp(closing.from[id], to, k);
     // 練習中は 時間切れで とられる ことが ないため、あぶない 合図は 出さない
     if (this.practice || closing.alerted || k < 1 - HURRY_RATIO) return;
     closing.alerted = true;
@@ -942,7 +964,7 @@ class Game {
   }
 
   private holding(p: NonNullable<Game['pointer']>, dir: Vec): boolean {
-    const dribble = holdsDribble(this.beat, dir, performance.now() - p.stillSince, p.dribble);
+    const dribble = holdsDribble(this.aimedBeat(), dir, performance.now() - p.stillSince, p.dribble);
     if (dribble && !p.dribble) this.sfx.tick();
     p.dribble = dribble;
     return dribble;
@@ -965,11 +987,11 @@ class Game {
     const size = Math.min(innerWidth, innerHeight);
     const dir = this.flickDir(p.x, p.y, p.lastX, p.lastY);
     const flick: Flick = { dir, power: flickPower(len, size), dribble: this.holding(p, dir) };
-    const option = matchOption(this.beat, flick);
+    const option = matchOption(this.aimedBeat(), flick);
     const carry = option?.kind === 'dribble';
     const length = aimReach(len, size);
     this.pitch.showAim(this.positions[actorOf(this.beat)], dir, length - ARROW_TIP_EXTRA_M, carry ? 0xffd23f : 0xffffff, carry);
-    this.showAction(flick, option, carry ? null : holdProgress(this.beat, dir, performance.now() - p.stillSince));
+    this.showAction(flick, option, carry ? null : holdProgress(this.aimedBeat(), dir, performance.now() - p.stillSince));
     this.aiming = { dir, length };
   }
 
@@ -1039,8 +1061,8 @@ class Game {
     const power = flickPower(len, Math.min(innerWidth, innerHeight));
     const dir = this.flickDir(p.x, p.y, e.clientX, e.clientY);
     const flick: Flick = { dir, power, dribble: this.holding(p, dir) };
-    if (missesRun(this.beat, flick)) {
-      this.tell('ねらいが ずれた', missReason(this.beat, dir), false);
+    if (missesRun(this.aimedBeat(), flick)) {
+      this.tell('ねらいが ずれた', missReason(this.aimedBeat(), dir), false);
       return;
     }
     this.act(flick);
@@ -1115,7 +1137,7 @@ class Game {
     const holder = this.beat.holder;
     const from = this.positions[holder];
     const dir = norm(flick.dir);
-    const option = matchOption(this.beat, flick);
+    const option = matchOption(this.aimedBeat(), flick);
     this.revealAll();
     this.pitch.closeOpening();
     this.pitch.setRuns([]);
@@ -1127,7 +1149,7 @@ class Game {
     }
     if (!option) {
       const to = { x: from.x + dir.x * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)), y: from.y + dir.y * Math.min(24, Math.max(6, flick.power * METERS_PER_POWER)) };
-      const reason = missReason(this.beat, dir);
+      const reason = missReason(this.aimedBeat(), dir);
       this.record(null, to, `${reason}。味方の いない 所へ 行ってしまった`);
       this.tell('ねらいが ずれた', reason, false);
       this.sendBall(flick.power, dist(from, to));
@@ -1162,6 +1184,10 @@ class Game {
     this.sfx.hey(voicePitch(option.to!));
     if (result.type === 'lost') {
       this.tell(result.how ? LOST_EFFECT[result.how] : 'カットされた', option.note, false);
+      if (result.how === 'out') {
+        this.kickOut(option, from, target);
+        return;
+      }
       if (result.how) {
         this.record(option, target, option.note);
         this.loseBall(from, target, result.by, LOST_HEADLINE[result.how], option.to);
@@ -1308,6 +1334,12 @@ class Game {
     if (this.motion) this.motion.backSteps = ids;
   }
 
+  private track(next: Beat): void {
+    if (!next.tracks) return;
+    const points = [next.holder, ...next.tracks].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
+    this.cameraShot = { points, overview: { actor: next.positions[next.holder], points } };
+  }
+
   private stepAside(facing: Vec, holder: string, next: Beat): void {
     const receivers = next.options.flatMap((o) => (o.kind === 'pass' && o.to ? [o.to] : []));
     const points = [holder, ...receivers, ...(next.backSteps ?? [])].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
@@ -1412,6 +1444,7 @@ class Game {
       this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
+      this.track(next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       return;
     }
@@ -1583,6 +1616,27 @@ class Game {
       this.sfx.bad();
       this.popup(headline, '#ff8a8a');
       this.finish(false, headline);
+    });
+  }
+
+  /** 受け手が 気づかずに 走りつづけ、パスが そのまま サイドラインを こえる */
+  private kickOut(option: ActionOption, from: Vec, target: Vec): void {
+    const receiver = option.to!;
+    this.unaware = receiver;
+    const k = (Math.sign(target.x - from.x) * OUT_X - from.x) / (target.x - from.x);
+    const out = lerp(from, target, k);
+    this.record(option, out, option.note);
+    const duration = Math.max(0.6, dist(from, out) / OUT_PASS_SPEED);
+    const heading = norm(this.driftDir(receiver) ?? { x: 0, y: -1 });
+    const run = OUT_RUN_SPEED * duration;
+    const ranOn = { x: target.x + heading.x * run, y: target.y + heading.y * run };
+    const points = [from, target, ranOn, out];
+    this.cameraShot = { points, overview: { actor: lerp(from, out, 0.5), points } };
+    this.startMotion({ ...this.positions, [receiver]: ranOn }, from, out, duration, 0, undefined, () => {
+      this.pitch.setHolder(null);
+      this.sfx.whistle();
+      this.popup(LOST_HEADLINE.out, '#ff8a8a');
+      this.finish(false, LOST_HEADLINE.out);
     });
   }
 

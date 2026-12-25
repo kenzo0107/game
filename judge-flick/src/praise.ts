@@ -15,6 +15,7 @@ export const PRAISE: Record<string, string> = {
   'third-man': '当てて、落として、3人目が ぬけた',
   'build-up': 'GK で 相手を 引き出して、反対を あけた',
   pausa: '味方を 待って、3対2 を 作った',
+  keep: '味方の 準備が できるまで キープした',
   switch: '相手が 寄った 反対を 使った',
   behind: '相手の うしろを ついて ゴール',
   'bd-wall3': '壁パスで 1人 こえた',

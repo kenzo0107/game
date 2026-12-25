@@ -23,6 +23,7 @@ import {
   threeZoneStage,
 } from './bookStages';
 import { farFootStage } from './farFootStage';
+import { keepStage } from './keepStage';
 import { farFootNote } from './praise';
 import { type Spots, at, roster } from './stageKit';
 import { attackStages } from './stagesAttack';
@@ -2618,6 +2619,7 @@ export const AREAS: Area[] = [
       withImplicitPasses(thirdManStage()),
       withImplicitPasses(buildUpStage()),
       withImplicitPasses(pausaStage()),
+      withImplicitPasses(keepStage()),
       withImplicitPasses(switchStage()),
       withImplicitPasses(behindStage()),
     ],

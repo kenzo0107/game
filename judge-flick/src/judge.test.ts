@@ -396,6 +396,52 @@ describe('サイドラインの 近くで ちょっと 待つ', () => {
   });
 });
 
+describe('うばって キープ', () => {
+  const { beats } = STAGES.find((s) => s.id === 'keep')!;
+  const toSide = (id: string) => beats[id].options.find((o) => o.kind === 'pass' && o.to === 'h7')!;
+
+  it('右の 味方が 走りつづけて いる あいだに 出すと、相手の スローインに なる', () => {
+    for (const id of ['ke-1', 'ke-2']) {
+      expect(beats[id].drifts?.h7, id).toBeDefined();
+      expect(toSide(id).result, id).toMatchObject({ type: 'lost', how: 'out' });
+    }
+  });
+
+  it('こっちを 向いてから 出すと、クリアに なる', () => {
+    for (const id of ['ke-3', 'ke-3b']) {
+      expect(beats[id].drifts, id).toBeUndefined();
+      expect(toSide(id), id).toMatchObject({ grade: 'cool', result: { type: 'clear' } });
+    }
+  });
+
+  it('走った 先の 味方を ねらっても、パスに なる', () => {
+    for (const id of ['ke-1', 'ke-2']) {
+      const b = beats[id];
+      const positions = { ...b.positions, ...b.drifts };
+      const [from, to] = [positions[b.holder], positions.h7];
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      for (const error of [-10, 0, 10]) {
+        const a = angle + (error * Math.PI) / 180;
+        expect(matchOption({ ...b, positions }, { dir: { x: Math.cos(a), y: Math.sin(a) }, power: 1, dribble: false })?.to, `${id} ${error}度`).toBe('h7');
+      }
+    }
+  });
+
+  it('うしろへ あずけた あと 真ん中へ 戻しても、右へ 出せば クリアに なる', () => {
+    expect(beats['ke-3b'].options.find((o) => o.to === 'h6')?.result).toEqual({ type: 'next', beat: 'ke-3' });
+  });
+
+  it('外に 出る パスは、サイドの 味方へ 横に 出した ときだけ', () => {
+    for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
+      if (o.result.type !== 'lost' || o.result.how !== 'out') continue;
+      expect(o.kind, b.id).toBe('pass');
+      const [from, to] = [b.positions[b.holder], b.positions[o.to!]];
+      expect(Math.abs(to.x), b.id).toBeGreaterThan(25);
+      expect(Math.abs(to.x - from.x), b.id).toBeGreaterThan(Math.abs(to.y - from.y));
+    }
+  });
+});
+
 describe('壁パスの 返し', () => {
   it.each([
     ['bd-wall3', 'bd1-3', 'h8'],

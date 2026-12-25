@@ -15,7 +15,7 @@ export interface PlayerDef {
 
 export type OptionResult =
   | { type: 'next'; beat: string }
-  | { type: 'lost'; by: string; how?: 'pressed' | 'offside' | 'rule' | 'escaped'; /** 味方の ボールを 先に うばって、by へ つなぐ 相手 */ via?: string }
+  | { type: 'lost'; by: string; how?: 'pressed' | 'offside' | 'rule' | 'escaped' | 'out'; /** 味方の ボールを 先に うばって、by へ つなぐ 相手 */ via?: string }
   | { type: 'clear' }
   | { type: 'shot' };
 
@@ -58,6 +58,10 @@ export interface Beat {
   timeLimit?: number;
   /** 選ぶ あいだ、残り 時間に 合わせて 寄せて くる 相手と、時間切れの ときに いる 位置 */
   closes?: Record<string, Vec>;
+  /** 選ぶ あいだも ボールを 見ずに 走りつづける 味方と、時間切れの ときに いる 位置 */
+  drifts?: Record<string, Vec>;
+  /** 前の 場面から 移る あいだも、画面に 入れて おく 選手 */
+  tracks?: string[];
   options: ActionOption[];
   /** holder が パスを 待つ あいだから 体を 開いて おく 向き。左右 どちらの 味方も 見える 半身で、相手から 遠い 足で 止める */
   opensTo?: Vec;
@@ -104,7 +108,7 @@ export interface Stage {
   players: PlayerDef[];
   start: string;
   kickFrom?: string;
-  /** kickFrom の 選手へ 相手が 寄せて くる 動き。to に 着く とき、最初の パスが 出る */
+  /** kickFrom の 選手が 蹴る 前の、相手が 寄せて くる 動きや 味方の 走り。to に 着く とき、最初の パスが 出る */
   press?: { from: Record<string, Vec>; to: Record<string, Vec> };
   cones?: Vec[];
   markers?: Vec[];
