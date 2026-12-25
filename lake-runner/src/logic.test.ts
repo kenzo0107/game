@@ -452,12 +452,12 @@ describe('あたらしい 障害', () => {
         expect(widest).toBeLessThan(0.1);
     });
 
-    test('まるたの おかの つぎは スクリュードライバー', () => {
+    test('まるたの おかの つぎは ねじねじ わたり', () => {
         const names = STAGES[0].sections.map(({ name }) => name);
-        expect(names[names.indexOf('まるたの おか') + 1]).toBe('スクリュードライバー');
+        expect(names[names.indexOf('まるたの おか') + 1]).toBe('ねじねじ わたり');
     });
 
-    describe('スクリュードライバー', () => {
+    describe('ねじねじ わたり', () => {
         const until = (phase: string) => {
             const w = at('screw');
             run(w, player(), () => w.phase === phase, 10);
@@ -682,7 +682,7 @@ describe('あたらしい 障害', () => {
         });
     });
 
-    describe('フィッシュボーン', () => {
+    describe('さかなのほね くぐり', () => {
         const ready = (n: number) => {
             const w = at('bones');
             run(w, player(), () => (n ? w.n === n && w.phase === 'stand' : w.phase === 'watch') || lost(w), 30);
@@ -690,9 +690,9 @@ describe('あたらしい 障害', () => {
             return w;
         };
 
-        test('スクリュードライバーの つぎに ある', () => {
+        test('ねじねじ わたりの つぎに ある', () => {
             const names = STAGES[0].sections.map(({ name }) => name);
-            expect(names[names.indexOf('スクリュードライバー') + 1]).toBe('フィッシュボーン');
+            expect(names[names.indexOf('ねじねじ わたり') + 1]).toBe('さかなのほね くぐり');
         });
 
         const between = [1, 2, 3, 4, 5, 6];

@@ -270,7 +270,7 @@ export class Course {
         const { sections, goalX, goalY } = this.stage;
         const height = (x: number) => sections.find((sec) => x < sec.end)?.y ?? goalY;
         const back = -3.6;
-        // スクリュードライバーは ボタンの 立ち台が 奥へ はりだすので、ほかと 同じ 列に 立てると 塔が 台を つきぬける
+        // ねじねじ わたりは ボタンの 立ち台が 奥へ はりだすので、ほかと 同じ 列に 立てると 塔が 台を つきぬける
         const footOf = (x: number) => (sections.some((sec) => sec.kind === 'screw' && x > sec.start - DETOUR.turn && x < sec.start + BANK.line + BANK.low + 0.5) ? BANK.back - 0.6 : back);
         for (let x = -5; x < goalX + 4; x += ARCH) {
             const top = height(x) + 6.6;

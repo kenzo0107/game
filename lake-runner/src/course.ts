@@ -5,9 +5,9 @@ const HIGH_DECK_Y = 7;
 export const REACH = 2.1;
 export const ROPE_LEN = 4;
 export const STEP_GAP = 2.1;
-/** フィッシュボーンの 円筒の 足場。gap は 1歩の 幅、edge は ふみだす 足・ふみおわる 足の デッキの はしからの はなれ、rise は デッキから みた それぞれの 高さ（m）。pocket 番目は どの ほねも とどかない */
+/** さかなのほね くぐりの 円筒の 足場。gap は 1歩の 幅、edge は ふみだす 足・ふみおわる 足の デッキの はしからの はなれ、rise は デッキから みた それぞれの 高さ（m）。pocket 番目は どの ほねも とどかない */
 export const PERCH = { gap: 0.8, edge: 0.2, r: 0.2, rise: [-0.04, 0.04, -0.02, 0.05, 0, 0.04], pocket: 4 };
-/** フィッシュボーンの 軸と ほね。gate は 門の 柱の 通り道からの はなれ（m）。軸は 進む 向きに 横たわり、デッキから high の 高さで 回る。wave は ほねの すきまが 前へ すすむ 速さ（m/s） */
+/** さかなのほね くぐりの 軸と ほね。gate は 門の 柱の 通り道からの はなれ（m）。軸は 進む 向きに 横たわり、デッキから high の 高さで 回る。wave は ほねの すきまが 前へ すすむ 速さ（m/s） */
 export const BONE = { high: 3.45, len: 2.55, r: 0.13, arms: 3, wave: 1.25, gate: 1.95 };
 /** 軸ごとの、手前の デッキから みた 両はし（m）と ほねの 並ぶ 位置。spin は 走る 人から みて 左まわりを 正と した 回る 速さの 倍率 */
 export const SPINES = [
@@ -97,7 +97,7 @@ export interface Stage {
 }
 
 const NAMES: Record<Spec['kind'], string> = {
-    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'スクリュードライバー', bones: 'フィッシュボーン',
+    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'ねじねじ わたり', bones: 'さかなのほね くぐり',
     diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', hoist: 'おもかべ くぐり', wall: 'そそりたつ カーブ',
     beam: 'まるた ころがし', ladder: 'バー とびのぼり', spider: 'りょうかべ つっぱり', swim: 'さかながれ およぎ', belt: 'ぎゃくそう ベルト', lift: 'おもかべ もちあげ',
     fly: 'とびうつり バー', pillar: 'まわる つりばしら', swing: 'ロープ スイング', cliff: 'ゆびさき わたり', pipe: 'パイプ すべり',
