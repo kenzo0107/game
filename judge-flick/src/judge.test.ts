@@ -1007,6 +1007,11 @@ describe('本から 足した ステージ', () => {
     const moves = (id: string, next: string, who: string) => dist(beat('ro-rhythm', id).positions[who], beat('ro-rhythm', next).positions[who]) > 1;
     expect(moves('ro12-2', 'ro12-3', 'h4')).toBe(true);
     expect(option('ro12-2', 'dribble').grade).toBe('cool');
+    expect(option('ro12-2', 'dribble').dir!.y).toBeGreaterThan(0);
+    const [before, after, received] = ['ro12-2', 'ro12-3', 'ro12-4'].map((id) => beat('ro-rhythm', id).positions);
+    expect(after.h3.y, '味方へ 近づかずに 待つ').toBeGreaterThan(before.h3.y);
+    expect(dist(before.h3, after.h3)).toBeLessThan(1);
+    for (const a of ['a1', 'a2']) expect(dist(received[a], received.h4), a).toBeGreaterThan(5);
     expect(option('ro12-2', 'pass', 'h4').result.type).toBe('lost');
     expect(moves('ro12-4', 'ro12-5', 'h1')).toBe(false);
     for (const [id, to] of [['ro12-3', 'h4'], ['ro12-5', 'h1']]) {
