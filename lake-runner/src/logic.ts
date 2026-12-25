@@ -152,8 +152,8 @@ const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0
 export const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, lock: 0.3, duck: 0.12, dash: 0.3, fall: 0.62, speed: 4.4 };
 /** もちあげた かべの 下を、A で ささえながら B 1回で stride（m）ずつ、かべの 芯の 先 past（m）まで 進む。A 1回で taps ささえなおし、1秒に back と、B の 1歩ごとに load だけ さがる。B だけでは ぬけきれない 重さに して ある。hold を わると ふりだしへ もどり、warn より 下がったら 知らせる。just より 上で ぬければ しっかり ささえたと みとめる。shove は おしもどされる 速さ（m/s） */
 export const BEARING = { taps: [0.17, 0.16, 0.15], back: 0.25, load: 0.07, stride: 0.116, past: 0.45, hold: 0.5, warn: 0.65, just: 0.8, shove: 4 };
-/** 止まった かべの 下を、B 1回で stride（m）ずつ はって 進む。lock は かべが 止まってから 手を はなすまで、duck は さがって はうまで、rise は 起きあがる 時間、just は しっかり くぐったと みとめる 時間（秒） */
-const CRAWLING = { lock: 0.4, duck: 0.35, rise: 0.3, stride: 0.22, just: 2.2 };
+/** 止まった かべの 下を、B 1回で stride（m）ずつ、地面 すれすれに はって 進む。lock は かべが 止まってから 手を はなすまで、duck は 飛びこんで ふせるまで、rise は 地面を けって 走りだす 時間、just は しっかり くぐったと みとめる 時間（秒） */
+export const CRAWLING = { lock: 0.4, duck: 0.35, rise: 0.35, stride: 0.34, just: 1.5 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -596,7 +596,9 @@ function crawlUnder(w: World, sec: Section, input: Input, dt: number, events: Ga
         return;
     }
     if (w.phase === 'rise') {
-        setPose(w, 'idle');
+        setPose(w, 'run');
+        w.body.speed = HOISTING.speed * ease(w.pt, 0, CRAWLING.rise);
+        w.body.x += w.body.speed * dt;
         if (w.pt < CRAWLING.rise) return;
         Object.assign(w, { n: w.n + 1, power: 0, lift: 0, lead: 0, reach: 0 });
         go(w, w.n >= HOIST.count ? 'leave' : 'approach');
@@ -605,8 +607,7 @@ function crawlUnder(w: World, sec: Section, input: Input, dt: number, events: Ga
     setPose(w, 'crawl');
     w.body.speed = 0;
     if (w.phase === 'duck') {
-        // その場で ふせたり、ゆっくり さがりはじめたり すると、頭が かべを つきぬける
-        w.body.x = LATCH.from + wall + (w.lead - LATCH.from) * Math.max(0, 1 - w.pt / CRAWLING.duck) ** 3;
+        w.body.x = LATCH.from + wall + (w.lead - LATCH.from) * (1 - ease(w.pt, 0, CRAWLING.duck));
         if (w.pt < CRAWLING.duck) return;
         w.lead = w.reach = LATCH.from;
         go(w, 'crawl');
@@ -677,9 +678,9 @@ function carry(w: World, sec: Section, input: Input, dt: number, events: GameEve
 }
 
 function carryPrompt(w: World, sec: Section): Prompt {
-    if (sec.kind === 'lift' && (w.phase === 'lock' || w.phase === 'duck')) return { text: 'かべが とまった！ A を はなして ふせろ', button: null };
+    if (sec.kind === 'lift' && (w.phase === 'lock' || w.phase === 'duck')) return { text: 'かべが とまった！ A を はなして 飛びこめ', button: null };
     if (w.phase === 'crawl') return { text: 'B れんだ！ はって くぐりぬけろ', button: 'B', mash: true };
-    if (w.phase === 'rise') return { text: 'くぐった！', button: null };
+    if (w.phase === 'rise') return { text: 'かけだせ！', button: null };
     if (w.phase === 'lock') return { text: 'うでを のばしきれ！', button: null };
     if (w.phase === 'under') return { text: 'かがんで かけぬけろー！', button: null };
     if (w.phase === 'heave') {

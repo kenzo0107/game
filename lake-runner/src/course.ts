@@ -37,7 +37,7 @@ export const DETOUR = { turn: 4, corner: 0.9 };
 /** foot は おろした かべの 下の すきま（手を 入れる ところ）、rise は 頭の 上まで もちあげる 高さ、from は かべの 芯から みた しゃがむ 位置、sway は もちあげながら 体を かべの 下へ 入れる 距離、step は その とき 左足を ふみだす 距離（m） */
 export const HOIST = { count: 3, gap: 3.6, thick: 0.6, foot: 0.34, rise: 1.4, from: -0.78, sway: 0.42, step: 0.5 };
 /** 「おもかべ もちあげ」で、かべが 止まる 高さ（HOIST.rise に かける わりあい）。from と past は、はいはじめと はいおわりの 体の、かべの 芯からの はなれ（m） */
-export const LATCH = { lift: 0.47, from: -1.25, past: 1.2 };
+export const LATCH = { lift: 0.47, from: -0.8, past: 1.2 };
 export const BELT_FROM = 0.9;
 const FLY_GAP = 1.9;
 const PILLAR_GAP = 2.3;

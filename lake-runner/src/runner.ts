@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, HOIST, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, hoistOf, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BEARING, BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BEARING, BOARD_SEC, CRAWLING, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { LEAN, leanOf } from './solids';
@@ -21,6 +21,8 @@ const DIVE_AT = 0.2;
 const CROUCH_AT = 0.25;
 /** はう ときの 腰から 手・足までの 前後の 距離（m） */
 const CRAWL_HALF = 0.55;
+/** かべの 下を はう 体。hip は 地面から 腰まで（m）、pitch は 体の たおし（rad）、sec は 手足を 入れかえる 時間（秒）、twist は 肩の ひねり（rad）。hand と foot は 腰から みた 手足の、ちぢめた ときと のばした ときの 前後の 位置、heel は つまさきで けって いる ときの 足首の 高さ（m） */
+const PROWL = { hip: 0.32, pitch: -1.5, sec: 0.15, twist: 0.3, hand: [0.5, 0.95], foot: [-0.2, -0.85], heel: 0.2 };
 /** すわった ときの、まるたの 上から 腰の 骨までの 高さ（m） */
 const SEAT = 0.15;
 /** ぼうに おぶさった ときの、ぼうの 芯から 体の 芯までの 距離（m） */
@@ -34,6 +36,7 @@ interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object
 
 const LOG_STEP = logOf(1) - logOf(0);
 const UP = new THREE.Vector3(0, 1, 0);
+const DOWN = new THREE.Vector3(0, -1, 0);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
 
@@ -303,7 +306,7 @@ export class Runner {
         } else if (pose === 'swim') {
             pitch = -Math.PI / 2;
         } else if (pose === 'crawl') {
-            pitch = crawlSlope(w, sec) - 1.3;
+            pitch = sec?.kind === 'lift' ? PROWL.pitch : crawlSlope(w, sec) - 1.3;
         } else if (pose === 'sit') {
             pitch = 0.22 + Math.sin(w.t * 31) * 0.012;
         } else if (pose === 'ledge' && sec) {
@@ -312,6 +315,9 @@ export class Runner {
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
+        const diving = sec?.kind === 'lift' && w.phase === 'duck' ? w.pt / CRAWLING.duck : null;
+        // 腰を おとすより 先に 体を たおすと、頭が かべを つきぬける
+        if (diving !== null) this.pitch = PROWL.pitch * smooth((diving - 0.2) / 0.8);
         const rounding = sec?.kind === 'screw' && w.phase === 'approach' && w.body.z < 0 && w.body.x < sec.start - DETOUR.corner;
         const alongBank = sec?.kind === 'screw' && (w.phase === 'watch' || w.phase === 'dash' || w.arc?.then === 'drown');
         const mounting = sec?.kind === 'screw' && w.arc?.then === 'hang';
@@ -332,10 +338,11 @@ export class Runner {
         f.rotation.z += this.pitch;
         const prone = pose === 'swim' || pose === 'crawl';
         this.lying += ((prone ? 1 : 0) - this.lying) * Math.min(1, dt * 10);
+        if (diving !== null) this.lying = smooth(diving / 0.7);
         this.sitting += ((pose === 'sit' ? 1 : 0) - this.sitting) * Math.min(1, dt * 8);
         if (prone || this.gettingUp(w, sec) || this.seated(w, sec)) {
             const slope = pose === 'swim' ? 0 : crawlSlope(w, sec) * this.lying;
-            const up = THREE.MathUtils.lerp(0.95 - this.crouch * smooth(this.squat), pose === 'swim' ? 0.35 : 0.46, this.lying);
+            const up = THREE.MathUtils.lerp(0.95 - this.crouch * smooth(this.squat), pose === 'swim' ? 0.35 : sec?.kind === 'lift' ? PROWL.hip : 0.46, this.lying);
             const hip = this.seated(w, sec) ? THREE.MathUtils.lerp(up, SEAT, this.sitting) : up;
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
@@ -395,6 +402,7 @@ export class Runner {
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w);
         if (body.pose === 'swim') return this.swim(w);
+        if (sec?.kind === 'lift' && (body.pose === 'crawl' || this.gettingUp(w, sec))) return this.prowl(w, body.pose === 'crawl' ? 1 : this.lying);
         if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
@@ -580,15 +588,49 @@ export class Runner {
         const { x } = w.body;
         const k = smooth(w.beat / (sec?.kind === 'hill' ? 0.25 : 0.12));
         const run = Math.cos(crawlSlope(w, sec));
-        const strokes = sec?.kind === 'lift' ? w.hops : w.n;
         for (const [limbs, at, height] of [[this.arms, CRAWL_HALF, 0.05], [this.legs, -CRAWL_HALF, ANKLE]] as const) {
             for (const limb of limbs) {
-                const ahead = (strokes % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
+                const ahead = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
                 const step = (ahead ? 2 * k - 1 : 1 - 2 * k) * 0.15;
                 const lift = ahead ? Math.sin(k * Math.PI) * 0.1 : 0;
                 const reach = x + (at + step) * run;
                 reachLimb(limb, v(reach, groundAt(w, sec, reach) + height + lift, limb.side * 0.22), limbs === this.arms ? v(-0.4, 0, limb.side) : v(1, -0.6, limb.side * 0.5), weight);
             }
+        }
+    }
+
+    /** 地面 すれすれに ふせ、前の 手を 遠くへ のばし、はんたいの ひざを わきへ 引きつけて、けりのばす */
+    private prowl(w: World, weight: number) {
+        this.keep([...this.arms, ...this.legs]);
+        const { x, y, z } = w.body;
+        const k = smooth(w.beat / PROWL.sec);
+        const settled = w.phase === 'duck' ? smooth(w.pt / CRAWLING.duck) : 1;
+        const lead = w.hops % 2 ? 1 : -1;
+        const turned = new THREE.Quaternion().setFromAxisAngle(UP, lead * (2 * k - 1) * PROWL.twist * weight * settled);
+        this.posed.push({ bone: this.spine, rest: this.spine.quaternion.clone() });
+        setWorldRotation(this.spine, turned.multiply(this.spine.getWorldQuaternion(new THREE.Quaternion())), 1);
+        // もちあげて いた ときの 前かがみを いちどに ほどくと、体が はね起きて 見える
+        if (settled < 1) this.leanSpine(THREE.MathUtils.lerp(0.75, 0.02, this.raised) * (1 - settled), 0);
+        this.lookUp(weight * settled);
+        const place = (limb: Limb, target: THREE.Vector3) => (settled < 1 ? this.bracedAt(limb, w).lerp(target, settled) : target);
+        for (const arm of this.arms) {
+            const reaching = arm.side === lead;
+            const out = reaching ? k : 1 - k;
+            const lift = reaching ? Math.sin(k * Math.PI) * 0.12 : 0;
+            const hand = v(x + THREE.MathUtils.lerp(PROWL.hand[0], PROWL.hand[1], out), y + 0.05 + lift, z + arm.side * THREE.MathUtils.lerp(0.34, 0.2, out));
+            reachLimb(arm, place(arm, hand), v(-0.5, 0.7, arm.side), weight);
+            this.turnPalm(arm, v(1, 0, 0), DOWN, weight * settled);
+        }
+        for (const leg of this.legs) {
+            const kicking = leg.side === lead;
+            const out = kicking ? k : 1 - k;
+            const lift = kicking ? 0 : Math.sin(k * Math.PI) * 0.06;
+            const foot = v(x + THREE.MathUtils.lerp(PROWL.foot[0], PROWL.foot[1], out), y + PROWL.heel + lift, z + leg.side * THREE.MathUtils.lerp(0.42, 0.16, out));
+            const at = leg.end.getWorldPosition(new THREE.Vector3()).lerp(place(leg, foot), weight);
+            // 腰が 上がりきる 前に 走りの 足を かさねると、足が 地面に めりこむ
+            at.y = Math.max(at.y, y + ANKLE + (PROWL.heel - ANKLE) * weight * settled);
+            reachLimb(leg, at, v(0.6, 0.1, leg.side * weight));
+            aimBone(leg.end, v(0.35, -1, leg.side * 0.3 * (1 - out)), weight * settled);
         }
     }
 
@@ -635,7 +677,9 @@ export class Runner {
                 const foot = v(hoistOf(sec, w.n) + HOIST.from, y + ANKLE, z + leg.side * THREE.MathUtils.lerp(0.42, 0.3, step));
                 if (left) foot.add(v(HOIST.step * step, Math.sin(step * Math.PI) * 0.06, 0));
                 const shuffle = shuffled(Math.max(0, w.lead), left);
-                foot.add(passing ? v(shuffle.x, shuffle.y, 0) : v(w.lead, 0, 0));
+                // 「もちあげ」の lead は くぐる ための 体の 位置で、足まで ずらすと 飛びこむ しゅんかんに 足が うしろへ とぶ
+                const drift = sec.kind === 'lift' ? 0 : w.lead;
+                foot.add(passing ? v(shuffle.x, shuffle.y, 0) : v(drift, 0, 0));
                 this.braced.set(leg, foot.sub(w.body));
             }
             const { rest } = feet[i];
@@ -658,7 +702,7 @@ export class Runner {
                 this.braced.set(arm, hand.sub(w.body));
             }
             reachLimb(arm, rest.lerp(this.bracedAt(arm, w), grip), v(-0.2, -0.5, arm.side), smooth(grip * 2));
-            this.turnPalmUp(arm, v(1, 0, arm.side * up), grip);
+            this.turnPalm(arm, v(1, 0, arm.side * up), UP, grip);
         }
     }
 
@@ -666,13 +710,13 @@ export class Runner {
         return this.braced.get(limb)!.clone().add(w.body);
     }
 
-    private turnPalmUp(arm: Limb, along: THREE.Vector3, weight: number) {
+    private turnPalm(arm: Limb, along: THREE.Vector3, toward: THREE.Vector3, weight: number) {
         aimBone(arm.end, along, weight);
         const suffix = arm.side === 1 ? 'r' : 'l';
         const at = (name: string) => arm.end.getObjectByName(`${name}_${suffix}`)!.getWorldPosition(v(0, 0, 0));
         const palm = at('index_01').sub(at('pinky_01')).cross(along).multiplyScalar(arm.side).normalize();
         const world = arm.end.getWorldQuaternion(new THREE.Quaternion());
-        setWorldRotation(arm.end, new THREE.Quaternion().setFromUnitVectors(palm, UP).multiply(world), weight);
+        setWorldRotation(arm.end, new THREE.Quaternion().setFromUnitVectors(palm, toward).multiply(world), weight);
     }
 
     private pressButton(w: World, sec: Section) {

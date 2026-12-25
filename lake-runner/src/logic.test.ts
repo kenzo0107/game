@@ -955,6 +955,15 @@ describe('あたらしい 障害', () => {
             run(w, mash(6, ['B']), () => w.body.pose !== 'crawl', 5);
             expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2 + 0.7);
         });
+
+        test('ぬけた あとは 立ち止まらず、そのまま 走りだして つぎの かべへ 向かう', () => {
+            const w = latched();
+            run(w, mash(6, ['B']), () => w.phase === 'rise', 5);
+            const { x } = w.body;
+            run(w, () => none, () => w.phase !== 'rise', 2);
+            expect([w.phase, w.body.pose]).toEqual(['approach', 'run']);
+            expect(w.body.x).toBeGreaterThan(x + 0.3);
+        });
     });
 
     test('すいそうは 同じ 手だけでは 進めず、いきが 減る', () => {
