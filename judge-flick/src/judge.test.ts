@@ -490,6 +490,30 @@ describe('壁パスを 返す フリーマンの 止め方', () => {
   });
 });
 
+describe('引きつけて 落とす', () => {
+  const [first, second, third] = ['ro15-1', 'ro15-2', 'ro15-3'].map((id) => beat('ro-draw', id));
+  const pass = (b: Beat, to: string) => b.options.find((o) => o.kind === 'pass' && o.to === to)!;
+  const gap = (b: Beat, to: string) => Math.min(...['a1', 'a2', 'a3'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
+
+  it('すぐ 落とすと SB が 寄せられ、引きつけてから 落とすと つながる', () => {
+    expect(pass(first, 'h4').result).toEqual({ type: 'lost', by: 'a2', how: 'pressed' });
+    expect(first.options.filter((o) => o.grade !== 'risky').map((o) => o.kind)).toEqual(['dribble']);
+    expect(pass(second, 'h4')).toMatchObject({ grade: 'cool', result: { type: 'next', beat: 'ro15-3' } });
+  });
+
+  it('引きつけると、SB の そばに いた 相手が MF の そばへ 移る', () => {
+    expect(dist(first.positions.a2, first.positions.h4)).toBeLessThan(dist(first.positions.a2, first.positions.h3));
+    expect(dist(second.positions.a2, second.positions.h3)).toBeLessThan(4);
+    expect(dist(second.positions.a2, second.positions.h4)).toBeGreaterThan(7);
+    expect(gap(second, 'h4')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
+  it('FW への 道は、MF からは 切られ、SB からは あいている', () => {
+    for (const b of [first, second]) expect(gap(b, 'h6'), b.id).toBeLessThanOrEqual(PASS_CLEARANCE_M);
+    expect(gap(third, 'h6')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+});
+
 describe('もう一度 もらう', () => {
   const s = stage('ro-again');
   const [first, second, third] = ['ro14-1', 'ro14-2', 'ro14-3'].map((id) => beat('ro-again', id));

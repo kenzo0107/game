@@ -101,7 +101,7 @@ export const PRAISE: Record<string, string> = {
   diamond: 'ちがう 高さに 立って 前へ つないだ',
   'ro-again': '出したあと、もう一度 もらえた',
   'diagonal-pass': 'ななめに 出して、向こうへの 道を あけた',
-  'ro-draw': '引きつけて、受ける 味方を 楽に した',
+  'ro-draw': '相手を 引きつけて、味方を フリーに した',
   hexagon: '外が だめなら 中を 通した',
   'ro-carry': '横へ 運んで、まん中を あけた',
   'three-zone': 'まん中を 通して、前まで とどけた',
