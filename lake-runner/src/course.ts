@@ -22,7 +22,7 @@ export const LADDER_STEP = 0.4;
 /** のぼり用と くだり用の ラダーの 間（m） */
 const LADDER_GAP = 1.7;
 export const SPIDER_STEP = 0.42;
-export const SPIDER_HALF = 0.78;
+export const SPIDER_HALF = 0.6;
 const SPIDER_DROP = 1.4;
 /** land は、とびうつって 立つ のぼりの 位置（m） */
 export const HILL = { high: 1.8, up: 2.6, flat: 3.4, len: 6, land: 0.5, logs: 12, r: 0.27 };

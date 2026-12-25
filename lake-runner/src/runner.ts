@@ -27,6 +27,8 @@ const SEAT = 0.15;
 const CHEST_GAP = DRIVER.r + 0.1;
 /** バーの 芯から みた 手首の うしろと 下への はなれ（m）、うでが とどくまで 体を 引きあげる 高さ（m）、指の 根もとから 先への、真上から 手のひらの がわへの まがり（rad）。親指は バーの 下から まわす */
 const GRIP = { back: 0.04, below: 0.09, rise: 0.15, curl: [0.9, 1.6, 2.6], thumb: [1.7, 1.1, 0.2] };
+/** 壁の 面から 手首の 芯までの はなれ（m）と、壁に ひらいた 指の 根もとから 先への 向き（壁に そった 前・上） */
+const PRESS = { off: 0.035, hand: [0.25, 1], fingers: { index: [0.42, 1], middle: [0.27, 1], ring: [0.12, 1], pinky: [-0.05, 1], thumb: [1, 0.55] } } as const;
 
 interface Limb { upper: THREE.Object3D; lower: THREE.Object3D; end: THREE.Object3D; side: number }
 
@@ -738,15 +740,44 @@ export class Runner {
     private brace(w: World) {
         this.keep([...this.arms, ...this.legs]);
         const planted = w.body.x + SPIDER_STEP * w.n - w.lead;
-        for (const [limbs, ahead, base] of [[this.arms, 0.2, 1.3], [this.legs, 0.1, 0.28]] as const) {
+        // 待機の 姿勢は 右肩が うしろに あり、左と 同じ 位置では 手が 壁に とどかない
+        const rear = this.arms.find((arm) => arm.side === 1);
+        for (const [limbs, ahead, base] of [[this.arms, 0, 1.3], [this.legs, 0.1, 0.28]] as const) {
             for (const limb of limbs) {
                 const front = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
-                const x = planted + ahead + (front ? SPIDER_STEP / 2 : SPIDER_STEP * (2 * smooth(w.reach) - 0.5));
+                const x = planted + ahead - (limb === rear ? 0.13 : 0) + (front ? SPIDER_STEP / 2 : SPIDER_STEP * (2 * smooth(w.reach) - 0.5));
                 const off = front ? 0 : Math.sin(w.reach * Math.PI) * 0.16 + (w.charge > 0 ? 0.08 : 0);
-                const target = v(x, w.body.y + base, limb.side * (SPIDER_HALF - 0.05 - off));
+                const target = v(x, w.body.y + base, limb.side * (SPIDER_HALF + (limbs === this.arms ? 0.02 - PRESS.off : -0.05) - off));
                 reachLimb(limb, target, limbs === this.arms ? v(-0.2, -1, 0) : v(1, 0.5, 0), this.armBlend);
                 if (limbs === this.legs) aimBone(limb.end, v(0.6, -0.4, limb.side * 0.5), 0.6);
+                else this.pressPalm(limb, this.armBlend);
             }
+        }
+    }
+
+    /** 体の 横の 壁に、指を 上へ ひらいて 手のひらを 当てる */
+    private pressPalm(arm: Limb, weight: number) {
+        const suffix = arm.side === 1 ? 'r' : 'l';
+        const bone = (name: string) => arm.end.getObjectByName(`${name}_${suffix}`)!;
+        const at = (o: THREE.Object3D) => o.getWorldPosition(v(0, 0, 0));
+        const frame = (up: THREE.Vector3, across: THREE.Vector3) => {
+            const y = up.clone().normalize();
+            const z = across.clone().cross(y).normalize();
+            return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z));
+        };
+        const now = frame(at(bone('middle_01')).sub(at(arm.end)), at(bone('index_01')).sub(at(bone('pinky_01'))));
+        const turn = frame(v(PRESS.hand[0], PRESS.hand[1], 0), v(1, 0, 0)).multiply(now.invert());
+        const flat = turn.clone().multiply(arm.end.getWorldQuaternion(new THREE.Quaternion()));
+        // 手首だけで 回すと 皮が ねじ切れて 見える
+        const forearm = at(arm.end).sub(at(arm.lower)).normalize();
+        const twist = 2 * Math.atan2(forearm.dot(v(turn.x, turn.y, turn.z)), turn.w);
+        const roll = new THREE.Quaternion().setFromAxisAngle(forearm, Math.atan2(Math.sin(twist), Math.cos(twist)) / 2);
+        setWorldRotation(arm.lower, roll.multiply(arm.lower.getWorldQuaternion(new THREE.Quaternion())), weight);
+        setWorldRotation(arm.end, flat, weight);
+        for (const [finger, [ahead, up]] of Object.entries(PRESS.fingers)) for (const i of [1, 2, 3]) {
+            const joint = bone(`${finger}_0${i}`);
+            this.posed.push({ bone: joint, rest: joint.quaternion.clone() });
+            aimBone(joint, v(ahead, up, 0), weight);
         }
     }
 
