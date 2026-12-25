@@ -173,7 +173,7 @@ export const GRIP_Z = 0.24;
 export const gripY = (i: number) => 0.3 + GRIP_STEP * (i + 1) + 1.5;
 export const plateOf = (sec: Section, i: number) => ({ x: sec.start + STEP_GAP * i, z: i % 2 ? 0.6 : -0.6 });
 export const isCross = (i: number) => i % 2 === 1;
-export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_SPAN * i, y: sec.y - (isCross(i) ? 2 : 2.2) });
+export const diamondOf = (sec: Section, i: number) => ({ x: sec.start + DIAMOND_EDGE + DIAMOND_SPAN * i, y: sec.y - (isCross(i) ? 2.8 : 3) });
 export const trampolineOf = (sec: Section) => ({ x: sec.start + 1.2, y: sec.y - 0.25 });
 /** バーを 握る 手の 通り道 */
 export const railOf = (sec: Section, i: number) => {
