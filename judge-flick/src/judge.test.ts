@@ -2175,6 +2175,15 @@ describe('トラップと 同時の ターン', () => {
     for (const b of Object.values(beats)) for (const id of ['b1', 't1', 'm1', 'd1', 'd2', 'd3', 'd4']) expect(b.positions.t2.y - b.positions[id].y, `${b.id} ${id}`).toBeGreaterThan(5);
   });
 
+  it('ななめの パスで 前へ：最初の パスから 向こうへ とどくまで、だれも ボールを 止めない', () => {
+    const s = STAGES.find((x) => x.id === 'diagonal-pass')!;
+    for (const b of Object.values(s.beats)) expect(b.oneTouch, b.id).toBe(true);
+    const { positions, holder } = s.beats[s.start];
+    for (const id of ['d1', 'd2', 'd3', 'd4']) expect(distanceToSegment(positions[id], positions[s.kickFrom!], positions[holder]), id).toBeGreaterThan(PASS_CLEARANCE_M);
+    const cuts = buildDemo(s).cuts;
+    expect(cuts.map((c) => c.ballFrom)).toEqual([positions.b2, positions.b1, s.beats['dp-2'].positions.t1, s.beats['dp-3'].positions.m1]);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };

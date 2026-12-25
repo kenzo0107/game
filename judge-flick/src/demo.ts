@@ -93,7 +93,7 @@ export function buildDemo(stage: Stage): Demo {
     if (step === 0 && beat.from) {
       cut({ ...shared, say: DEMO_INTROS[stage.id], hero: Object.keys(beat.from)[0], from: { ...now, ...beat.from }, to: now, ballFrom: ball, ballTo: ball });
     }
-    if (step === 0 && option.kind === 'touch' && stage.kickFrom) {
+    if (step === 0 && (option.kind === 'touch' || beat.oneTouch) && stage.kickFrom) {
       const passer = now[stage.kickFrom];
       const pressed = { ...now, ...stage.press?.to };
       if (stage.press) cut({ ...shared, from: { ...now, ...stage.press.from }, to: pressed, ballFrom: passer, ballTo: passer });
