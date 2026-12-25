@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, LADDER_STEP, STAGES, diamondOf, onHill, plateOf, shovedOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { DIAMOND, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
+import { DIAMOND, SPIDER, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
 import { player } from './autoplay';
 
@@ -1210,6 +1210,75 @@ describe('りょうかべ つっぱり', () => {
         }, lost, 6);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
+    });
+
+    const sunk = () => {
+        const w = braced();
+        run(w, () => none, () => w.lift >= 0.3, 2);
+        hold(w, both, 0.3);
+        return w;
+    };
+    const flick: Input = { ...both, flicked: ['A', 'B'] };
+    /** フリックして とびあがり、a 秒で A、b 秒で B を おして そのまま はなさない */
+    const hop = (w: World, a: number, b: number, sec = 1.5) => {
+        const events = step(w, flick, DT);
+        let t = 0;
+        return [...events, ...run(w, () => {
+            const input: Input = { a: t >= a, b: t >= b, pressed: [...(t >= a && t - DT < a ? ['A' as const] : []), ...(t >= b && t - DT < b ? ['B' as const] : [])] };
+            t += DT;
+            return input;
+        }, lost, sec)];
+    };
+
+    test('ずり落ちた あとは、両方 おしても そこで 止まるだけで 上へ もどらない', () => {
+        const w = sunk();
+        const { lift } = w;
+        hold(w, both, 2);
+        expect(w.lift).toBe(lift);
+    });
+
+    test.each([['ぴったり', 0.5, 0.5], ['少し ずれて', 0.4, 0.5]])('上へ フリックして みどりで 両方を %s おすと、上で 止まり、握力が 大きく 減る', (_, a, b) => {
+        const w = sunk();
+        const { lift, grip } = w;
+        hop(w, a, b, 0.6);
+        const stopped = w.lift;
+        expect(w.phase).toBe('hang');
+        expect(stopped).toBeLessThan(lift * 0.2);
+        expect(w.grip).toBeLessThan(grip - 0.2);
+        hold(w, both, 1);
+        expect(w.lift).toBe(stopped);
+    });
+
+    test.each([['早すぎる', 0.15, 0.15], ['おそすぎる', 0.85, 0.85], ['A と B が ばらばら', 0.35, 0.6], ['おさない', 9, 9]])('とびあがっても %s と 元の 高さまで 落ちる', (_, a, b) => {
+        const w = sunk();
+        const { lift } = w;
+        hop(w, a, b, 1.1);
+        expect(w.lift).toBeGreaterThanOrEqual(lift);
+    });
+
+    test.each([['A だけ フリック', { ...both, flicked: ['A'] }], ['おしなおすだけ', { ...both, pressed: ['A', 'B'] }]] as [string, Input][])('%s では とびあがらない', (_, input) => {
+        const w = sunk();
+        hold(w, input, 0.5);
+        expect(w.phase).toBe('hang');
+    });
+
+    test('下がって いなければ、フリックしても とびあがらない', () => {
+        const w = braced();
+        step(w, flick, DT);
+        expect(w.phase).toBe('hang');
+    });
+
+    test('握力が たりないと、とびあがった ところで 落ちる', () => {
+        const w = sunk();
+        w.grip = SPIDER.hop.cost;
+        hop(w, 0.5, 0.5);
+        expect(w.status === 'down' || w.phase === 'falling').toBe(true);
+    });
+
+    test('下がった ところから でも、案内どおりに 押せば わたりきれる', () => {
+        const w = sunk();
+        run(w, player(), () => w.phase === 'leave' || lost(w), 30);
+        expect(w.phase).toBe('leave');
     });
 
     test('ポーズで 指が はなれても、おきなおすまで ずり落ちない', () => {

@@ -114,6 +114,8 @@ export class Runner {
     private dip = 0;
     private perching = 0;
     private draped = 0;
+    /** とびあがって 両手 両足が 壁から はなれて いる ぐあい（0〜1） */
+    private tucked = 0;
 
     static async load(url: string): Promise<Runner> {
         const gltf = await new GLTFLoader().loadAsync(url);
@@ -191,6 +193,7 @@ export class Runner {
         }
         this.landing = Math.max(0, this.landing - dt);
         this.armBlend = Math.min(1, this.armBlend + dt * 6);
+        this.tucked += ((body.pose === 'spider' && w.phase === 'hop' ? 1 : 0) - this.tucked) * Math.min(1, dt * 30);
         this.unpose();
         this.chooseClip(w, sec);
         this.mixer.update(dt);
@@ -746,8 +749,8 @@ export class Runner {
             for (const limb of limbs) {
                 const front = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
                 const x = planted + ahead - (limb === rear ? 0.13 : 0) + (front ? SPIDER_STEP / 2 : SPIDER_STEP * (2 * smooth(w.reach) - 0.5));
-                const off = front ? 0 : Math.sin(w.reach * Math.PI) * 0.16 + (w.charge > 0 ? 0.08 : 0);
-                const target = v(x, w.body.y + base, limb.side * (SPIDER_HALF + (limbs === this.arms ? 0.02 - PRESS.off : -0.05) - off));
+                const off = this.tucked * 0.16 + (front ? 0 : Math.sin(w.reach * Math.PI) * 0.16 + (w.charge > 0 ? 0.08 : 0));
+                const target = v(x, w.body.y + base + (limbs === this.arms ? 0.05 : 0.18) * this.tucked, limb.side * (SPIDER_HALF + (limbs === this.arms ? 0.02 - PRESS.off : -0.05) - off));
                 reachLimb(limb, target, limbs === this.arms ? v(-0.2, -1, 0) : v(1, 0.5, 0), this.armBlend);
                 if (limbs === this.legs) aimBone(limb.end, v(0.6, -0.4, limb.side * 0.5), 0.6);
                 else this.pressPalm(limb, this.armBlend);

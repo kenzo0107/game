@@ -21,6 +21,11 @@ export function player() {
             return { a, b, pressed: (a && prompt.button === 'A') || (b && prompt.button === 'B') ? [prompt.button as Button] : [] };
         }
         if (sec.kind === 'glider' && w.phase === 'hang') return { a: true, b: true, pressed: [], flicked: gauge && gauge.at > gauge.from + 0.05 ? ['A', 'B'] : [] };
+        if (sec.kind === 'spider' && w.phase === 'hop') {
+            const push = w.pt >= SPIDER.hop.apex;
+            return { a: push, b: push, pressed: push ? ['A', 'B'] : [] };
+        }
+        if (sec.kind === 'spider' && prompt.flick) return { a: true, b: true, pressed: [], flicked: ['A', 'B'] };
         if (sec.kind === 'spider') {
             const lifting = w.phase === 'hang' && w.n < sec.n && (w.charge > 0 ? w.charge < SPIDER.from + 0.1 : w.pt > SPIDER.settled + 0.1);
             const next = nextHand(w);
