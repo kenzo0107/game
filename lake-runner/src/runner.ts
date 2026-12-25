@@ -22,7 +22,7 @@ const CROUCH_AT = 0.25;
 /** はう ときの 腰から 手・足までの 前後の 距離（m） */
 const CRAWL_HALF = 0.55;
 /** かべの 下を はう 体。hip は 地面から 腰まで（m）、pitch は 体の たおし（rad）、sec は 手足を 入れかえる 時間（秒）、twist は 肩の ひねり（rad）。hand と foot は 腰から みた 手足の、ちぢめた ときと のばした ときの 前後の 位置、heel は つまさきで けって いる ときの 足首の 高さ（m） */
-const PROWL = { hip: 0.32, pitch: -1.5, sec: 0.15, twist: 0.3, hand: [0.5, 0.95], foot: [-0.2, -0.85], heel: 0.2 };
+const PROWL = { hip: 0.32, pitch: -1.5, sec: 0.2, twist: 0.3, hand: [0.5, 0.95], foot: [-0.2, -0.85], heel: 0.2 };
 /** すわった ときの、まるたの 上から 腰の 骨までの 高さ（m） */
 const SEAT = 0.15;
 /** ぼうに おぶさった ときの、ぼうの 芯から 体の 芯までの 距離（m） */

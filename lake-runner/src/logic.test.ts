@@ -950,6 +950,18 @@ describe('あたらしい 障害', () => {
             expect(events.filter((e) => e.type === 'bump')).toHaveLength(0);
         });
 
+        test('B 3回と 上フリックで くぐりぬける', () => {
+            const w = latched();
+            const taps = [1, 2, 3].map(() => {
+                step(w, pressing('B'), DT);
+                run(w, () => none, () => false, 0.2);
+                return !!promptOf(w)?.flick;
+            });
+            expect(taps).toEqual([false, false, true]);
+            run(w, () => flickUp, () => w.phase === 'rise', 1);
+            expect(w.phase).toBe('rise');
+        });
+
         test('ぬけきっても、上へ フリックするまでは ふせた まま まつ', () => {
             const w = latched();
             run(w, mash(6, ['B']), () => false, 5);
