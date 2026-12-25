@@ -567,6 +567,9 @@ class Game {
       // then を そのまま 渡すと、とられる 前に 字幕と 走り先が 出て、結果が 先に わかって しまう
       this.goTo({ ...then, ...before }, at, { speed: MIN_PASS_SPEED });
       this.pitch.pointAt(null);
+      // 判断が 始まって から 引くと、せまい 画面では 走り先が しばらく 外に ある
+      const points = [...then.options.flatMap((o) => (o.spot ? [o.spot] : [])), ...Object.values(then.positions)];
+      this.cameraShot = { points, overview: { actor: then.positions[actorOf(then)], points } };
       if (!this.motion) return;
       const { onDone } = this.motion;
       this.motion.onDone = () => {
