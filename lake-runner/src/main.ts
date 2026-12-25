@@ -367,7 +367,7 @@ function drawHud() {
         const next = prompt?.button === button || prompt?.button === 'AB';
         pads[button].classList.toggle('next', next);
         pads[button].classList.toggle('mash', next && !!prompt?.mash);
-        pads[button].classList.toggle('flick', !!prompt?.flick);
+        pads[button].classList.toggle('flick', next && !!prompt?.flick);
     }
     const percent = (v: number) => `${Math.max(0, Math.min(1, v)) * 100}%`;
     $('grips').hidden = !prompt?.grips;

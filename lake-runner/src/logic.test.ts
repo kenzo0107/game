@@ -915,6 +915,7 @@ describe('あたらしい 障害', () => {
     });
 
     describe('おもかべ もちあげ', () => {
+        const flickUp: Input = { ...holdB, flicked: ['B'] };
         const latched = () => {
             const w = squatted('lift');
             const events = run(w, mash(8, ['A']), () => w.phase === 'crawl', 10);
@@ -940,25 +941,45 @@ describe('あたらしい 障害', () => {
             expect(w.body.pose).toBe('crawl');
         });
 
-        test.each([4, 9, 20])('A の あと B だけを %i コマおきに 押すと 3まいとも くぐれる', (gap) => {
+        test.each([4, 9, 20])('A の あと B を %i コマおきに 押し、上へ フリックすると 3まいとも くぐれる', (gap) => {
             const w = squatted('lift');
             const [heave, crawl] = [mash(Math.min(gap, 9), ['A']), mash(gap, ['B'])];
-            const events = run(w, () => (w.phase === 'crawl' ? crawl() : heave()), () => w.phase === 'leave', 60);
+            const events = run(w, () => (promptOf(w)?.flick ? flickUp : w.phase === 'crawl' ? crawl() : heave()), () => w.phase === 'leave', 60);
             expect([w.phase, w.n]).toEqual(['leave', HOIST.count]);
             expect(events.filter((e) => e.type === 'latch')).toHaveLength(HOIST.count);
             expect(events.filter((e) => e.type === 'bump')).toHaveLength(0);
         });
 
-        test('かべの 下に いる あいだは はい、ぬけきってから 立つ', () => {
+        test('ぬけきっても、上へ フリックするまでは ふせた まま まつ', () => {
+            const w = latched();
+            run(w, mash(6, ['B']), () => false, 5);
+            expect([w.phase, w.body.pose, promptOf(w)?.flick]).toEqual(['crawl', 'crawl', true]);
+            step(w, flickUp, DT);
+            expect(w.phase).toBe('rise');
+        });
+
+        test('かべの 下で フリックしても 立ち上がらず、ぬけた あとに もちこさない', () => {
+            const w = latched();
+            step(w, flickUp, DT);
+            run(w, mash(6, ['B']), () => false, 5);
+            expect(w.phase).toBe('crawl');
+        });
+
+        test('さいごの B を そのまま 上へ はらっても、ぬけきってから 立ち上がる', () => {
             const w = latched();
             const wall = hoistOf(sectionOf(w)!, 0);
-            run(w, mash(6, ['B']), () => w.body.pose !== 'crawl', 5);
+            run(w, mash(6, ['B']), () => !!promptOf(w)?.flick, 5);
+            step(w, flickUp, DT);
+            expect(w.phase).toBe('crawl');
+            run(w, () => none, () => w.body.pose !== 'crawl', 1);
+            expect(w.phase).toBe('rise');
             expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2 + 0.7);
         });
 
         test('ぬけた あとは 立ち止まらず、そのまま 走りだして つぎの かべへ 向かう', () => {
             const w = latched();
-            run(w, mash(6, ['B']), () => w.phase === 'rise', 5);
+            run(w, mash(6, ['B']), () => !!promptOf(w)?.flick, 5);
+            run(w, () => flickUp, () => w.phase === 'rise', 1);
             const { x } = w.body;
             run(w, () => none, () => w.phase !== 'rise', 2);
             expect([w.phase, w.body.pose]).toEqual(['approach', 'run']);

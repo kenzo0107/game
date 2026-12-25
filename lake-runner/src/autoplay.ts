@@ -37,6 +37,7 @@ export function player() {
             return { a: false, b: false, pressed: [button] };
         };
         if (sec.kind === 'hoist' || sec.kind === 'lift') {
+            if (prompt.flick) return { a: false, b: true, pressed: [], flicked: ['B'] };
             if (!prompt.mash || cool > 0) return none;
             if (prompt.button === 'AB') turn = turn === 'A' ? 'B' : 'A';
             else turn = prompt.button as Button;

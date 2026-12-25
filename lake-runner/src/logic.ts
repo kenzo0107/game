@@ -152,8 +152,8 @@ const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0
 export const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, lock: 0.3, duck: 0.12, dash: 0.3, fall: 0.62, speed: 4.4 };
 /** もちあげた かべの 下を、A で ささえながら B 1回で stride（m）ずつ、かべの 芯の 先 past（m）まで 進む。A 1回で taps ささえなおし、1秒に back と、B の 1歩ごとに load だけ さがる。B だけでは ぬけきれない 重さに して ある。hold を わると ふりだしへ もどり、warn より 下がったら 知らせる。just より 上で ぬければ しっかり ささえたと みとめる。shove は おしもどされる 速さ（m/s） */
 export const BEARING = { taps: [0.17, 0.16, 0.15], back: 0.25, load: 0.07, stride: 0.116, past: 0.45, hold: 0.5, warn: 0.65, just: 0.8, shove: 4 };
-/** 止まった かべの 下を、B 1回で stride（m）ずつ、地面 すれすれに はって 進む。lock は かべが 止まってから 手を はなすまで、duck は 飛びこんで ふせるまで、rise は 地面を けって 走りだす 時間、just は しっかり くぐったと みとめる 時間（秒） */
-export const CRAWLING = { lock: 0.4, duck: 0.35, rise: 0.35, stride: 0.34, just: 1.5 };
+/** 止まった かべの 下を、B 1回で stride（m）ずつ、地面 すれすれに はって 進む。lock は かべが 止まってから 手を はなすまで、duck は 飛びこんで ふせるまで、rise は 地面を けって 走りだす 時間、just は はいはじめから 立ち上がるまでで、しっかり くぐったと みとめる 時間（秒） */
+export const CRAWLING = { lock: 0.4, duck: 0.35, rise: 0.35, stride: 0.34, just: 1.8 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -572,7 +572,9 @@ function heave(w: World, input: Input, dt: number, events: GameEvent[]): boolean
     return w.power >= 1;
 }
 
-/** A で もちあげると かべが 止まり、手を はなして B で 下を はって ぬける */
+const crawledOut = (w: World) => w.phase === 'crawl' && w.reach >= LATCH.past;
+
+/** A で もちあげると かべが 止まり、手を はなして B で 下を はって ぬけ、上へ フリックして 立ち上がる */
 function crawlUnder(w: World, sec: Section, input: Input, dt: number, events: GameEvent[]) {
     const wall = hoistOf(sec, w.n);
     const from = wall + HOIST.from;
@@ -610,19 +612,23 @@ function crawlUnder(w: World, sec: Section, input: Input, dt: number, events: Ga
         w.body.x = LATCH.from + wall + (w.lead - LATCH.from) * (1 - ease(w.pt, 0, CRAWLING.duck));
         if (w.pt < CRAWLING.duck) return;
         w.lead = w.reach = LATCH.from;
+        w.buffered = null;
         go(w, 'crawl');
         return;
     }
-    const taps = tapsOf(input, 'B');
+    const taps = crawledOut(w) ? 0 : tapsOf(input, 'B');
     if (taps) {
         w.hops += taps;
         w.beat = 0;
         events.push({ type: 'step' });
     }
     w.reach = Math.min(LATCH.past, w.reach + taps * CRAWLING.stride);
+    // さいごの B を そのまま はらうと、体が ぬけきる 前に フリックが とどく
+    if (crawledOut(w)) w.buffered ??= input.flicked?.[0] ?? null;
     w.lead += (w.reach - w.lead) * Math.min(1, dt * 14);
     w.body.x = wall + w.lead;
-    if (w.lead < LATCH.past - 0.02) return;
+    if (w.lead < LATCH.past - 0.02 || !w.buffered) return;
+    w.buffered = null;
     rate(w, w.pt <= CRAWLING.just, events);
     go(w, 'rise');
 }
@@ -679,6 +685,7 @@ function carry(w: World, sec: Section, input: Input, dt: number, events: GameEve
 
 function carryPrompt(w: World, sec: Section): Prompt {
     if (sec.kind === 'lift' && (w.phase === 'lock' || w.phase === 'duck')) return { text: 'かべが とまった！ A を はなして 飛びこめ', button: null };
+    if (crawledOut(w)) return { text: 'ぬけた！ うえへ フリックで 立ち上がれ', button: 'B', flick: true };
     if (w.phase === 'crawl') return { text: 'B れんだ！ はって くぐりぬけろ', button: 'B', mash: true };
     if (w.phase === 'rise') return { text: 'かけだせ！', button: null };
     if (w.phase === 'lock') return { text: 'うでを のばしきれ！', button: null };
