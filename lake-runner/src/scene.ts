@@ -13,7 +13,7 @@ const VIEWS: Record<Section['kind'] | 'bank' | 'goal' | 'cheer' | 'opening' | 'c
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     bank: { from: [2.6, 4.5, 7.4], to: [1.3, 0.8, 0] },
     screw: { from: [3.4, 2.9, 8.2], to: [1.3, 0.9, 0] },
-    tackle: { from: [-3, 2.1, 5.4], to: [1.5, 1, 0] },
+    hoist: { from: [-2.9, 1.5, 3.1], to: [0.6, 0.95, 0] },
     swim: { from: [-2, 2.4, 5.6], to: [1, 0.5, 0] },
     belt: { from: [-2.6, 1.9, 4.6], to: [1.2, 0.5, 0] },
     lift: { from: [-3, 1.8, 4.6], to: [0.8, 1, 0] },

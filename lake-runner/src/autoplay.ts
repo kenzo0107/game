@@ -31,6 +31,7 @@ export function player() {
             const next = nextHand(w);
             return { a: !lifting || next !== 'A', b: !lifting || next !== 'B', pressed: [] };
         }
+        if (sec.kind === 'hoist') return prompt.mash && cool <= 0 ? ((cool = 9), { a: false, b: false, pressed: ['A'] }) : none;
         if (prompt.button === 'AB') {
             const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
             seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);
@@ -45,7 +46,7 @@ export function player() {
             return { a: false, b: false, pressed: [button] };
         };
         if (sec.kind === 'belt') return prompt.button === 'B' ? { a: false, b: true, pressed: [] } : prompt.button && cool <= 0 ? press('A', 9) : none;
-        if ((sec.kind === 'tackle' || sec.kind === 'lift') && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 9) : none;
+        if (sec.kind === 'lift' && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 9) : none;
         if (sec.kind === 'wall') {
             if (prompt.button === 'B') return cool <= 0 ? press('B', 30) : none;
             return cool <= 0 ? press('A', 8) : none;

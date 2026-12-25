@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, TACKLE, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, shovedOf, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -470,28 +470,33 @@ export class Course {
         }
     }
 
-    private tackle(sec: Of<'tackle'>) {
+    private hoist(sec: Of<'hoist'>) {
         this.floor(sec);
-        for (let i = 0; i < TACKLE.count; i++) {
-            const x = tackleOf(sec) + 1.05 + TACKLE.gap * i;
+        for (let i = 0; i < HOIST.count; i++) {
+            const x = hoistOf(sec, i);
             const wall = new THREE.Group();
-            const part = (w: number, h: number, d: number, material: THREE.Material, px: number, py: number, pz: number) => {
+            const part = (w: number, h: number, d: number, material: THREE.Material | THREE.Material[], py: number, pz = 0) => {
                 const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-                mesh.position.set(px, py, pz);
+                mesh.position.set(0, py, pz);
                 wall.add(mesh);
             };
-            const height = 2 + i * 0.3;
-            part(0.7, height, 2.7, paint(0x7d8794, 0.45), 0, height / 2, 0);
+            const height = 1.7 + i * 0.25;
+            const plain = paint(0x7d8794, 0.45);
+            const face = new THREE.MeshStandardMaterial({ map: weightFace((i + 1) * 50), roughness: 0.55 });
+            part(HOIST.thick - 0.04, height, 2.6, [plain, face, plain, plain, plain, plain], HOIST.foot + height / 2);
             const edge = hazard.clone();
             edge.repeat.set(6, 0.6);
-            for (const py of [0.13, height - 0.13]) part(TACKLE.thick, 0.24, 2.73, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), 0, py, 0);
-            for (const side of [-1, 1]) part(0.08, 0.75, 0.6, paint(RED, 0.5), -0.38, 1.2, side * 0.42);
+            for (const py of [0.1, height - 0.1]) part(HOIST.thick, 0.2, 2.63, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), HOIST.foot + py);
+            for (const side of [-1, 1]) {
+                part(0.3, HOIST.foot, 0.24, paint(RED, 0.5), HOIST.foot / 2, side * 1.18);
+                this.truss([x, sec.y, side * 1.5], [x, sec.y + height + 1.7, side * 1.5], 0.16);
+            }
+            this.truss([x, sec.y + height + 1.7, -1.5], [x, sec.y + height + 1.7, 1.5], 0.16);
             this.add(wall, x, sec.y);
             this.updaters.push((w, dt) => {
-                const down = this.past(w, sec, TACKLE.count - 1);
-                if (this.here(w, sec) && !down) wall.position.set(x + shovedOf(i, w.reach), sec.y, 0);
-                else if (down) wall.position.y += (sec.y - height - 0.3 - wall.position.y) * Math.min(1, dt * 14);
-                else wall.position.set(x, sec.y, 0);
+                const mine = this.here(w, sec) && w.n === i && ['heave', 'under'].includes(w.phase);
+                if (mine) wall.position.y = sec.y + w.lift * HOIST.rise;
+                else wall.position.y += (sec.y - wall.position.y) * Math.min(1, dt * 20);
             });
         }
     }

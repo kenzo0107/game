@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { BUTTON, DRIVER, GRIP_Z, HOIST, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, hoistOf, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, HOIST_STRIDE, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
@@ -112,6 +112,10 @@ export class Runner {
     private sitting = 0;
     private turn = 0;
     private dip = 0;
+    private squat = 0;
+    /** かべを ささえて いた ときの、体から みた 手足の 位置 */
+    private braced = new Map<Limb, THREE.Vector3>();
+    private crouch = 0;
     private perching = 0;
     private draped = 0;
     /** とびあがって 両手 両足が 壁から はなれて いる ぐあい（0〜1） */
@@ -188,7 +192,7 @@ export class Runner {
         const sec = sectionOf(w);
         if (body.pose !== this.lastPose) {
             if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
-            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'swim', 'crawl', 'shove', 'heave', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
+            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'swim', 'crawl', 'hoist', 'heave', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
             this.lastPose = body.pose;
         }
         this.landing = Math.max(0, this.landing - dt);
@@ -224,7 +228,6 @@ export class Runner {
                 return long ? this.play('Sprint', 0.12, 0, SPLIT_AT) : this.play('JumpStart', 0.12, 0, Math.min(0.12 + since, TUCK_AT));
             }
             case 'wallrun': return this.play('Sprint', 0.1, 1.3);
-            case 'shove': return this.play('Walk', 0.12, Math.max(0.5, speed / GAIT_SPEED.Walk));
             case 'heave': return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * w.lift);
             case 'slide': return this.play('JumpLand', 0.15, 0, CROUCH_AT);
             case 'fall': return this.play('Roll', 0.25, 0, DIVE_AT);
@@ -252,7 +255,9 @@ export class Runner {
         this.dip += (dip - this.dip) * Math.min(1, dt * 18);
         // 足より おそく 腰が 戻ると、足が デッキに めりこむ
         if (leaving) this.dip = Math.min(this.dip, 0.13 * smooth(this.perching));
-        f.position.set(0, -this.dip, 0);
+        this.squat = THREE.MathUtils.clamp(this.squat + (pose === 'hoist' ? dt : -dt) / 0.25, 0, 1);
+        if (pose === 'hoist') this.crouch = THREE.MathUtils.lerp(0.64, 0.46, smooth(w.lift));
+        f.position.set(0, -this.dip - this.crouch * smooth(this.squat), 0);
         f.rotation.set(0, 0, 0);
         f.position.y += pose === 'air' ? GRIP.rise * this.clung : 0;
         let pitch = 0;
@@ -287,8 +292,6 @@ export class Runner {
             pitch = crawlSlope(w, sec) - 1.3;
         } else if (pose === 'sit') {
             pitch = 0.22 + Math.sin(w.t * 31) * 0.012;
-        } else if (pose === 'shove') {
-            pitch = -0.45;
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (ledgeOf(w, sec).y - REACH)) / REACH));
         } else if (this.onRhombus(w, sec)) pitch = -0.22;
@@ -381,7 +384,8 @@ export class Runner {
         if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
-        if (body.pose === 'shove' || body.pose === 'heave') return this.push(w);
+        if (this.squat > 0 && sec?.kind === 'hoist') return this.hoist(w, sec, smooth(this.squat));
+        if (body.pose === 'heave') return this.push(w);
         if (body.pose === 'hang') return this.drapeOverArm(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
@@ -586,12 +590,60 @@ export class Runner {
 
     private push(w: World) {
         this.keep(this.arms);
-        const lifting = w.body.pose === 'heave';
-        const [ahead, height] = lifting ? [0.33, 0.12 + w.lift * 1.35] : [0.68, 1.15];
         for (const arm of this.arms) {
-            reachLimb(arm, v(w.body.x + ahead, w.body.y + height, arm.side * (lifting ? 0.3 : 0.42)), v(-0.4, -0.4, arm.side), this.armBlend);
-            aimBone(arm.end, lifting ? v(1, 0.1, 0) : v(0.3, 1, 0), this.armBlend);
+            reachLimb(arm, v(w.body.x + 0.33, w.body.y + 0.12 + w.lift * 1.35, arm.side * 0.3), v(-0.4, -0.4, arm.side), this.armBlend);
+            aimBone(arm.end, v(1, 0.1, 0), this.armBlend);
         }
+    }
+
+    /** こしを おとし、またを ひらいて かべを もちあげ、ささえた まま がにまたで くぐる */
+    private hoist(w: World, sec: Section, weight: number) {
+        const { x, y, z } = w.body;
+        const holding = w.body.pose === 'hoist';
+        const up = holding ? smooth(w.lift) : 1;
+        const strain = holding && w.phase === 'heave' ? Math.sin(w.t * 47) * 0.012 * w.power : 0;
+        this.keep([...this.arms, ...this.legs]);
+        this.leanSpine(THREE.MathUtils.lerp(0.75, 0.2, up) * weight + strain, 0);
+        this.lookUp(THREE.MathUtils.lerp(0.55, -0.15, up) * weight);
+        const wall = hoistOf(sec, w.n);
+        const from = wall + HOIST.from;
+        const count = Math.min(HOIST.steps - 1, Math.floor(w.reach));
+        const swing = w.reach - count;
+        const landing = (n: number) => (n < 0 ? from : from + HOIST.sway + HOIST_STRIDE * (n + 1.5));
+        for (const leg of this.legs) {
+            const flat = leg.end.getWorldQuaternion(new THREE.Quaternion());
+            const rest = leg.end.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, this.crouch * weight);
+            const moving = w.phase === 'under' && (count % 2 === 0) === (leg.side === 1);
+            const foot = moving
+                ? v(THREE.MathUtils.lerp(landing(count - 2), landing(count), smooth(swing)), y + ANKLE + Math.sin(swing * Math.PI) * 0.09, 0)
+                : v(w.phase === 'under' ? landing(count - 1) : from, y + ANKLE, 0);
+            foot.z = z + leg.side * 0.42;
+            if (holding) this.braced.set(leg, foot.sub(w.body));
+            // 地面の 位置に 残すと、走りだした 体に ひきずられて 足が のびきる
+            reachLimb(leg, rest.lerp(this.bracedAt(leg, w), weight), v(0.55, 0.15, leg.side * weight));
+            setWorldRotation(leg.end, new THREE.Quaternion().setFromAxisAngle(UP, -leg.side * 0.55 * weight).multiply(flat), 1);
+        }
+        const half = HOIST.thick / 2 + THREE.MathUtils.lerp(0.06, 0, up);
+        const hand = v(THREE.MathUtils.clamp(x + 0.08, wall - half, wall + half), y + HOIST.foot + w.lift * HOIST.rise - 0.035, 0);
+        for (const arm of this.arms) {
+            const rest = arm.end.getWorldPosition(new THREE.Vector3());
+            if (holding) this.braced.set(arm, hand.clone().setZ(z + arm.side * THREE.MathUtils.lerp(0.24, 0.36, up)).sub(w.body));
+            reachLimb(arm, rest.lerp(this.bracedAt(arm, w), weight), v(-0.2, -0.5, arm.side), smooth(weight * 2));
+            this.turnPalmUp(arm, v(1, 0, arm.side * up), weight);
+        }
+    }
+
+    private bracedAt(limb: Limb, w: World) {
+        return this.braced.get(limb)!.clone().add(w.body);
+    }
+
+    private turnPalmUp(arm: Limb, along: THREE.Vector3, weight: number) {
+        aimBone(arm.end, along, weight);
+        const suffix = arm.side === 1 ? 'r' : 'l';
+        const at = (name: string) => arm.end.getObjectByName(`${name}_${suffix}`)!.getWorldPosition(v(0, 0, 0));
+        const palm = at('index_01').sub(at('pinky_01')).cross(along).multiplyScalar(arm.side).normalize();
+        const world = arm.end.getWorldQuaternion(new THREE.Quaternion());
+        setWorldRotation(arm.end, new THREE.Quaternion().setFromUnitVectors(palm, UP).multiply(world), weight);
     }
 
     private pressButton(w: World, sec: Section) {

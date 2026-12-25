@@ -34,9 +34,8 @@ export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, 
 export const BANK = { line: 1.25, high: 1.2, low: 0.6, tilt: 0.42, from: -2.6, end: 2.8, back: -4.2 };
 /** デッキから ボタンの 立ち台への まわり道。デッキの はしの turn 手前で 奥へ それ、corner 手前で まがり終える（m） */
 export const DETOUR = { turn: 4, corner: 0.9 };
-/** thick は かべの あつさ、last は ぜんぶ 重なってから 倒れるまでに 押す 距離（m） */
-export const TACKLE = { count: 3, gap: 3.2, thick: 0.73, last: 1.5 };
-const TACKLE_CLOSE = TACKLE.gap - TACKLE.thick;
+/** foot は おろした かべの 下の すきま（手を 入れる ところ）、rise は もちあげる 高さ、from と to は かべの 芯から みた しゃがむ 位置と 手を はなす 位置、sway は もちあげながら 足は そのままで 体を かべの 下へ 入れる 距離、steps は くぐる あいだの 歩数（m） */
+export const HOIST = { count: 3, gap: 3.2, thick: 0.6, foot: 0.34, rise: 1.02, from: -0.78, to: 0.58, sway: 0.32, steps: 4 };
 const LIFT_GAP = 2.6;
 export const LIFTS = 3;
 export const BELT_FROM = 0.9;
@@ -74,7 +73,7 @@ export type Spec =
     | { kind: 'hill' }
     | { kind: 'screw'; period: number }
     | { kind: 'bones'; period: number }
-    | { kind: 'tackle' }
+    | { kind: 'hoist' }
     | { kind: 'swim'; len: number }
     | { kind: 'belt'; len: number }
     | { kind: 'lift' }
@@ -101,7 +100,7 @@ export interface Stage {
 
 const NAMES: Record<Spec['kind'], string> = {
     steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'スクリュードライバー', bones: 'フィッシュボーン',
-    diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', tackle: 'おもかべ たいあたり', wall: 'そそりたつ カーブ',
+    diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', hoist: 'おもかべ くぐり', wall: 'そそりたつ カーブ',
     beam: 'まるた ころがし', ladder: 'バー とびのぼり', spider: 'りょうかべ つっぱり', swim: 'さかながれ およぎ', belt: 'ぎゃくそう ベルト', lift: 'おもかべ もちあげ',
     fly: 'とびうつり バー', pillar: 'まわる つりばしら', swing: 'ロープ スイング', cliff: 'ゆびさき わたり', pipe: 'パイプ すべり',
     board: 'かべ かけのぼり', climb: 'てっとう つなのぼり',
@@ -120,7 +119,7 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
         case 'screw': return { before: DETOUR.turn + 1.5, gap: BANK.line + DRIVER.off + DRIVER.over, after: 3.5, rise: 0 };
         case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
-        case 'tackle': return { before: 5, gap: TACKLE.gap * TACKLE.count, after: 3, rise: 0 };
+        case 'hoist': return { before: 5, gap: HOIST.gap * HOIST.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
         case 'belt': return { before: 3, gap: BELT_FROM + spec.len, after: 3, rise: 0 };
         case 'lift': return { before: 3, gap: LIFT_GAP * LIFTS, after: 3, rise: 0 };
@@ -158,12 +157,7 @@ export const screwOf = (sec: Section) => ({ x: sec.start + BANK.line + DRIVER.of
 export const detourPath = (sec: Section, x: number) => (BANK.end - DRIVER.run) * Math.max(0, Math.min(1, (x - sec.start + DETOUR.turn) / (DETOUR.turn - DETOUR.corner)));
 /** 手前から n 番目の 足場の 上。0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
 export const perchOf = (sec: Section, n: number) => ({ x: sec.start - PERCH.edge + PERCH.gap * n, y: n > PERCH.rise.length ? sec.endY : sec.y + (PERCH.rise[n - 1] ?? 0) });
-/** たいあたりで 体が さいしょの かべに ふれる 位置 */
-export const tackleOf = (sec: Section) => sec.start + 1.4;
-/** 手前の かべを reach だけ 押した ときに、i 番目の かべが 押されて 動いた 距離（m） */
-export const shovedOf = (i: number, reach: number) => Math.max(0, reach - TACKLE_CLOSE * i);
-/** n+1 まい 重ねて 押す 区間が おわる、手前の かべを 押した 距離（m） */
-export const shoveGoal = (n: number) => (n + 1 < TACKLE.count ? TACKLE_CLOSE * (n + 1) : TACKLE_CLOSE * n + TACKLE.last);
+export const hoistOf = (sec: Section, i: number) => sec.start + 2.2 + HOIST.gap * i;
 export const liftOf = (sec: Section, i: number) => sec.start + 1.3 + LIFT_GAP * i;
 export const cradleOf = (sec: Section, i: number) => ({ x: sec.start + 1.4 + FLY_GAP * i, y: sec.y + REACH + 0.3 + (i % 2) * 0.25 });
 export const pillarOf = (sec: Section, i: number) => sec.start + 1.7 + PILLAR_GAP * i;
@@ -215,7 +209,7 @@ function build(name: string, time: number, specs: Spec[], deckY = DECK_Y): Stage
 }
 
 export const STAGES: Stage[] = [
-    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 10.5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 0.85 }, { kind: 'glider' }, { kind: 'tackle' }, { kind: 'wall' }], HIGH_DECK_Y),
+    build('1st みなもの とりで', 150, [{ kind: 'steps', n: 4, hold: 1.1 }, { kind: 'seesaw' }, { kind: 'hill' }, { kind: 'screw', period: 10.5 }, { kind: 'bones', period: 4.5 }, { kind: 'diamond', n: 2, spin: 0.85 }, { kind: 'glider' }, { kind: 'hoist' }, { kind: 'wall' }], HIGH_DECK_Y),
     build('2nd はがねの かいろう', 120, [{ kind: 'beam', len: 7, roll: 0.7 }, { kind: 'ladder', n: 4, down: 3 }, { kind: 'spider', n: 8 }, { kind: 'swim', len: 8 }, { kind: 'belt', len: 7 }, { kind: 'lift' }], 2.8),
     build('3rd うでだけの たに', 120, [{ kind: 'fly', n: 4 }, { kind: 'pillar', n: 4 }, { kind: 'swing', n: 3 }, { kind: 'cliff', n: 4, thin: false }, { kind: 'cliff', n: 3, thin: true }, { kind: 'pipe' }]),
     build('FINAL てんくうの てっとう', 75, [{ kind: 'board', n: 14 }, { kind: 'ladder', n: 8, down: 0 }, { kind: 'climb' }]),

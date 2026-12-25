@@ -1,9 +1,9 @@
-import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, TACKLE, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, shoveGoal, detourPath, tackleOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'shove' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'hoist' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
 export interface Input {
     a: boolean;
     b: boolean;
@@ -140,8 +140,8 @@ const SCREW = { reach: 0.6, ramp: 0.6, early: 1.4, late: 2.1, slip: 0.65, grip: 
 const DASH = { tap: 0.12, cool: 0.8, need: 0.55, top: 5, still: 0.3, grip: 6 };
 /** hit より ほねが 近づくと はじかれる（m）。lags は 案内を 出す とき 見こむ、押すまでの おくれ。early は 着く 前に 受けつける 時間 */
 const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0.35, just: 0.65 };
-/** 助走の ゲージは B 1回で dash ふえ、1秒に cool へる。pace は A れんだの いきおいで、毎秒 n 回の れんだを つづけると n × tap に おちつく。need は 重なった まい数ごとの、かべが うごく いきおい。押す 速さは need で creep、ゲージが いっぱいで creep + fast（m/s）に なり、助走なしでは その start 倍 */
-const TACKLING = { walk: 1.6, run: 3.6, dash: 0.13, cool: 0.42, good: 0.55, just: 0.85, head: 0.5, tap: 0.125, need: [0.25, 0.45, 0.62], creep: 0.15, fast: 1.9, start: 0.6, grip: 8, clash: 0.4 };
+/** 1回の れんだで taps ふえ、1秒に back さがる。just は すばやく もちあげたと みとめる 時間、pass は くぐる 時間（秒） */
+const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, just: 2.5, pass: 1.7 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -412,6 +412,10 @@ function lose(w: World, events: GameEvent[], timedOut: boolean) {
     events.push({ type: timedOut ? 'timeup' : 'splash' });
 }
 
+export const HOIST_STRIDE = (HOIST.to - HOIST.from - HOIST.sway) / HOIST.steps;
+/** 1歩ごとに ふみこんで 進む、体の 位置（歩） */
+const trudge = (steps: number) => steps - Math.sin(steps * Math.PI * 2) * 0.1;
+
 const wrong = (events: GameEvent[]) => events.push({ type: 'slip' });
 
 function expected(w: World): Button | null {
@@ -677,40 +681,36 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         const { x, y } = strideTo(sec, w.n);
         stride(w, x, y, BONING.step, w.n > PERCH.rise.length ? 'leave' : 'stand');
     },
-    tackle(w, sec, input, dt, events) {
-        const taps = (button: Button) => input.pressed.filter((b) => b === button).length;
-        if (w.phase === 'approach' || w.phase === 'rush') {
-            w.phase = 'rush';
-            w.power = Math.max(0, Math.min(1, w.power + taps('B') * TACKLING.dash - dt * TACKLING.cool));
-            if (!runTo(w, tackleOf(sec), dt, TACKLING.walk + TACKLING.run * w.power)) return;
-            if (w.power >= TACKLING.good) rate(w, w.power >= TACKLING.just, events);
-            // charge は ポーズで 0 に もどされるので、ためた 助走は lead に とっておく
-            w.lead = w.power;
-            w.power *= TACKLING.head;
-            events.push({ type: 'knock' });
-            go(w, 'push');
+    hoist(w, sec, input, dt, events) {
+        const from = hoistOf(sec, w.n) + HOIST.from;
+        if (w.phase === 'approach') {
+            if (runTo(w, from, dt, 3)) go(w, 'heave');
             return;
         }
-        if (w.phase !== 'push') return;
-        setPose(w, 'shove');
-        const pushes = taps('A');
-        if (pushes) events.push({ type: 'step' });
-        w.power = Math.min(1, w.power * Math.exp(-dt) + pushes * TACKLING.tap);
-        const need = TACKLING.need[w.n];
-        const spare = (w.power - need) / (1 - need);
-        const speed = spare < 0 ? 0 : (TACKLING.creep + TACKLING.fast * spare) * (TACKLING.start + (1 - TACKLING.start) * w.lead);
-        w.body.speed += (speed - w.body.speed) * Math.min(1, dt * TACKLING.grip);
-        w.reach = Math.min(shoveGoal(w.n), w.reach + w.body.speed * dt);
-        w.body.x = tackleOf(sec) + w.reach;
-        if (w.reach < shoveGoal(w.n)) return;
-        w.n += 1;
-        if (w.n >= TACKLE.count) {
+        setPose(w, 'hoist');
+        if (w.phase === 'heave') {
+            const taps = input.pressed.length;
+            if (taps) events.push({ type: 'step' });
+            w.power = Math.min(1, Math.max(0, w.power + taps * HOISTING.taps[w.n] - dt * HOISTING.back));
+            w.lift += (w.power - w.lift) * Math.min(1, dt * 14);
+            w.body.x = from + HOIST.sway * w.lift ** 2;
+            if (w.power < 1) return;
+            rate(w, w.pt <= HOISTING.just, events);
             events.push({ type: 'grab' });
-            go(w, 'leave');
+            go(w, 'under');
             return;
         }
-        w.body.speed *= TACKLING.clash;
+        w.lift += (1 - w.lift) * Math.min(1, dt * 14);
+        const before = w.reach;
+        w.reach = Math.min(HOIST.steps, (w.pt / HOISTING.pass) * HOIST.steps);
+        if (Math.floor(w.reach) > Math.floor(before)) events.push({ type: 'step' });
+        w.body.x = from + HOIST.sway * w.lift ** 2 + HOIST_STRIDE * trudge(w.reach);
+        if (w.reach < HOIST.steps) return;
         events.push({ type: 'knock' });
+        w.n += 1;
+        w.lift = w.power = w.reach = 0;
+        setPose(w, 'run');
+        go(w, w.n >= HOIST.count ? 'leave' : 'approach');
     },
     swim(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -1707,10 +1707,11 @@ export function promptOf(w: World): Prompt | null {
             if (boneOpen(w, sec)) return { text: 'いまだ！ A で すりぬけろ', button: 'A' };
             return { text: w.n === PERCH.pocket ? 'こんどは ぎゃくまわり！ ほねを やりすごせ' : 'ほねの あいだで まて', button: null };
         }
-        case 'tackle': {
-            if (w.phase !== 'push') return { text: 'B れんだで ダッシュ！ いきおいを ためろ', button: 'B', mash: true, gauge: { at: w.power, from: TACKLING.good, to: 1, just: TACKLING.just, heat: 0 } };
-            const text = ['A れんだで おしきれ！', '2まいだ！ もっと はやく A れんだ', '3まいだ！ ぜんりょくで A れんだ'][w.n];
-            return { text, button: 'A', mash: true, gauge: { at: w.power, from: TACKLING.need[w.n], to: 1, heat: w.n } };
+        case 'hoist': {
+            if (w.phase === 'under') return { text: 'ささえながら くぐれー！', button: null };
+            if (w.phase !== 'heave') return { text: 'こしを おとして もちあげるぞ', button: null };
+            const text = ['A でも B でも れんだ！ もちあげろ', '2まいめは もっと おもい！ れんだ', 'さいごだ！ ぜんりょくで れんだ'][w.n];
+            return { text, button: 'AB', mash: true, gauge: { at: w.power, from: 0.94, to: 1, heat: w.n } };
         }
         case 'swim': return w.phase === 'swim' ? { text: 'A・B こうごに みずを かけ！', button: nextHand(w), mash: true } : { text: 'さかながれの すいそうへ！', button: null };
         case 'belt': {
