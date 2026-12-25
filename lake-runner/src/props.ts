@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, LIFTS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, liftOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, BUTTON, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, GRIP_Z, HILL, HOLDS, PERCH, PILLAR_R, PIPE, PRISM, RAIL_COUNT, REACH, ROPE_LEN, BANK, DETOUR, SPIDER_HALF, SPINES, HOIST, TRAMPOLINE_R, WALL_DEPTH, WALL_H, barOf, lastBar, buttonOf, cradleOf, diamondOf, gripY, hillHeight, hoistOf, holdOf, isCross, logOf, perchOf, pillarOf, pivotOf, plateOf, prismOf, railOf, screwOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { PLATE_SLOPE, barLean, beltSpeed, boneAngle, boneTwist, diamondClock, diamondTurn, hookable, onTrampoline, pillarSpin, promptOf, screwAt, screwSunk, screwTurn, seesawTilt, stageOf, swingAngle } from './logic';
 import type { World } from './logic';
@@ -471,6 +471,10 @@ export class Course {
     }
 
     private hoist(sec: Of<'hoist'>) {
+        this.heavyWalls(sec, [50, 100, 150]);
+    }
+
+    private heavyWalls(sec: Section, weights: number[]) {
         this.floor(sec);
         for (let i = 0; i < HOIST.count; i++) {
             const x = hoistOf(sec, i);
@@ -482,11 +486,12 @@ export class Course {
             };
             const height = 1.7 + i * 0.25;
             const plain = paint(0x7d8794, 0.45);
-            const face = new THREE.MeshStandardMaterial({ map: weightFace((i + 1) * 50), roughness: 0.55 });
+            const face = new THREE.MeshStandardMaterial({ map: weightFace(weights[i]), roughness: 0.55 });
             part(HOIST.thick - 0.04, height, 2.6, [plain, face, plain, plain, plain, plain], HOIST.foot + height / 2);
             const edge = hazard.clone();
             edge.repeat.set(6, 0.6);
-            for (const py of [0.1, height - 0.1]) part(HOIST.thick, 0.2, 2.63, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), HOIST.foot + py);
+            const stripes = new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 });
+            for (const py of [0.1, height - 0.1]) part(HOIST.thick, 0.2, 2.63, stripes, HOIST.foot + py);
             for (const side of [-1, 1]) {
                 part(0.3, HOIST.foot, 0.24, paint(RED, 0.5), HOIST.foot / 2, side * 1.18);
                 this.truss([x, sec.y, side * 1.5], [x, sec.y + height + 2, side * 1.5], 0.16);
@@ -497,6 +502,7 @@ export class Course {
                 const mine = this.here(w, sec) && w.n === i && ['heave', 'lock', 'under'].includes(w.phase);
                 if (mine) wall.position.y = sec.y + w.lift * HOIST.rise;
                 else wall.position.y += (sec.y - wall.position.y) * Math.min(1, dt * 20);
+                stripes.emissive.setHex(mine && promptOf(w)?.button === 'B' ? 0x2fe08a : 0);
             });
         }
     }
@@ -548,26 +554,7 @@ export class Course {
     }
 
     private lift(sec: Of<'lift'>) {
-        this.floor(sec);
-        for (let i = 0; i < LIFTS; i++) {
-            const x = liftOf(sec, i);
-            const height = 1.7 + i * 0.35;
-            const plain = paint(0x6e7885, 0.5);
-            const face = new THREE.MeshStandardMaterial({ map: weightFace((i + 3) * 10), roughness: 0.55 });
-            const wall = this.box(0.3, height, 2.4, [plain, face, plain, plain, plain, plain], x, sec.y + height / 2);
-            const lamp = new THREE.MeshStandardMaterial({ color: YELLOW, roughness: 0.4 });
-            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.1, 2.42), lamp);
-            bar.position.y = 0.06 - height / 2;
-            wall.add(bar);
-            for (const side of [-1, 1]) this.truss([x, sec.y, side * 1.38], [x, sec.y + height + 1.5, side * 1.38], 0.2);
-            this.truss([x, sec.y + height + 1.5, -1.38], [x, sec.y + height + 1.5, 1.38], 0.2);
-            this.updaters.push((w, dt) => {
-                const mine = this.here(w, sec) && w.n === i && ['heave', 'under'].includes(w.phase);
-                const goal = sec.y + height / 2 + (mine ? w.lift * 1.35 : 0);
-                wall.position.y = mine ? goal : wall.position.y + (goal - wall.position.y) * Math.min(1, dt * 9);
-                lamp.emissive.setHex(mine && promptOf(w)?.button === 'B' ? 0x2fe08a : 0);
-            });
-        }
+        this.heavyWalls(sec, [30, 40, 50]);
     }
 
     private fly(sec: Of<'fly'>) {

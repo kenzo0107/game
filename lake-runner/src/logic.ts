@@ -1,9 +1,9 @@
-import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, LIFTS, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, liftOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
+import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
 import { collide } from './solids';
 
 export type Button = 'A' | 'B';
-export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'hoist' | 'heave' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
+export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'hoist' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
 export interface Input {
     a: boolean;
     b: boolean;
@@ -145,7 +145,7 @@ export const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, just: 2.5, lock
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
-const LIFTING = { taps: [0.13, 0.11, 0.095], back: 0.3, good: 0.75, just: 0.9, pass: 0.7 };
+const LIFTING = { taps: [0.13, 0.11, 0.095], back: 0.3, good: 0.75, just: 0.9 };
 const SOAR = { T: 0.7, from: 0.42, to: 0.88, just: 0.1 };
 const HUG = { high: 0.6, spin: [1.9, 1.5, 2.4, 1.9], sinker: 1, good: 0.6, just: 0.88 };
 const PIPING = { period: 1.2, slip: 0.45 };
@@ -503,6 +503,35 @@ function struck(w: World, sec: Bones, events: GameEvent[]): boolean {
     return true;
 }
 
+/** もちあげた かべから 手を はなし、落ちきる 前に 下を かけぬける。heave は もちあげて いる あいだの 操作 */
+function carry(w: World, sec: Section, dt: number, events: GameEvent[], heave: () => void) {
+    const from = hoistOf(sec, w.n) + HOIST.from;
+    if (w.phase === 'approach') {
+        if (runTo(w, from, dt, HOISTING.speed)) go(w, 'heave');
+        return;
+    }
+    setPose(w, 'hoist');
+    if (w.phase === 'under') {
+        w.body.speed = HOISTING.speed * ease(w.pt, HOISTING.duck / 2, HOISTING.duck / 2 + HOISTING.dash);
+        w.body.x += w.body.speed * dt;
+        w.lift = Math.max(0, 1 - (w.pt / HOISTING.fall) ** 2);
+        if (w.lift > 0) return;
+        events.push({ type: 'knock' });
+        w.n += 1;
+        w.power = 0;
+        setPose(w, 'run');
+        go(w, w.n >= HOIST.count ? 'leave' : 'approach');
+        return;
+    }
+    if (w.phase === 'heave') heave();
+    w.lift += (w.power - w.lift) * Math.min(1, dt * 9);
+    w.body.x = from + HOIST.sway * w.lift ** 2;
+    if (w.phase !== 'lock' || w.pt < HOISTING.lock) return;
+    events.push({ type: 'grab' });
+    w.lift = 1;
+    go(w, 'under');
+}
+
 const handlers: { [K in Section['kind']]: Handler<K> } = {
     seesaw(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -679,39 +708,14 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         stride(w, x, y, BONING.step, w.n > PERCH.rise.length ? 'leave' : 'stand');
     },
     hoist(w, sec, input, dt, events) {
-        const from = hoistOf(sec, w.n) + HOIST.from;
-        if (w.phase === 'approach') {
-            if (runTo(w, from, dt, HOISTING.speed)) go(w, 'heave');
-            return;
-        }
-        setPose(w, 'hoist');
-        if (w.phase === 'under') {
-            w.body.speed = HOISTING.speed * ease(w.pt, HOISTING.duck / 2, HOISTING.duck / 2 + HOISTING.dash);
-            w.body.x += w.body.speed * dt;
-            w.lift = Math.max(0, 1 - (w.pt / HOISTING.fall) ** 2);
-            if (w.lift > 0) return;
-            events.push({ type: 'knock' });
-            w.n += 1;
-            w.power = 0;
-            setPose(w, 'run');
-            go(w, w.n >= HOIST.count ? 'leave' : 'approach');
-            return;
-        }
-        if (w.phase === 'heave') {
+        carry(w, sec, dt, events, () => {
             const taps = input.pressed.length;
             if (taps) events.push({ type: 'step' });
             w.power = Math.min(1, Math.max(0, w.power + taps * HOISTING.taps[w.n] - dt * HOISTING.back));
-            if (w.power === 1) {
-                rate(w, w.pt <= HOISTING.just, events);
-                go(w, 'lock');
-            }
-        }
-        w.lift += (w.power - w.lift) * Math.min(1, dt * 9);
-        w.body.x = from + HOIST.sway * w.lift ** 2;
-        if (w.phase !== 'lock' || w.pt < HOISTING.lock) return;
-        events.push({ type: 'grab' });
-        w.lift = 1;
-        go(w, 'under');
+            if (w.power < 1) return;
+            rate(w, w.pt <= HOISTING.just, events);
+            go(w, 'lock');
+        });
     },
     swim(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -764,29 +768,16 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         } else if (w.body.x >= sec.end + 0.3) go(w, 'leave');
     },
     lift(w, sec, input, dt, events) {
-        if (w.phase === 'approach') {
-            if (runTo(w, liftOf(sec, w.n) - 0.5, dt, 3)) go(w, 'heave');
-            return;
-        }
-        if (w.phase === 'under') {
-            setPose(w, 'slide');
-            const k = Math.min(1, w.pt / LIFTING.pass);
-            w.body.x = liftOf(sec, w.n) - 0.5 + 1.2 * k;
-            if (k < 1) return;
-            w.n += 1;
-            w.lift = w.power = 0;
-            go(w, w.n >= LIFTS ? 'leave' : 'approach');
-            return;
-        }
-        setPose(w, 'heave');
-        const taps = input.pressed.filter((b) => b === 'A').length;
-        if (taps) events.push({ type: 'step' });
-        w.power = Math.min(1, Math.max(0, w.power + taps * LIFTING.taps[w.n] - dt * LIFTING.back));
-        w.lift += (w.power - w.lift) * Math.min(1, dt * 14);
-        if (!input.pressed.includes('B')) return;
-        if (w.power < LIFTING.good) return wrong(events);
-        rate(w, w.power >= LIFTING.just, events);
-        go(w, 'under');
+        carry(w, sec, dt, events, () => {
+            const taps = input.pressed.filter((b) => b === 'A').length;
+            if (taps) events.push({ type: 'step' });
+            w.power = Math.min(1, Math.max(0, w.power + taps * LIFTING.taps[w.n] - dt * LIFTING.back));
+            if (!input.pressed.includes('B')) return;
+            if (w.power < LIFTING.good) return wrong(events);
+            rate(w, w.power >= LIFTING.just, events);
+            w.power = 1;
+            go(w, 'lock');
+        });
     },
     fly(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -1721,7 +1712,9 @@ export function promptOf(w: World): Prompt | null {
             return beltClock(w) >= BELT.warn ? { text: 'B を おしつづけて ふんばれ！', button: 'B' } : { text: 'A れんだで はって すすめ！', button: 'A', mash: true };
         }
         case 'lift': {
-            if (w.phase !== 'heave') return { text: w.phase === 'under' ? 'くぐれー！' : 'おもい かべが まっているぞ', button: null };
+            if (w.phase === 'lock') return { text: 'うでを のばしきれ！', button: null };
+            if (w.phase === 'under') return { text: 'かがんで かけぬけろー！', button: null };
+            if (w.phase !== 'heave') return { text: 'おもい かべが まっているぞ', button: null };
             const ready = w.power >= LIFTING.good;
             return { text: ready ? 'いまだ！ B で くぐれ' : 'A れんだで もちあげろ！', button: ready ? 'B' : 'A', mash: !ready, gauge: { at: w.power, from: LIFTING.good, to: 1, just: LIFTING.just } };
         }

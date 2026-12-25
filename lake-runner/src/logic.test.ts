@@ -901,6 +901,22 @@ describe('あたらしい 障害', () => {
         expect(drift(holdB)).toBeLessThan(drift(none) / 4);
     });
 
+    test('おもかべ もちあげは B を 押すと 頭の 上まで もちあげきり、落ちて くる かべの 下を 走って ぬける', () => {
+        const w = at('lift');
+        run(w, player(), () => w.phase === 'under', 15);
+        expect(w.phase).toBe('under');
+        expect(w.lift).toBeGreaterThan(0.98);
+        const wall = hoistOf(sectionOf(w)!, 0);
+        run(w, () => none, () => {
+            if (w.n > 0) return true;
+            // せなかの 高さより 下がる ときには、かべの 下に いない
+            if (HOIST.foot + w.lift * HOIST.rise < 1) expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2 + 0.2);
+            return false;
+        }, 3);
+        expect([w.phase, w.n, w.body.pose]).toEqual(['approach', 1, 'run']);
+        expect(w.body.speed).toBeGreaterThan(3);
+    });
+
     test('おもい かべは 上がりきる 前に B を 押しても くぐれない', () => {
         const w = at('lift');
         run(w, () => none, () => w.phase === 'heave');

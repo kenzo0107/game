@@ -36,8 +36,6 @@ export const BANK = { line: 1.25, high: 1.2, low: 0.6, tilt: 0.42, from: -2.6, e
 export const DETOUR = { turn: 4, corner: 0.9 };
 /** foot は おろした かべの 下の すきま（手を 入れる ところ）、rise は 頭の 上まで もちあげる 高さ、from は かべの 芯から みた しゃがむ 位置、sway は もちあげながら 体を かべの 下へ 入れる 距離、step は その とき 左足を ふみだす 距離（m） */
 export const HOIST = { count: 3, gap: 3.6, thick: 0.6, foot: 0.34, rise: 1.4, from: -0.78, sway: 0.42, step: 0.5 };
-const LIFT_GAP = 2.6;
-export const LIFTS = 3;
 export const BELT_FROM = 0.9;
 const FLY_GAP = 1.9;
 const PILLAR_GAP = 2.3;
@@ -119,10 +117,9 @@ function spanOf(spec: Spec): { before: number; gap: number; after: number; rise:
         case 'hill': return { before: 0, gap: HILL.len + 1.6, after: 3, rise: 0 };
         case 'screw': return { before: DETOUR.turn + 1.5, gap: BANK.line + DRIVER.off + DRIVER.over, after: 3.5, rise: 0 };
         case 'bones': return { before: 3, gap: PERCH.gap * (PERCH.rise.length + 1) - PERCH.edge * 2, after: 3, rise: 0 };
-        case 'hoist': return { before: 5, gap: HOIST.gap * HOIST.count, after: 3, rise: 0 };
+        case 'hoist': case 'lift': return { before: 5, gap: HOIST.gap * HOIST.count, after: 3, rise: 0 };
         case 'swim': return { before: 4, gap: spec.len, after: 3, rise: 0 };
         case 'belt': return { before: 3, gap: BELT_FROM + spec.len, after: 3, rise: 0 };
-        case 'lift': return { before: 3, gap: LIFT_GAP * LIFTS, after: 3, rise: 0 };
         case 'fly': return { before: 4, gap: 2.8 + FLY_GAP * (spec.n - 1), after: 3, rise: 0 };
         case 'pillar': return { before: 4, gap: 3.4 + PILLAR_GAP * (spec.n - 1), after: 3, rise: 0 };
         case 'pipe': return { before: 4, gap: PIPE.from + PIPE.step * PIPE.slides + 1.6, after: 3, rise: 0 };
@@ -158,7 +155,6 @@ export const detourPath = (sec: Section, x: number) => (BANK.end - DRIVER.run) *
 /** 手前から n 番目の 足場の 上。0 番目は ふみだす デッキ、さいごの つぎは むこうの デッキ */
 export const perchOf = (sec: Section, n: number) => ({ x: sec.start - PERCH.edge + PERCH.gap * n, y: n > PERCH.rise.length ? sec.endY : sec.y + (PERCH.rise[n - 1] ?? 0) });
 export const hoistOf = (sec: Section, i: number) => sec.start + 2.2 + HOIST.gap * i;
-export const liftOf = (sec: Section, i: number) => sec.start + 1.3 + LIFT_GAP * i;
 export const cradleOf = (sec: Section, i: number) => ({ x: sec.start + 1.4 + FLY_GAP * i, y: sec.y + REACH + 0.3 + (i % 2) * 0.25 });
 export const pillarOf = (sec: Section, i: number) => sec.start + 1.7 + PILLAR_GAP * i;
 type Ladder = Section & { kind: 'ladder' };

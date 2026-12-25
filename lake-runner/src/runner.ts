@@ -195,7 +195,7 @@ export class Runner {
         const sec = sectionOf(w);
         if (body.pose !== this.lastPose) {
             if (this.lastPose === 'air' && body.pose === 'idle') this.landing = 0.45;
-            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'swim', 'crawl', 'hoist', 'heave', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
+            if (['hang', 'rope', 'climb', 'ledge', 'ladder', 'cliff', 'spider', 'glide', 'swim', 'crawl', 'hoist', 'hug', 'board'].includes(body.pose)) this.armBlend = 0.35;
             this.lastPose = body.pose;
         }
         this.landing = Math.max(0, this.landing - dt);
@@ -231,7 +231,6 @@ export class Runner {
                 return long ? this.play('Sprint', 0.12, 0, SPLIT_AT) : this.play('JumpStart', 0.12, 0, Math.min(0.12 + since, TUCK_AT));
             }
             case 'wallrun': return this.play('Sprint', 0.1, 1.3);
-            case 'heave': return this.play('JumpLand', 0.12, 0, CROUCH_AT + 0.3 * w.lift);
             case 'slide': return this.play('JumpLand', 0.15, 0, CROUCH_AT);
             case 'fall': return this.play('Roll', 0.25, 0, DIVE_AT);
             case 'knock': return this.play('Hit', 0.05, 0.4);
@@ -388,8 +387,7 @@ export class Runner {
         if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
-        if (this.squat > 0 && sec?.kind === 'hoist') return this.hoist(w, sec, smooth(this.squat));
-        if (body.pose === 'heave') return this.push(w);
+        if (this.squat > 0 && (sec?.kind === 'hoist' || sec?.kind === 'lift')) return this.hoist(w, sec, smooth(this.squat));
         if (body.pose === 'hang') return this.drapeOverArm(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
@@ -594,14 +592,6 @@ export class Runner {
             reachLimb(leg, on(d, ANKLE + next * 0.18, leg.side * 0.17), v(0.5, 1, leg.side * 0.25), weight);
         }
         for (const arm of this.arms) reachLimb(arm, on(hand, 0.04, arm.side * 0.34), v(-1, 0.1, arm.side * 0.6), weight);
-    }
-
-    private push(w: World) {
-        this.keep(this.arms);
-        for (const arm of this.arms) {
-            reachLimb(arm, v(w.body.x + 0.33, w.body.y + 0.12 + w.lift * 1.35, arm.side * 0.3), v(-0.4, -0.4, arm.side), this.armBlend);
-            aimBone(arm.end, v(1, 0.1, 0), this.armBlend);
-        }
     }
 
     /** こしを おとし、またを ひらいて かべを もちあげ、ささえた まま がにまたで くぐる */
