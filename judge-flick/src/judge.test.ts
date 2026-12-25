@@ -987,6 +987,20 @@ describe('本から 足した ステージ', () => {
     for (const p of path.slice(1)) expect(dist(p, after.positions.h4)).toBeGreaterThan(dist(path[0], after.positions.h4));
   });
 
+  it('リズムを 変える：味方が まだなら 待つと つながり、もう 着いていれば すぐ 出すと つながって 待つと とられる', () => {
+    const option = (id: string, kind: ActionOption['kind'], to?: string) => beat('ro-rhythm', id).options.find((o) => o.kind === kind && o.to === to)!;
+    const moves = (id: string, next: string, who: string) => dist(beat('ro-rhythm', id).positions[who], beat('ro-rhythm', next).positions[who]) > 1;
+    expect(moves('ro12-2', 'ro12-3', 'h4')).toBe(true);
+    expect(option('ro12-2', 'dribble').grade).toBe('cool');
+    expect(option('ro12-2', 'pass', 'h4').result.type).toBe('lost');
+    expect(moves('ro12-4', 'ro12-5', 'h1')).toBe(false);
+    for (const [id, to] of [['ro12-3', 'h4'], ['ro12-5', 'h1']]) {
+      expect(option(id, 'pass', to).grade, id).toBe('cool');
+      expect(option(id, 'dribble').result.type, id).toBe('lost');
+    }
+    expect(option('ro12-5', 'pass', 'h1').result.type).toBe('clear');
+  });
+
   it('横への ステップは、体の 向きと 直角に 運ぶ ドリブルだけで 使う', () => {
     for (const s of STAGES) for (const b of Object.values(s.beats)) for (const o of b.options) {
       const next = o.result.type === 'next' ? s.beats[o.result.beat] : undefined;
