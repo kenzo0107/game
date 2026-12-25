@@ -729,7 +729,7 @@ class Game {
         m.receiver.trapping = true;
         if (this.beat.fendsOff) this.pitch.fendOff(m.receiver.id, m.receiver.foot, this.beat.fendsOff);
         else this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
-        if (m.receiver.opensTo) this.tell(FAR_FOOT, farFootNote(m.receiver.foot), true);
+        if (m.receiver.opensTo) this.tell(FAR_FOOT, this.beat.opensNote ?? farFootNote(m.receiver.foot), true);
       }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];

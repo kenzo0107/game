@@ -65,6 +65,8 @@ export interface Beat {
   options: ActionOption[];
   /** holder が パスを 待つ あいだから 体を 開いて おく 向き。左右 どちらの 味方も 見える 半身で、相手から 遠い 足で 止める */
   opensTo?: Vec;
+  /** opensTo で 止めた ときに 出す 一文。なければ、とられる リスクを へらした ことを 伝える */
+  opensNote?: string;
   /** holder が 近い ほうの 腕を のばし、手を 胸に 当てて 近づけない 相手。ボールは 遠い ほうの 足の 裏で 止め、蹴るまで ふんで おく。opensTo と 一緒に 使う */
   fendsOff?: string;
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */

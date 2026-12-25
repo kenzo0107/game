@@ -459,6 +459,37 @@ describe('壁パスの 返し', () => {
   });
 });
 
+describe('壁パスを 返す フリーマンの 止め方', () => {
+  const s = stage('ro-wall');
+  const b = beat('ro-wall', 'ro13-2');
+  const me = b.positions.h2;
+  const from = beat('ro-wall', 'ro13-1').positions.h1;
+  const angle = (p: Vec) => Math.atan2(b.opensTo!.x * (p.y - me.y) - b.opensTo!.y * (p.x - me.x), b.opensTo!.x * (p.x - me.x) + b.opensTo!.y * (p.y - me.y));
+
+  it('ボールから 遠い 右足で 止める', () => {
+    expect(angle(from), 'ボールは 左から 来る').toBeGreaterThan(0);
+    expect(trapFoot(trapFor(from, me, me, b.opensTo), me, fieldDefenders(s, b))).toBe('right');
+    expect(b.opensNote).toContain('右足');
+  });
+
+  it('前を 向き、相手 2人の 間を 正面に 見て、その 間へ 返す', () => {
+    expect(b.opensTo!.y).toBeGreaterThan(0);
+    const space = b.options.find((o) => o.space)!.space!;
+    for (const dir of [0, angle(space)]) {
+      expect(angle(b.positions.a1) - dir).toBeGreaterThan(Math.PI / 9);
+      expect(dir - angle(b.positions.a2)).toBeGreaterThan(Math.PI / 9);
+    }
+  });
+
+  it('止める あいだ、走る 味方と 相手 2人を 画面に 入れて おく', () => {
+    expect(b.tracks).toEqual(expect.arrayContaining(['h1', 'a1', 'a2']));
+  });
+
+  it('お手本でも、受ける ときに 前を 向く', () => {
+    expect(buildDemo(s).cuts[0].body).toEqual({ id: 'h2', trap: { from: b.opensTo, to: b.opensTo } });
+  });
+});
+
 describe('壁パスで ぬけた あとの 向こうの フリーマン', () => {
   const [before, after] = ['ro13-2', 'ro13-3'].map((id) => beat('ro-wall', id));
 

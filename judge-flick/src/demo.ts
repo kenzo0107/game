@@ -138,6 +138,7 @@ export function buildDemo(stage: Stage): Demo {
         : turned?.carrier === beat.holder && turned.body
           ? { id: beat.holder, trap: { from: turned.body.trap.to, to: turned.body.trap.to } }
           : undefined;
+    if (option.kind === 'pass' && beat.opensTo && turned && !turned.carrier) turned.body = { id: beat.holder, trap: { from: beat.opensTo, to: beat.opensTo } };
     const path = (id: string) => ({ from: now[id], via: next?.curves?.[id], to: to[id] });
     const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
     const reacts = option.kind === 'touch' || option.kind === 'pass' ? next?.reacts : undefined;
