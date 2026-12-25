@@ -2243,7 +2243,7 @@ function curveStage(): Stage {
   };
 }
 
-const DIAGONAL_HOME = ['h1', 'h2', 'h3', 'h4'];
+const DIAGONAL_HOME = ['h1', 'h2', 'h3'];
 const DIAGONAL_AWAY = ['d1', 'd2', 'd3'];
 
 function diagonalStage(): Stage {
@@ -2253,7 +2253,7 @@ function diagonalStage(): Stage {
       caption: 'うしろに もう 1人 いる。どこで 受ける？',
       holder: 'h1',
       mover: 'h2',
-      positions: at({ h1: [-8, -8], h2: [-2.5, 8], h3: [8, -8], h4: [8, 8], d1: [-5.4, -8.2], d2: [-5.2, 0], d3: [5, 2] }),
+      positions: at({ h1: [-8, -8], h2: [-2.5, 8], h3: [8, -8], d1: [-5.4, -8.2], d2: [-5.2, 0], d3: [5, 2] }),
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: 3, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'dg-2' }, note: '相手の 真うしろから ななめに ずれて 顔を 出した！ パスの 通り道が あいた' },
@@ -2262,23 +2262,12 @@ function diagonalStage(): Stage {
     },
     {
       id: 'dg-2',
-      caption: '寄せてくる。となり？ 1人 とばす？',
+      caption: '寄せてくる。どこへ 出す？',
       holder: 'h2',
-      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], h4: [8, 8], d1: [-3, -5], d2: [-1.5, 4.5], d3: [6, 6] }),
+      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], d1: [-3, -5], d2: [-1.5, 4.5], d3: [6, 6] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '1人 とばして ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },
-        { kind: 'pass', to: 'h4', grade: 'ok', result: { type: 'next', beat: 'dg-2b' }, note: 'となりへ つないだ。でも 近くの 相手も すぐ 寄せられる' },
-      ],
-    },
-    {
-      id: 'dg-2b',
-      caption: 'すぐ 寄せてきた',
-      holder: 'h4',
-      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], h4: [8, 8], d1: [-3, -5], d2: [1, 5], d3: [7.5, 5.5] }),
-      timeLimit: 3.5,
-      options: [
-        { kind: 'pass', to: 'h2', grade: 'ok', result: { type: 'next', beat: 'dg-2' }, note: '戻して やり直し。次は 1人 とばした 遠くを ねらおう' },
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: 'ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },
       ],
     },
   ];
@@ -2286,7 +2275,7 @@ function diagonalStage(): Stage {
     id: 'diagonal',
     title: 'ななめに 顔を 出す',
     theme: '相手の 真うしろに かくれない',
-    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。受けたら、となりより 1人 とばした 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
+    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。受けたら、ななめの 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
     mission: { goal: '相手 3人を こえて 遠くへ！', key: '相手の 真うしろから ななめに ずれる' },
     clearHeadline: 'ロンド クリア！',
     book: [
