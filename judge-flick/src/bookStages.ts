@@ -568,54 +568,70 @@ export function threeZoneStage(): Stage {
 }
 
 export function diagonalPassStage(): Stage {
+  const tags = {
+    m1: { name: '3人目', role: '前を 向いて もらって、向こうへ 出す' },
+    t2: { name: '向こう', role: '最後に とどけたい ところ' },
+  };
   const beats: Beat[] = [
     {
       id: 'dp-1',
-      caption: 'まっすぐは ふさがれた。ななめは？',
+      caption: 'まっすぐは ふさがれた！ どこへ？',
       holder: 'b1',
-      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [3, -1], f1: [-9, -2], f2: [9, 4], d1: [-5, -4], d2: [5, -6], d3: [-3, 6], d4: [5, 6] }),
-      tags: { f1: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側' }, f2: { name: 'F', role: 'フリーマン：いつも ボールを 持つ 側' } },
+      positions: at({ b1: [-4, -12], t1: [5, 5], t2: [-5, 15.5], m1: [-11, -2], d1: [-4.5, -4], d2: [4.5, -7], d3: [-4, 8], d4: [7, 8.5] }),
+      tags,
+      shows: ['t2', 'm1'],
+      shut: 't2',
       options: [
-        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'next', beat: 'dp-2' }, note: 'ななめの 長い パス！ 相手の 間を 通して、向こうの ゾーンへ' },
-        { kind: 'pass', to: 't2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まっすぐの パスは、相手の 正面を 通る。ななめの 方が 相手の 間を 通せる' },
+        { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'next', beat: 'dp-2' }, note: 'ななめの パスが 相手 2人の 間を 通った！ 1回で 前へ 進めた' },
+        { kind: 'pass', to: 't2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まっすぐの 道には 相手が いる。ななめなら 相手の 間を 通せる' },
       ],
     },
     {
       id: 'dp-2',
-      caption: 'ななめが 通った！ 3人目は？',
+      caption: 'うしろから 相手！ 前を 向けない。だれへ？',
       holder: 't1',
-      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [2, 4], f1: [-9, -2], f2: [9, 6], d1: [-5, -3], d2: [4, -4], d3: [-3, 7], d4: [6, 8] }),
+      positions: at({ b1: [-4, -12], t1: [5, 5], t2: [-5, 15.5], m1: [-4, 2.5], d1: [-3, -2.5], d2: [4, -2.5], d3: [1, 9], d4: [6, 7.2] }),
+      tags,
+      shows: ['t2'],
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'm2', grade: 'cool', result: { type: 'next', beat: 'dp-3' }, note: '上がってきた 3人目へ 落とした！ 3つの ちがう 高さに 立っていたから つながった' }],
+      options: [
+        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'dp-3' }, note: '上がってきた 3人目へ 落とした！ 3人目は 前を 向いて もらえる' },
+        { kind: 'pass', to: 't2', grade: 'risky', result: { type: 'lost', by: 'd3' }, note: '寄って きた 相手が 道に いる。前を 向ける 3人目へ 落とそう' },
+      ],
     },
     {
       id: 'dp-3',
-      caption: '3人目が 受けた。みんな 右に 寄っている',
-      holder: 'm2',
-      positions: at({ b1: [-4, -12], t1: [4, 12], t2: [-4, 12], m1: [-4, 1], m2: [2, 4], f1: [-9, -2], f2: [9, 6], d1: [-4, -3], d2: [4, -2], d3: [-2, 7.5], d4: [5, 7] }),
+      caption: '相手が 寄って 道が あいた！ どこへ？',
+      holder: 'm1',
+      positions: at({ b1: [-4, -12], t1: [5, 5], t2: [-5, 15.5], m1: [-4, 2.5], d1: [-3.6, -1.2], d2: [2, -0.5], d3: [1.2, 7.5], d4: [5, 7.5] }),
+      tags,
+      shows: ['t2'],
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'clear' }, note: 'ななめの パス → 3人目 → 反対の フリーマン。体の 向きが 自然に 前を 向いた！' }],
+      options: [
+        { kind: 'pass', to: 't2', grade: 'cool', result: { type: 'clear' }, note: '向こうへ とどいた！ ななめに 出して 相手を 右へ 寄せたから、ふさがれて いた 道が あいた' },
+        { kind: 'pass', to: 'b1', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '戻す 道には 追ってきた 相手が いる。せっかく あいた 向こうを 見よう' },
+      ],
     },
   ];
   return {
     id: 'diagonal-pass',
     title: 'ななめの パスで 前へ',
-    theme: 'ななめの パスと 3人目',
-    tip: 'まっすぐの パスは 相手の 正面を 通る。ななめに 出すと、相手の 間を 通しやすく、受ける 人も 前を 向きやすい。受けたら、ちがう 高さで 待つ 3人目へ。サポートが 間に合わない ときは、むりせず 落として やり直そう。',
-    mission: { goal: 'ななめの パスから 反対の フリーマンへ！', key: 'まっすぐより、ななめ' },
+    theme: 'まっすぐが だめなら、ななめから',
+    tip: '向こうの 味方へ とどけたいのに、まっすぐの 道には 相手が いる。そんな ときは、相手と 相手の 間へ ななめに 出そう。相手が そっちへ 寄るので、上がってきた 3人目へ 落とせば、ふさがれて いた 向こうへの 道が あく。',
+    mission: { goal: '「向こう」の 味方へ とどけろ！', key: 'まっすぐが だめなら、ななめ' },
     clearHeadline: 'ロンド クリア！',
     book: [
       { pages: '192-193', title: '「斜めのパス＆サポート誘発」ロンド', text: '2つの ゾーンに 分けた 4対4＋2フリーマン。ななめの パスと、3つの 高さで 待つ 3人目で 前へ 進む。間に合わない ときは 落として やり直す。' },
       { pages: '144-145', title: 'ロンドを 通して 獲得できる 要素は？', text: '体の 向き、サポートの 高さ、受ける 前に 見ること、3人目の 動き。ロンドで 起こる 場面は 試合でも 起こる。' },
       { pages: '146-147', title: 'ロンドと フエゴ・デ・ポシシオンの 違い', text: 'ロンドは せまい 場所と 少ない 人数で 行う。だから 決める スピードが 速く なる。' },
     ],
-    players: roster(['b1', 't1', 't2', 'm1', 'm2', 'f1', 'f2'], ['d1', 'd2', 'd3', 'd4']),
+    players: roster(['b1', 't1', 't2', 'm1'], ['d1', 'd2', 'd3', 'd4']),
     start: 'dp-1',
     cones: [
-      { x: -10, y: -13 },
-      { x: 10, y: -13 },
-      { x: 10, y: 13 },
-      { x: -10, y: 13 },
+      { x: -12, y: -13 },
+      { x: 11, y: -13 },
+      { x: 11, y: 17.5 },
+      { x: -12, y: 17.5 },
     ],
     beats: byId(beats),
   };

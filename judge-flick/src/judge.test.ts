@@ -2162,6 +2162,18 @@ describe('トラップと 同時の ターン', () => {
     for (const b of Object.values(beats)) for (const id of ['h1', 'h2', 'd1', 'd2', 'd3']) expect(b.positions.h3.y - b.positions[id].y, `${b.id} ${id}`).toBeGreaterThan(5);
   });
 
+  it('ななめの パスで 前へ：はじめは 向こうへ まっすぐ 出せず、ななめに 出して 3人目へ 落とすと、向こうへの 道が あく', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'diagonal-pass')!;
+    const [first, last] = [beats[start], beats['dp-3']];
+    const clearance = (b: Beat, to: string) => Math.min(...['d1', 'd2', 'd3', 'd4'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
+    expect(first.shut).toBe('t2');
+    expect(clearance(first, 't2')).toBeLessThan(PASS_CLEARANCE_M);
+    expect(clearance(first, 't1')).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(clearance(beats['dp-2'], 'm1')).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(clearance(last, 't2')).toBeGreaterThan(PASS_CLEARANCE_M);
+    for (const b of Object.values(beats)) for (const id of ['b1', 't1', 'm1', 'd1', 'd2', 'd3', 'd4']) expect(b.positions.t2.y - b.positions[id].y, `${b.id} ${id}`).toBeGreaterThan(5);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };
