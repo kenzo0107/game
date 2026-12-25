@@ -1486,9 +1486,30 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.status]).toEqual([1, 'down']);
     });
 
-    test('はしで 待ちすぎると すべり落ちる', () => {
+    // 「D」の 2つの 面は 形が ちがうので、両方の 角を こえる 回数だけ 見のがす
+    test.each([1, 2, 3])('はしで とびつく ときを %i 回 見のがしても、つぎの 面で もういちど とびつける', (misses) => {
         const w = poised();
-        run(w, () => none, lost, 12);
+        const tap = mashing(9);
+        let missed = 0;
+        let farthest = 0;
+        let phase = w.phase;
+        let [x, y] = [w.body.x, w.body.y];
+        run(w, (now) => (now.phase === 'poise' && missed < misses ? none : tap(now)), () => {
+            if (w.phase === 'over' && phase !== 'over') missed++;
+            phase = w.phase;
+            farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
+            [x, y] = [w.body.x, w.body.y];
+            return w.phase === 'leave' || lost(w);
+        }, 60);
+        expect([missed, w.phase]).toEqual([misses, 'leave']);
+        expect(farthest).toBeLessThan(0.16);
+    });
+
+    test('見のがして つぎの 面へ うつった あと 何も しないと ふり落とされる', () => {
+        const w = poised();
+        run(w, () => none, () => w.phase === 'over' || lost(w), 12);
+        expect(w.phase).toBe('over');
+        run(w, () => none, lost, 20);
         expect([w.n, w.status]).toEqual([1, 'down']);
     });
 

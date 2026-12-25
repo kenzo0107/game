@@ -643,6 +643,7 @@ function rhythmStage(): Stage {
       holder: 'h3',
       positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [11, 5.3], h4: [11, -6], a1: [6, 5.3], a2: [8, 2.6] }),
       sideSteps: { x: -1, y: 0 },
+      backSteps: ['a2'],
       timeLimit: 3,
       options: [
         { kind: 'pass', to: 'h4', grade: 'cool', result: { type: 'next', beat: 'ro12-4' }, note: '味方が 着いたら、もう 待たずに 出す！' },

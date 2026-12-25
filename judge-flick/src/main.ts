@@ -1310,7 +1310,7 @@ class Game {
 
   private stepAside(facing: Vec, holder: string, next: Beat): void {
     const receivers = next.options.flatMap((o) => (o.kind === 'pass' && o.to ? [o.to] : []));
-    const points = [holder, ...receivers].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
+    const points = [holder, ...receivers, ...(next.backSteps ?? [])].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
     this.cameraShot = { points, overview: { actor: next.positions[holder], points } };
     if (this.motion) this.motion.sideSteps = facing;
   }
@@ -1410,8 +1410,8 @@ class Game {
         this.showCaption('');
       }
       this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
-      if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
+      if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
       return;
     }

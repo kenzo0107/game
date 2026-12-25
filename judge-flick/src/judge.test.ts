@@ -1012,6 +1012,11 @@ describe('本から 足した ステージ', () => {
     expect(after.h3.y, '味方へ 近づかずに 待つ').toBeGreaterThan(before.h3.y);
     expect(dist(before.h3, after.h3)).toBeLessThan(1);
     for (const a of ['a1', 'a2']) expect(dist(received[a], received.h4), a).toBeGreaterThan(5);
+    expect(beat('ro-rhythm', 'ro12-3').backSteps, '下側の 相手は ドリブルを 見ながら ステップで 動く').toEqual(['a2']);
+    expect(after.a2.y).toBeLessThan(after.a1.y);
+    const stepped = buildDemo(stage('ro-rhythm')).cuts.find((c) => c.backSteps)!;
+    expect([stepped.carrier, stepped.backSteps]).toEqual(['h3', ['a2']]);
+    expect(dist(before.a2, after.a2) / stepped.duration).toBeLessThanOrEqual(BACK_STEP.maxMps);
     const lane = (p: Record<string, Vec>, to: Vec, who: string) => distanceToSegment(p[who], p.h3, to);
     const quick = beat('ro-rhythm', 'ro12-2').options.filter((o) => o.kind === 'pass' && o.to === 'h4');
     const [feet, space] = [quick.find((o) => !o.space)!, quick.find((o) => o.space)!];
