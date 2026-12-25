@@ -2253,7 +2253,8 @@ function diagonalStage(): Stage {
       caption: 'うしろに もう 1人 いる。どこで 受ける？',
       holder: 'h1',
       mover: 'h2',
-      positions: at({ h1: [-8, -8], h2: [-2.5, 8], h3: [8, -8], d1: [-5.4, -8.2], d2: [-5.2, 0], d3: [5, 2] }),
+      positions: at({ h1: [-8, -8], h2: [-2.5, 8], h3: [8, -8], d1: [-5.4, -8.2], d2: [-6.4, -0.8], d3: [5, 2] }),
+      closes: at({ d2: [-7.4, -4.2] }),
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'h2', spot: { x: 3, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'dg-2' }, note: '相手の 真うしろから ななめに ずれて 顔を 出した！ パスの 通り道が あいた' },
@@ -2264,7 +2265,7 @@ function diagonalStage(): Stage {
       id: 'dg-2',
       caption: '寄せてくる。どこへ 出す？',
       holder: 'h2',
-      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], d1: [-3, -5], d2: [-1.5, 4.5], d3: [6, 6] }),
+      positions: at({ h1: [-8, -8], h2: [3, 8], h3: [8, -8], d1: [-3, -5], d2: [-5.5, 0.5], d3: [6, 6] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: 'ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },

@@ -2004,6 +2004,21 @@ describe('トラップと 同時の ターン', () => {
     });
   });
 
+  it('ななめに 顔を 出す：前の 相手は 縦を 切りながら ボールへ 寄せ、かくれた 味方への 道だけを ふさぎつづける', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'diagonal')!;
+    const { positions, closes, options, holder } = beats[start];
+    const ball = positions[holder];
+    const [good, bad] = ['cool', 'risky'].map((grade) => options.find((o) => o.grade === grade)!.spot!);
+    const next = beats['dg-2'].positions;
+    const path = [0, 0.25, 0.5, 0.75, 1].map((t) => lerpVec(positions.d2, closes!.d2, t));
+    for (const p of path) {
+      expect(distanceToSegment(p, ball, bad)).toBeLessThan(1);
+      expect(closestApproach(ball, good, p, next.d2)).toBeGreaterThan(PASS_CLEARANCE_M);
+    }
+    expect(Math.abs(closes!.d2.x - ball.x)).toBeLessThan(Math.abs(positions.d2.x - ball.x));
+    expect(dist(closes!.d2, ball)).toBeLessThan(dist(positions.d2, ball) - 2);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };
