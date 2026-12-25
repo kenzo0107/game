@@ -490,6 +490,38 @@ describe('壁パスを 返す フリーマンの 止め方', () => {
   });
 });
 
+describe('もう一度 もらう', () => {
+  const s = stage('ro-again');
+  const [first, second, third] = ['ro14-1', 'ro14-2', 'ro14-3'].map((id) => beat('ro-again', id));
+  const laneGap = (b: Beat, to: string) => Math.min(...['a1', 'a2'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
+
+  it('どの 場面でも、だれが 1人目・2人目・3人目か 名札で わかる', () => {
+    for (const b of [first, second, third]) {
+      expect([b.tags!.h1.name, b.tags!.h3.name, b.tags!.h2.name], b.id).toEqual(['1人目', '2人目', '3人目']);
+    }
+  });
+
+  it('最初は 2人目へ しか 通らず、3人目と 向こうへの 道は 相手が 切っている', () => {
+    expect(first.options.filter((o) => o.grade !== 'risky').map((o) => o.to)).toEqual(['h3']);
+    expect(laneGap(first, 'h3')).toBeGreaterThan(PASS_CLEARANCE_M);
+    for (const id of ['h2', 'h5']) expect(laneGap(first, id), id).toBeLessThanOrEqual(PASS_CLEARANCE_M);
+  });
+
+  it('2人目が 受けると 3人目への 道が 切られ、1人目への 道は あいている', () => {
+    expect(laneGap(second, 'h2')).toBeLessThanOrEqual(PASS_CLEARANCE_M);
+    expect(laneGap(second, 'h1')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
+  it('1人目が もう一度 もらうと、向こうへの 道が あく', () => {
+    expect(laneGap(third, 'h5')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
+  it('つながっても 何も 進まない パスが ない', () => {
+    expect(Object.keys(s.beats)).toEqual(['ro14-1', 'ro14-2', 'ro14-3']);
+    for (const b of Object.values(s.beats)) expect(b.options.filter((o) => o.implicit), b.id).toEqual([]);
+  });
+});
+
 describe('壁パスで ぬけた あとの 向こうの フリーマン', () => {
   const [before, after] = ['ro13-2', 'ro13-3'].map((id) => beat('ro-wall', id));
 
