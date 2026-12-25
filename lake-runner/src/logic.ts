@@ -99,8 +99,8 @@ const GRAVITY = 9.8;
 const HOP_SEC = 0.55;
 export const HOLD_SEC = 0.34;
 export const LEDGE_SEC = 0.5;
-/** 片方の 手足を はなしてから from〜to の 間に おしなおすと 1歩 進む（秒）。slip は 両方 はなれても ずり落ちない 時間、settled は つっぱってから つぎの 手足を はなせるまで、settle は とびついてから 指を おくのを まつ 時間、back は しくじった 手足が もどる 時間。sink は ずり落ちる 速さ（m/s）で、limit（m）まで 下がると 落ちる。hop は low（m）より 下がってから 上へ とびあがる 動きで、apex 秒で 元の 高さに とどき、from〜to の 間に A と B を apart 秒までの ずれで おすと 止まる。cost は 1回で つかう 握力 */
-export const SPIDER = { start: 0.8, tire: 24, from: 0.3, to: 0.75, end: 1, slip: 0.12, settled: 0.2, settle: 0.8, back: 0.12, sink: { one: 0.35, both: 0.9, limit: 0.6 }, hop: { low: 0.2, apex: 0.5, from: 0.3, to: 0.7, just: 0.08, apart: 0.15, cost: 0.2 } };
+/** 片方の 手足を はなしてから from〜to の 間に おしなおすと 1歩 進む（秒）。slip は 両方 はなれても ずり落ちない 時間、settled は つっぱってから つぎの 手足を はなせるまで、settle は とびついてから 指を おくのを まつ 時間、back は しくじった 手足が もどる 時間。sink は ずり落ちる 速さ（m/s）で、limit（m）まで 下がると 落ちる。hop は low（m）より 下がってから 上へ とびあがる 動きで、apex 秒で 元の 高さに とどき、from〜to の 間に A と B を apart 秒までの ずれで おすと 止まる。cost は 1回で つかう 握力、fall は 止まれなかった ときに 下がる 深さの 上限（m）で、しくじった すぐ あとに 落ちて しまわないように する。wrong は おしまちがいで へる 握力 */
+export const SPIDER = { start: 0.8, tire: 60, wrong: 0.02, from: 0.2, to: 1.3, end: 1.6, slip: 0.2, settled: 0.2, settle: 0.8, back: 0.12, sink: { one: 0.15, both: 0.4, limit: 0.6 }, hop: { low: 0.2, apex: 0.6, from: 0.3, to: 1, just: 0.1, apart: 0.35, cost: 0.15, fall: 0.3 } };
 const KIP = { period: 1.3, good: 0.7, just: 0.9 };
 export const SWING_PERIOD = 2.5;
 const SWING_MAX = 0.75;
@@ -1326,7 +1326,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
                 go(w, 'hang');
                 events.push({ type: 'land' });
             } else {
-                w.grip -= 0.06;
+                w.grip -= SPIDER.wrong;
                 wrong(events);
             }
         }
@@ -1465,7 +1465,8 @@ function fly(w: World, dt: number, events: GameEvent[]) {
 
 /** 両手 両足を 壁から はなして とびあがり、また つっぱるまで。w.power は とびあがる 前の 下がり（m） */
 function hopUp(w: World, sec: Section, input: Input, dt: number, events: GameEvent[]) {
-    const { apex, from, to, just, apart } = SPIDER.hop;
+    const { apex, from, to, just, apart, fall } = SPIDER.hop;
+    const floor = Math.min(w.power, fall);
     w.grip -= dt / SPIDER.tire;
     const rebrace = () => {
         go(w, 'hang');
@@ -1474,7 +1475,7 @@ function hopUp(w: World, sec: Section, input: Input, dt: number, events: GameEve
         w.pt = dt;
     };
     if (w.phase === 'hop') {
-        w.lift = w.power * (1 - w.pt / apex) ** 2;
+        w.lift = (w.pt < apex ? w.power : floor) * (1 - w.pt / apex) ** 2;
         for (const button of ['A', 'B'] as const) w.flung[button] = input.pressed.includes(button) ? apart : Math.max(0, w.flung[button] - dt);
         if (w.flung.A > 0 && w.flung.B > 0 && input.a && input.b) {
             if (w.pt >= from && w.pt <= to) {
@@ -1482,14 +1483,14 @@ function hopUp(w: World, sec: Section, input: Input, dt: number, events: GameEve
                 events.push({ type: 'land' });
                 rate(w, Math.abs(w.pt - dt - apex) <= just, events);
             } else {
-                w.grip -= 0.06;
+                w.grip -= SPIDER.wrong;
                 go(w, 'miss');
                 wrong(events);
             }
         }
-    } else w.lift = Math.min(w.power, w.lift + SPIDER.sink.both * dt);
-    if (w.phase === 'miss' ? w.lift >= w.power : w.pt >= apex * 2) {
-        w.lift = w.power;
+    } else w.lift = Math.max(w.lift - SPIDER.sink.both * dt, Math.min(floor, w.lift + SPIDER.sink.both * dt));
+    if (w.phase === 'miss' ? w.lift === floor : w.pt >= apex * 2) {
+        w.lift = floor;
         rebrace();
         w.loose = SPIDER.slip;
     }

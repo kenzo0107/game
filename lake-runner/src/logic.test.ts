@@ -1192,12 +1192,12 @@ describe('りょうかべ つっぱり', () => {
         expect(w.body.x).toBeGreaterThan(x + 0.35);
     });
 
-    test.each([['早すぎる', 0.15], ['おそすぎる', 1]])('%s おしなおしでは 進まず、握力が 減る', (_, sec) => {
+    test.each([['早すぎる', 0.1], ['おそすぎる', 1.5]])('%s おしなおしでは 進まず、握力が 減る', (_, sec) => {
         const w = braced();
         const { grip } = w;
         const events = [...hold(w, lifted, sec), ...hold(w, both, 0.2)];
         expect(w.n).toBe(0);
-        expect(w.grip).toBeLessThan(grip - 0.06);
+        expect(w.grip).toBeLessThan(grip - SPIDER.wrong - sec / SPIDER.tire);
         expect(events.some((e) => e.type === 'slip')).toBe(true);
     });
 
@@ -1207,7 +1207,8 @@ describe('りょうかべ つっぱり', () => {
         run(w, () => {
             const beat = tick++ % 24;
             return { a: beat < 6, b: beat >= 12 && beat < 18, pressed: beat === 0 ? ['A'] : beat === 12 ? ['B'] : [] };
-        }, lost, 6);
+        }, lost, 15);
+        expect(w.n).toBe(0);
         expect(w.status).toBe('down');
         expect(w.timedOut).toBe(false);
     });
@@ -1240,20 +1241,21 @@ describe('りょうかべ つっぱり', () => {
     test.each([['ぴったり', 0.5, 0.5], ['少し ずれて', 0.4, 0.5]])('上へ フリックして みどりで 両方を %s おすと、上で 止まり、握力が 大きく 減る', (_, a, b) => {
         const w = sunk();
         const { lift, grip } = w;
-        hop(w, a, b, 0.6);
+        hop(w, a, b, 0.7);
         const stopped = w.lift;
         expect(w.phase).toBe('hang');
         expect(stopped).toBeLessThan(lift * 0.2);
-        expect(w.grip).toBeLessThan(grip - 0.2);
+        expect(w.grip).toBeLessThan(grip - SPIDER.hop.cost);
         hold(w, both, 1);
         expect(w.lift).toBe(stopped);
     });
 
-    test.each([['早すぎる', 0.15, 0.15], ['おそすぎる', 0.85, 0.85], ['A と B が ばらばら', 0.35, 0.6], ['おさない', 9, 9]])('とびあがっても %s と 元の 高さまで 落ちる', (_, a, b) => {
+    test.each([['早すぎる', 0.15, 0.15], ['おそすぎる', 1.1, 1.1], ['A と B が ばらばら', 0.35, 0.8], ['おさない', 9, 9]])('とびあがっても %s と 止まれずに 落ちるが、つづけられる', (_, a, b) => {
         const w = sunk();
-        const { lift } = w;
-        hop(w, a, b, 1.1);
-        expect(w.lift).toBeGreaterThanOrEqual(lift);
+        hop(w, a, b, 1.21);
+        hold(w, both, 1);
+        expect(w.lift).toBeGreaterThanOrEqual(SPIDER.hop.fall);
+        expect(w.phase).toBe('hang');
     });
 
     test.each([['A だけ フリック', { ...both, flicked: ['A'] }], ['おしなおすだけ', { ...both, pressed: ['A', 'B'] }]] as [string, Input][])('%s では とびあがらない', (_, input) => {
@@ -1279,6 +1281,46 @@ describe('りょうかべ つっぱり', () => {
         const w = sunk();
         run(w, player(), () => w.phase === 'leave' || lost(w), 30);
         expect(w.phase).toBe('leave');
+    });
+
+    /** 案内を 見てから おすまでが おそく、指を まちがえたり 両方 はなしたり する 子の まね */
+    const beginner = (seed: number) => {
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const between = (from: number, to: number) => from + (to - from) * random();
+        const plan = (w: World): { sec: number; input: Input }[] => {
+            if (w.phase === 'hop') {
+                const onlyA: Input = { a: true, b: false, pressed: [] };
+                return [{ sec: SPIDER.hop.from + between(0.15, 0.45), input: none }, { sec: 0, input: { ...onlyA, pressed: ['A'] } }, { sec: between(0, 0.2), input: onlyA }, { sec: 0, input: { ...both, pressed: ['B'] } }];
+            }
+            if (promptOf(w)?.flick) return [{ sec: between(0.4, 0.9), input: both }, { sec: 0, input: { ...both, flicked: ['A'] } }, { sec: between(0.05, 0.2), input: both }, { sec: 0, input: { ...both, flicked: ['B'] } }];
+            const next = nextHand(w);
+            const luck = random();
+            const only: Input = { a: next !== 'A', b: next !== 'B', pressed: [] };
+            const other: Input = { a: next === 'A', b: next === 'B', pressed: [] };
+            const lift = luck < 0.1 ? { sec: between(0.3, 0.6), input: none } : luck < 0.2 ? { sec: between(0.4, 0.8), input: other } : { sec: SPIDER.from + between(0.2, 0.8), input: only };
+            return [{ sec: between(0.4, 1), input: both }, lift, { sec: 0.1, input: both }];
+        };
+        let queue: { sec: number; input: Input }[] = [];
+        let phase = '';
+        return (w: World): Input => {
+            if (w.phase !== phase) queue = [];
+            phase = w.phase;
+            if (w.phase !== 'hang' && w.phase !== 'hop') return both;
+            if (!queue.length) queue = plan(w);
+            const now = queue[0];
+            now.sec -= DT;
+            if (now.sec <= 0) queue.shift();
+            return now.input;
+        };
+    };
+
+    test('反応が おそく おしまちがえも する 子でも、ほとんど わたりきれる', () => {
+        const crossed = Array.from({ length: 100 }, (_, seed) => {
+            const w = braced();
+            run(w, beginner(seed + 1), () => w.phase === 'leave' || lost(w), 90);
+            return w.phase === 'leave';
+        }).filter(Boolean).length;
+        expect(crossed).toBeGreaterThanOrEqual(95);
     });
 
     test('ポーズで 指が はなれても、おきなおすまで ずり落ちない', () => {
