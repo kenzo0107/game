@@ -117,6 +117,8 @@ const CORNER = { half: { sharp: 0.16, wide: 0.28 }, slide: 0.42, tap: 0.11, wave
 export const LEAP = { at: 15 * DEG, early: -10 * DEG, late: 8 * DEG, slow: 0.11, near: 1.05 };
 /** 「D」の はしからの 大ジャンプ。とぶ 角度は B を おして いる 間、from から to まで sec 秒で 上がって また 下がる。とびだす 速さ（m/s）は base に、助走の 速さの gain 倍を 足す。green は、右の とがった 角が この かたむきまで 上がる ころが とびどき。short は 手が とどかなくても つかめたと みなす 高さ（m）、high は つかんだ ときに もう のぼって いる わりあいの 上限、miss は とどかない ときに 落ちはじめるまでの 時間の 2倍、roomy は とびどきと 知らせるのに いる、とどく 角度の はば（0〜1）。連打が おそいと 一しゅんだけ とどく ことが あり、そこで 知らせると はなす ころには とどかない */
 export const AIM = { from: 15 * DEG, to: 75 * DEG, sec: 1.2, base: 4.3, gain: 0.22, settle: 3, green: { from: 10 * DEG, to: 20 * DEG }, short: 0.1, high: 0.85, miss: 0.6, roomy: 0.1 };
+/** 「D」の ダッシュの ゲージ。empty から full までの 助走の 速さ（RIDE.fast を 1 と する）を 0〜1 で 見せ、need から みどり。これより おそいと、とびどきの はじめに「X」へ とどかない */
+const RUNUP = { empty: 0.2, full: 0.7, need: 0.4 };
 /** 「X」の 角に つかまって よじのぼる。out は 角から 体までの はなれ（m）。A 1回で pull のぼり、1秒 sag ずつ ずり落ちる。体は 1秒 rise までの 速さで ついて いく */
 const CLING = { out: 0.32, pull: 0.28, sag: 0.25, rise: 1.6 };
 /** 「X」の 2つの 面を、着く ところ from から はし to まで ダッシュする、うでを よこぎる 向きの 位置（m）。はしの 手前 reach から とべる。slope は、かたむくほど おしもどされる 速さで、steep（rad）まで たおれると すべり落ちる */
@@ -1746,13 +1748,16 @@ export function promptOf(w: World): Prompt | null {
                 return { text: 'A で バーを みどりに たもて！', button: w.body.tilt < 0 ? 'A' : null, gauge: { at: 0.5 + w.body.tilt * half, from: 0.5 - half, to: 0.5 + half } };
             }
             if (w.phase === 'ride' || w.phase === 'poise') {
-                const at = (tilt: number) => Math.max(0, Math.min(1, (tilt + 10 * DEG) / (50 * DEG)));
-                const { from, to } = AIM.green;
-                const gauge = { at: at(diamondTilt(sec, 0, diamondClock(w))), from: at(from), to: at(to) };
+                const tilt = diamondTilt(sec, 0, diamondClock(w));
+                if (!sharpAhead(sec, diamondClock(w))) return { text: 'A で はしへ！ つぎの めんを まて！', button: 'A', mash: true };
                 const range = reachable(w, sec);
-                if (!sharpAhead(sec, diamondClock(w))) return { text: 'A で はしへ！ つぎの めんを まて！', button: 'A', mash: true, gauge: { at: gauge.at, from: 0, to: 0 } };
-                if (gauge.at >= gauge.from && (range?.to ?? 0) - (range?.from ?? 0) >= AIM.roomy) return { text: 'いまだ！ B ながおしで ねらえ！', button: 'B', gauge };
-                return { text: gauge.at > gauge.to ? 'おそい！ つぎの めんを まて！' : 'A れんだ！ みぎが あがったら B！', button: 'A', mash: true, gauge };
+                const open = tilt >= AIM.green.from && !!range && range.to - range.from >= AIM.roomy;
+                if (tilt > AIM.green.to && !open) return { text: 'おそい！ つぎの めんを まて！', button: 'A', mash: true };
+                const at = (reach: number) => Math.max(0, Math.min(1, (reach - RUNUP.empty) / (RUNUP.full - RUNUP.empty)));
+                const gauge = { at: at(w.reach), from: at(RUNUP.need), to: 1, heat: 0 };
+                if (w.reach < RUNUP.need) return { text: 'A れんだで みどりまで ダッシュ！', button: 'A', mash: true, gauge };
+                if (open) return { text: 'いまだ！ B ながおしで ねらえ！', button: 'B', gauge };
+                return { text: 'そのまま れんだ！ みぎが あがったら B！', button: 'A', mash: true, gauge };
             }
             if (w.phase === 'cling') return { text: 'A れんだで よじのぼれ！', button: 'A', mash: true, gauge: { at: w.reach, from: 0.92, to: 1 } };
             if (w.arc?.then === 'cling') return { text: 'かどを つかめ！', button: null };

@@ -1601,6 +1601,45 @@ describe('まわる ひしがた', () => {
         expect([w.phase, w.n]).toEqual(['ride', 1]);
     });
 
+    /** 広い 角を こえて、右の 先が とがった 面に のった ところ */
+    const pastWide = () => {
+        const w = crossingOver(1);
+        run(w, player(), () => w.phase !== 'over', 10);
+        expect(w.phase).toBe('ride');
+        return w;
+    };
+
+    test('広い 角を こえると ダッシュの ゲージが 出て、A の 連打で みどりまで たまってから B の 合図が 出る', () => {
+        const w = pastWide();
+        const first = promptOf(w)!;
+        expect(first.button).toBe('A');
+        expect(first.gauge!.at).toBeLessThan(first.gauge!.from);
+        const tap = mashing(9);
+        run(w, tap, () => promptOf(w)?.button === 'B' || lost(w), 10);
+        const { button, gauge } = promptOf(w)!;
+        expect(button).toBe('B');
+        expect(gauge!.at).toBeGreaterThanOrEqual(gauge!.from);
+    });
+
+    test('広い 角を こえても ダッシュしないと、ゲージは へって B の 合図は 出ない', () => {
+        const w = pastWide();
+        const before = promptOf(w)!.gauge!.at;
+        for (let i = 0; i < 30; i++) step(w, none, DT);
+        expect(promptOf(w)!.gauge!.at).toBeLessThan(before);
+        const buttons = new Set<unknown>();
+        run(w, () => none, () => {
+            buttons.add(promptOf(w)?.button);
+            return w.phase !== 'ride' && w.phase !== 'poise';
+        }, 20);
+        expect(buttons.has('B')).toBe(false);
+    });
+
+    test('右の 先が みじかい 角の 面では、ダッシュの ゲージが 出ない', () => {
+        const w = crossingOver();
+        run(w, player(), () => w.phase !== 'over', 10);
+        expect([w.phase, promptOf(w)?.gauge]).toEqual(['ride', undefined]);
+    });
+
     test('右の 先が みじかい 角の 面では、とびつく 合図が 出ない', () => {
         const w = crossingOver();
         run(w, player(), () => w.phase !== 'over', 10);
