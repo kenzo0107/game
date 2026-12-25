@@ -499,10 +499,9 @@ export class Course {
             this.truss([x, sec.y + height + 2, -1.5], [x, sec.y + height + 2, 1.5], 0.16);
             this.add(wall, x, sec.y);
             this.updaters.push((w, dt) => {
-                const mine = this.here(w, sec) && w.n === i && ['heave', 'lock', 'under'].includes(w.phase);
+                const mine = this.here(w, sec) && w.n === i && ['heave', 'lock', 'pass', 'under'].includes(w.phase);
                 if (mine) wall.position.y = sec.y + w.lift * HOIST.rise;
                 else wall.position.y += (sec.y - wall.position.y) * Math.min(1, dt * 20);
-                stripes.emissive.setHex(mine && promptOf(w)?.button === 'B' ? 0x2fe08a : 0);
             });
         }
     }

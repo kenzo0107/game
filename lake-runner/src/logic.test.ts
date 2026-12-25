@@ -793,33 +793,46 @@ describe('あたらしい 障害', () => {
         });
     });
 
-    describe('おもかべ くぐり', () => {
+    describe.each(['hoist', 'lift'] as const)('おもかべ（%s）', (kind) => {
         const mash = (gap: number, buttons: Button[]) => {
             let ticks = 0;
             return () => (++ticks % gap ? none : pressing(buttons[(ticks / gap) % buttons.length]));
         };
         const squatted = () => {
-            const w = at('hoist');
+            const w = at(kind);
             run(w, () => none, () => w.phase === 'heave', 10);
             expect(w.phase).toBe('heave');
             return w;
         };
-
-        test.each([[['A']], [['B']], [['A', 'B']]] as Button[][][])('%s の れんだで もちあげて 3まいとも くぐれる', (buttons) => {
+        const lifted = () => {
             const w = squatted();
-            const events = run(w, mash(9, buttons), () => w.phase === 'leave', 30);
-            expect(w.phase).toBe('leave');
-            expect(w.n).toBe(HOIST.count);
+            run(w, mash(8, ['A']), () => w.phase === 'pass', 10);
+            expect(w.phase).toBe('pass');
+            return w;
+        };
+        const released = () => {
+            const w = lifted();
+            run(w, mash(6, ['A', 'B']), () => w.phase !== 'pass', 10);
+            expect(w.phase).toBe('under');
+            return w;
+        };
+
+        test.each([6, 9, 15])('A で もちあげ、A と B を %i コマおきに かわるがわる 押すと 3まいとも くぐれる', (gap) => {
+            const w = squatted();
+            const [heave, pass] = [mash(gap, ['A']), mash(gap, ['A', 'B'])];
+            const events = run(w, () => (w.phase === 'pass' ? pass() : heave()), () => w.phase === 'leave', 60);
+            expect([w.phase, w.n]).toEqual(['leave', HOIST.count]);
             expect(events.filter((e) => e.type === 'knock')).toHaveLength(HOIST.count);
+            expect(events.filter((e) => e.type === 'bump')).toHaveLength(0);
         });
 
-        test('1年生の ゆっくりした れんだでも くぐりきれる', () => {
+        test('B の れんだでは もちあがらない', () => {
             const w = squatted();
-            run(w, mash(15, ['A']), () => w.phase === 'leave', 40);
-            expect(w.phase).toBe('leave');
+            run(w, mash(6, ['B']), () => false, 3);
+            expect([w.phase, w.power]).toEqual(['heave', 0]);
         });
 
-        test('れんだを やめると かべが 下がり、くぐりはじめない', () => {
+        test('もちあげる とちゅうで れんだを やめると かべが 下がる', () => {
             const w = squatted();
             run(w, mash(8, ['A']), () => w.power > 0.5, 5);
             const { lift } = w;
@@ -828,21 +841,49 @@ describe('あたらしい 障害', () => {
             expect(w.phase).toBe('heave');
         });
 
-        const lifted = () => {
-            const w = squatted();
-            run(w, mash(8, ['A']), () => w.phase === 'under', 10);
-            expect(w.phase).toBe('under');
-            return w;
-        };
+        test('頭の 上まで もちあげきってから 下へ 進みはじめる', () => {
+            expect(lifted().lift).toBeGreaterThan(0.9);
+        });
 
-        test('頭の 上まで もちあげきってから 手を はなす', () => {
-            expect(lifted().lift).toBeGreaterThan(0.98);
+        test('A だけでは ささえられるが 前へ 進まない', () => {
+            const w = lifted();
+            const { x } = w.body;
+            run(w, mash(8, ['A']), () => false, 4);
+            expect(w.phase).toBe('pass');
+            expect(w.body.x - x).toBeLessThan(0.1);
+        });
+
+        test('B を 押すたびに 前へ 進む', () => {
+            const w = lifted();
+            const xs = [0, 1, 2, 3].map(() => {
+                run(w, mash(6, ['A', 'B']), () => false, 0.4);
+                return w.body.x;
+            });
+            expect(xs).toEqual([...xs].sort((a, b) => a - b));
+            expect(xs[3] - xs[0]).toBeGreaterThan(0.2);
+        });
+
+        test.each([3, 4, 6, 9])('B だけを %i コマおきに 押すと ささえきれず、かべの 手前へ おしもどされる', (gap) => {
+            const w = lifted();
+            const events = run(w, mash(gap, ['B']), () => w.phase !== 'pass', 5);
+            expect(w.phase).toBe('heave');
+            expect(events.some((e) => e.type === 'bump')).toBe(true);
+            run(w, () => none, () => false, 0.5);
+            expect(w.body.x).toBeLessThan(hoistOf(sectionOf(w)!, 0) - HOIST.thick / 2);
+            expect(w.status).toBe('play');
+        });
+
+        test('おしもどされても もういちど もちあげれば くぐれる', () => {
+            const w = lifted();
+            run(w, () => none, () => w.phase === 'heave', 5);
+            run(w, player(), () => w.n === 1, 15);
+            expect(w.n).toBe(1);
         });
 
         test('落ちて くる かべが 地面に つく 前に 体が 通りぬけ、とまらず 走りつづける', () => {
-            const w = lifted();
+            const w = released();
             const wall = hoistOf(sectionOf(w)!, 0);
-            let last = w.lift + 1e-9;
+            let last = w.lift;
             const events = run(w, () => none, () => {
                 if (w.n > 0) return true;
                 expect(w.lift).toBeLessThanOrEqual(last);
@@ -856,22 +897,12 @@ describe('あたらしい 障害', () => {
             expect(w.body.speed).toBeGreaterThan(3);
         });
 
-        test('もちあげるより、下を かけぬける ほうが ずっと はやい', () => {
-            const w = squatted();
-            const start = w.t;
-            run(w, mash(8, ['A']), () => w.phase === 'under', 10);
-            const lifting = w.t - start;
-            run(w, () => none, () => w.n === 1, 3);
-            expect(w.t - start - lifting).toBeLessThan(lifting / 2);
-        });
-
         test('おくの かべほど おもく、もちあげるのに 時間が かかる', () => {
             const w = squatted();
-            const control = mash(8, ['A']);
             const secs = [0, 1, 2].map((n) => {
-                run(w, () => none, () => w.phase === 'heave' && w.n === n, 10);
+                run(w, player(), () => w.phase === 'heave' && w.n === n, 20);
                 const from = w.t;
-                run(w, control, () => w.phase === 'lock', 10);
+                run(w, mash(8, ['A']), () => w.phase === 'lock', 10);
                 return w.t - from;
             });
             expect(secs[0]).toBeLessThan(secs[1]);
@@ -899,29 +930,6 @@ describe('あたらしい 障害', () => {
             return from - w.power;
         };
         expect(drift(holdB)).toBeLessThan(drift(none) / 4);
-    });
-
-    test('おもかべ もちあげは B を 押すと 頭の 上まで もちあげきり、落ちて くる かべの 下を 走って ぬける', () => {
-        const w = at('lift');
-        run(w, player(), () => w.phase === 'under', 15);
-        expect(w.phase).toBe('under');
-        expect(w.lift).toBeGreaterThan(0.98);
-        const wall = hoistOf(sectionOf(w)!, 0);
-        run(w, () => none, () => {
-            if (w.n > 0) return true;
-            // せなかの 高さより 下がる ときには、かべの 下に いない
-            if (HOIST.foot + w.lift * HOIST.rise < 1) expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2 + 0.2);
-            return false;
-        }, 3);
-        expect([w.phase, w.n, w.body.pose]).toEqual(['approach', 1, 'run']);
-        expect(w.body.speed).toBeGreaterThan(3);
-    });
-
-    test('おもい かべは 上がりきる 前に B を 押しても くぐれない', () => {
-        const w = at('lift');
-        run(w, () => none, () => w.phase === 'heave');
-        step(w, pressing('B'), DT);
-        expect([w.phase, w.n]).toEqual(['heave', 0]);
     });
 
     test('バーごと とんだ あと A を 押さないと 受け皿に かからず 落ちる', () => {

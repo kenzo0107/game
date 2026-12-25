@@ -8,6 +8,7 @@ export function player() {
     const seen: (Button | null)[] = [];
     let cool = 0;
     let lastKey = '';
+    let turn: Button = 'A';
     return (w: World): Input => {
         const prompt = promptOf(w);
         const sec = sectionOf(w);
@@ -31,7 +32,16 @@ export function player() {
             const next = nextHand(w);
             return { a: !lifting || next !== 'A', b: !lifting || next !== 'B', pressed: [] };
         }
-        if (sec.kind === 'hoist') return prompt.mash && cool <= 0 ? ((cool = 9), { a: false, b: false, pressed: ['A'] }) : none;
+        const press = (button: Button, wait: number): Input => {
+            cool = wait;
+            return { a: false, b: false, pressed: [button] };
+        };
+        if (sec.kind === 'hoist' || sec.kind === 'lift') {
+            if (!prompt.mash || cool > 0) return none;
+            if (prompt.button === 'AB') turn = turn === 'A' ? 'B' : 'A';
+            else turn = 'A';
+            return press(turn, w.phase === 'pass' ? 6 : 9);
+        }
         if (prompt.button === 'AB') {
             const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
             seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);
@@ -41,12 +51,7 @@ export function player() {
         if (sec.kind === 'hill' && prompt.button !== 'A' && (w.phase === 'crouch' || (w.phase === 'down' && prompt.button))) return { a: false, b: !gauge || gauge.at < gauge.from + 0.05, pressed: [] };
         if (sec.kind === 'screw' && w.phase === 'hang') return { a: false, b: !gauge || gauge.at < gauge.from + 0.1, pressed: [] };
         if (sec.kind === 'screw' && prompt.mash) return cool <= 0 ? ((cool = 9), { a: false, b: false, pressed: [prompt.button as Button] }) : none;
-        const press = (button: Button, wait: number): Input => {
-            cool = wait;
-            return { a: false, b: false, pressed: [button] };
-        };
         if (sec.kind === 'belt') return prompt.button === 'B' ? { a: false, b: true, pressed: [] } : prompt.button && cool <= 0 ? press('A', 9) : none;
-        if (sec.kind === 'lift' && prompt.mash) return cool <= 0 ? press(prompt.button as Button, 9) : none;
         if (sec.kind === 'wall') {
             if (prompt.button === 'B') return cool <= 0 ? press('B', 30) : none;
             return cool <= 0 ? press('A', 8) : none;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, HOIST, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, hoistOf, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BEARING, BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
@@ -86,6 +86,13 @@ function strideAt(w: World, sec: Section) {
 const groundAt = (w: World, sec: Section | undefined, x: number) => (sec?.kind === 'hill' ? sec.y + hillHeight(x - sec.start) : w.body.y);
 const crawlSlope = (w: World, sec: Section | undefined) => Math.atan2(groundAt(w, sec, w.body.x + CRAWL_HALF) - groundAt(w, sec, w.body.x - CRAWL_HALF), CRAWL_HALF * 2);
 
+/** かべを ささえて 進む ときの、足の ずれと 高さ（m）。右、左の 順に 2歩ぶんずつ ずらす */
+function shuffled(lead: number, left: boolean) {
+    const pair = lead / BEARING.stride / 2 + (left ? 0.5 : 0);
+    const k = Math.min(1, (pair % 1) * 2);
+    return { x: 2 * BEARING.stride * (Math.floor(pair) + smooth(k) - (left ? 1 : 0)), y: Math.sin(k * Math.PI) * 0.05 };
+}
+
 export class Runner {
     readonly group = new THREE.Group();
     private readonly figure = new THREE.Group();
@@ -118,6 +125,7 @@ export class Runner {
     private braced = new Map<Limb, THREE.Vector3>();
     private crouch = 0;
     private duck = 0;
+    private raised = 0;
     private perching = 0;
     private draped = 0;
     /** とびあがって 両手 両足が 壁から はなれて いる ぐあい（0〜1） */
@@ -259,7 +267,10 @@ export class Runner {
         // 足より おそく 腰が 戻ると、足が デッキに めりこむ
         if (leaving) this.dip = Math.min(this.dip, 0.13 * smooth(this.perching));
         this.squat = THREE.MathUtils.clamp(this.squat + (pose === 'hoist' ? dt : -dt) / 0.25, 0, 1);
-        if (pose === 'hoist') this.crouch = w.phase === 'under' ? THREE.MathUtils.lerp(0.13, 0.3, smooth(w.pt / HOISTING.duck)) : THREE.MathUtils.lerp(0.64, 0.13, smooth(w.lift));
+        if (pose === 'hoist') {
+            const crouch = w.phase === 'under' ? 0.3 : w.phase === 'pass' || w.lead > 0 ? Math.min(0.64, 1.13 - w.lift) : THREE.MathUtils.lerp(0.64, 0.13, smooth(w.lift));
+            this.crouch += (crouch - this.crouch) * Math.min(1, dt * 14);
+        }
         f.position.set(0, -this.dip - this.crouch * smooth(this.squat), 0);
         f.rotation.set(0, 0, 0);
         f.position.y += pose === 'air' ? GRIP.rise * this.clung : 0;
@@ -594,14 +605,15 @@ export class Runner {
         for (const arm of this.arms) reachLimb(arm, on(hand, 0.04, arm.side * 0.34), v(-1, 0.1, arm.side * 0.6), weight);
     }
 
-    /** こしを おとし、またを ひらいて かべを もちあげ、ささえた まま がにまたで くぐる */
+    /** こしを おとし、またを ひらいて かべを もちあげ、ささえた まま かわるがわる 足を ずらして 下へ 進む */
     private hoist(w: World, sec: Section, weight: number) {
         const { x, y, z } = w.body;
         const holding = w.body.pose === 'hoist';
         const lifting = holding && w.phase !== 'under';
         if (holding) this.duck = lifting ? 0 : smooth(w.pt / HOISTING.duck);
         const { duck } = this;
-        const up = lifting ? smooth(w.lift) : 1;
+        if (lifting) this.raised = smooth(w.lift);
+        const up = this.raised;
         const hold = weight * (1 - duck);
         const grip = lifting ? weight : w.phase === 'under' ? weight * (1 - smooth(w.pt / 0.26)) : 0;
         const strain = lifting ? Math.sin(w.t * 47) * 0.014 * w.power : 0;
@@ -614,12 +626,15 @@ export class Runner {
         this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.02, up), 0.55, duck) * weight + strain, 0);
         this.lookUp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.55, 0.15, up), 0.25, duck) * weight);
 
-        const step = smooth((w.lift - 0.45) / 0.4);
+        const passing = w.phase === 'pass';
+        const step = passing ? 1 : smooth((w.lift - 0.45) / 0.4);
         this.legs.forEach((leg, i) => {
             const left = leg.side === -1;
             if (lifting) {
                 const foot = v(hoistOf(sec, w.n) + HOIST.from, y + ANKLE, z + leg.side * THREE.MathUtils.lerp(0.42, 0.3, step));
                 if (left) foot.add(v(HOIST.step * step, Math.sin(step * Math.PI) * 0.06, 0));
+                const shuffle = shuffled(Math.max(0, w.lead), left);
+                foot.add(passing ? v(shuffle.x, shuffle.y, 0) : v(w.lead, 0, 0));
                 this.braced.set(leg, foot.sub(w.body));
             }
             const { rest } = feet[i];
