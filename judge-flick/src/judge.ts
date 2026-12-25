@@ -34,6 +34,14 @@ export function actorOf(beat: Beat): string {
   return beat.mover ?? beat.holder;
 }
 
+/** 最初から ボールを 持つ 選手が 向く、コーンで かこんだ 枠の 内側。足元の ボールの ほうを 向かせると 向きが 決まらない */
+export function startFacing({ beats, start, kickFrom, cones }: Stage): Vec | null {
+  if (kickFrom || !cones?.length) return null;
+  const { positions, holder } = beats[start];
+  const sum = (axis: 'x' | 'y') => cones.reduce((total, cone) => total + cone[axis], 0);
+  return { x: sum('x') / cones.length - positions[holder].x, y: sum('y') / cones.length - positions[holder].y };
+}
+
 export function isDefending(stage: Stage, beat: Beat): boolean {
   return stage.players.some((p) => p.id === beat.holder && p.team === 'away');
 }

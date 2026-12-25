@@ -19,7 +19,7 @@ import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, divePose, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor, startFacing } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -699,6 +699,21 @@ describe('ロンド 6対2の パスコース', () => {
     for (const b of Object.values(stage('rondo6').beats)) {
       expect(b.options.filter((o) => o.result.type !== 'lost').length, b.id).toBeGreaterThanOrEqual(2);
     }
+  });
+});
+
+describe('最初に ボールを 持つ 選手の 向き', () => {
+  it('ロンドでは コーンの 枠の 内側を 向く', () => {
+    const { x, y } = startFacing(stage('ro-rhythm'))!;
+    expect(x).toBeGreaterThan(0);
+    expect(y).toBeLessThan(0);
+    const left = startFacing(stage('ro-cancel'))!;
+    expect(left.x).toBeGreaterThan(0);
+    expect(left.y).toBeCloseTo(0);
+  });
+
+  it('枠の ない ステージと、ほかの 選手から パスが 来る ステージでは 決めない', () => {
+    for (const s of STAGES.filter((x) => !x.cones?.length || x.kickFrom)) expect(startFacing(s), s.id).toBeNull();
   });
 });
 

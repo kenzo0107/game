@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
+import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor, startFacing } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
@@ -858,7 +858,8 @@ class Game {
     for (const p of this.stage.players) {
       const pos = this.positions[p.id];
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
-      const face = (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
+      const starts = p.id === this.beat.holder && this.beat.id === this.stage.start && !moving.has(p.id) && dist(target, pos) < 1e-3;
+      const face = (starts && startFacing(this.stage)) || (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
       this.pitch.placePlayer(p.id, pos, face, dt);
     }
   }
