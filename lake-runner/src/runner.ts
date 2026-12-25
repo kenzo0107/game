@@ -96,6 +96,9 @@ function shuffled(lead: number, left: boolean) {
     return { x: 2 * BEARING.stride * (Math.floor(pair) + smooth(k) - (left ? 1 : 0)), y: Math.sin(k * Math.PI) * 0.05 };
 }
 
+/** 頭の ほねから みた、顔の 前と 頭の てっぺんまでの 距離（m） */
+const FACE = { front: 0.23, top: 0.24 };
+
 export class Runner {
     readonly group = new THREE.Group();
     private readonly figure = new THREE.Group();
@@ -128,6 +131,8 @@ export class Runner {
     private braced = new Map<Limb, THREE.Vector3>();
     private crouch = 0;
     private stoop = 0;
+    /** おもかべに 顔が 当たらないよう、体を うしろへ ひいて いる 距離（m） */
+    private recoil = 0;
     private duck = 0;
     private raised = 0;
     private perching = 0;
@@ -276,6 +281,7 @@ export class Runner {
             this.crouch += (crouch - this.crouch) * Math.min(1, dt * 14);
             this.stoop = w.phase === 'under' ? 0 : 1 - smooth((HOIST.foot + w.lift * HOIST.rise) / 0.8);
         }
+        this.recoil = Math.max(0, this.recoil - dt * 1.2);
         f.position.set(-0.3 * this.stoop * smooth(this.squat), -this.dip - this.crouch * smooth(this.squat), 0);
         f.rotation.set(0, 0, 0);
         f.position.y += pose === 'air' ? GRIP.rise * this.clung : 0;
@@ -348,6 +354,7 @@ export class Runner {
             const hip = this.seated(w, sec) ? THREE.MathUtils.lerp(up, SEAT, this.sitting) : up;
             f.position.copy(v(-Math.sin(slope) * hip, Math.cos(slope) * hip, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
         }
+        f.position.x -= this.recoil;
         // 倒れる 向きへ 飛びこんで 見えるよう、足ではなく 腰の 高さで 回す
         if (pose === 'fall') f.position.copy(v(0, 0.95, 0).sub(v(0, 0.95, 0).applyEuler(f.rotation)));
     }
@@ -404,11 +411,12 @@ export class Runner {
         if (body.pose === 'cliff' && sec) return this.hangOnEdge(w, sec);
         if (body.pose === 'spider' && sec?.kind === 'spider') return this.brace(w);
         if (body.pose === 'swim') return this.swim(w);
-        if (sec?.kind === 'lift' && (body.pose === 'crawl' || this.gettingUp(w, sec))) return this.prowl(w, body.pose === 'crawl' ? 1 : this.lying);
+        if (sec?.kind === 'lift' && (body.pose === 'crawl' || this.gettingUp(w, sec))) return this.prowl(w, sec, body.pose === 'crawl' ? 1 : this.lying);
         if (body.pose === 'crawl') return this.crawl(w, sec, this.armBlend);
         if (this.gettingUp(w, sec)) this.crawl(w, sec, this.lying);
         if (this.seated(w, sec)) return this.scoot(w, sec!, this.sitting);
         if (this.squat > 0 && (sec?.kind === 'hoist' || sec?.kind === 'lift')) return this.hoist(w, sec, smooth(this.squat));
+        if (body.pose === 'run' && (sec?.kind === 'hoist' || sec?.kind === 'lift')) return this.clearFace(w, sec);
         if (body.pose === 'hang') return this.drapeOverArm(w);
         if (body.pose === 'hug') return this.hug(w);
         if (body.pose === 'board' && sec) return this.grab(w, sec);
@@ -602,7 +610,7 @@ export class Runner {
     }
 
     /** 地面 すれすれに ふせ、前の 手を 遠くへ のばし、はんたいの ひざを わきへ 引きつけて、けりのばす */
-    private prowl(w: World, weight: number) {
+    private prowl(w: World, sec: Section, weight: number) {
         this.keep([...this.arms, ...this.legs]);
         const { x, y, z } = w.body;
         const k = smooth(w.beat / PROWL.sec);
@@ -614,6 +622,7 @@ export class Runner {
         // もちあげて いた ときの 前かがみを いちどに ほどくと、体が はね起きて 見える
         if (settled < 1) this.leanSpine(THREE.MathUtils.lerp(0.75, 0.02, this.raised) * (1 - settled), 0);
         this.lookUp(weight * settled);
+        this.clearFace(w, sec);
         const place = (limb: Limb, target: THREE.Vector3) => (settled < 1 ? this.bracedAt(limb, w).lerp(target, settled) : target);
         for (const arm of this.arms) {
             const reaching = arm.side === lead;
@@ -670,6 +679,7 @@ export class Runner {
         this.lean(this.pelvis, (0.25 * duck + 0.3 * stoop) * weight, 0);
         this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.02, up) + 0.38 * stoop, 0.55, duck) * weight + strain, 0);
         this.lookUp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.55, 0.15, up), 0.25, duck) * weight);
+        this.clearFace(w, sec);
 
         const passing = w.phase === 'pass';
         const step = passing ? 1 : smooth((w.lift - 0.45) / 0.4);
@@ -706,6 +716,18 @@ export class Runner {
             reachLimb(arm, rest.lerp(this.bracedAt(arm, w), grip), v(-0.2, -0.5, arm.side), smooth(grip * 2));
             this.turnPalm(arm, v(1, 0, arm.side * up), UP, grip);
         }
+    }
+
+    /** 顔が おもかべの 面より 先へ 出る ぶんだけ、体を うしろへ ひく。手足を のばす 前に よぶ */
+    private clearFace(w: World, sec: Section) {
+        if (!['approach', 'heave', 'lock', 'duck'].includes(w.phase) || w.n >= HOIST.count) return;
+        const head = this.head.getWorldPosition(v(0, 0, 0));
+        if (head.y + FACE.top < w.body.y + HOIST.foot + w.lift * HOIST.rise) return;
+        const over = head.x + FACE.front - (hoistOf(sec, w.n) - HOIST.thick / 2);
+        if (over <= 0) return;
+        this.recoil += over;
+        this.figure.position.x -= over;
+        this.figure.updateWorldMatrix(true, true);
     }
 
     private bracedAt(limb: Limb, w: World) {
