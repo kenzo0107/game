@@ -503,59 +503,68 @@ export function desmarqueStage(): Stage {
 }
 
 export function threeZoneStage(): Stage {
+  const tags = {
+    m1: { name: 'まん中', role: 'うしろに 相手が いる' },
+    m2: { name: '3人目', role: '前を 向いて もらって、前へ 出す' },
+    f1: { name: '前', role: '最後に とどけたい ところ' },
+  };
   const beats: Beat[] = [
     {
       id: 'tz-1',
-      caption: 'まん中の ゾーンを 通して FW へ',
-      holder: 'c2',
-      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -5], m1: [-2, -6], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-5, -7], p2: [5, -8], p3: [-3, 3], p4: [5, 3] }),
-      tags: { c2: { name: 'CB', role: 'うしろの まん中' }, s2: { name: 'SB', role: 'サイド' }, m1: { name: 'MF', role: 'まん中で つなぐ' }, m2: { name: 'MF', role: 'まん中で つなぐ' } },
-      options: [{ kind: 'pass', to: 's2', grade: 'good', result: { type: 'next', beat: 'tz-2' }, note: 'SB へ。相手が 外へ 寄ってくる' }],
+      caption: '前への 道が ふさがれた！ だれに 出す？',
+      holder: 'c1',
+      positions: at({ c1: [0, -11], m1: [4, 0], m2: [-7, -5], f1: [0, 12], p1: [-0.2, 2.5], p2: [4.8, 3], p3: [-3.3, -7.6] }),
+      tags,
+      shut: 'f1',
+      timeLimit: 4.5,
+      options: [
+        { kind: 'pass', to: 'm1', grade: 'good', result: { type: 'next', beat: 'tz-2' }, note: 'まん中へ 縦パス！ 前の 道を ふさいで いた 相手が、ボールへ 寄って いく' },
+        { kind: 'pass', to: 'f1', grade: 'risky', result: { type: 'lost', by: 'p1' }, note: '前への 道には 相手が いた。先に まん中へ 出して、相手を 動かそう' },
+        { kind: 'pass', to: 'm2', grade: 'risky', result: { type: 'lost', by: 'p3' }, note: '3人目への 道にも 相手が いた。あいて いるのは まん中' },
+      ],
     },
     {
       id: 'tz-2',
-      caption: 'SB が 受けた。MF は 間に いる',
-      holder: 's2',
-      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -5], m1: [-2, -6], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-4, -8], p2: [9, -6.5], p3: [-3, 3], p4: [5, 3.5] }),
-      timeLimit: 3.5,
+      caption: '前を 向けない！ 3人目は どこへ？',
+      holder: 'm1',
+      mover: 'm2',
+      positions: at({ c1: [0, -11], m1: [4, 0], m2: [-7, -5], f1: [0, 12], p1: [2.1, 2.8], p2: [4.4, 1.6], p3: [-2.8, -7.4] }),
+      tags,
+      thoughts: { p2: 'ダメ！' },
+      shows: ['f1'],
+      timeLimit: 4.5,
       options: [
-        { kind: 'pass', to: 'm2', grade: 'cool', result: { type: 'next', beat: 'tz-3' }, note: 'まん中の ゾーンの MF へ 縦パス！ 相手の 列を 1つ こえた' },
-        { kind: 'pass', to: 'f2', grade: 'risky', result: { type: 'lost', by: 'p4', how: 'rule' }, note: '手前の ゾーンから FW へ 直接は きまり違反。まん中の ゾーンを 通そう' },
+        { kind: 'support', to: 'm2', spot: { x: -1.5, y: -3 }, grade: 'cool', result: { type: 'next', beat: 'tz-3' }, note: 'まん中の 味方から 見える ところへ 走った！ 落としを 前向きで もらえる' },
+        { kind: 'support', to: 'm2', spot: { x: -4, y: 6 }, grade: 'risky', result: { type: 'lost', by: 'p1' }, note: '相手の 向こうへ 走ると、前を 向けない 味方からは 出せない。見える ところへ 走ろう' },
       ],
     },
     {
       id: 'tz-3',
-      caption: '背中から 寄せられた！ もう 1人の MF が 上がる',
+      caption: '3人目が 前を 向いた！ どこが あいた？',
       holder: 'm2',
-      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -5], s2: [12, -4], m1: [-3, -1], m2: [2, 2], f1: [-4, 12], f2: [4, 12], p1: [-5, -6], p2: [8, -5], p3: [-3, 3.5], p4: [3.5, 4] }),
-      timeLimit: 3,
-      options: [
-        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'tz-4' }, note: '上がってきた MF へ 落とした！ 3人目が 前を 向いて 受ける' },
-        { kind: 'dribble', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'p4' }, note: 'むりに 前を 向くと、背中の 相手に 取られた' },
-      ],
-    },
-    {
-      id: 'tz-4',
-      caption: '3人目が 前を 向いた！ FW へ',
-      holder: 'm1',
-      positions: at({ c1: [-5, -12], c2: [5, -12], s1: [-12, -4], s2: [12, -3], m1: [-3, -1], m2: [2, 3], f1: [-4, 12], f2: [4, 12], p1: [-5, -5], p2: [7, -4], p3: [0, 4], p4: [3, 5.5] }),
+      positions: at({ c1: [0, -11], m1: [4, 0], m2: [-1.5, -3], f1: [0, 12], p1: [2.6, 2.4], p2: [4, 1.6], p3: [-1.6, -6.4] }),
+      tags: { m1: tags.m1, f1: tags.f1 },
       timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'clear' }, note: 'SB → MF → 落とし → FW。まん中の ゾーンで 3人目を 使って、FW まで とどけた！' }],
+      options: [
+        { kind: 'pass', to: 'f1', grade: 'cool', result: { type: 'clear' }, note: '前へ とどいた！ 相手が まん中へ 寄って、前を 向いた 3人目からの 道が あいて いた' },
+        { kind: 'pass', to: 'm1', grade: 'risky', result: { type: 'lost', by: 'p2', how: 'pressed' }, note: '背中に 相手が いる 味方へ 戻すと、寄せられた。前を 向けた 自分が 前へ 出そう' },
+        { kind: 'pass', to: 'c1', grade: 'risky', result: { type: 'lost', by: 'p3' }, note: '戻す 道には 相手が いる。せっかく 前を 向けたなら 前を 見よう' },
+      ],
     },
   ];
   return {
     id: 'three-zone',
-    title: '3つの ゾーン',
-    theme: 'まん中の ゾーンで 3人目',
-    tip: 'FW へは まん中の ゾーンを 通して とどける。まん中の MF へ 縦パスが 入ったら、もう 1人の MF や SB は 上がって 落としを もらう 準備を しよう。前を 向いた 3人目から FW へ。',
-    mission: { goal: 'まん中を 通して FW へ！', key: '縦パスが 入ったら、3人目が 上がる' },
+    title: '前を 向けない 味方を 助ける',
+    theme: '3人目に なって もらう',
+    tip: 'まん中で もらった 味方の 背中に 相手が いると、前を 向けない。そんな ときは、3人目が 味方から 見える ところへ 走ろう。3人目は 前を 向いて もらえる。相手は まん中へ 寄って いるから、前への 道が あく。',
+    mission: { goal: '「前」の 味方へ とどけろ！', key: '3人目が、味方から 見える ところへ 走る' },
     clearHeadline: 'ロンド クリア！',
     book: [
       { pages: '198-199', title: '「3ゾーン」ロンド', text: '手前の ゾーン（6対2）から まん中の ゾーン（4対2）を 必ず 通して FW へ。SB と MF は 縦パスを 予想して、3人目として 落としを もらう 準備を する。' },
       { pages: '150-151', title: 'ロンドの 4つの 実施タイプ ②', text: '試合の ポジション（CB・SB・MF・FW）に 立って 行う ロンド。中央に 線を 引くと、ねらいが はっきりする。' },
       { pages: '154-155', title: '目的に 応じて スペースを 調整する', text: '横に 長い 四角は、相手 FW の うしろで MF を 組み立てに 関わらせる ため。せまいほど 決める スピードは 速く なる。' },
     ],
-    players: roster(['c1', 'c2', 's1', 's2', 'm1', 'm2', 'f1', 'f2'], ['p1', 'p2', 'p3', 'p4']),
+    players: roster(['c1', 'm1', 'm2', 'f1'], ['p1', 'p2', 'p3']),
     start: 'tz-1',
     cones: [
       { x: -12, y: -12 },

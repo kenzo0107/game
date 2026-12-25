@@ -2234,6 +2234,23 @@ describe('トラップと 同時の ターン', () => {
     expect(clearance(last, 'h5')).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
+  it('前を 向けない 味方を 助ける：背中に 相手が いる まん中から、見える ところへ 走った 3人目が もらうと、ふさがれて いた 前への 道が あく', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'three-zone')!;
+    const [first, second, last] = [beats[start], beats['tz-2'], beats['tz-3']];
+    const clearance = (b: Beat, to: Vec) => Math.min(...['p1', 'p2', 'p3'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], to)));
+    const [good, bad] = ['cool', 'risky'].map((grade) => second.options.find((o) => o.grade === grade)!.spot!);
+    expect(first.shut).toBe('f1');
+    expect(clearance(first, first.positions.f1)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(clearance(first, first.positions.m1)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(second.positions.p2.y).toBeGreaterThan(second.positions.m1.y);
+    expect(dist(second.positions.p2, second.positions.m1)).toBeLessThan(2);
+    expect(good.y).toBeLessThan(second.positions.m1.y);
+    expect(distanceToSegment(second.positions.p1, second.positions.m1, good)).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(distanceToSegment(second.positions.p1, second.positions.m1, bad)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(last.positions.m2).toEqual(good);
+    expect(clearance(last, last.positions.f1)).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };

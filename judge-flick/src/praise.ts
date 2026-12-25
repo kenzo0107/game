@@ -104,7 +104,7 @@ export const PRAISE: Record<string, string> = {
   'ro-draw': '相手を 引きつけて、味方を フリーに した',
   hexagon: 'まん中を 通して、サイドを あけた',
   'ro-carry': '横へ 運んで、まん中への 道を あけた',
-  'three-zone': 'まん中を 通して、前まで とどけた',
+  'three-zone': '3人目が 走って、前への 道を 使えた',
   'ro-headup': '顔が 上がった ときに 走って、先に 着いた',
   'df-watch': '2回目は 先に 見はって、すぐ とり返した',
   'df-react': 'すぐ とり返して、すぐ 攻めた',
