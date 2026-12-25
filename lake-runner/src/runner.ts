@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from './addons';
 import { BUTTON, DRIVER, GRIP_Z, HOIST, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, hoistOf, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, HOISTING, HOIST_STRIDE, TRUDGE, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
@@ -36,9 +36,6 @@ const LOG_STEP = logOf(1) - logOf(0);
 const UP = new THREE.Vector3(0, 1, 0);
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const smooth = (k: number) => THREE.MathUtils.smoothstep(k, 0, 1);
-
-/** かべを うけとめる せなかの 骨と、骨から はだまでの 厚み（m） */
-const BACK: [string, number][] = [['pelvis', 0.17], ['spine_02', 0.17], ['spine_03', 0.15], ['neck_01', 0.12], ['Head', 0.14]];
 
 function setWorldRotation(bone: THREE.Object3D, world: THREE.Quaternion, weight: number) {
     const parent = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
@@ -241,6 +238,7 @@ export class Runner {
             case 'cheer': return this.play('Dance', 0.3, 1);
             case 'stretch': case 'psych': return this.play('Idle', 0.2, 1);
             case 'idle': return this.landing > 0 ? this.play('JumpLand', 0.08, 1.3) : this.play('Idle', 0.2, 1);
+            case 'hoist': return w.phase === 'under' ? this.play('Sprint', 0.1, Math.max(0.6, speed / GAIT_SPEED.Sprint)) : this.play('Idle', 0.15, 0.6);
             default: return this.play('Idle', 0.15, 0.6);
         }
     }
@@ -262,7 +260,7 @@ export class Runner {
         // 足より おそく 腰が 戻ると、足が デッキに めりこむ
         if (leaving) this.dip = Math.min(this.dip, 0.13 * smooth(this.perching));
         this.squat = THREE.MathUtils.clamp(this.squat + (pose === 'hoist' ? dt : -dt) / 0.25, 0, 1);
-        if (pose === 'hoist' && w.phase !== 'under') this.crouch = w.phase === 'shoulder' ? 0.46 : THREE.MathUtils.lerp(0.64, 0.46, smooth(w.lift));
+        if (pose === 'hoist') this.crouch = w.phase === 'under' ? THREE.MathUtils.lerp(0.13, 0.3, smooth(w.pt / HOISTING.duck)) : THREE.MathUtils.lerp(0.64, 0.13, smooth(w.lift));
         f.position.set(0, -this.dip - this.crouch * smooth(this.squat), 0);
         f.rotation.set(0, 0, 0);
         f.position.y += pose === 'air' ? GRIP.rise * this.clung : 0;
@@ -610,78 +608,52 @@ export class Runner {
     private hoist(w: World, sec: Section, weight: number) {
         const { x, y, z } = w.body;
         const holding = w.body.pose === 'hoist';
-        if (holding) this.duck = w.phase === 'heave' ? 0 : w.phase === 'shoulder' ? smooth(w.pt / HOISTING.fall) : 1;
+        const lifting = holding && w.phase !== 'under';
+        if (holding) this.duck = lifting ? 0 : smooth(w.pt / HOISTING.duck);
         const { duck } = this;
-        const up = holding && w.phase === 'heave' ? smooth(w.lift) : 1;
-        const strain = holding ? Math.sin(w.t * 47) * (w.phase === 'heave' ? 0.012 * w.power : 0.006 * duck) : 0;
-        const wall = hoistOf(sec, holding ? w.n : w.n - 1);
-        const bottom = y + HOIST.foot + w.lift * HOIST.rise;
+        const up = lifting ? smooth(w.lift) : 1;
+        const hold = weight * (1 - duck);
+        const grip = lifting ? weight : w.phase === 'under' ? weight * (1 - smooth(w.pt / 0.26)) : 0;
+        const strain = lifting ? Math.sin(w.t * 47) * 0.014 * w.power : 0;
         const feet = this.legs.map(({ end }) => ({
             flat: end.getWorldQuaternion(new THREE.Quaternion()),
             rest: end.getWorldPosition(new THREE.Vector3()).addScaledVector(UP, this.crouch * weight),
         }));
         this.keep([...this.arms, ...this.legs]);
-        this.lean(this.pelvis, 0.5 * duck * weight, 0);
-        this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.2, up), 0.65, duck) * weight + strain, 0);
-        const out = duck * smooth((x + 0.2 - wall) / 0.4);
-        this.lookUp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.55, -0.15, up), THREE.MathUtils.lerp(0.1, 0.8, out), duck) * weight);
+        this.lean(this.pelvis, 0.25 * duck * weight, 0);
+        this.leanSpine(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 0.02, up), 0.55, duck) * weight + strain, 0);
+        this.lookUp(THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.55, 0.15, up), 0.25, duck) * weight);
 
-        if (holding && duck > 0) {
-            const top = this.backTop(wall - HOIST.thick / 2, wall + HOIST.thick / 2);
-            const shift = top === null ? 0 : (bottom - top) * duck;
-            this.crouch -= shift;
-            this.figure.position.y += shift * weight;
-            this.figure.updateWorldMatrix(true, true);
-        }
-
-        const count = Math.min(HOIST.steps - 1, Math.floor(w.reach));
-        const swing = Math.min(1, (w.reach - count) / TRUDGE.foot);
-        const landing = (n: number) => wall + (n < -1 ? HOIST.from : HOIST.hold + HOIST_STRIDE * (n + 1.5));
+        const step = smooth((w.lift - 0.45) / 0.4);
         this.legs.forEach((leg, i) => {
             const left = leg.side === -1;
-            const foot = v(landing(-2), y + ANKLE, z + leg.side * 0.42);
-            const stride = (from: number, to: number, k: number) => {
-                foot.x = THREE.MathUtils.lerp(landing(from), landing(to), smooth(k));
-                foot.y += Math.sin(k * Math.PI) * 0.07;
-            };
-            if (w.phase === 'shoulder' && left) stride(-2, -1, Math.min(1, w.pt / HOISTING.fall));
-            if (w.phase === 'under') {
-                if ((count % 2 === 0) === left) foot.x = landing(count - 1);
-                else stride(count - 2, count, swing);
+            if (lifting) {
+                const foot = v(hoistOf(sec, w.n) + HOIST.from, y + ANKLE, z + leg.side * THREE.MathUtils.lerp(0.42, 0.3, step));
+                if (left) foot.add(v(HOIST.step * step, Math.sin(step * Math.PI) * 0.06, 0));
+                this.braced.set(leg, foot.sub(w.body));
             }
-            if (holding) this.braced.set(leg, foot.sub(w.body));
+            const { rest } = feet[i];
+            // しずめた 腰より かかとが 高く 上がると、ひざが 体に めりこむ
+            rest.y -= Math.max(0, rest.y - y - ANKLE) * 0.4 * duck * weight;
             // 地面の 位置に 残すと、走りだした 体に ひきずられて 足が のびきる
-            reachLimb(leg, feet[i].rest.lerp(this.bracedAt(leg, w), weight), v(0.55, 0.15, leg.side * weight));
-            setWorldRotation(leg.end, new THREE.Quaternion().setFromAxisAngle(UP, -leg.side * 0.55 * weight).multiply(feet[i].flat), 1);
+            const foot = rest.lerp(this.bracedAt(leg, w), hold);
+            const line = foot.clone().sub(leg.upper.getWorldPosition(v(0, 0, 0))).normalize();
+            // むきを 決めうちに すると、足が うしろへ のびた ときに ひざの 曲がる むきが 1コマで 入れかわる
+            reachLimb(leg, foot, v(-line.y, line.x, 0).lerp(v(0.55, 0.15, leg.side), hold));
+            setWorldRotation(leg.end, new THREE.Quaternion().setFromAxisAngle(UP, -leg.side * 0.55 * hold).multiply(feet[i].flat), 1);
         });
 
-        const half = HOIST.thick / 2 + THREE.MathUtils.lerp(0.06, 0, up);
         for (const arm of this.arms) {
             const rest = arm.end.getWorldPosition(new THREE.Vector3());
-            const shoulder = arm.upper.getWorldPosition(v(0, 0, 0));
-            const ahead = THREE.MathUtils.lerp(x + 0.08, shoulder.x + 0.1, duck);
-            const free = duck * smooth((shoulder.x - wall - half) / 0.2);
-            const hand = v(THREE.MathUtils.clamp(ahead, wall - half, wall + half), bottom - 0.035, z + arm.side * THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.24, 0.36, up), 0.44, duck));
-            const knee = this.legs.find(({ side }) => side === arm.side)!.lower.getWorldPosition(v(0, 0, 0)).add(v(0, 0.1, 0));
-            if (holding) this.braced.set(arm, hand.lerp(knee, free).sub(w.body));
-            reachLimb(arm, rest.lerp(this.bracedAt(arm, w), weight), v(-0.2, -0.5, arm.side), smooth(weight * 2));
-            this.turnPalmUp(arm, v(1, 0, arm.side * up), weight * (1 - free));
-            aimBone(arm.end, v(0.6, -0.8, 0), weight * free);
+            if (lifting) {
+                const wall = hoistOf(sec, w.n);
+                const half = HOIST.thick / 2 + THREE.MathUtils.lerp(0.06, 0, up);
+                const hand = v(THREE.MathUtils.clamp(x + 0.08, wall - half, wall + half), y + HOIST.foot + w.lift * HOIST.rise - 0.035, z + arm.side * THREE.MathUtils.lerp(0.24, 0.32, up));
+                this.braced.set(arm, hand.sub(w.body));
+            }
+            reachLimb(arm, rest.lerp(this.bracedAt(arm, w), grip), v(-0.2, -0.5, arm.side), smooth(grip * 2));
+            this.turnPalmUp(arm, v(1, 0, arm.side * up), grip);
         }
-    }
-
-    /** from から to までの 間で いちばん 高い、せなかの 高さ */
-    private backTop(from: number, to: number) {
-        const line = BACK.map(([name, flesh]) => {
-            const bone = this.group.getObjectByName(name)!;
-            return bone.getWorldPosition(v(0, 0, 0)).add(v(0, flesh, 0));
-        });
-        const heights = line.slice(1).flatMap((b, i) => {
-            const a = line[i];
-            const at = (px: number) => THREE.MathUtils.lerp(a.y, b.y, THREE.MathUtils.clamp((px - a.x) / (b.x - a.x || 1), 0, 1));
-            return b.x < from || a.x > to ? [] : [at(from), at(to)];
-        });
-        return heights.length ? Math.max(...heights) : null;
     }
 
     private bracedAt(limb: Limb, w: World) {

@@ -489,12 +489,12 @@ export class Course {
             for (const py of [0.1, height - 0.1]) part(HOIST.thick, 0.2, 2.63, new THREE.MeshStandardMaterial({ map: edge, roughness: 0.6 }), HOIST.foot + py);
             for (const side of [-1, 1]) {
                 part(0.3, HOIST.foot, 0.24, paint(RED, 0.5), HOIST.foot / 2, side * 1.18);
-                this.truss([x, sec.y, side * 1.5], [x, sec.y + height + 1.7, side * 1.5], 0.16);
+                this.truss([x, sec.y, side * 1.5], [x, sec.y + height + 2, side * 1.5], 0.16);
             }
-            this.truss([x, sec.y + height + 1.7, -1.5], [x, sec.y + height + 1.7, 1.5], 0.16);
+            this.truss([x, sec.y + height + 2, -1.5], [x, sec.y + height + 2, 1.5], 0.16);
             this.add(wall, x, sec.y);
             this.updaters.push((w, dt) => {
-                const mine = this.here(w, sec) && w.n === i && ['heave', 'shoulder', 'under'].includes(w.phase);
+                const mine = this.here(w, sec) && w.n === i && ['heave', 'lock', 'under'].includes(w.phase);
                 if (mine) wall.position.y = sec.y + w.lift * HOIST.rise;
                 else wall.position.y += (sec.y - wall.position.y) * Math.min(1, dt * 20);
             });
