@@ -1,4 +1,4 @@
-import { GLIDE, onTrampoline, promptOf, sectionOf } from './logic';
+import { GLIDE, SPIDER, nextHand, onTrampoline, promptOf, sectionOf } from './logic';
 import type { Button, Input, World } from './logic';
 
 const REACTION_TICKS = 12;
@@ -21,6 +21,11 @@ export function player() {
             return { a, b, pressed: (a && prompt.button === 'A') || (b && prompt.button === 'B') ? [prompt.button as Button] : [] };
         }
         if (sec.kind === 'glider' && w.phase === 'hang') return { a: true, b: true, pressed: [], flicked: gauge && gauge.at > gauge.from + 0.05 ? ['A', 'B'] : [] };
+        if (sec.kind === 'spider') {
+            const lifting = w.phase === 'hang' && w.n < sec.n && (w.charge > 0 ? w.charge < SPIDER.from + 0.1 : w.pt > SPIDER.settled + 0.1);
+            const next = nextHand(w);
+            return { a: !lifting || next !== 'A', b: !lifting || next !== 'B', pressed: [] };
+        }
         if (prompt.button === 'AB') {
             const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
             seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);

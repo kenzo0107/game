@@ -1166,6 +1166,61 @@ test('ゆびさき わたりは 反動が つく前に とぶと 握力だけ �
     expect(w.grip).toBeLessThan(grip - 0.08);
 });
 
+describe('りょうかべ つっぱり', () => {
+    const both: Input = { a: true, b: true, pressed: [] };
+    const lifted: Input = { a: false, b: true, pressed: [] };
+    const braced = () => {
+        const w = at('spider');
+        run(w, () => both, () => w.phase === 'hang' && w.pt > 0.4, 10);
+        expect(w.phase).toBe('hang');
+        return w;
+    };
+    const hold = (w: World, input: Input, sec: number) => run(w, () => input, lost, sec);
+
+    test('両方 おしたままなら ずり落ちないが、進まない', () => {
+        const w = braced();
+        hold(w, both, 3);
+        expect([w.phase, w.n, w.lift]).toEqual(['hang', 0, 0]);
+    });
+
+    test('片方を はなして みどりで おしなおすと 1歩 進む', () => {
+        const w = braced();
+        const { x } = w.body;
+        hold(w, lifted, 0.5);
+        hold(w, both, 0.5);
+        expect(w.n).toBe(1);
+        expect(w.body.x).toBeGreaterThan(x + 0.35);
+    });
+
+    test.each([['早すぎる', 0.15], ['おそすぎる', 1]])('%s おしなおしでは 進まず、握力が 減る', (_, sec) => {
+        const w = braced();
+        const { grip } = w;
+        const events = [...hold(w, lifted, sec), ...hold(w, both, 0.2)];
+        expect(w.n).toBe(0);
+        expect(w.grip).toBeLessThan(grip - 0.06);
+        expect(events.some((e) => e.type === 'slip')).toBe(true);
+    });
+
+    test('A と B を こうごに 連打する だけでは ずり落ちる', () => {
+        const w = braced();
+        let tick = 0;
+        run(w, () => {
+            const beat = tick++ % 24;
+            return { a: beat < 6, b: beat >= 12 && beat < 18, pressed: beat === 0 ? ['A'] : beat === 12 ? ['B'] : [] };
+        }, lost, 6);
+        expect(w.status).toBe('down');
+        expect(w.timedOut).toBe(false);
+    });
+
+    test('ポーズで 指が はなれても、おきなおすまで ずり落ちない', () => {
+        const w = braced();
+        cancelCharge(w);
+        hold(w, none, 1);
+        hold(w, both, 0.5);
+        expect([w.phase, w.lift]).toEqual(['hang', 0]);
+    });
+});
+
 test('最後の 面は 塔の 上で 終わる', () => {
     const last = STAGES.at(-1)!;
     expect(last.goalY - last.sections[0].y).toBeGreaterThan(15);

@@ -99,7 +99,8 @@ const GRAVITY = 9.8;
 const HOP_SEC = 0.55;
 export const HOLD_SEC = 0.34;
 export const LEDGE_SEC = 0.5;
-export const SPIDER_SEC = 0.2;
+/** 片方の 手足を はなしてから from〜to の 間に おしなおすと 1歩 進む（秒）。slip は 両方 はなれても ずり落ちない 時間、settled は つっぱってから つぎの 手足を はなせるまで、settle は とびついてから 指を おくのを まつ 時間、back は しくじった 手足が もどる 時間。sink は ずり落ちる 速さ（m/s）で、limit（m）まで 下がると 落ちる */
+export const SPIDER = { start: 0.8, from: 0.3, to: 0.75, end: 1, slip: 0.12, settled: 0.2, settle: 0.8, back: 0.12, sink: { one: 0.35, both: 0.9, climb: 0.15, limit: 0.6 } };
 const KIP = { period: 1.3, good: 0.7, just: 0.9 };
 export const SWING_PERIOD = 2.5;
 const SWING_MAX = 0.75;
@@ -428,7 +429,7 @@ function expected(w: World): Button | null {
         return w.arc.t >= from && w.arc.t <= to ? (w.buffered ? 'B' : 'A') : null;
     }
     if (kind === 'board') return w.letters[w.n];
-    return kind === 'cliff' || kind === 'spider' ? nextHand(w) : null;
+    return kind === 'cliff' ? nextHand(w) : null;
 }
 
 // 最後の 1打で 上書きすると、速い 交互押しで 正しい 1打が 消えて 誤入力に なる
@@ -1297,32 +1298,45 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
     },
     spider(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
-            if (runTo(w, sec.start - 0.3, dt)) jump(w, sec.start + 0.8, sec.y + 0.15, 0.45, 0.35, 'hang', events);
+            if (runTo(w, sec.start - 0.3, dt)) jump(w, sec.start + SPIDER.start, sec.y + 0.15, 0.45, 0.35, 'hang', events);
             return;
         }
         if (w.phase !== 'hang') return;
         if (w.pt === 0 && w.n === 0) events.push({ type: 'grab' });
         setPose(w, 'spider');
-        w.grip -= dt / 15;
-        const k = w.n ? Math.min(1, w.pt / SPIDER_SEC) : 1;
-        const gone = SPIDER_STEP * Math.max(0, w.n - 1 + k);
-        w.body.x = sec.start + 0.8 + gone;
-        w.body.y = sec.y + 0.15;
-        if (w.grip <= 0) return drop(w, 0, 0);
-        if (w.n >= sec.n) {
-            if (k >= 1) jump(w, sec.end + 0.7, sec.endY, 0.5, 0.3, 'leave', events);
-            return;
+        w.grip -= dt / 24;
+        if (w.pt === 0 && w.n === 0) w.regrip = Math.max(w.regrip, SPIDER.settle);
+        if (input.a && input.b) w.regrip = 0;
+        const placing = w.regrip > 0;
+        const moving = nextHand(w) === 'A' ? input.a : input.b;
+        const staying = nextHand(w) === 'A' ? input.b : input.a;
+        const settled = w.pt >= SPIDER.settled;
+        const done = w.n >= sec.n;
+        w.loose = done || (placing ? input.a && input.b : staying) ? 0 : w.loose + dt;
+        if (placing || done || !staying) w.charge = 0;
+        else if (!moving) w.charge += settled ? dt : 0;
+        else if (w.charge > 0) {
+            const { charge } = w;
+            w.charge = 0;
+            if (charge >= SPIDER.from && charge <= SPIDER.to) {
+                w.score += 20;
+                w.n += 1;
+                w.reach = 0;
+                go(w, 'hang');
+                events.push({ type: 'land' });
+            } else {
+                w.grip -= 0.06;
+                wrong(events);
+            }
         }
-        const press = take(w, input, k >= 1);
-        if (press && press !== nextHand(w)) {
-            w.grip -= 0.08;
-            wrong(events);
-        } else if (press) {
-            w.score += 20;
-            w.n += 1;
-            go(w, 'hang');
-            events.push({ type: 'step' });
-        }
+        w.reach = w.charge > 0 ? Math.min(1, w.charge / SPIDER.from) : Math.max(0, w.reach - dt / SPIDER.back);
+        const sink = placing || done ? 0 : w.loose > SPIDER.slip ? SPIDER.sink.both : w.charge > SPIDER.to ? SPIDER.sink.one : 0;
+        w.lift = Math.max(0, w.lift + (sink || -SPIDER.sink.climb) * dt);
+        w.lead += (SPIDER_STEP * (w.n + 0.6 * w.reach) - w.lead) * Math.min(1, dt * 14);
+        w.body.x = sec.start + SPIDER.start + w.lead;
+        w.body.y = sec.y + 0.15 - w.lift;
+        if (w.grip <= 0 || w.lift >= SPIDER.sink.limit) return drop(w, 0, 0);
+        if (done && settled) jump(w, sec.end + 0.7, sec.endY, 0.5, 0.3, 'leave', events);
     },
     wall(w, sec, input, dt, events) {
         const taps = input.pressed.filter((b) => b === 'A').length;
@@ -1720,7 +1734,17 @@ export function promptOf(w: World): Prompt | null {
             const power = kip(w.pt - cliffSec(w));
             return { text: 'みどりで B！ つぎの でっぱりへ', button: w.n + 1 < sec.n * HOLDS && power >= KIP.good ? 'B' : null, gauge: { at: power, from: KIP.good, to: 1, just: KIP.just } };
         }
-        case 'spider': return { text: 'てと あしを つっぱって A・B こうごに', button: w.phase === 'hang' ? nextHand(w) : null };
+        case 'spider': {
+            if (w.arc?.then === 'leave' || w.n >= sec.n) return { text: 'むこうぎしへ！', button: null };
+            if (w.phase !== 'hang') return { text: 'A も B も おして つっぱれ！', button: 'AB' };
+            const next = nextHand(w);
+            const stay = next === 'A' ? 'B' : 'A';
+            const gauge = { at: w.charge / SPIDER.end, from: SPIDER.from / SPIDER.end, to: SPIDER.to / SPIDER.end };
+            if (w.loose > 0) return { text: 'すべる！ A も B も おせ！', button: 'AB', gauge };
+            if (w.charge > SPIDER.to) return { text: `おそい！ ${next} を おして つっぱれ！`, button: 'AB', gauge };
+            if (w.charge >= SPIDER.from) return { text: `いまだ！ ${next} を おして つっぱれ！`, button: 'AB', gauge };
+            return { text: w.charge > 0 ? `まだ！ ${stay} は おしたまま` : `${next} だけ はなして まえへ！`, button: stay, gauge };
+        }
         case 'climb': return w.phase === 'air' ? null : { text: 'A・B こうごに れんだ！', button: w.phase === 'hang' ? nextHand(w) : null, mash: true };
     }
 }

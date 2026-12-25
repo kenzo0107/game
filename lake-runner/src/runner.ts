@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from './addons';
-import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
+import { BUTTON, DRIVER, GRIP_Z, REACH, DETOUR, SPIDER_HALF, SPIDER_STEP, WALL_DEPTH, WALL_H, barOf, buttonOf, gripY, hillHeight, holdOf, logOf, perchOf, plateOf } from './course';
 import type { Section } from './course';
-import { BOARD_SEC, SPIDER_SEC, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
+import { BOARD_SEC, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
 import { leanOf } from './solids';
@@ -737,12 +737,13 @@ export class Runner {
 
     private brace(w: World) {
         this.keep([...this.arms, ...this.legs]);
-        const k = smooth(w.n ? w.pt / SPIDER_SEC : 1);
-        for (const [limbs, base] of [[this.arms, 1.3], [this.legs, 0.28]] as const) {
+        const planted = w.body.x + SPIDER_STEP * w.n - w.lead;
+        for (const [limbs, ahead, base] of [[this.arms, 0.2, 1.3], [this.legs, 0.1, 0.28]] as const) {
             for (const limb of limbs) {
-                const lead = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
-                const offset = (lead ? 2 * k - 1 : 1 - 2 * k) * 0.13;
-                const target = v(w.body.x + (limbs === this.arms ? 0.3 : 0.1) + offset, w.body.y + base, limb.side * (SPIDER_HALF - 0.05));
+                const front = (w.n % 2 === 1) === (limb.side === -1) === (limbs === this.arms);
+                const x = planted + ahead + (front ? SPIDER_STEP / 2 : SPIDER_STEP * (2 * smooth(w.reach) - 0.5));
+                const off = front ? 0 : Math.sin(w.reach * Math.PI) * 0.16 + (w.charge > 0 ? 0.08 : 0);
+                const target = v(x, w.body.y + base, limb.side * (SPIDER_HALF - 0.05 - off));
                 reachLimb(limb, target, limbs === this.arms ? v(-0.2, -1, 0) : v(1, 0.5, 0), this.armBlend);
                 if (limbs === this.legs) aimBone(limb.end, v(0.6, -0.4, limb.side * 0.5), 0.6);
             }
