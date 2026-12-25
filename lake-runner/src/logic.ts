@@ -1,6 +1,6 @@
 import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, DRIVER, GRIP_STEP, HILL, HOLDS, LADDER_STEP, PERCH, PILLAR_R, PIPE, RAIL_COUNT, REACH, ROPE_LEN, SPIDER_STEP, SPINES, STAGES, BANK, DETOUR, HOIST, WALL_DEPTH, WALL_H, barOf, lastBar, cradleOf, diamondOf, isCross, hillHeight, holdOf, logOf, onHill, onPrism, perchOf, pillarOf, pivotOf, plateOf, railOf, screwOf, detourPath, hoistOf, trampolineOf, wallHeight } from './course';
 import type { Section, Stage } from './course';
-import { collide } from './solids';
+import { HIP, LEAN, collide } from './solids';
 
 export type Button = 'A' | 'B';
 export type Pose = 'idle' | 'run' | 'walk' | 'air' | 'balance' | 'hang' | 'rope' | 'climb' | 'ladder' | 'cliff' | 'spider' | 'board' | 'hug' | 'swim' | 'crawl' | 'sit' | 'hoist' | 'glide' | 'wallrun' | 'slide' | 'ledge' | 'fall' | 'knock' | 'cheer' | 'stretch' | 'psych';
@@ -109,12 +109,12 @@ export const PLATE_SLOPE = 0.45;
 const DEG = Math.PI / 180;
 /** 角度は、上の 面が 平らに なる ときを 0 とした かたむき（rad）。early〜late は 乗れる 角度で、これより 早いと 手前の 角が とぶ 体に 当たる。slow は 乗って いる 間の 回る 速さの 倍率。spare は、光って いる 間に 押しても 判定までの 1コマで 外れないための ゆとり */
 export const DIAMOND = { flight: 0.62, high: 0.47, early: -6 * DEG, late: 15 * DEG, just: 5 * DEG, slow: 0.3, spare: 2 * DEG };
-/** 「D」の 上の 立ち位置（m）。A 1回で stride 進み、回転に 1秒 back ずつ もどされる。せり上がる 角の brink 手前で 止まり、そこから leap までに 入ると ふみとどまって「X」を 待つ。steep（rad）より かたむくか、手前の 角まで もどされると すべり落ちるが、ふみとどまって いれば 角を こえて つぎの 面へ うつる。over は 角へ ふみだす 速さ（m/s） */
-export const RIDE = { land: -1.6, brink: 0.15, leap: 0.35, stride: 0.55, grip: 4, fast: 6, start: 1.5, back: 0.9, steep: 43 * DEG, over: 2 };
+/** 「D」の 上の 立ち位置（m）。A 1回で stride 進み、回転に 1秒 back ずつ もどされる。せり上がる 角の brink 手前で 止まり、そこから leap までに 入ると ふみとどまって「X」を 待つ。steep（rad）より かたむくか、手前の 角まで もどされると すべり落ちるが、ふみとどまって いれば 角を こえて つぎの 面へ うつる。over は 角へ ふみだす 速さ（m/s）、sway は 角の 上の ゆれ、kick は のりうつった ときの よろけ */
+export const RIDE = { land: -1.6, brink: 0.15, leap: 0.35, stride: 0.55, grip: 4, fast: 6, start: 1.5, back: 0.9, steep: 43 * DEG, over: 2, sway: { fall: 3, roll: 1, pace: 1.6, push: 4.5 }, kick: 1.2 };
 /** 「X」の よじのぼり。うでが 左へ at（rad）たおれた ころ、角が 手の とどく 高さに おりて くる。window は つかめる ずれ、flight は「D」から とびつく 時間。A 1回で pull よじのぼり、1秒 sag ずつ ずり落ちる。体は 1秒 rise までの 速さで ついて いく。steep まで たおれると ふり落とされる。slow は つかまって いる 間の 回る 速さの 倍率。near は、まん中だと うでに 体が かくれるので 手前へ よせる 幅 */
 export const CLING = { at: 25 * DEG, window: 7 * DEG, flight: 0.75, high: 0.35, out: 0.32, pull: 0.11, sag: 0.3, rise: 1.6, steep: 56 * DEG, slow: 0.13, near: 1.05 };
-/** 「X」の うでの 先に 立って から、つぎの うでを とおって 足場へ とびおりるまでの、うでを よこぎる 向きの 位置（m） */
-const CREST = { from: -0.75, leap: 0.95, land: 2, off: 3.4, speed: 3.2, hop: 0.5, high: 0.3, down: 0.75 };
+/** 「X」の うでの 先に 立って から、つぎの うでを とおって 足場へ とびおりるまでの、うでを よこぎる 向きの 位置（m）。hold は、うでの はしで とばずに いると 後ろへ たおれるまでの 時間 */
+const CREST = { from: -0.75, leap: 0.95, land: 2, off: 3.4, speed: 3.2, hop: 0.5, high: 0.3, down: 0.75, hold: 1.5 };
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
@@ -404,6 +404,15 @@ function drop(w: World, vx: number, vy: number, pose: Pose = 'fall') {
     w.body.since = 0;
     setPose(w, pose);
     go(w, 'falling');
+}
+
+/** 足もとを 軸に かたむいた 体を、腰を 軸に 回る 落ち方へ つなぐ */
+function topple(w: World, events: GameEvent[]) {
+    const way = Math.sign(w.body.tilt);
+    w.body.x += way * HIP * Math.sin(LEAN);
+    w.body.y -= HIP * (1 - Math.cos(LEAN));
+    events.push({ type: 'skid' });
+    drop(w, way * 2, 0.5);
 }
 
 function lose(w: World, events: GameEvent[], timedOut: boolean) {
@@ -1083,14 +1092,20 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.lead = CREST.from;
             return go(w, 'crest');
         }
-        if (w.phase === 'crest') {
+        if (w.phase === 'crest' || w.phase === 'brace') {
             setPose(w, 'walk');
             w.lag += dt * (1 - CLING.slow);
             const goal = w.lead < CROSS.half ? CREST.leap : CREST.off;
             w.lead = Math.min(goal, w.lead + CREST.speed * dt);
-            w.body.speed = CREST.speed;
+            w.body.speed = w.phase === 'crest' ? CREST.speed : 0;
             Object.assign(w.body, onCrest(sec, i, crossTurn(w, sec, i), w.lead));
-            if (w.lead < goal) return;
+            if (w.phase === 'crest') {
+                if (w.lead >= goal) go(w, 'brace');
+                return;
+            }
+            w.body.tilt = -(Math.min(1, w.pt / CREST.hold) ** 2);
+            if (w.pt >= CREST.hold) return topple(w, events);
+            if (!input.pressed.includes('B')) return;
             if (goal === CREST.off) return jump(w, sec.end + 0.4, sec.endY, CREST.down, DIAMOND.high, 'leave', events);
             w.lead = CREST.land;
             const to = onCrest(sec, i, crossTurn(w, sec, i, diamondClock(w) + CREST.hop * CLING.slow), w.lead);
@@ -1106,7 +1121,10 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             w.lead += move;
             w.body.speed = move / dt + sec.spin * DIAMOND.slow * diamondTop(turn, 0);
             Object.assign(w.body, onDiamond(sec, i, clock, w.lead));
+            w.body.tilt = teeter(w, w.body.tilt, w.t, RIDE.sway, input, dt);
+            if (Math.abs(w.body.tilt) > 1) return topple(w, events);
             if (!boardable(diamondTilt(sec, i, clock))) return;
+            w.body.tilt = w.tiltV = 0;
             w.power = RIDE.start;
             return go(w, 'ride');
         }
@@ -1121,7 +1139,10 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         w.body.speed = pace + sec.spin * DIAMOND.slow * diamondTop(diamondTurn(sec, i, clock), 0);
         Object.assign(w.body, onDiamond(sec, i, clock, w.lead));
         if (diamondTilt(sec, i, clock) > RIDE.steep || w.lead < diamondCorners(diamondTurn(sec, i, clock)).back) {
-            if (poised) return go(w, 'over');
+            if (poised) {
+                w.tiltV = w.random() < 0.5 ? -RIDE.kick : RIDE.kick;
+                return go(w, 'over');
+            }
             events.push({ type: 'skid' });
             return drop(w, -2, 0.5);
         }
@@ -1651,14 +1672,15 @@ export function promptOf(w: World): Prompt | null {
                 const { window } = CLING;
                 return { text: ready ? 'いまだ！ B で とびつけ！' : 'X の かどが くるまで まて！', button: ready ? 'B' : null, gauge: { at: Math.max(0, Math.min(1, at(diamondTilt(sec, 1, clingClock(w))))), from: at(-window), to: at(window), just: at(-DIAMOND.just), justTo: at(DIAMOND.just) } };
             }
-            if (w.phase === 'over') return { text: 'つぎの めんが たいらに なるまで まて！', button: null };
+            if (w.phase === 'over') return { text: 'A・B で バランスを とれ', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
             if (w.phase === 'ride') {
                 const off = diamondOff(sec, diamondClock(w));
                 return { text: 'A れんだで まえの はしへ！', button: 'A', mash: true, gauge: { at: Math.min(1, (w.lead - RIDE.land) / (off - RIDE.land)), from: 0.92, to: 1 } };
             }
             if (w.phase === 'cling') return { text: 'A れんだで よじのぼれ！', button: 'A', mash: true, gauge: { at: w.reach, from: 0.92, to: 1 } };
             if (w.arc?.then === 'cling') return { text: 'かどを つかめ！', button: null };
-            if (w.phase === 'crest' || w.arc?.then === 'crest') return { text: 'つぎの うでへ とびうつれ！', button: null };
+            if (w.phase === 'brace') return { text: w.lead < CROSS.half ? 'B で つぎの うでへ とべ！' : 'B で あしばへ とべ！', button: 'B', gauge: { at: 1 - w.pt / CREST.hold, from: 0, to: 1 } };
+            if (w.phase === 'crest' || w.arc?.then === 'crest') return { text: 'うでの はしへ！', button: null };
             if (w.arc?.then === 'drown') return { text: 'タイミングが あわない！', button: null };
             if (w.phase !== 'stand') return { text: w.arc && w.arc.then !== 'ride' ? 'あしばへ！' : 'まわる ひしがたへ！', button: null };
             const landing = diamondLanding(w, sec);

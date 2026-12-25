@@ -1,13 +1,15 @@
 import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, BANK, DETOUR, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, isCross, onPrism, perchOf, plateOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { PLATE_SLOPE, diamondClock, diamondTurn, seesawTilt } from './logic';
+import { PLATE_SLOPE, diamondClock, diamondTurn, sectionOf, seesawTilt } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
 interface Solid { at: Vec; half: Vec; axis?: 'x' | 'z'; angle?: number; round?: boolean; rhombus?: boolean }
 
 const BODY_R = 0.26;
-const HIP = 0.95;
+export const HIP = 0.95;
+/** 前か 後ろへ バランスを くずしきった ときの かたむき（rad） */
+export const LEAN = 0.6;
 const SPREAD = 0.58;
 const BOUNCE = 0.25;
 const SLIP = 7;
@@ -17,6 +19,7 @@ const WEDGED = 0.7;
 export function leanOf(w: World) {
     const { pose, since, tilt } = w.body;
     if (pose === 'knock') return { pitch: 0, roll: Math.sign(w.vz) * Math.min(1.9, since * 2.6), pivot: 0 };
+    if (sectionOf(w)?.kind === 'diamond' && tilt) return { pitch: -Math.sign(tilt) * Math.min(1.1, LEAN + since * 1.6), roll: 0, pivot: HIP };
     return { pitch: -Math.min(1.1, since * 1.6), roll: tilt * (0.6 + since), pivot: HIP };
 }
 

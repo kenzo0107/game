@@ -3,6 +3,7 @@ import { BANK, CROSS, DIAMOND_SHARP, DIAMOND_WIDE, HOIST, LADDER_STEP, STAGES, d
 import type { Section } from './course';
 import { DIAMOND, SPIDER, barLean, cancelCharge, createPractice, createWorld, diamondClock, diamondTilt, diamondTurn, hookable, nextHand, promptOf, screwTurn, sectionOf, step, swingAngle } from './logic';
 import type { Button, GameEvent, Input, World } from './logic';
+import { HIP, LEAN, leanOf } from './solids';
 import { player } from './autoplay';
 
 const DT = 1 / 60;
@@ -1389,7 +1390,9 @@ describe('まわる ひしがた', () => {
     };
     const mashing = (every: number) => {
         let ticks = 0;
+        const balance = player();
         return (w: World) => {
+            if (w.phase === 'over' || w.phase === 'brace') return balance(w);
             if (w.phase === 'poise') return promptOf(w)?.button ? pressing('B') : none;
             return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
@@ -1443,7 +1446,7 @@ describe('まわる ひしがた', () => {
                 if (visited.at(-1) !== w.phase) visited.push(w.phase);
                 return ['leave', 'falling'].includes(w.phase);
             }, 20);
-            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'air', 'crest', 'air', 'leave']);
+            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'brace', 'air', 'crest', 'brace', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
@@ -1505,10 +1508,42 @@ describe('まわる ひしがた', () => {
         expect(farthest).toBeLessThan(0.16);
     });
 
-    test('見のがして つぎの 面へ うつった あと 何も しないと ふり落とされる', () => {
+    const crossingOver = (seed: number) => {
         const w = poised();
+        w.random = seeded(seed);
         run(w, () => none, () => w.phase === 'over' || lost(w), 12);
         expect(w.phase).toBe('over');
+        return w;
+    };
+
+    test.each([
+        ['何も しない', none],
+        ['A を 押しっぱなしに する', { ...none, a: true }],
+        ['B を 押しっぱなしに する', { ...none, b: true }],
+    ])('角を こえる ときに %s と、バランスを くずして 落ちる', (_, input) => {
+        // よろける 向きは 乱数で きまる
+        for (const seed of [1, 99999999]) {
+            const w = crossingOver(seed);
+            const events = run(w, () => input, () => w.phase !== 'over', 10);
+            expect(w.phase).toBe('falling');
+            expect(events.some((e) => e.type === 'skid')).toBe(true);
+            run(w, () => none, lost, 10);
+            expect([w.n, w.status]).toEqual([1, 'down']);
+        }
+    });
+
+    test('角を こえる ときに かたむきと 逆の ボタンで おし返すと、つぎの 面に のれる', () => {
+        for (const seed of [1, 99999999]) {
+            const w = crossingOver(seed);
+            expect(promptOf(w)?.button).toBe('AB');
+            run(w, player(), () => w.phase !== 'over', 10);
+            expect([w.phase, w.body.tilt]).toEqual(['ride', 0]);
+        }
+    });
+
+    test('つぎの 面に のった あと 何も しないと ふり落とされる', () => {
+        const w = crossingOver(1);
+        run(w, player(), () => w.phase === 'ride' || lost(w), 10);
         run(w, () => none, lost, 20);
         expect([w.n, w.status]).toEqual([1, 'down']);
     });
@@ -1519,8 +1554,39 @@ describe('まわる ひしがた', () => {
         run(w, mashing(9), () => w.phase !== 'cling', 5);
         expect(w.phase).toBe('crest');
         expect(w.body.y - hanging).toBeGreaterThan(1.5);
-        run(w, () => none, () => w.phase === 'leave' || lost(w), 5);
-        expect(w.phase).toBe('leave');
+    });
+
+    test.each([0, 1])('「X」の うでを %i 回 とびうつった あと B を おさないと、うでから 落ちる', (hops) => {
+        const w = clinging();
+        const climb = mashing(9);
+        let jumps = 0;
+        run(w, (now) => {
+            if (now.phase !== 'brace') return climb(now);
+            return jumps < hops ? (jumps++, pressing('B')) : none;
+        }, lost, 14);
+        expect([jumps, w.n, w.status]).toEqual([hops, 2, 'down']);
+    });
+
+    test('「X」の うでの はしで B を 2回 おすと 足場へ うつれる', () => {
+        const w = clinging();
+        const climb = mashing(9);
+        let jumps = 0;
+        run(w, (now) => (now.phase === 'brace' ? (jumps++, pressing('B')) : climb(now)), () => w.phase === 'leave' || lost(w), 14);
+        expect([jumps, w.phase]).toEqual([2, 'leave']);
+    });
+
+    test('バランスを くずして 落ちはじめる ときに、体の むきと 腰の 位置が とばない', () => {
+        const w = clinging();
+        run(w, mashing(9), () => w.phase === 'brace', 5);
+        const hip = () => [w.body.x + Math.sin(LEAN * w.body.tilt) * HIP, w.body.y + Math.cos(LEAN * w.body.tilt) * HIP];
+        let before = hip();
+        run(w, () => none, () => {
+            if (w.phase === 'falling') return true;
+            before = hip();
+            return false;
+        }, 5);
+        expect(leanOf(w).pitch).toBeCloseTo(LEAN, 1);
+        expect(Math.hypot(w.body.x - before[0], w.body.y + HIP - before[1])).toBeLessThan(0.1);
     });
 
     test('つかまった あと B を 連打しても のぼれない', () => {

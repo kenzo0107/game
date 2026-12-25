@@ -5,7 +5,7 @@ import type { Section } from './course';
 import { BEARING, BOARD_SEC, HOISTING, barLean, cliffSec, crouching, detourHeading, heldCorner, ladderPower, onTrampoline, scootOf, sectionOf, seesawTilt, sinking, swingAngle } from './logic';
 import type { Pose, World } from './logic';
 import { psychAt, stretchAt } from './opening';
-import { leanOf } from './solids';
+import { LEAN, leanOf } from './solids';
 
 type Clip = 'Idle' | 'Walk' | 'Jog' | 'Sprint' | 'JumpStart' | 'JumpLand' | 'Roll' | 'Hit' | 'Dance';
 const CLIPS: Clip[] = ['Idle', 'Walk', 'Jog', 'Sprint', 'JumpStart', 'JumpLand', 'Roll', 'Hit', 'Dance'];
@@ -308,7 +308,7 @@ export class Runner {
             pitch = 0.22 + Math.sin(w.t * 31) * 0.012;
         } else if (pose === 'ledge' && sec) {
             f.position.x = -0.32 * (1 - smooth((w.body.y - (ledgeOf(w, sec).y - REACH)) / REACH));
-        } else if (this.onRhombus(w, sec)) pitch = -0.22;
+        } else if (this.onRhombus(w, sec)) pitch = w.phase === 'over' || w.phase === 'brace' ? -LEAN * tilt : -0.22;
         else if (onSeesaw(w, sec)) pitch = -seesawTilt(w) * 0.9;
         else if (pose === 'run') pitch = -0.08;
         this.pitch = pose === 'fall' ? pitch : this.pitch + (pitch - this.pitch) * Math.min(1, dt * 10);
