@@ -8,12 +8,13 @@ import type { Runner } from './runner';
 import { MOODS, buildScenery } from './scenery';
 
 interface View { from: [number, number, number]; to: [number, number, number] }
-const VIEWS: Record<Section['kind'] | 'bank' | 'goal' | 'cheer' | 'opening' | 'closeup', View> = {
+const VIEWS: Record<Section['kind'] | 'bank' | 'shoulder' | 'goal' | 'cheer' | 'opening' | 'closeup', View> = {
     seesaw: { from: [0.8, 1.3, 8.6], to: [0.8, 0.9, 0] },
     hill: { from: [-1.6, 2.4, 7.4], to: [1.4, 0.9, 0] },
     bank: { from: [2.6, 4.5, 7.4], to: [1.3, 0.8, 0] },
     screw: { from: [3.4, 2.9, 8.2], to: [1.3, 0.9, 0] },
     hoist: { from: [-2.9, 1.5, 3.1], to: [0.6, 0.95, 0] },
+    shoulder: { from: [1.9, 0.95, 2.9], to: [0.1, 0.75, 0] },
     swim: { from: [-2, 2.4, 5.6], to: [1, 0.5, 0] },
     belt: { from: [-2.6, 1.9, 4.6], to: [1.2, 0.5, 0] },
     lift: { from: [-3, 1.8, 4.6], to: [0.8, 1, 0] },
@@ -144,8 +145,10 @@ export class Scene {
         const goal = sectionOf(w)?.kind ?? 'goal';
         // ぶらさがる ときと おなじ 高さから 写すと、奥で 待つ 選手が ぼうに かくれる
         const onBank = goal === 'screw' && ['approach', 'watch', 'dash'].includes(w.phase);
+        // もちあげる ときと おなじ うしろから 写すと、かべを うけとめる かたと せなかが かべに かくれる
+        const shouldering = goal === 'hoist' && ['shoulder', 'under'].includes(w.phase);
         const warming = isWarming(w);
-        const view = VIEWS[warming ? w.body.pose === 'psych' ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : goal];
+        const view = VIEWS[warming ? w.body.pose === 'psych' ? 'closeup' : 'opening' : w.status === 'clear' || w.status === 'done' ? 'cheer' : onBank ? 'bank' : shouldering ? 'shoulder' : goal];
         const base = (goal === 'diamond' || goal === 'seesaw') && w.phase !== 'leave' ? sectionOf(w)!.y : y;
         const floor = Math.max(base, w.status === 'down' || w.phase === 'falling' ? 0.9 : 0);
         const eye = new THREE.Vector3(x, floor, z * 0.4).add(new THREE.Vector3(...view.from));

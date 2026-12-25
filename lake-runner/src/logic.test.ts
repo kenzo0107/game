@@ -828,20 +828,52 @@ describe('あたらしい 障害', () => {
             expect(w.phase).toBe('heave');
         });
 
-        test('かべの 下に いる あいだは もちあがった ままで、くぐりぬけてから 落ちる', () => {
+        const lifted = () => {
             const w = squatted();
+            run(w, mash(8, ['A']), () => w.phase === 'shoulder', 10);
+            expect(w.phase).toBe('shoulder');
+            return w;
+        };
+
+        test('もちあげた かべは 1回 落ちて きて、くぐる 前に かたと せなかで うけとめられる', () => {
+            const w = lifted();
+            expect(w.lift).toBe(1);
+            const events = run(w, () => none, () => w.phase === 'under', 3);
+            expect(events.filter((e) => e.type === 'land')).toHaveLength(1);
+            expect(w.lift).toBeCloseTo(HOIST.carry, 1);
+        });
+
+        test('かべの 下に いる あいだは せなかに のった ままで、くぐりぬけてから 落ちる', () => {
+            const w = lifted();
             const wall = hoistOf(sectionOf(w)!, 0);
-            run(w, mash(8, ['A']), () => w.phase === 'under', 10);
             let last = w.body.x;
-            run(w, () => none, () => {
-                if (w.phase !== 'under') return true;
-                expect(w.lift).toBeGreaterThan(0.85);
+            const events = run(w, () => none, () => {
+                if (w.n > 0) return true;
+                expect(w.lift).toBeGreaterThan(HOIST.carry - 0.1);
                 expect(w.body.x).toBeGreaterThanOrEqual(last);
                 last = w.body.x;
                 return false;
             }, 5);
             expect(w.n).toBe(1);
+            expect(events.at(-1)!.type).toBe('knock');
             expect(w.body.x).toBeGreaterThan(wall + HOIST.thick / 2);
+        });
+
+        test('かべを せおって いる あいだは、1歩ごとに 止まって ふんばる', () => {
+            const w = lifted();
+            run(w, () => none, () => w.phase === 'under', 3);
+            let stops = 0;
+            let moving = true;
+            let last = w.body.x;
+            run(w, () => none, () => {
+                if (w.phase !== 'under') return true;
+                const moved = w.body.x - last > 1e-6;
+                if (moving && !moved) stops += 1;
+                moving = moved;
+                last = w.body.x;
+                return false;
+            }, 5);
+            expect(stops).toBe(HOIST.steps);
         });
 
         test('おくの かべほど おもく、もちあげるのに 時間が かかる', () => {
@@ -850,7 +882,7 @@ describe('あたらしい 障害', () => {
             const secs = [0, 1, 2].map((n) => {
                 run(w, () => none, () => w.phase === 'heave' && w.n === n, 10);
                 const from = w.t;
-                run(w, control, () => w.phase === 'under', 10);
+                run(w, control, () => w.phase === 'shoulder', 10);
                 return w.t - from;
             });
             expect(secs[0]).toBeLessThan(secs[1]);

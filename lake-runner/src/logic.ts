@@ -140,8 +140,8 @@ const SCREW = { reach: 0.6, ramp: 0.6, early: 1.4, late: 2.1, slip: 0.65, grip: 
 const DASH = { tap: 0.12, cool: 0.8, need: 0.55, top: 5, still: 0.3, grip: 6 };
 /** hit より ほねが 近づくと はじかれる（m）。lags は 案内を 出す とき 見こむ、押すまでの おくれ。early は 着く 前に 受けつける 時間 */
 const BONING = { step: 0.48, hit: 0.31, lags: [0, 0.1, 0.2], early: 0.2, rest: 0.35, just: 0.65 };
-/** 1回の れんだで taps ふえ、1秒に back さがる。just は すばやく もちあげたと みとめる 時間、pass は くぐる 時間（秒） */
-const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, just: 2.5, pass: 1.7 };
+/** 1回の れんだで taps ふえ、1秒に back さがる。just は すばやく もちあげたと みとめる 時間、fall は もちあげた かべが かたと せなかに 落ちて くるまで、brace は 落ちて きた かべを こらえて 立てなおすまで、pass は くぐる 時間（秒）。sag は うけとめた ときと 1歩ごとに 沈む 高さ（もちあげる 高さに たいする 割合） */
+export const HOISTING = { taps: [0.13, 0.105, 0.085], back: 0.2, just: 2.5, fall: 0.32, brace: 0.4, pass: 2.4, sag: 0.05 };
 const SWIM = { from: 1, deep: 1, breath: 16, stroke: 0.36, back: 0.55 };
 /** ながれが 強まる 前の warn から、B で ふんばる 案内を 出す */
 const BELT = { from: 1.3, stride: 0.36, slow: 0.7, fast: 2.8, braced: 0.08, cycle: 3.4, warn: 1.8, surge: 2.3 };
@@ -412,9 +412,10 @@ function lose(w: World, events: GameEvent[], timedOut: boolean) {
     events.push({ type: timedOut ? 'timeup' : 'splash' });
 }
 
-export const HOIST_STRIDE = (HOIST.to - HOIST.from - HOIST.sway) / HOIST.steps;
-/** 1歩ごとに ふみこんで 進む、体の 位置（歩） */
-const trudge = (steps: number) => steps - Math.sin(steps * Math.PI * 2) * 0.1;
+export const HOIST_STRIDE = (HOIST.to - HOIST.hold) / HOIST.steps;
+/** 1歩の うち、足を ふみだす 終わりと、体を おしだす はじまり（割合） */
+export const TRUDGE = { foot: 0.55, push: 0.35 };
+const pushed = (steps: number) => ease(steps - Math.floor(steps), TRUDGE.push, 1);
 
 const wrong = (events: GameEvent[]) => events.push({ type: 'slip' });
 
@@ -697,14 +698,27 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             if (w.power < 1) return;
             rate(w, w.pt <= HOISTING.just, events);
             events.push({ type: 'grab' });
-            go(w, 'under');
+            w.lead = w.body.x;
+            w.lift = 1;
+            go(w, 'shoulder');
             return;
         }
-        w.lift += (1 - w.lift) * Math.min(1, dt * 14);
+        const hold = hoistOf(sec, w.n) + HOIST.hold;
+        if (w.phase === 'shoulder') {
+            const { fall, brace, sag } = HOISTING;
+            const landed = w.pt - fall;
+            w.body.x = w.lead + (hold - w.lead) * ease(w.pt, 0, fall);
+            if (landed >= 0 && landed < dt) events.push({ type: 'land' });
+            w.lift = landed < 0 ? 1 - (1 - HOIST.carry) * (w.pt / fall) ** 2 : HOIST.carry - sag * Math.sin(Math.min(1, landed / brace) * Math.PI);
+            if (landed >= brace) go(w, 'under');
+            return;
+        }
         const before = w.reach;
         w.reach = Math.min(HOIST.steps, (w.pt / HOISTING.pass) * HOIST.steps);
-        if (Math.floor(w.reach) > Math.floor(before)) events.push({ type: 'step' });
-        w.body.x = from + HOIST.sway * w.lift ** 2 + HOIST_STRIDE * trudge(w.reach);
+        if (Math.floor(w.reach - TRUDGE.foot) > Math.floor(before - TRUDGE.foot)) events.push({ type: 'step' });
+        const step = pushed(w.reach);
+        w.lift = HOIST.carry - HOISTING.sag * 0.6 * Math.sin(((w.reach % 1) / TRUDGE.push) * Math.PI) * (w.reach % 1 < TRUDGE.push ? 1 : 0);
+        w.body.x = hold + HOIST_STRIDE * (Math.floor(w.reach) + step);
         if (w.reach < HOIST.steps) return;
         events.push({ type: 'knock' });
         w.n += 1;
@@ -1708,7 +1722,8 @@ export function promptOf(w: World): Prompt | null {
             return { text: w.n === PERCH.pocket ? 'こんどは ぎゃくまわり！ ほねを やりすごせ' : 'ほねの あいだで まて', button: null };
         }
         case 'hoist': {
-            if (w.phase === 'under') return { text: 'ささえながら くぐれー！', button: null };
+            if (w.phase === 'shoulder') return { text: 'かたと せなかで うけとめろ！', button: null };
+            if (w.phase === 'under') return { text: 'せなかで ささえて くぐれー！', button: null };
             if (w.phase !== 'heave') return { text: 'こしを おとして もちあげるぞ', button: null };
             const text = ['A でも B でも れんだ！ もちあげろ', '2まいめは もっと おもい！ れんだ', 'さいごだ！ ぜんりょくで れんだ'][w.n];
             return { text, button: 'AB', mash: true, gauge: { at: w.power, from: 0.94, to: 1, heat: w.n } };

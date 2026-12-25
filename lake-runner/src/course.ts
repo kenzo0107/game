@@ -34,8 +34,8 @@ export const DRIVER = { arm: 3.2, r: 0.15, chest: 1.12, hold: 2.43, lift: 0.75, 
 export const BANK = { line: 1.25, high: 1.2, low: 0.6, tilt: 0.42, from: -2.6, end: 2.8, back: -4.2 };
 /** デッキから ボタンの 立ち台への まわり道。デッキの はしの turn 手前で 奥へ それ、corner 手前で まがり終える（m） */
 export const DETOUR = { turn: 4, corner: 0.9 };
-/** foot は おろした かべの 下の すきま（手を 入れる ところ）、rise は もちあげる 高さ、from と to は かべの 芯から みた しゃがむ 位置と 手を はなす 位置、sway は もちあげながら 足は そのままで 体を かべの 下へ 入れる 距離、steps は くぐる あいだの 歩数（m） */
-export const HOIST = { count: 3, gap: 3.2, thick: 0.6, foot: 0.34, rise: 1.02, from: -0.78, to: 0.58, sway: 0.32, steps: 4 };
+/** foot は おろした かべの 下の すきま（手を 入れる ところ）、rise は もちあげる 高さ、from と to は かべの 芯から みた しゃがむ 位置と 手を はなす 位置、sway は もちあげながら 足は そのままで 体を かべの 下へ 入れる 距離、hold は かたと せなかで うけとめる 位置、carry は うけとめて いる 間の 高さ（rise に たいする 割合）、steps は くぐる あいだの 歩数（m） */
+export const HOIST = { count: 3, gap: 3.2, thick: 0.6, foot: 0.34, rise: 1.02, from: -0.78, to: 0.62, sway: 0.32, hold: -0.35, carry: 0.47, steps: 4 };
 const LIFT_GAP = 2.6;
 export const LIFTS = 3;
 export const BELT_FROM = 0.9;
