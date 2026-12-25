@@ -2208,6 +2208,20 @@ describe('トラップと 同時の ターン', () => {
     expect(cuts.map((c) => c.ballFrom)).toEqual([positions.b2, positions.b1, s.beats['dp-2'].positions.t1, s.beats['dp-3'].positions.m1]);
   });
 
+  it('まん中から サイドへ：サイドを ふさいで いた 相手が、まん中へ 出した あとに 寄って きて、サイドへの 道が あく', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'hexagon')!;
+    const [first, second, last] = [beats[start], beats['hx-2'], beats['hx-3']];
+    const clearance = (b: Beat, to: string) => Math.min(...['p1', 'p2', 'p3'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
+    expect(first.shut).toBe('s2');
+    for (const p2 of [first.positions.p2, first.closes!.p2]) expect(distanceToSegment(p2, first.positions.c2, first.positions.s2)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(clearance(first, 'm1')).toBeGreaterThan(PASS_CLEARANCE_M);
+    expect(second.reacts).toEqual(['p2']);
+    expect(dist(second.positions.p2, second.positions.m1)).toBeLessThan(dist(first.closes!.p2, first.positions.m1));
+    expect(clearance(second, 's2')).toBeGreaterThan(PASS_CLEARANCE_M);
+    for (const b of [first, second]) expect(clearance(b, 'w2'), b.id).toBeLessThan(PASS_CLEARANCE_M);
+    expect(clearance(last, 'w2')).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };

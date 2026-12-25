@@ -2381,59 +2381,64 @@ function diamondStage(): Stage {
   };
 }
 
-const HEXAGON_HOME = ['c1', 'c2', 'm1', 'm2', 's1', 's2', 'w1', 'w2'];
-const HEXAGON_AWAY = ['p1', 'p2', 'p3', 'p4'];
+const HEXAGON_HOME = ['c2', 'm1', 's2', 'w2'];
+const HEXAGON_AWAY = ['p1', 'p2', 'p3'];
 
 function hexagonStage(): Stage {
+  const tags = {
+    c2: { name: '出し手', role: 'うしろから 攻めを 始める' },
+    m1: { name: 'まん中', role: 'ボールを もらって、サイドへ つなぐ' },
+    s2: { name: 'サイド', role: 'ここから 前へ 出せる' },
+    w2: { name: '前', role: '最後に とどけたい ところ' },
+  };
   const beats: Beat[] = [
     {
       id: 'hx-1',
-      caption: 'CB どうしで 回して、動かそう',
-      holder: 'c1',
-      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -3], w1: [-7.5, 11], w2: [6, 11], p1: [-4, -6], p2: [4, -4], p3: [3, 4], p4: [-1, 7] }),
-      tags: { c1: { name: 'CB', role: 'うしろの まん中' }, c2: { name: 'CB', role: 'うしろの まん中' }, m1: { name: 'MF', role: 'まん中で つなぐ' }, s2: { name: 'SB', role: 'サイド' }, w2: { name: 'FW', role: 'いちばん 前' } },
+      caption: 'サイドへの 道が ふさがれた！ どこへ 出す？',
+      holder: 'c2',
+      positions: at({ c2: [3, -10], m1: [0, -3], s2: [9.6, -3], w2: [5, 12], p1: [-5, -5], p2: [5.4, -7.4], p3: [4, 3] }),
+      tags,
+      thoughts: { p2: '通さない！' },
+      shut: 's2',
+      closes: at({ p2: [4.3, -8.6] }),
+      timeLimit: 4.5,
       options: [
-        { kind: 'pass', to: 'c2', grade: 'good', result: { type: 'next', beat: 'hx-2' }, note: 'となりの CB へ。相手が ボールを 追って 出てきた' },
+        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'hx-2' }, note: 'サイドが だめなら まん中へ！ 相手は サイドを ふさいで いたから、まん中は あいて いた' },
+        { kind: 'pass', to: 's2', grade: 'risky', result: { type: 'lost', by: 'p2' }, note: 'サイドへの 道には 相手が いた。あいて いる まん中へ 出そう' },
       ],
     },
     {
       id: 'hx-2',
-      caption: 'SB への コースを 消された！ どこへ？',
-      holder: 'c2',
-      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -3], w1: [-7.5, 11], w2: [6, 11], p1: [-4, -5], p2: [6, -7.5], p3: [3.5, 3.5], p4: [-1, 7] }),
-      timeLimit: 3.5,
+      caption: '相手が 寄って きた！ どこが あいた？',
+      holder: 'm1',
+      positions: at({ c2: [3, -10], m1: [0, -3], s2: [9, -1], w2: [5, 12], p1: [-3, -4], p2: [3.2, -5.8], p3: [2, 3] }),
+      tags,
+      thoughts: { p2: '止めなきゃ！' },
+      reacts: ['p2'],
+      timeLimit: 4,
       options: [
-        { kind: 'pass', to: 'm1', grade: 'cool', result: { type: 'next', beat: 'hx-3' }, note: '外を 消されたので、中の MF へ。寄せてきた 相手の 内側を 通した！' },
-        { kind: 'pass', to: 's2', grade: 'risky', result: { type: 'lost', by: 'p2' }, note: '寄せてきた 相手は、SB への コースを 消しながら 出てきていた' },
+        { kind: 'pass', to: 's2', grade: 'cool', result: { type: 'next', beat: 'hx-3' }, note: 'ふさいで いた 相手が まん中へ 来たから、サイドが あいた！' },
+        { kind: 'pass', to: 'w2', grade: 'risky', result: { type: 'lost', by: 'p3' }, note: '前への 道には まだ 相手が いる。あいた サイドへ 出そう' },
       ],
     },
     {
       id: 'hx-3',
-      caption: 'MF が 受けた！ 外が あいた',
-      holder: 'm1',
-      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, -1], w1: [-7.5, 11], w2: [6, 11], p1: [-2.5, -4], p2: [3.5, -6], p3: [4, 4], p4: [-1, 7] }),
-      timeLimit: 3.5,
-      options: [
-        { kind: 'pass', to: 's2', grade: 'good', result: { type: 'next', beat: 'hx-4' }, note: '中を 通してから 外へ。さっき 消されていた SB が フリーに なった' },
-      ],
-    },
-    {
-      id: 'hx-4',
-      caption: 'SB が 前を 向いた！ FW へ',
+      caption: 'サイドから 前が 見えた！ どこへ 出す？',
       holder: 's2',
-      positions: at({ c1: [-6, -10], c2: [3, -10], m1: [0, -3], m2: [-5, 4.5], s1: [-11.5, -1], s2: [11.5, 1], w1: [-7.5, 11], w2: [6, 11], p1: [-2, -4], p2: [5, -4], p3: [7, 3.5], p4: [1, 7] }),
+      positions: at({ c2: [3, -10], m1: [0, -3], s2: [9.6, 1], w2: [5, 12], p1: [-1.5, -1.5], p2: [4.5, -2.5], p3: [4, 3.5] }),
+      tags,
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'w2', grade: 'cool', result: { type: 'clear' }, note: 'CB → CB → MF → SB → FW。外を 消されても 中を 通して、外から 前へ 進んだ！' },
+        { kind: 'pass', to: 'w2', grade: 'cool', result: { type: 'clear' }, note: '前へ とどいた！ まん中を 通したから、ふさがれて いた サイドを 使えた' },
       ],
     },
   ];
   return {
     id: 'hexagon',
-    title: '外を 消されたら 中へ',
-    theme: 'MF を 通して 外から 前へ',
-    tip: '相手が 外から 寄せて SB への コースを 消してきたら、むりに 外へ 出さずに 中の MF へ。寄せてきた 相手が 中へ 入ると、今度は 外が あく。中を 通してから 外へ 出そう。',
-    mission: { goal: 'いちばん 前の FW へ とどけろ！', key: '外が ふさがれたら、中を 通す' },
+    title: 'まん中から サイドへ',
+    theme: 'ふさがれた サイドを あける',
+    tip: 'サイドへ 出したいのに、相手が 道を ふさいで いる。そんな ときは、まず あいて いる まん中へ。相手は あわてて まん中へ 寄って くるから、ふさがれて いた サイドが あく。そこへ 出せば、前へ 進める。',
+    mission: { goal: '「前」の 味方へ とどけろ！', key: 'まん中へ 出して、サイドを あける' },
     clearHeadline: 'ロンド クリア！',
     book: [
       { pages: '196-197', title: '「六角形」ロンド', text: '相手が 外（SB）を 消すように 寄せてきたら、CB どうしの きょりを 縮め、MF との 関係を 使って 外から 前へ 進む。' },
@@ -2443,10 +2448,10 @@ function hexagonStage(): Stage {
     cones: [
       { x: -7, y: -12 },
       { x: 7, y: -12 },
-      { x: 13, y: 0 },
-      { x: 7, y: 12 },
-      { x: -7, y: 12 },
-      { x: -13, y: 0 },
+      { x: 10.5, y: 0 },
+      { x: 7, y: 14 },
+      { x: -7, y: 14 },
+      { x: -10.5, y: 0 },
     ],
     beats: Object.fromEntries(beats.map((b) => [b.id, b])),
   };
