@@ -1460,6 +1460,17 @@ describe('2ゾーンの 3対1', () => {
   const corners = [{ x: 12, y: 7 }, { x: 12, y: -7 }];
   const team = (b: Beat, t: 'home' | 'away') => playersAt(s, b).filter((p) => p.team === t).map((p) => p.id);
 
+  it('さいしょの 相手は 上から 寄せるので、上へ 止めると つかまり、右へ 止めると 相手から はなれる', () => {
+    const { positions, holder, options } = s.beats['ro11-1'];
+    const [ball, rival] = [positions[holder], positions.a1];
+    expect(rival.y - ball.y).toBeGreaterThan(Math.abs(rival.x - ball.x) * 1.5);
+    const trap = (x: number, y: number) => matchOption(s.beats['ro11-1'], { dir: { x, y }, power: 1, dribble: false });
+    expect(trap(0, 1)!.result).toEqual({ type: 'lost', by: 'a1', how: 'pressed' });
+    expect(trap(1, 0)).toBe(options.find((o) => o.grade === 'cool'));
+    const next = s.beats['ro11-2'].positions;
+    expect(dist(next[holder], next.a1)).toBeGreaterThan(dist(ball, rival));
+  });
+
   it('左の ゾーンで とられ、右の ゾーンで つづける', () => {
     expect(steal.positions[steal.holder].x).toBeLessThan(0);
     for (const { x } of Object.values(resumed.positions)) expect(x).toBeGreaterThan(0);

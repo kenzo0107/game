@@ -617,20 +617,21 @@ function controlStage(): Stage {
   const beats: Beat[] = [
     {
       id: 'ro11-1',
-      caption: 'いきおいよく 出てくる。どう 止める？',
+      caption: '上から 出てくる！ どう 止める？',
       holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [-1, -6], a1: [-8.5, -4] }),
+      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [-1, -6], a1: [-9.3, -2.8] }),
       timeLimit: 3,
       options: [
         { kind: 'touch', dir: { x: 1, y: 0 }, grade: 'cool', result: { type: 'next', beat: 'ro11-2' }, note: '動きながら 止めた！ 出てきた 相手の 横を ぬけた（動く コントロール）' },
-        { kind: 'touch', dir: { x: 0, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '出てくる 相手の 前で 止まると、つかまった' },
+        { kind: 'touch', dir: { x: 0.3, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '上から 出てくる 相手の ほうへ 止めて、つかまった。相手の いない 右へ 止めよう' },
+        { kind: 'touch', dir: { x: 0, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '下は すぐ ラインで、にげる 場所が なくて つかまった' },
       ],
     },
     {
       id: 'ro11-2',
       caption: 'こえた！ 右へ',
       holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-9, -4.5] }),
+      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-9.6, -4.9] }),
       timeLimit: 3.5,
       options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro11-3' }, note: '右の 味方へ' }],
     },
