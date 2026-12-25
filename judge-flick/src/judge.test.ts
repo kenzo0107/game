@@ -2152,6 +2152,16 @@ describe('トラップと 同時の ターン', () => {
     for (const id of ['d1', 'd2', 'd3']) expect(distanceToSegment(next.positions[id], next.positions.h2, next.positions.h3), id).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
+  it('ななめに 顔を 出す：はじめは 向こうへ 直接 出せず、中つぎが 相手を つり出すと、相手 3人より 前に いる 向こうへの 道が あく', () => {
+    const { beats, start } = STAGES.find((s) => s.id === 'diagonal')!;
+    const [first, last] = [beats[start], beats['dg-3']];
+    const clearance = (b: Beat) => Math.min(...['d1', 'd2', 'd3'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions.h3)));
+    expect(first.shut).toBe('h3');
+    expect(clearance(first)).toBeLessThan(PASS_CLEARANCE_M);
+    expect(clearance(last)).toBeGreaterThan(PASS_CLEARANCE_M);
+    for (const b of Object.values(beats)) for (const id of ['h1', 'h2', 'd1', 'd2', 'd3']) expect(b.positions.h3.y - b.positions[id].y, `${b.id} ${id}`).toBeGreaterThan(5);
+  });
+
   it('寄せた 相手は、つぎの 場面で うしろへ 下がらない', () => {
     const now = { a2: { x: 7, y: -4 } };
     const closed = { a2: { x: 9.3, y: -1.7 } };

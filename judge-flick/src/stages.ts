@@ -2247,17 +2247,25 @@ const DIAGONAL_HOME = ['h1', 'h2', 'h3'];
 const DIAGONAL_AWAY = ['d1', 'd2', 'd3'];
 
 function diagonalStage(): Stage {
+  const tags = {
+    h1: { name: '出し手', role: '向こうへ 直接は 出せない' },
+    h2: { name: '中つぎ', role: 'ボールを もらって、向こうへ とどける' },
+    h3: { name: '向こう', role: '最後に とどけたい ところ' },
+  };
   const beats: Beat[] = [
     {
       id: 'dg-1',
-      caption: 'うしろに もう 1人 いる。どこで 受ける？',
+      caption: '向こうへの 道が ない！ 中つぎは どこで もらう？',
       holder: 'h1',
       mover: 'h2',
-      positions: at({ h1: [-8, -8], h2: [-10.5, 8], h3: [8, -8], d1: [-5.4, -8.2], d2: [-10.5, -0.5], d3: [5, 2] }),
+      positions: at({ h1: [-8, -8], h2: [-10.5, 8], h3: [9, 15], d1: [-5.4, -8.2], d2: [-10.5, -0.5], d3: [4, 8.2] }),
+      tags,
+      shows: ['h3'],
+      shut: 'h3',
       closes: at({ d2: [-8.5, -4.3] }),
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h2', spot: { x: 0, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'dg-2' }, note: '相手の 真うしろから ななめに ずれて 顔を 出した！ パスの 通り道が あいた' },
+        { kind: 'support', to: 'h2', spot: { x: 0, y: 8 }, grade: 'cool', result: { type: 'next', beat: 'dg-2' }, note: '相手の 真うしろから ななめに ずれて 顔を 出した！ 向こうへ つなぐ 中つぎが できた' },
         { kind: 'support', to: 'h2', spot: { x: -10.5, y: 8.5 }, grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '相手の 真うしろに かくれたまま だった。ボールと 自分の あいだに 相手が いると 通らない' },
       ],
     },
@@ -2265,30 +2273,35 @@ function diagonalStage(): Stage {
       id: 'dg-2',
       caption: '右から 相手が 来る！ どっちへ 止める？',
       holder: 'h2',
-      positions: at({ h1: [-8, -8], h2: [0, 8], h3: [8, -8], d1: [-3, -5], d2: [-7, -0.5], d3: [3.2, 6.8] }),
+      positions: at({ h1: [-8, -8], h2: [0, 8], h3: [9, 15], d1: [-3, -5], d2: [-7, -0.5], d3: [3.2, 6.8] }),
+      tags,
+      shows: ['h3'],
       timeLimit: 3.5,
       options: [
-        { kind: 'touch', dir: { x: -1, y: 0.12 }, grade: 'cool', result: { type: 'next', beat: 'dg-3' }, note: '相手と 反対へ 止めて、きょりを とった！ 顔を 上げて 遠くを 見る 時間が できた' },
+        { kind: 'touch', dir: { x: -1, y: 0.12 }, grade: 'cool', result: { type: 'next', beat: 'dg-3' }, note: '相手と 反対へ 止めて、きょりを とった！ 向こうを ふさいで いた 相手が 出てきて、道が あいた' },
         { kind: 'touch', dir: { x: 1, y: 0 }, grade: 'risky', result: { type: 'lost', by: 'd3', how: 'pressed' }, note: '相手の 来る ほうへ 止めて、とられた。来る ほうと 反対へ 止めよう' },
       ],
     },
     {
       id: 'dg-3',
-      caption: 'きょりが できた！ どこへ 出す？',
+      caption: 'ふさいで いた 相手が 出てきた！ どこへ 出す？',
       holder: 'h2',
-      positions: at({ h1: [-8, -8], h2: [-4, 8.5], h3: [8, -8], d1: [-3, -3.5], d2: [-6.5, 2], d3: [2, 7.2] }),
+      positions: at({ h1: [-8, -8], h2: [-4, 8.5], h3: [9, 15], d1: [-3, -3.5], d2: [-5.6, 2], d3: [1.6, 7] }),
+      tags,
+      shows: ['h3'],
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: 'ななめの 遠くへ！ 寄せてきた 相手を まとめて こえた' },
+        { kind: 'pass', to: 'h3', grade: 'cool', result: { type: 'clear' }, note: '向こうへ とどいた！ 中つぎが 顔を 出したから、相手 3人を まとめて こえた' },
+        { kind: 'pass', to: 'h1', grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '戻す 道には 寄せてきた 相手が いる。せっかく あいた 向こうを 見よう' },
       ],
     },
   ];
   return {
     id: 'diagonal',
     title: 'ななめに 顔を 出す',
-    theme: '相手の 真うしろに かくれない',
-    tip: 'ボールと 自分の あいだに 相手が いたら、その 相手の 真うしろで 待たずに、ななめに ずれて 顔を 出そう。止める ときは、寄せてくる 相手と 反対へ。きょりが できたら、ななめの 遠くの 味方を ねらうと、寄せてきた 相手を まとめて こえられる。',
-    mission: { goal: '相手 3人を こえて 遠くへ！', key: '相手の 真うしろから ななめに ずれる' },
+    theme: '出せない 味方へ、中つぎで つなぐ',
+    tip: '向こうの 味方へ とどけたいのに、相手が 道を ふさいで いる。そんな ときは 自分が 中つぎに なろう。相手の 真うしろに いると もらえないので、ななめに ずれて 顔を 出す。もらうと、向こうを ふさいで いた 相手が 寄せてくる。反対へ 止めて かわせば、向こうへの 道が あく。',
+    mission: { goal: '「向こう」の 味方へ とどけろ！', key: 'ななめに ずれて、中つぎに なる' },
     clearHeadline: 'ロンド クリア！',
     book: [
       { pages: '186-187', title: '「斜め2ゾーン」ロンド', text: '相手の プレスを こえるのは、ななめの サポート。相手が 読んでいる 方向とは 逆に 顔を 出し、1人 とばした パスを 先に ねらう。' },
@@ -2296,10 +2309,10 @@ function diagonalStage(): Stage {
     players: roster(DIAGONAL_HOME, DIAGONAL_AWAY),
     start: 'dg-1',
     cones: [
-      { x: -10, y: -10 },
-      { x: 10, y: -10 },
-      { x: 10, y: 10 },
-      { x: -10, y: 10 },
+      { x: -12, y: -10 },
+      { x: 11, y: -10 },
+      { x: 11, y: 17 },
+      { x: -12, y: 17 },
     ],
     beats: Object.fromEntries(beats.map((b) => [b.id, b])),
   };

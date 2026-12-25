@@ -97,7 +97,7 @@ export const PRAISE: Record<string, string> = {
   zone: '近くで 止まって、味方の 逃げ道に なった',
   'ro-rhythm': 'リズムを 変えて、相手を 遅れさせた',
   'ro-wall': '当てて、走って、相手を こえた',
-  diagonal: 'ななめに ずれて、パスの 道を 作った',
+  diagonal: 'ななめに ずれて、向こうへ つないだ',
   diamond: 'ちがう 高さに 立って 前へ つないだ',
   'ro-again': '出したあと、もう一度 もらえた',
   'diagonal-pass': 'ななめに 出して、3人目へ つないだ',
