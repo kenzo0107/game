@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, trapSeconds, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -589,7 +589,7 @@ class Game {
 
   private trapWith(id: string, trap: Trap, foot: 'left' | 'right'): void {
     if (this.motion) this.motion.trap = trap;
-    this.pitch.trap(id, foot);
+    this.pitch.trap(id, foot, 0, trap.vTurn);
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
@@ -758,7 +758,7 @@ class Game {
       }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
-        const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
+        const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration, m.trap.vTurn) : id === m.receiver?.id ? rolled : t);
         const next = via ? curvePoint(m.from[id], via, m.to[id], k) : lerp(m.from[id], m.to[id], k);
         const prev = this.positions[id];
         if (dist(prev, next) > 1e-3 && !m.backSteps?.includes(id) && (!m.passing || id === m.carrier || turnsToRun(m.from[id], m.to[id]))) {
@@ -793,8 +793,9 @@ class Game {
         }
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
-        const reach = pose?.ballM ?? (m.sideSteps ? -SIDE_STEP_BALL_PULL_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
-        const atFeet = { x: c.x + f.x * reach, y: c.y + f.y * reach };
+        const reach = (m.sideSteps ? -SIDE_STEP_BALL_PULL_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
+        const offset = pose?.ball ?? { x: f.x * reach, y: f.y * reach };
+        const atFeet = { x: c.x + offset.x, y: c.y + offset.y };
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
       } else if (m.strike && m.elapsed < 0) {
@@ -1442,11 +1443,11 @@ class Game {
         return;
       }
       this.record(option, next.positions[holder], option.note);
-      this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : 'うまく 止めた！') : '運べた！', option.note, true);
+      this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : option.vTurn ? 'Vターン！' : 'うまく 止めた！') : '運べた！', option.note, true);
       this.enterBeat(next);
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions), next.sideSteps ? sideStepDuration(from, next.positions[holder]) : 0);
-      const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo) : undefined;
+      const trap = option.kind === 'touch' ? { ...trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo), vTurn: option.vTurn } : undefined;
       const reacts = option.kind === 'touch' ? (next.reacts ?? []) : [];
       if (reacts.length > 0) {
         const points = [holder, ...reacts].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
@@ -1454,7 +1455,7 @@ class Game {
         this.cameraShot = { points, overview: { actor: next.positions[holder], points } };
         this.showCaption('');
       }
-      this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
+      this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? trapSeconds(trap.vTurn) / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
       if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));

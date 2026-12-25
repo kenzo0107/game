@@ -1,7 +1,7 @@
 import { DEMO_INTROS, DEMO_WORDS } from './demoWords';
 import { GOAL, GRADE_POINTS, actorOf, cornerShot, playersAt } from './judge';
 import { strikeAt } from './duel';
-import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, sideStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, turnVec, type RunOn, type Trap } from './motion';
+import { beforeReaction, SHOULDER_CHECK, SIDE_ON, backStepDuration, sideStepDuration, ballProgress, bendDuration, bendRun, burstRun, curvePoint, lerpVec, lookBackYaw, motionDuration, runOnProgress, shoulderCheckYaw, demoGlance, sideOnPose, smooth, trapFor, trapPose, trapRunProgress, turnVec, TRAP_BALL_M, V_TURN, type RunOn, type Trap } from './motion';
 import { fieldDefenders, lessonPoints } from './stages';
 import type { ActionOption, Beat, PlayerDef, Stage, Vec } from './types';
 
@@ -148,7 +148,9 @@ export function buildDemo(stage: Stage): Demo {
     const duel = option.duel ? { id: option.duel, at: strikeAt(path(beat.holder), path(option.duel)) } : undefined;
     const reacts = option.kind === 'touch' || option.kind === 'pass' ? next?.reacts : undefined;
     const settled = beforeReaction(now, to, reacts ?? []);
+    if (option.vTurn && body) body.trap.vTurn = true;
     cut({ ...shared, from: now, to: settled, curves: next?.curves, ballFrom: ball, ballTo: to[next?.holder ?? option.to ?? beat.holder], carrier, body, duel, backSteps: next?.backSteps, sideSteps: next?.sideSteps });
+    if (option.vTurn) cuts.at(-1)!.duration += V_TURN.pulledS;
     if (option.kind === 'touch' && reacts && body) cut({ ...shared, from: settled, to, ballFrom: to[beat.holder], ballTo: to[beat.holder], carrier, body: { id: body.id, trap: { from: body.trap.to, to: body.trap.to } }, lured: reacts });
     if (option.kind === 'pass' && next && reacts) cut({ ...shared, from: settled, to, ballFrom: to[next.holder], ballTo: to[next.holder], carrier: next.holder });
   });
@@ -229,7 +231,8 @@ export class DemoPlayer {
     this.drawPitch(ctx, w, h, at, scale, stage);
 
     const place = (id: string, time = t): Vec => {
-      const k = cut.runOn?.id === id ? runOnProgress(cut.runOn, time) : smooth(time);
+      const turning = cut.body?.id === id && cut.body.trap.vTurn;
+      const k = cut.runOn?.id === id ? runOnProgress(cut.runOn, time) : smooth(turning ? trapRunProgress(time * cut.duration, cut.duration, true) : time);
       return cut.curves[id] ? curvePoint(cut.from[id], cut.curves[id], cut.to[id], k) : lerpVec(cut.from[id], cut.to[id], k);
     };
     const circle = (p: Vec, r: number) => {
@@ -246,7 +249,8 @@ export class DemoPlayer {
     if (runs) this.drawRoute(ctx, at(cut.from[cut.hero]), at(cut.curves[cut.hero] ?? lerpVec(cut.from[cut.hero], cut.to[cut.hero], 0.5)), at(cut.to[cut.hero]), '#ffffff');
     if (!cut.carrier && dist(cut.ballFrom, cut.ballTo) > 1) this.drawRoute(ctx, at(cut.ballFrom), at(lerpVec(cut.ballFrom, cut.ballTo, 0.5)), at(cut.ballTo), '#ffd23f');
 
-    const facing = cut.body && trapPose(cut.body.trap, t * cut.duration).dir;
+    const pose = cut.body && trapPose(cut.body.trap, t * cut.duration);
+    const facing = pose?.dir;
     if (cut.body && facing) this.drawNose(ctx, at(place(cut.body.id)), facing, radius);
 
     for (const id of cut.shoulderChecks ?? []) {
@@ -309,7 +313,10 @@ export class DemoPlayer {
     const ball = at(cut.carrier ? place(cut.carrier) : lerpVec(cut.ballFrom, cut.ballTo, ballProgress(t)));
     // 持っている 選手の 丸に かくれないよう、体の 向きが わかる ときは その 前へ、ほかは 右下へ ずらす
     const beside: Vec = { x: 0.75, y: 0.75 };
-    const front = cut.sideSteps ? { x: cut.sideSteps.x * 0.9, y: -cut.sideSteps.y * 0.9 } : facing ? { x: facing.x * 1.7, y: -facing.y * 1.7 } : beside;
+    const turning = cut.body?.trap.vTurn ? cut.body.trap : undefined;
+    // V ターンの ボールは 足元より 遠くで ふれるので、前の パスの 終わりの 位置から つなげないと 飛んで 見える
+    const held = pose && turning ? lerpVec(turning.from, { x: pose.ball.x / TRAP_BALL_M.feet, y: pose.ball.y / TRAP_BALL_M.feet }, pose.caught) : facing;
+    const front = cut.sideSteps ? { x: cut.sideSteps.x * 0.9, y: -cut.sideSteps.y * 0.9 } : held ? { x: held.x * 1.7, y: -held.y * 1.7 } : beside;
     const holds = (p: Vec, spots: Positions) => cut.body !== undefined && dist(p, spots[cut.body.id]) < 0.01;
     const offset = cut.carrier ? front : lerpVec(holds(cut.ballFrom, cut.from) ? front : beside, holds(cut.ballTo, cut.to) ? front : beside, t);
     circle({ x: ball.x + radius * offset.x, y: ball.y + radius * offset.y }, radius * 0.5);
