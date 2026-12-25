@@ -2162,12 +2162,13 @@ describe('トラップと 同時の ターン', () => {
     for (const b of Object.values(beats)) for (const id of ['h1', 'h2', 'd1', 'd2', 'd3']) expect(b.positions.h3.y - b.positions[id].y, `${b.id} ${id}`).toBeGreaterThan(5);
   });
 
-  it('ななめの パスで 前へ：はじめは 向こうへ まっすぐ 出せず、ななめに 出して 3人目へ 落とすと、向こうへの 道が あく', () => {
+  it('ななめの パスで 前へ：はじめは 向こうへも 3人目へも 出せず、ななめに 出して 3人目へ 落とすと、向こうへの 道が あく', () => {
     const { beats, start } = STAGES.find((s) => s.id === 'diagonal-pass')!;
     const [first, last] = [beats[start], beats['dp-3']];
     const clearance = (b: Beat, to: string) => Math.min(...['d1', 'd2', 'd3', 'd4'].map((id) => distanceToSegment(b.positions[id], b.positions[b.holder], b.positions[to])));
     expect(first.shut).toBe('t2');
-    expect(clearance(first, 't2')).toBeLessThan(PASS_CLEARANCE_M);
+    for (const id of ['t2', 'm1']) expect(clearance(first, id), id).toBeLessThan(PASS_CLEARANCE_M);
+    expect(first.options.filter((o) => o.grade !== 'risky').map((o) => o.to)).toEqual(['t1']);
     expect(clearance(first, 't1')).toBeGreaterThan(PASS_CLEARANCE_M);
     expect(clearance(beats['dp-2'], 'm1')).toBeGreaterThan(PASS_CLEARANCE_M);
     expect(clearance(last, 't2')).toBeGreaterThan(PASS_CLEARANCE_M);

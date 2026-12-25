@@ -577,13 +577,14 @@ export function diagonalPassStage(): Stage {
       id: 'dp-1',
       caption: 'まっすぐは ふさがれた！ どこへ？',
       holder: 'b1',
-      positions: at({ b1: [-4, -12], t1: [5, 5], t2: [-5, 15.5], m1: [-11, -2], d1: [-4.5, -4], d2: [4.5, -7], d3: [-4, 8], d4: [7, 8.5] }),
+      positions: at({ b1: [-4, -12], t1: [5, 5], t2: [-5, 15.5], m1: [-6.2, -0.5], d1: [-4.9, -5], d2: [4.5, -7], d3: [-4, 8], d4: [7, 8.5] }),
       tags,
       shows: ['t2', 'm1'],
       shut: 't2',
       options: [
         { kind: 'pass', to: 't1', grade: 'cool', result: { type: 'next', beat: 'dp-2' }, note: 'ななめの パスが 相手 2人の 間を 通った！ 1回で 前へ 進めた' },
         { kind: 'pass', to: 't2', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: 'まっすぐの 道には 相手が いる。ななめなら 相手の 間を 通せる' },
+        { kind: 'pass', to: 'm1', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '3人目は まだ 相手の うしろに かくれている。先に ななめへ 出して、相手を 動かそう' },
       ],
     },
     {
@@ -617,7 +618,7 @@ export function diagonalPassStage(): Stage {
     id: 'diagonal-pass',
     title: 'ななめの パスで 前へ',
     theme: 'まっすぐが だめなら、ななめから',
-    tip: '向こうの 味方へ とどけたいのに、まっすぐの 道には 相手が いる。そんな ときは、相手と 相手の 間へ ななめに 出そう。相手が そっちへ 寄るので、上がってきた 3人目へ 落とせば、ふさがれて いた 向こうへの 道が あく。',
+    tip: '向こうの 味方へ とどけたいのに、まっすぐの 道には 相手が いる。そんな ときは、相手と 相手の 間へ ななめに 出そう。相手が そっちへ 寄るので、相手の うしろから 上がってきた 3人目へ 落とせば、ふさがれて いた 向こうへの 道が あく。',
     mission: { goal: '「向こう」の 味方へ とどけろ！', key: 'まっすぐが だめなら、ななめ' },
     clearHeadline: 'ロンド クリア！',
     book: [
