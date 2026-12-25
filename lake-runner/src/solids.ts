@@ -1,6 +1,6 @@
 import { BELT_FROM, BONE, CROSS, DIAMOND_SHARP, DIAMOND_W, DIAMOND_WIDE, DRIVER, GATES, HILL, PERCH, PRISM, REACH, BANK, DETOUR, SPIDER_HALF, STAGES, TRAMPOLINE_R, diamondOf, isCross, onPrism, perchOf, plateOf, screwOf, trampolineOf } from './course';
 import type { Section } from './course';
-import { PLATE_SLOPE, blockTurn, sectionOf, seesawTilt } from './logic';
+import { PLATE_SLOPE, diamondClock, diamondTurn, sectionOf, seesawTilt } from './logic';
 import type { World } from './logic';
 
 type Vec = [number, number, number];
@@ -38,7 +38,7 @@ function solidsIn(sec: Section, w: World): Solid[] {
         });
         case 'diamond': return each(sec.n, (i) => {
             const { x, y } = diamondOf(sec, i);
-            const angle = blockTurn(w, sec, i);
+            const angle = diamondTurn(sec, i, diamondClock(w));
             if (isCross(i)) return [angle, angle + Math.PI / 2].map((a): Solid => ({ at: [x, y, 0], half: [CROSS.len, CROSS.half, DIAMOND_W / 2], axis: 'z', angle: a }));
             return [{ at: [x, y, 0], half: [DIAMOND_SHARP, DIAMOND_WIDE, DIAMOND_W / 2], axis: 'z', angle, rhombus: true }];
         });

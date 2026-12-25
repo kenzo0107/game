@@ -45,7 +45,7 @@ export interface World {
     phase: string;
     pt: number;
     n: number;
-    /** まるたの おかで おりた 段の 数 */
+    /** まるたの おかで おりた 段の 数。まわる ひしがたでは「X」の 何本めの うでに いるか */
     hops: number;
     /** ひしがたの 中心から 前へ 進んだ 距離（m）。手前の はしでは 負に なる */
     lead: number;
@@ -53,8 +53,6 @@ export interface World {
     quarter: number;
     /** 乗った 体の 重みで ひしがたの 回転が 遅れた 時間 */
     lag: number;
-    /** 「X」が 乗った 体の ゆさぶりで 回った 角度（rad）。つぎの 障害へ うつっても、うしろに 見える 「X」が とばないように のこす */
-    rock: number;
     /** 連打ごとの 段つきを ならした 進み（0〜1） */
     reach: number;
     /** バーとびのぼりと ねじねじ わたりで B を 押しつづけて いる 時間と、はなして からの 時間 */
@@ -113,12 +111,10 @@ const DEG = Math.PI / 180;
 export const DIAMOND = { flight: 0.62, high: 0.47, early: -6 * DEG, late: 15 * DEG, just: 5 * DEG, slow: 0.3, spare: 2 * DEG };
 /** 「D」の 上の 立ち位置（m）。A 1回で stride 進み、回転に 1秒 back ずつ もどされる。せり上がる 角の brink 手前で 止まり、そこから leap までに 入ると ふみとどまって「X」を 待つ。steep（rad）より かたむくか、手前の 角まで もどされると すべり落ちるが、ふみとどまって いれば 角を こえて つぎの 面へ うつる。over は 角へ ふみだす 速さ（m/s）、sway は 角の 上の ゆれ、kick は のりうつった ときの よろけ */
 export const RIDE = { land: -1.6, brink: 0.15, leap: 0.35, stride: 0.55, grip: 4, fast: 6, start: 1.5, back: 0.9, steep: 43 * DEG, over: 2, sway: { fall: 3, roll: 1, pace: 1.6, push: 4.5 }, kick: 1.2 };
-/** 「X」の よじのぼり。うでが 左へ at（rad）たおれた ころ、角が 手の とどく 高さに おりて くる。window は つかめる ずれ、flight は「D」から とびつく 時間。A 1回で pull よじのぼり、1秒 sag ずつ ずり落ちる。体は 1秒 rise までの 速さで ついて いく。steep まで たおれると ふり落とされる。slow は つかまって いる 間の 回る 速さの 倍率。near は、まん中だと うでに 体が かくれるので 手前へ よせる 幅 */
-export const CLING = { at: 25 * DEG, window: 7 * DEG, flight: 0.75, high: 0.35, out: 0.32, pull: 0.11, sag: 0.3, rise: 1.6, steep: 56 * DEG, slow: 0.13, near: 1.05 };
-/** 「X」の うでの 先に 立って から、うでの 間の たにを とおって 足場へ とびおりるまでの、うでを よこぎる 向きの 位置（m）。hold は、うでの はしで とばずに いると 後ろへ たおれるまでの 時間 */
-const CREST = { from: -0.75, leap: 0.95, off: 3.4, speed: 3.2, hop: 0.55, high: 0.3, down: 0.75, hold: 1.5 };
-/** 「X」の たにに 立って、左へ ゆれた ときの A と 右へ ゆれた ときの B で ゆれを 大きく する。ゆれの 大きさは 0〜1 で、full（rad）が 1。from は ゆれの はしの どこから おせるか。need まで 大きく すると、右の うでが 橋に なる。idle まで 小さく なると「X」が 回りだして ふり落とされる。wide と rise は、たにの 底からの 足の ひらきと 腰の 高さ（m）、spin は 回りだす 加速度、toss は ふり落とされる かたむき */
-const ROCK = { period: 1.9, full: 26 * DEG, start: 0.35, pump: 0.2, wrong: 0.12, sag: 0.06, idle: 0.12, from: 0.35, just: 0.85, need: 0.9, settle: 0.6, ease: 5, wide: 0.42, rise: 0.2, spin: 3, toss: 100 * DEG };
+/** 「D」から 「X」への とびうつり。いちばん 上の うでの 先が 左へ at（rad）たおれた、のぼりの ゆるい ころに 足から 着く。window は 着ける ずれ、flight は とぶ 時間、slow は「X」に いる 間の 回る 速さの 倍率。near は、まん中だと うでに 体が かくれるので 手前へ よせる 幅 */
+export const LEAP = { at: 15 * DEG, window: 7 * DEG, flight: 0.75, high: 0.35, slow: 0.13, near: 1.05 };
+/** 「X」の 2つの 面を、着く ところ from から はし to まで ダッシュする、うでを よこぎる 向きの 位置（m）。はしの 手前 reach から とべる。slope は、かたむくほど おしもどされる 速さで、steep（rad）まで たおれると すべり落ちる */
+const ARMS = { faces: [{ from: -0.85, to: 0.95 }, { from: 1.9, to: 3.4 }], reach: 0.2, slope: 1.5, steep: 48 * DEG, hop: 0.5, high: 0.3, down: 0.75 };
 const BOUNCE = { high: 0.35, deep: 0.45, idle: 0.55 };
 /** これより みじかい 長押しは、さわっただけと みなして 跳ばない */
 const CHARGE = { period: 2.4, tap: 0.15 };
@@ -223,17 +219,17 @@ const QUARTER = Math.PI / 2;
 export const diamondClock = (w: World) => w.t - w.lag;
 const nearest = (angle: number, every: number) => angle - Math.round(angle / every) * every;
 const FACE = Math.atan2(DIAMOND_WIDE, DIAMOND_SHARP);
-/** 「D」が 平らから これだけ かたむいた ときに、「X」の 角が つかめる 高さに くる（rad） */
-const MEET = 42 * DEG;
+/** 「D」が 平らから これだけ かたむいた ときに、「X」の うでの 先が のれる 角度に なる（rad） */
+const MEET = 37 * DEG;
 /** 「D」の 平らな 面は 等しい 間かくで こないので、「X」を 同じ 速さで 回すと、どちらの 面に 乗ったかで 角の くる ときが ずれる */
 export const diamondTurn = (sec: Diamond, i: number, t: number) => {
     const turn = sec.spin * t;
-    return isCross(i) ? turn + CLING.at - MEET - QUARTER / 2 + (QUARTER / 2 - FACE) * Math.cos(2 * (turn - FACE - MEET)) : turn;
+    return isCross(i) ? turn + LEAP.at - MEET - QUARTER / 2 + (QUARTER / 2 - FACE) * Math.cos(2 * (turn - FACE - MEET)) : turn;
 };
-/** 「D」は いちばん 上の 面が 平らに なる とき、「X」は 角が 手の とどく 高さに おりて くる ときから、どれだけ 回ったか */
+/** 「D」は いちばん 上の 面が 平らに なる とき、「X」は うでの 先が のれる 角度に なる ときから、どれだけ 回ったか */
 export function diamondTilt(sec: Diamond, i: number, t: number): number {
     const turn = diamondTurn(sec, i, t);
-    if (isCross(i)) return nearest(turn - CLING.at, QUARTER);
+    if (isCross(i)) return nearest(turn - LEAP.at, QUARTER);
     const [a, b] = [nearest(turn - FACE, Math.PI), nearest(turn + FACE, Math.PI)];
     return Math.abs(a) < Math.abs(b) ? a : b;
 }
@@ -269,35 +265,18 @@ const onCross = (sec: Diamond, i: number, turn: number, across: number, along: n
 };
 /** 先の 面を こえると、つぎの うでの 横の 面に のる */
 const onCrest = (sec: Diamond, i: number, turn: number, across: number) => onCross(sec, i, turn, across, across > CROSS.half ? CROSS.half : CROSS.len);
-const crossTurn = (w: World, sec: Diamond, i: number, t = diamondClock(w)) => diamondTurn(sec, i, t) - w.quarter * QUARTER + w.rock;
-/** いま 見えて いる 向き */
-export const blockTurn = (w: World, sec: Diamond, i: number) => diamondTurn(sec, i, diamondClock(w)) + (isCross(i) ? w.rock : 0);
-/** うでの 間の たにで、両足を うでに かけて 立つ ところ */
-const inValley = (sec: Diamond, i: number, turn: number) => onCross(sec, i, turn, CROSS.half + ROCK.rise, CROSS.half + ROCK.rise);
-/** たにで 前と 後ろの 足を おく ところ。sole は うでの 面から 足首までの 高さ */
-export function valleyFeet(w: World, sec: Diamond, sole: number) {
-    const turn = crossTurn(w, sec, w.n - 1);
-    const [near, far] = [CROSS.half + sole, CROSS.half + ROCK.wide];
-    return { front: onCross(sec, w.n - 1, turn, far, near), back: onCross(sec, w.n - 1, turn, near, far) };
-}
-export const inRock = (w: World) => w.phase === 'rock' || w.phase === 'spun';
-/** 「X」の ゆれの 位置（-1〜1）。右が 正 */
-const rocking = (w: World) => -Math.sin((w.swingT / ROCK.period) * Math.PI * 2);
-const rockSide = (w: World): Button | null => (Math.abs(rocking(w)) < ROCK.from ? null : rocking(w) > 0 ? 'B' : 'A');
-/** ゆれを 大きく できる ボタン。はしの 間に 1回 おすと、反対の はしまで null */
-const rockButton = (w: World) => (rockSide(w) === w.buffered ? null : rockSide(w));
-const cornerAt = (sec: Diamond, i: number, turn: number) => onCross(sec, i, turn, -CROSS.half, CROSS.len);
-/** つかんで いる 「X」の 角 */
-export const heldCorner = (w: World, sec: Diamond) => cornerAt(sec, w.n - 1, crossTurn(w, sec, w.n - 1));
+const crossTurn = (w: World, sec: Diamond, i: number, t = diamondClock(w)) => diamondTurn(sec, i, t) - w.quarter * QUARTER;
 /** 「X」から はなれるまでは、とびうつる 間も ゆっくり 回す */
-const crossing = (w: World) => w.n > 0 && isCross(w.n - 1) && w.arc?.then !== 'cling';
+const crossing = (w: World) => w.n > 0 && isCross(w.n - 1) && !(w.arc?.then === 'dash' && w.hops === 0);
 
 /** いま とぶと、着く ときに「D」が どれだけ かたむいて いるか */
 const diamondLanding = (w: World, sec: Diamond) => diamondTilt(sec, 0, diamondClock(w) + DIAMOND.flight);
+/** 連打で 走る 速さ（m/s） */
+const sprint = (speed: number, taps: number, dt: number) => Math.min(RIDE.fast, speed + taps * RIDE.stride * RIDE.grip) * Math.exp(-RIDE.grip * dt);
 const boardable = (tilt: number, spare = 0) => tilt >= DIAMOND.early - spare && tilt <= DIAMOND.late + spare;
 /** いま「D」から とびつくと、「X」に 着く とき */
-const clingClock = (w: World) => diamondClock(w) + CLING.flight * DIAMOND.slow;
-const clingable = (w: World, sec: Diamond) => Math.abs(diamondTilt(sec, 1, clingClock(w))) <= CLING.window;
+const leapClock = (w: World) => diamondClock(w) + LEAP.flight * DIAMOND.slow;
+const leapable = (w: World, sec: Diamond) => Math.abs(diamondTilt(sec, 1, leapClock(w))) <= LEAP.window;
 
 export const kip = (sec: number, period = KIP.period) => (1 - Math.cos((Math.max(0, sec) / period) * Math.PI * 2)) / 2;
 const charged = (w: World) => (w.phase === 'charge' ? kip(w.pt, CHARGE.period) : 0);
@@ -352,7 +331,7 @@ export const crossesLedge = (i: number) => i > 0 && i % HOLDS === 0;
 export const cliffSec = (w: World) => (crossesLedge(w.n) ? LEDGE_SEC : HOLD_SEC);
 
 export function createWorld(stage = 0, random: () => number = Math.random, score = 0): World {
-    const w = { stage, score, lives: 3, time: STAGES[stage].time, t: 0, lag: 0, rock: 0, random, timedOut: false, practice: false } as World;
+    const w = { stage, score, lives: 3, time: STAGES[stage].time, t: 0, lag: 0, random, timedOut: false, practice: false } as World;
     enter(w, 0);
     w.status = 'ready';
     w.wait = READY_SEC;
@@ -373,7 +352,6 @@ function enter(w: World, index: number) {
         letters: Array.from({ length: 40 }, (_, i): Button => ((sec?.kind === 'board' ? w.random() < 0.5 : sec && plateOf(sec, i + 1).z > 0) ? 'B' : 'A')),
         body: { x: (sec?.x0 ?? stage.goalX) + 0.4, y: sec?.y ?? stage.goalY, z: 0, speed: 0, pose: 'idle', since: 0, tilt: 0 },
     });
-    if (sec?.kind === 'diamond') w.rock = 0;
     if (sec?.kind !== 'hill') return;
     Object.assign(w, { phase: 'up', power: HILL.land, lead: HILL.land });
     Object.assign(w.body, onHill(sec, HILL.land));
@@ -1092,107 +1070,34 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             return jump(w, to.x, to.y, DIAMOND.flight, DIAMOND.high, 'ride', events);
         }
         const i = w.n - 1;
-        if (w.phase === 'cling') {
-            if (w.pt === 0) events.push({ type: 'grab' });
-            setPose(w, 'ledge');
-            w.lag += dt * (1 - CLING.slow);
-            const taps = input.pressed.filter((b) => b === 'A').length;
-            if (taps) events.push({ type: 'step' });
-            if (w.power < 1) w.power = Math.max(0, Math.min(1, w.power + taps * CLING.pull - dt * CLING.sag));
-            w.reach = Math.min(w.power, w.reach + dt * CLING.rise);
-            const turn = crossTurn(w, sec, i);
-            const corner = cornerAt(sec, i, turn);
-            const top = onCrest(sec, i, turn, CREST.from);
-            w.body.x = corner.x - CLING.out + (top.x - corner.x + CLING.out) * w.reach ** 2;
-            w.body.y = corner.y - REACH + (top.y - corner.y + REACH) * w.reach;
-            if (turn > CLING.steep) {
-                events.push({ type: 'skid' });
-                return drop(w, 0.3, 0);
-            }
-            if (w.reach < 1) return;
-            w.lead = CREST.from;
-            return go(w, 'crest');
-        }
-        if (w.phase === 'crest' || w.phase === 'brace') {
+        if (w.phase === 'dash' || w.phase === 'brink') {
             setPose(w, 'walk');
-            w.lag += dt * (1 - CLING.slow);
-            w.lead = Math.min(CREST.leap, w.lead + CREST.speed * dt);
-            w.body.speed = w.phase === 'crest' ? CREST.speed : 0;
-            Object.assign(w.body, onCrest(sec, i, crossTurn(w, sec, i), w.lead));
-            if (w.phase === 'crest') {
-                if (w.lead >= CREST.leap) go(w, 'brace');
+            w.lag += dt * (1 - LEAP.slow);
+            const turn = crossTurn(w, sec, i);
+            const { from, to } = ARMS.faces[w.hops];
+            const dashing = w.phase === 'dash';
+            const taps = dashing ? input.pressed.filter((b) => b === 'A').length : 0;
+            if (taps) events.push({ type: 'step' });
+            w.power = sprint(w.power, taps, dt);
+            const pace = dashing ? w.power - RIDE.back - ARMS.slope * Math.sin(turn) : 0;
+            w.lead = Math.max(from, Math.min(to, w.lead + pace * dt));
+            w.body.speed = pace;
+            Object.assign(w.body, onCrest(sec, i, turn, w.lead));
+            if (turn > ARMS.steep) {
+                events.push({ type: 'skid' });
+                return drop(w, -2, 0.5);
+            }
+            if (dashing) {
+                if (w.lead >= to - ARMS.reach) go(w, 'brink');
                 return;
             }
-            w.body.tilt = -(Math.min(1, w.pt / CREST.hold) ** 2);
-            if (w.pt >= CREST.hold) return topple(w, events);
             if (!input.pressed.includes('B')) return;
-            w.swingT = 0;
-            w.power = w.reach = ROCK.start;
-            const to = inValley(sec, i, crossTurn(w, sec, i, diamondClock(w) + CREST.hop * CLING.slow));
-            return jump(w, to.x, to.y, CREST.hop, CREST.high, 'rock', events, CLING.near);
-        }
-        if (w.phase === 'rock') {
-            setPose(w, 'walk');
-            w.body.speed = 0;
-            w.lag += dt;
-            const at = rocking(w);
-            const held = rockSide(w);
-            if (rockButton(w)) w.buffered = null;
-            for (const button of input.pressed) {
-                if (!held) continue;
-                if (button !== held) {
-                    w.power -= ROCK.wrong;
-                    wrong(events);
-                    continue;
-                }
-                if (w.buffered === held) continue;
-                if (button === 'B' && w.power >= ROCK.need) {
-                    rate(w, at >= ROCK.just, events);
-                    w.body.tilt = 0;
-                    w.lead = CROSS.half + ROCK.rise;
-                    return go(w, 'cross');
-                }
-                w.buffered = held;
-                w.power += ROCK.pump;
-                events.push({ type: 'step' });
-            }
-            // 大きく なりきってから へらすと、つぎに 右へ ゆれるまでに 足りなく なる
-            w.power = w.power >= ROCK.need ? 1 : w.power - ROCK.sag * dt;
-            if (w.power <= ROCK.idle) {
-                w.tiltV = 0;
-                return go(w, 'spun');
-            }
-            w.swingT += dt;
-            w.reach += (w.power - w.reach) * Math.min(1, dt * ROCK.ease);
-            const level = QUARTER / 2 - (crossTurn(w, sec, i) - w.rock);
-            const settled = kip(Math.min(w.pt, ROCK.settle), ROCK.settle * 2);
-            w.rock = level * settled - ROCK.full * w.reach * rocking(w);
-            w.body.tilt = rocking(w) * w.reach * 0.5;
-            Object.assign(w.body, inValley(sec, i, crossTurn(w, sec, i)));
-            return;
-        }
-        if (w.phase === 'cross') {
-            setPose(w, 'walk');
-            w.lag += dt;
-            const bridge = QUARTER / 2 - ROCK.full - crossTurn(w, sec, i);
-            w.rock += bridge * Math.min(1, dt * ROCK.ease);
-            w.lead = Math.min(CREST.off, w.lead + CREST.speed * dt);
-            w.body.speed = CREST.speed;
-            const sunk = Math.max(0, 1 - w.pt / 0.25);
-            Object.assign(w.body, onCross(sec, i, crossTurn(w, sec, i), w.lead, CROSS.half + ROCK.rise * sunk));
-            if (w.lead >= CREST.off) jump(w, sec.end + 0.4, sec.endY, CREST.down, DIAMOND.high, 'leave', events);
-            return;
-        }
-        if (w.phase === 'spun') {
-            setPose(w, 'walk');
-            w.lag += dt;
-            w.tiltV += ROCK.spin * dt;
-            w.rock += w.tiltV * dt;
-            const turn = crossTurn(w, sec, i);
-            w.body.tilt = -Math.max(0, Math.min(1, (turn - QUARTER / 2) / (ROCK.toss - QUARTER / 2)));
-            Object.assign(w.body, inValley(sec, i, turn));
-            if (turn >= ROCK.toss) topple(w, events);
-            return;
+            if (w.hops === ARMS.faces.length - 1) return jump(w, sec.end + 0.4, sec.endY, ARMS.down, DIAMOND.high, 'leave', events);
+            w.hops += 1;
+            w.lead = ARMS.faces[w.hops].from;
+            w.power = RIDE.start;
+            const next = onCrest(sec, i, crossTurn(w, sec, i, diamondClock(w) + ARMS.hop * LEAP.slow), w.lead);
+            return jump(w, next.x, next.y, ARMS.hop, ARMS.high, 'dash', events, LEAP.near);
         }
         w.lag += dt * (1 - DIAMOND.slow);
         if (w.phase === 'over') {
@@ -1214,7 +1119,7 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
         const poised = w.phase === 'poise';
         const taps = poised ? 0 : input.pressed.filter((b) => b === 'A').length;
         if (taps) events.push({ type: 'step' });
-        w.power = Math.min(RIDE.fast, w.power + taps * RIDE.stride * RIDE.grip) * Math.exp(-RIDE.grip * dt);
+        w.power = sprint(w.power, taps, dt);
         setPose(w, 'walk');
         const clock = diamondClock(w);
         const pace = poised ? 0 : w.power - RIDE.back;
@@ -1234,17 +1139,18 @@ const handlers: { [K in Section['kind']]: Handler<K> } = {
             return;
         }
         if (!input.pressed.includes('B')) return;
-        if (!clingable(w, sec)) {
+        if (!leapable(w, sec)) {
             events.push({ type: 'slide' });
-            return jump(w, w.body.x + 2.2, w.body.y - 1, CLING.flight, CLING.high, 'drown', events);
+            return jump(w, w.body.x + 2.2, w.body.y - 1, LEAP.flight, LEAP.high, 'drown', events);
         }
-        const at = clingClock(w);
+        const at = leapClock(w);
         rate(w, Math.abs(diamondTilt(sec, 1, at)) <= DIAMOND.just, events);
         w.n += 1;
-        w.quarter = Math.round((diamondTurn(sec, 1, at) - CLING.at) / QUARTER);
-        w.reach = w.power = 0;
-        const corner = cornerAt(sec, 1, crossTurn(w, sec, 1, at));
-        jump(w, corner.x - CLING.out, corner.y - REACH, CLING.flight, CLING.high, 'cling', events, CLING.near);
+        w.quarter = Math.round((diamondTurn(sec, 1, at) - LEAP.at) / QUARTER);
+        w.lead = ARMS.faces[0].from;
+        w.power = RIDE.start;
+        const to = onCrest(sec, 1, crossTurn(w, sec, 1, at), w.lead);
+        jump(w, to.x, to.y, LEAP.flight, LEAP.high, 'dash', events, LEAP.near);
     },
     glider(w, sec, input, dt, events) {
         if (w.phase === 'approach') {
@@ -1587,7 +1493,7 @@ function fly(w: World, dt: number, events: GameEvent[]) {
     if (arc.then === 'drown' && k >= 0.5) return drop(w, (arc.x1 - arc.x0) / arc.T, (arc.y1 - arc.y0 + arc.h * 4 * (1 - 2 * k)) / arc.T);
     if (k < 1 || groping(w)) return;
     w.arc = null;
-    if (arc.then !== 'hang' && arc.then !== 'cling') events.push({ type: 'land' });
+    if (arc.then !== 'hang') events.push({ type: 'land' });
     // つぎの コマまで とぶ 姿勢の ままだと、バーを にぎった 右手が 一瞬 はずれて 見える
     if (sectionOf(w)?.kind === 'glider' && arc.then === 'hang' && w.buffered === 'B') setPose(w, 'glide');
     go(w, arc.then);
@@ -1653,7 +1559,7 @@ function play(w: World, input: Input, dt: number, events: GameEvent[]) {
     if (w.phase === 'air') {
         remember(w, input);
         if (sec?.kind === 'steps') stumble(w, input, events);
-        if (sec?.kind === 'diamond' && w.n > 0 && w.arc?.then !== 'ride') w.lag += dt * (1 - (crossing(w) ? CLING.slow : DIAMOND.slow));
+        if (sec?.kind === 'diamond' && w.n > 0 && w.arc?.then !== 'ride') w.lag += dt * (1 - (crossing(w) ? LEAP.slow : DIAMOND.slow));
         fly(w, dt, events);
         if (sec?.kind !== 'bones') return;
         if (!struck(w, sec, events) && !w.arc && w.n > PERCH.rise.length) rate(w, w.reach > BONING.just, events);
@@ -1751,32 +1657,22 @@ export function promptOf(w: World): Prompt | null {
         case 'diamond': {
             if (w.phase === 'poise') {
                 const at = (tilt: number) => 0.5 + tilt / (60 * DEG);
-                const ready = clingable(w, sec);
-                const { window } = CLING;
-                return { text: ready ? 'いまだ！ B で とびつけ！' : 'X の かどが くるまで まて！', button: ready ? 'B' : null, gauge: { at: Math.max(0, Math.min(1, at(diamondTilt(sec, 1, clingClock(w))))), from: at(-window), to: at(window), just: at(-DIAMOND.just), justTo: at(DIAMOND.just) } };
+                const ready = leapable(w, sec);
+                const { window } = LEAP;
+                return { text: ready ? 'いまだ！ B で とびうつれ！' : 'X が ゆるく なるまで まて！', button: ready ? 'B' : null, gauge: { at: Math.max(0, Math.min(1, at(diamondTilt(sec, 1, leapClock(w))))), from: at(-window), to: at(window), just: at(-DIAMOND.just), justTo: at(DIAMOND.just) } };
             }
             if (w.phase === 'over') return { text: 'A・B で バランスを とれ', button: 'AB', gauge: { at: 0.5 + w.body.tilt / 2, from: 0.3, to: 0.7 } };
             if (w.phase === 'ride') {
                 const off = diamondOff(sec, diamondClock(w));
                 return { text: 'A れんだで まえの はしへ！', button: 'A', mash: true, gauge: { at: Math.min(1, (w.lead - RIDE.land) / (off - RIDE.land)), from: 0.92, to: 1 } };
             }
-            if (w.phase === 'cling') return { text: 'A れんだで よじのぼれ！', button: 'A', mash: true, gauge: { at: w.reach, from: 0.92, to: 1 } };
-            if (w.arc?.then === 'cling') return { text: 'かどを つかめ！', button: null };
-            if (w.phase === 'rock') {
-                const ready = w.power >= ROCK.need;
-                const button = rockButton(w);
-                const rising = Math.cos((w.swingT / ROCK.period) * Math.PI * 2) < 0;
-                const right = ready || (button ? button === 'B' : rising);
-                const edge = (ROCK.from * w.reach) / 2;
-                const gauge = { at: 0.5 + (rocking(w) * w.reach) / 2, from: right ? 0.5 + edge : 0, to: right ? 1 : 0.5 - edge };
-                if (ready) return { text: 'みぎに かたむいたら B で わたれ！', button: button === 'B' ? 'B' : null, gauge };
-                return { text: 'ひだりで A、みぎで B！ ゆらせ！', button, gauge };
+            const last = w.hops === ARMS.faces.length - 1;
+            if (w.phase === 'dash') {
+                const { from, to } = ARMS.faces[w.hops];
+                return { text: 'かたむく まえに A れんだで はしへ！', button: 'A', mash: true, gauge: { at: (w.lead - from) / (to - from), from: 1 - ARMS.reach / (to - from), to: 1 } };
             }
-            if (w.phase === 'cross') return { text: 'わたりきれ！', button: null };
-            if (w.phase === 'spun') return { text: 'まわりだした！', button: null };
-            if (w.arc?.then === 'rock') return { text: 'たにへ！', button: null };
-            if (w.phase === 'brace') return { text: 'B で たにへ とびおりろ！', button: 'B', gauge: { at: 1 - w.pt / CREST.hold, from: 0, to: 1 } };
-            if (w.phase === 'crest') return { text: 'うでの はしへ！', button: null };
+            if (w.phase === 'brink') return { text: last ? 'B で あしばへ とべ！' : 'B で つぎの うでへ とべ！', button: 'B' };
+            if (w.arc?.then === 'dash') return { text: w.hops ? 'つぎの うでへ！' : 'X の うでへ！', button: null };
             if (w.arc?.then === 'drown') return { text: 'タイミングが あわない！', button: null };
             if (w.phase !== 'stand') return { text: w.arc && w.arc.then !== 'ride' ? 'あしばへ！' : 'まわる ひしがたへ！', button: null };
             const landing = diamondLanding(w, sec);

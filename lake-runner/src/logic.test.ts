@@ -1392,16 +1392,16 @@ describe('まわる ひしがた', () => {
         let ticks = 0;
         const balance = player();
         return (w: World) => {
-            if (['over', 'brace', 'rock'].includes(w.phase)) return balance(w);
-            if (w.phase === 'poise') return promptOf(w)?.button ? pressing('B') : none;
-            return ['ride', 'cling'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
+            if (w.phase === 'over') return balance(w);
+            if (w.phase === 'poise' || w.phase === 'brink') return promptOf(w)?.button ? pressing('B') : none;
+            return ['ride', 'dash'].includes(w.phase) && ticks++ % every === 0 ? pressing('A') : none;
         };
     };
-    const clinging = () => {
+    const crossed = () => {
         const w = ready();
         step(w, pressing('B'), DT);
-        run(w, mashing(9), () => w.phase === 'cling' || lost(w), 12);
-        expect(w.phase).toBe('cling');
+        run(w, mashing(9), () => w.phase === 'dash' || lost(w), 12);
+        expect(w.phase).toBe('dash');
         return w;
     };
 
@@ -1414,7 +1414,7 @@ describe('まわる ひしがた', () => {
     });
 
     test.each([1, 2])('%i つめで 何も しないと ふり落とされる', (n) => {
-        const w = n === 1 ? ready() : clinging();
+        const w = n === 1 ? ready() : crossed();
         if (n === 1) step(w, pressing('B'), DT);
         const events = run(w, () => none, lost, 14);
         expect([w.n, w.status]).toEqual([n, 'down']);
@@ -1446,13 +1446,13 @@ describe('まわる ひしがた', () => {
                 if (visited.at(-1) !== w.phase) visited.push(w.phase);
                 return ['leave', 'falling'].includes(w.phase);
             }, 20);
-            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'cling', 'crest', 'brace', 'air', 'rock', 'cross', 'air', 'leave']);
+            expect(visited, `${delay} コマ目`).toEqual(['stand', 'air', 'ride', 'poise', 'air', 'dash', 'brink', 'air', 'dash', 'brink', 'air', 'leave']);
             expect(farthest).toBeLessThan(0.16);
         }
     });
 
     test.each([1, 2])('%i つめで 連打が おそいと 落ちる', (n) => {
-        const w = n === 1 ? ready() : clinging();
+        const w = n === 1 ? ready() : crossed();
         if (n === 1) step(w, pressing('B'), DT);
         run(w, mashing(30), () => w.phase === 'leave' || lost(w), 14);
         expect([w.n, w.status]).toEqual([n, 'down']);
@@ -1468,17 +1468,17 @@ describe('まわる ひしがた', () => {
 
     test('B で とびのった あと A を 連打する だけでは、どんな 速さでも 「X」へ うつれない', () => {
         const start = ready();
-        const crossed: string[] = [];
+        const reached: string[] = [];
         for (let every = 3; every <= 24; every++) {
             for (let shift = 0; shift < every; shift += 2) {
                 const w = { ...structuredClone({ ...start, random: undefined }), random: seeded(7) } as unknown as World;
                 step(w, pressing('B'), DT);
                 let ticks = shift;
                 run(w, () => (ticks++ % every === 0 ? pressing('A') : none), () => w.n === 2 || lost(w), 14);
-                if (w.n === 2) crossed.push(`${every}コマおき ${shift}`);
+                if (w.n === 2) reached.push(`${every}コマおき ${shift}`);
             }
         }
-        expect(crossed).toEqual([]);
+        expect(reached).toEqual([]);
     });
 
     test('はしで 角が くる 前に B を おすと、早く とびだして 落ちる', () => {
@@ -1548,76 +1548,38 @@ describe('まわる ひしがた', () => {
         expect([w.n, w.status]).toEqual([1, 'down']);
     });
 
-    test('おりて きた 角に つかまり、A の 連打で 体が 角の 上まで あがる', () => {
-        const w = clinging();
-        const hanging = w.body.y;
-        run(w, mashing(9), () => w.phase !== 'cling', 5);
-        expect(w.phase).toBe('crest');
-        expect(w.body.y - hanging).toBeGreaterThan(1.5);
+    test('ゆるく かたむいた うでの 先に 足から 着き、A の 連打で はしまで 走れる', () => {
+        const w = crossed();
+        const from = w.body.x;
+        const { x, y } = diamondOf(sectionOf(w) as Diamond, 1);
+        expect(w.body.y - y).toBeGreaterThan(CROSS.half * 2);
+        expect(from).toBeLessThan(x);
+        run(w, mashing(9), () => w.phase !== 'dash', 5);
+        expect(w.phase).toBe('brink');
+        expect(w.body.x - from).toBeGreaterThan(1);
     });
 
-    test('「X」の うでの はしで B を おさないと、うでから 落ちる', () => {
-        const w = clinging();
-        run(w, mashing(9), () => w.phase === 'brace', 5);
-        run(w, () => none, lost, 14);
-        expect([w.n, w.status]).toEqual([2, 'down']);
-    });
-
-    const inValley = () => {
-        const w = clinging();
-        run(w, mashing(9), () => w.phase === 'rock' || lost(w), 14);
-        expect(w.phase).toBe('rock');
-        return w;
-    };
-
-    test('「X」の たにで ゆれに あわせて A・B を おすと、ゆれが 大きく なって 足場へ わたれる', () => {
-        const w = inValley();
-        const pressed: string[] = [];
-        const auto = player();
+    test.each([0, 1])('「X」の うでを %i 回 とびうつった あと B を おさないと、うでから 落ちる', (hops) => {
+        const w = crossed();
+        const dash = mashing(9);
+        let jumps = 0;
         run(w, (now) => {
-            const input = auto(now);
-            pressed.push(...input.pressed);
-            return input;
-        }, () => w.phase !== 'rock', 14);
-        expect(w.phase).toBe('cross');
-        expect(pressed.join('')).toMatch(/^(AB){2,4}B?$/);
-        run(w, () => none, () => w.phase === 'leave' || lost(w), 5);
-        expect(w.phase).toBe('leave');
+            if (now.phase !== 'brink') return dash(now);
+            return jumps < hops ? (jumps++, pressing('B')) : none;
+        }, lost, 14);
+        expect([jumps, w.n, w.status]).toEqual([hops, 2, 'down']);
     });
 
-    test('「X」の たにで 何も しないと、「X」が 回りだして 落ちる', () => {
-        const w = inValley();
-        const visited = new Set<string>();
-        run(w, () => none, () => (visited.add(w.phase), lost(w)), 14);
-        expect([visited.has('spun'), w.n, w.status]).toEqual([true, 2, 'down']);
+    test('「X」の うでの はしで B を 2回 おすと 足場へ うつれる', () => {
+        const w = crossed();
+        const dash = mashing(9);
+        let jumps = 0;
+        run(w, (now) => (now.phase === 'brink' ? (jumps++, pressing('B')) : dash(now)), () => w.phase === 'leave' || lost(w), 14);
+        expect([jumps, w.phase]).toEqual([2, 'leave']);
     });
 
-    test.each([['A だけ', ['A']], ['B だけ', ['B']], ['A と B の 同時', ['A', 'B']]] as [string, Button[]][])('「X」の たにで ゆれを 見ずに %s を 連打しても わたれない', (_, buttons) => {
-        const start = inValley();
-        for (let every = 3; every <= 30; every++) {
-            const w = { ...structuredClone({ ...start, random: undefined }), random: seeded(7) } as unknown as World;
-            let ticks = 0;
-            run(w, () => (ticks++ % every === 0 ? { a: false, b: false, pressed: buttons } : none), () => w.phase === 'cross' || lost(w), 20);
-            expect(w.status, `${every} コマごと`).toBe('down');
-        }
-    });
-
-    test('「X」の たにから 回りだして 落ちるまで、体が とばない', () => {
-        const w = inValley();
-        let [x, y] = [w.body.x, w.body.y];
-        let farthest = 0;
-        run(w, () => none, () => {
-            if (w.phase === 'falling') return true;
-            farthest = Math.max(farthest, Math.hypot(w.body.x - x, w.body.y - y));
-            [x, y] = [w.body.x, w.body.y];
-            return false;
-        }, 14);
-        expect(farthest).toBeLessThan(0.16);
-    });
-
-    test('バランスを くずして 落ちはじめる ときに、体の むきと 腰の 位置が とばない', () => {
-        const w = clinging();
-        run(w, mashing(9), () => w.phase === 'brace', 5);
+    test('角の 上で バランスを くずして 落ちはじめる ときに、体の むきと 腰の 位置が とばない', () => {
+        const w = crossingOver(1);
         const hip = () => [w.body.x + Math.sin(LEAN * w.body.tilt) * HIP, w.body.y + Math.cos(LEAN * w.body.tilt) * HIP];
         let before = hip();
         run(w, () => none, () => {
@@ -1629,8 +1591,8 @@ describe('まわる ひしがた', () => {
         expect(Math.hypot(w.body.x - before[0], w.body.y + HIP - before[1])).toBeLessThan(0.1);
     });
 
-    test('つかまった あと B を 連打しても のぼれない', () => {
-        const w = clinging();
+    test('「X」に のった あと B を 連打するだけでは はしへ すすめない', () => {
+        const w = crossed();
         run(w, () => pressing('B'), () => w.phase === 'leave' || lost(w), 14);
         expect(w.status).toBe('down');
     });
