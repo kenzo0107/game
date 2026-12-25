@@ -1461,14 +1461,25 @@ describe('2ゾーンの 3対1', () => {
   const team = (b: Beat, t: 'home' | 'away') => playersAt(s, b).filter((p) => p.team === t).map((p) => p.id);
 
   it('さいしょの 相手は 上から 寄せるので、上へ 止めると つかまり、右へ 止めると 相手から はなれる', () => {
-    const { positions, holder, options } = s.beats['ro11-1'];
+    const { positions, holder, options, closes } = s.beats['ro11-1'];
     const [ball, rival] = [positions[holder], positions.a1];
     expect(rival.y - ball.y).toBeGreaterThan(Math.abs(rival.x - ball.x) * 1.5);
     const trap = (x: number, y: number) => matchOption(s.beats['ro11-1'], { dir: { x, y }, power: 1, dribble: false });
     expect(trap(0, 1)!.result).toEqual({ type: 'lost', by: 'a1', how: 'pressed' });
     expect(trap(1, 0)).toBe(options.find((o) => o.grade === 'cool'));
     const next = s.beats['ro11-2'].positions;
-    expect(dist(next[holder], next.a1)).toBeGreaterThan(dist(ball, rival));
+    expect(dist(next[holder], next.a1)).toBeGreaterThan(dist(ball, closes!.a1) + 1);
+  });
+
+  it('さいしょの 相手は、出し手へ 寄せてから 向きを かえ、受け手へ 近づきつづける', () => {
+    const { positions, holder, closes } = s.beats['ro11-1'];
+    const { from, to } = s.press!;
+    expect(dist(to.a1, positions.h1)).toBeLessThan(dist(from.a1, positions.h1) - 3);
+    const gaps = [from.a1, to.a1, positions.a1, closes!.a1].map((p) => dist(p, positions[holder]));
+    expect(gaps[2]).toBeLessThan(gaps[1] - 3);
+    expect(gaps[3]).toBeLessThan(gaps[2] - 3);
+    expect(gaps[3]).toBeGreaterThan(BODY_GAP_M);
+    expect(closestApproach(positions.h1, positions[holder], to.a1, positions.a1)).toBeGreaterThan(PASS_CLEARANCE_M);
   });
 
   it('左の ゾーンで とられ、右の ゾーンで つづける', () => {
