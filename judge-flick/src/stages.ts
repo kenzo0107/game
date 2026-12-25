@@ -1,4 +1,4 @@
-import { angleBetween, GOAL, GRADE_POINTS, SHOT_BLOCK_M, cornerShot, isDefending, playersAt, shotOutcome } from './judge';
+import { angleBetween, GOAL, GRADE_POINTS, SHOT_BLOCK_M, cornerShot, isDefending, shotOutcome } from './judge';
 import { PASS_CLEARANCE_M, canCut, closestApproach, distanceToSegment } from './motion';
 import {
   crossStage,
@@ -58,7 +58,7 @@ export function shotOnly(beat: Beat): boolean {
 }
 
 export function shotPoints(stage: Stage, beat: Beat): Vec[] {
-  const keeper = playersAt(stage, beat).find((p) => p.keeper && p.team === 'away');
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   return [...(keeper ? [beat.positions[keeper.id]] : []), { x: 0, y: GOAL.y }];
 }
 
@@ -88,15 +88,15 @@ export function lessonPoints(stage: Stage, beat: Beat, visible: (id: string) => 
     Math.hypot(p.x - actor.x, p.y - actor.y) <= LESSON_NEAR_M ||
     Math.hypot(p.x - holder.x, p.y - holder.y) <= LESSON_NEAR_M ||
     lanes.some(([a, b]) => distanceToSegment(p, a, b) <= LESSON_NEAR_M);
-  if (stage.cones) return [...playersAt(stage, beat).filter((p) => visible(p.id)).map((p) => beat.positions[p.id]), ...targets];
-  const opponents = playersAt(stage, beat).filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
+  if (stage.cones) return [...stage.players.filter((p) => visible(p.id)).map((p) => beat.positions[p.id]), ...targets];
+  const opponents = stage.players.filter((p) => p.team === 'away' && visible(p.id) && near(beat.positions[p.id])).map((p) => beat.positions[p.id]);
   if (shotOnly(beat)) return [holder, ...opponents, ...shotPoints(stage, beat)];
   const goal = beat.options.some((o) => o.kind === 'shoot' && !o.implicit) ? [{ x: 0, y: GOAL.y }] : [];
   return [holder, ...targets, ...opponents, ...goal, ...openingPoints(beat), ...shownPoints(beat)];
 }
 
 export function fieldDefenders(stage: Stage, beat: Beat): Vec[] {
-  return playersAt(stage, beat).filter((p) => p.team === 'away' && !p.keeper).map((p) => beat.positions[p.id]);
+  return stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => beat.positions[p.id]);
 }
 
 function sideOfLine(p: Vec, a: Vec, b: Vec): number {
@@ -2447,8 +2447,8 @@ const RESET_SHOT_CAPTION = 'つないだ！ ゴールを ねらえる';
 export function isOffside(stage: Stage, beat: Beat, id: string): boolean {
   const p = beat.positions[id];
   const holder = beat.positions[beat.holder];
-  const opponents = playersAt(stage, beat).filter((pl) => pl.team === 'away').map((pl) => beat.positions[pl.id].y).sort((a, b) => b - a);
-  return playersAt(stage, beat).some((pl) => pl.keeper && pl.team === 'away') && p.y > 0 && p.y > holder.y && p.y > opponents[1];
+  const opponents = stage.players.filter((pl) => pl.team === 'away').map((pl) => beat.positions[pl.id].y).sort((a, b) => b - a);
+  return stage.players.some((pl) => pl.keeper && pl.team === 'away') && p.y > 0 && p.y > holder.y && p.y > opponents[1];
 }
 
 function nearest(ids: string[], positions: Record<string, Vec>, metric: (q: Vec) => number): { id: string; d: number } {
@@ -2460,8 +2460,8 @@ function nearest(ids: string[], positions: Record<string, Vec>, metric: (q: Vec)
 function implicitPass(stage: Stage, beat: Beat, receiver: string, resetBeat: (receiver: string) => string): ActionOption {
   const from = beat.positions[beat.holder];
   const to = beat.positions[receiver];
-  const away = playersAt(stage, beat).filter((p) => p.team === 'away').map((p) => p.id);
-  const field = playersAt(stage, beat).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+  const away = stage.players.filter((p) => p.team === 'away').map((p) => p.id);
+  const field = stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
   const blocker = nearest(away, beat.positions, (q) => distanceToSegment(q, from, to));
   if (blocker.d <= PASS_CLEARANCE_M) {
     return { kind: 'pass', to: receiver, grade: 'risky', result: { type: 'lost', by: blocker.id }, note: 'パスコースに 相手が いた。通る コースを 探そう', implicit: true };
@@ -2498,6 +2498,7 @@ function aimGap(beat: Beat, option: ActionOption): number {
 const DEAD_END_NOTE = '受けた あとに 出す ところが なく、相手に 寄せられた';
 
 function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
+  const field = stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
   for (;;) {
     const dead = Object.values(beats).filter((b) => b.id.includes('~') && b.options.every((o) => o.grade === 'risky'));
     if (dead.length === 0) return;
@@ -2507,7 +2508,6 @@ function pruneDeadEnds(stage: Stage, beats: Record<string, Beat>): void {
       b.options = b.options.map((o) => {
         if (o.result.type !== 'next' || !deadIds.has(o.result.beat)) return o;
         const to = b.positions[o.to!];
-        const field = playersAt(stage, b).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
         const marker = nearest(field, b.positions, (q) => Math.hypot(q.x - to.x, q.y - to.y));
         return { ...o, grade: 'risky', result: { type: 'lost', by: marker.id, how: 'pressed' }, note: DEAD_END_NOTE };
       });
@@ -2522,7 +2522,7 @@ const PLAYER_GAP_M = 1.2;
 const PITCH_SAFE_X = 33;
 
 function canShootFrom(stage: Stage, beat: Beat): boolean {
-  const keeper = playersAt(stage, beat).find((p) => p.keeper && p.team === 'away');
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away');
   return keeper !== undefined && canScore(beat.positions[beat.holder], beat.positions[keeper.id], fieldDefenders(stage, beat));
 }
 
@@ -2530,11 +2530,11 @@ function canShootFrom(stage: Stage, beat: Beat): boolean {
 function clearShotLane(stage: Stage, beat: Beat): Beat {
   if (!canShootFrom(stage, beat)) return beat;
   const from = beat.positions[beat.holder];
-  const keeper = playersAt(stage, beat).find((p) => p.keeper && p.team === 'away')!;
+  const keeper = stage.players.find((p) => p.keeper && p.team === 'away')!;
   const aim = cornerShot(from, beat.positions[keeper.id], fieldDefenders(stage, beat));
   const goal = { x: from.x + aim.x, y: from.y + aim.y };
   const positions = { ...beat.positions };
-  for (const { id, team } of playersAt(stage, beat)) {
+  for (const { id, team } of stage.players) {
     if (team !== 'home' || id === beat.holder || distanceToSegment(positions[id], from, goal) > SHOT_BLOCK_M) continue;
     const others = Object.keys(positions).filter((other) => other !== id).map((other) => positions[other]);
     const spot = Array.from({ length: LANE_MAX_STEPS }, (_, i) => (i + 1) * LANE_STEP_M)
@@ -2549,6 +2549,7 @@ function clearShotLane(stage: Stage, beat: Beat): Beat {
 
 function withImplicitPasses(stage: Stage): Stage {
   const beats: Record<string, Beat> = { ...stage.beats };
+  const home = stage.players.filter((p) => p.team === 'home').map((p) => p.id);
   const defends = Object.values(stage.beats).some((b) => isDefending(stage, b));
   const nextOption = (origin: Beat, receiver?: string) => origin.options.find((o) => o.kind === 'pass' && o.result.type === 'next' && (!receiver || o.to === receiver));
   const resetId = (origin: Beat, receiver: string) => {
@@ -2560,9 +2561,9 @@ function withImplicitPasses(stage: Stage): Stage {
     // 走りこむ 先と 足元の 向きが 近いと、わずかな ずれで 足元への パスに なって しまうため、はっきり ねらい分けられる ときだけ 足元を 別に する
     const coversFeet = (o: ActionOption) => !o.space || aimGap(beat, o) < FEET_SPLIT_DEG;
     const listed = new Set(beat.options.filter(coversFeet).map((o) => o.to));
-    const extra = playersAt(stage, beat)
-      .filter(({ id, team }) => team === 'home' && id !== beat.holder && !listed.has(id))
-      .map(({ id }) => {
+    const extra = home
+      .filter((id) => id !== beat.holder && !listed.has(id))
+      .map((id) => {
         const feet = implicitPass(stage, beat, id, (receiver) => resetId(origin, receiver));
         return feet.result.type === 'next' && beat.options.some((o) => o.space && o.to === id) ? { ...feet, note: FEET_NOTE } : feet;
       });
@@ -2580,7 +2581,7 @@ function withImplicitPasses(stage: Stage): Stage {
     while (queue.length > 0) {
       for (const option of queue.pop()!.options) {
         if (!option.implicit || option.result.type !== 'next' || beats[option.result.beat]) continue;
-        const reset: Beat = { id: option.result.beat, caption: RESET_CAPTION, holder: option.to!, positions: origin.positions, teams: origin.teams, options: [] };
+        const reset: Beat = { id: option.result.beat, caption: RESET_CAPTION, holder: option.to!, positions: origin.positions, options: [] };
         queue.push((beats[reset.id] = fill(clearShotLane(stage, reset), origin)));
       }
     }

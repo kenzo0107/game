@@ -94,7 +94,6 @@ export const PRAISE: Record<string, string> = {
   'ro-which': '切られて いない ほうから 3人目へ',
   'ro-cancel': '相手を 見て、3人目への 道を えらんだ',
   zone: '近くで 止まって、味方の 逃げ道に なった',
-  'ro-control': 'とられても、反対の 角へ すぐ 走れた',
   'ro-rhythm': 'リズムを 変えて、相手を 遅れさせた',
   'ro-wall': '当てて、走って、相手を こえた',
   diagonal: 'ななめに ずれて、パスの 道を 作った',

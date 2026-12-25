@@ -613,114 +613,6 @@ function cancelThirdStage(): Stage {
   };
 }
 
-function controlStage(): Stage {
-  const beats: Beat[] = [
-    {
-      id: 'ro11-1',
-      caption: '上の 道を ふさがれた！ どっちへ？',
-      holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-11, -6], h3: [-1, -6], a1: [-10.6, 0.6] }),
-      closes: at({ a1: [-10.8, -2.6] }),
-      timeLimit: 2.5,
-      options: [
-        { kind: 'touch', dir: { x: 1, y: 0 }, vTurn: true, grade: 'cool', result: { type: 'next', beat: 'ro11-2' }, note: '足の うらで 引いて、V字に 右へ ぬけた！ 上を ふさいだ 相手を 置き去りに した（動く コントロール）' },
-        { kind: 'touch', dir: { x: 0, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '上の 道は 相手が ふさいでいて、つかまった。引いて 右へ ぬけよう' },
-        { kind: 'touch', dir: { x: 0, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '下は すぐ ラインで、にげる 場所が なくて つかまった' },
-      ],
-    },
-    {
-      id: 'ro11-2',
-      caption: 'こえた！ 右へ',
-      holder: 'h2',
-      positions: at({ h1: [-11, 6], h2: [-6, -4.6], h3: [-1, -6], a1: [-10.4, -4] }),
-      timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro11-3' }, note: '右の 味方へ' }],
-    },
-    {
-      id: 'ro11-3',
-      caption: '相手に かくれて いる。どの 角で 受ける？',
-      holder: 'h3',
-      mover: 'h1',
-      positions: at({ h1: [-11, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-5.3, -1.9] }),
-      timeLimit: 3.5,
-      options: [
-        { kind: 'support', to: 'h1', spot: { x: -1, y: 6 }, grade: 'cool', result: { type: 'next', beat: 'ro11-4' }, note: 'だれも いない 角へ 動いて、相手の かげから 出た' },
-        { kind: 'support', to: 'h1', spot: { x: -11, y: 1 }, grade: 'risky', result: { type: 'lost', by: 'a1' }, note: '近づいても、まだ 相手の かげに かくれて いた' },
-      ],
-    },
-    {
-      id: 'ro11-4',
-      caption: '今度は 出てこない。どう 止める？',
-      holder: 'h1',
-      positions: at({ h1: [-1, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-2.4, 0.6] }),
-      timeLimit: 3,
-      options: [
-        { kind: 'touch', dir: { x: 0, y: 1 }, grade: 'cool', result: { type: 'next', beat: 'ro11-5' }, note: 'ピタッと 止めて 待った（止まる コントロール）！ 相手が がまん できずに 出てきた' },
-        { kind: 'touch', dir: { x: -0.1, y: -1 }, grade: 'risky', result: { type: 'lost', by: 'a1', how: 'pressed' }, note: '待っている 相手へ 自分から 近づいて、つかまった' },
-      ],
-    },
-    {
-      id: 'ro11-5',
-      caption: '出てきた！ うしろが あいた',
-      holder: 'h1',
-      positions: at({ h1: [-1, 6.5], h2: [-6, -6.5], h3: [-1, -6], a1: [-3.2, 4.9] }),
-      timeLimit: 3,
-      options: [{ kind: 'pass', to: 'h3', grade: 'good', result: { type: 'next', beat: 'ro11-6' }, note: '出てきた 相手の 横を 通した' }],
-    },
-    {
-      id: 'ro11-6',
-      caption: 'とられた！ 反対の ゾーンの、どっちの 角へ 走る？',
-      holder: 'a1',
-      mover: 'h3',
-      stolen: {
-        from: 'h3',
-        caption: '相手が もどって ねらって いる…',
-        note: 'とった 人は 反対の ゾーンへ 運ぶ。角は 2つ だけで、おくれた 人が 守りに なる',
-        positions: at({ h1: [-1, 6.5], h2: [-6, -6.5], h3: [-1, -6], a1: [-3.4, -2] }),
-      },
-      positions: at({ h1: [3, 6], h2: [-6, -6.5], h3: [-1, -6], a1: [-3.5, -5.8] }),
-      timeLimit: 3.5,
-      options: [
-        { kind: 'support', to: 'h3', spot: { x: 11, y: -6 }, grade: 'cool', result: { type: 'next', beat: 'ro11-7' }, note: 'だれも いない 角へ すぐ 走って、まに 合った！' },
-        {
-          kind: 'support',
-          to: 'h3',
-          spot: { x: 10, y: 4.4 },
-          grade: 'risky',
-          result: { type: 'lost', by: 'h1', how: 'late' },
-          onRun: { positions: at({ h1: [11, 6], h2: [9, -5.5], a1: [1.5, 1.5] }) },
-          note: 'その 角には、先に 走った 味方が いる。角に 着けなかった 人は 守りに なる',
-        },
-      ],
-    },
-    {
-      id: 'ro11-7',
-      caption: 'おくれた 味方が 守りに！ 右の ゾーンで さいかいだ',
-      holder: 'a1',
-      teams: { a1: 'home', h2: 'away' },
-      positions: at({ h1: [11, 6], h2: [5, -1.2], h3: [11, -6], a1: [1.5, 1.5] }),
-      timeLimit: 3.5,
-      options: [{ kind: 'pass', to: 'h1', grade: 'cool', result: { type: 'clear' }, note: '新しい 守りの いない 角へ！ 反対の ゾーンで 3対1が つづく' }],
-    },
-  ];
-  return {
-    id: 'ro-control',
-    title: '2ゾーンの 3対1',
-    theme: '止め方を えらぶ・とられたら 反対の ゾーンへ',
-    tip: '相手が 上の 道を ふさぎながら 出てくる ときは、ボールを 足の うらで 引いて、V字に 横へ ぬける。出てこない ときは、ピタッと 止めて 待つ。とられたら 終わりでは ない。とった 相手は 反対の ゾーンへ 運ぶので、すぐに 反対の ゾーンの 角へ 走ろう。角は 2つ だけで、おくれた 人が つぎの 守りに なる。',
-    mission: { goal: 'とられたら 反対の ゾーンへ 走れ！', key: '相手に あわせて 止め、とられたら だれも いない 角へ' },
-    clearHeadline: CLEAR,
-    book: [{ pages: '176-177', title: '「2ゾーン」ロンド', text: '片方の ゾーンで 3対1を する。3人は ちがう 角へ 動いて パスコースを 作る。相手が 出てくる ときは 動く コントロール、出てこない ときは 止まる コントロールを 使う。守りが とったら 反対の ゾーンへ ボールを 運び、3人は 反対の ゾーンの 2つの 角へ 走る。おくれた 1人が つぎの 守りに なり、反対の ゾーンで 3対1を つづける。' }],
-    players: roster(['h1', 'h2', 'h3'], ['a1']),
-    start: 'ro11-1',
-    kickFrom: 'h1',
-    press: { from: at({ a1: [-2, 1] }), to: at({ a1: [-7.6, 3.2] }) },
-    cones: grid(12, 7),
-    markers: [-7, -3.5, 0, 3.5, 7].map((y) => ({ x: 0, y })),
-    beats: byId(beats),
-  };
-}
-
 function rhythmStage(): Stage {
   const beats: Beat[] = [
     {
@@ -1022,7 +914,6 @@ export const rondoStages: Stage[] = [
   notYetStage(),
   whichThirdStage(),
   cancelThirdStage(),
-  controlStage(),
   rhythmStage(),
   wallPassStage(),
   againStage(),

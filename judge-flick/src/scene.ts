@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
-import type { PlayerDef, Stage, Team, Vec } from './types';
+import type { PlayerDef, Stage, Vec } from './types';
 import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
@@ -10,7 +10,7 @@ import kickShortRight from './clips/kick-short-right.json';
 import kickShotLeft from './clips/kick-shot-left.json';
 import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, divePose, KICKS, RECOVER_S, kickEnded, nearFoot, type KickFoot, type KickStyle } from './kick';
-import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, backStepBounce, backStepFeet, sideStepFeet, SIDE_STEP, curveDashes, dashCenters, trapMotion, trapSeconds } from './motion';
+import { BACK_STEP, DASH, SHOULDER_CHECK, SIDE_ON, TRAP_S, backStepBounce, backStepFeet, sideStepFeet, SIDE_STEP, curveDashes, dashCenters, trapMotion } from './motion';
 
 const FIELD = { width: 68, length: 105 };
 const GOAL_SIZE = { width: 7.32, height: 2.44 };
@@ -447,7 +447,6 @@ interface TrapState {
   back: number;
   /** 選手の 位置から 体を どれだけ 下げて 受けるか */
   shift: number;
-  vTurn: boolean;
   ball: () => THREE.Vector3;
 }
 
@@ -497,8 +496,6 @@ interface JumpState {
   left: number;
 }
 
-const baseColor = (shirt: number) => new THREE.Color(shirt).lerp(new THREE.Color(0xffffff), BASE_WHITEN);
-
 function capsuleFigure(shirt: number): THREE.Mesh[] {
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.75, 4, 12), new THREE.MeshStandardMaterial({ color: shirt, roughness: 0.6 }));
   body.position.y = 1.05;
@@ -521,8 +518,6 @@ const TRAP_POSE = {
   ankleGap: 0.06,
   /** ボールが まだ 遠い うちに 足を のばしきらない ための 前への 限り */
   maxReach: 0.55,
-  /** 足の うらを ボールの 上に のせた ときの 足首の 高さと、ボールの 中心より 手前に 下げる 長さ */
-  soleAnkle: { y: 0.56, back: 0.12, maxReach: 0.65 },
   plant: { x: -0.15, y: 0.08, z: 0 },
 };
 const GAZE = { radius: 4, halfRad: 0.95, opacity: 0.45 };
@@ -537,7 +532,7 @@ const LOOK_SHARES = [
 class PlayerView {
   readonly group = new THREE.Group();
   private readonly ring: THREE.Mesh;
-  private readonly base: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
+  private readonly base: THREE.Mesh;
   private readonly alert: THREE.Mesh;
   private readonly gaze: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly periphery: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -566,8 +561,7 @@ class PlayerView {
   private velocity: Vec = { x: 0, y: 0 };
   private stepPhase = 0;
   private stepWeight = 0;
-  private showsGaze: boolean;
-  private readonly kit: THREE.MeshStandardMaterial[];
+  private readonly showsGaze: boolean;
   private dive: DiveState | null = null;
   /** 飛びこんで 進んだ 分。起きた あとも 残さないと、元の 所へ 瞬間移動して 見える */
   private dived: Vec = { x: 0, y: 0 };
@@ -640,7 +634,6 @@ class PlayerView {
       mesh.castShadow = true;
       this.materials.push(mesh.material as THREE.MeshStandardMaterial);
     }
-    this.kit = this.materials.filter((mat) => mat.color.getHex() === shirt);
     this.ring = new THREE.Mesh(
       new THREE.RingGeometry(0.88, 1, 32),
       new THREE.MeshBasicMaterial({ color: HOLDER_COLOR, transparent: true, opacity: HOLDER_RING_OPACITY, depthWrite: false }),
@@ -650,7 +643,7 @@ class PlayerView {
     this.ring.visible = false;
     this.base = new THREE.Mesh(
       new THREE.CircleGeometry(0.85, 32),
-      new THREE.MeshBasicMaterial({ color: baseColor(shirt), transparent: true, opacity: BASE_OPACITY, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(shirt).lerp(new THREE.Color(0xffffff), BASE_WHITEN), transparent: true, opacity: BASE_OPACITY, depthWrite: false }),
     );
     this.base.rotation.x = -Math.PI / 2;
     this.base.position.y = 0.02;
@@ -673,13 +666,6 @@ class PlayerView {
     this.periphery = sector(PERIPHERY.radius, SIDE_ON.sightRad);
     this.group.add(this.base, this.ring, this.alert, this.gaze, this.periphery);
     this.group.scale.setScalar(PLAYER_SCALE);
-  }
-
-  setTeam(team: Team): void {
-    const shirt = COLORS[team];
-    for (const mat of this.kit) mat.color.setHex(shirt);
-    this.base.material.color.copy(baseColor(shirt));
-    this.showsGaze = team === 'home';
   }
 
   setHolder(on: boolean): void {
@@ -851,24 +837,24 @@ class PlayerView {
     }
   }
 
-  trap(foot: KickFoot, standOff: number, vTurn: boolean, ball: () => THREE.Vector3): void {
+  trap(foot: KickFoot, standOff: number, ball: () => THREE.Vector3): void {
     if (!this.mixer) return;
-    this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, shift: standOff / PLAYER_SCALE, vTurn, ball };
+    this.trapping = { side: foot === 'left' ? -1 : 1, time: 0, back: this.figure.position.z, shift: standOff / PLAYER_SCALE, ball };
   }
 
   private stepToTrap(trap: TrapState, dt: number): void {
     trap.time += dt;
-    const { step, plant } = trapMotion(trap.time, trap.vTurn);
-    const from = trap.time < trapSeconds(trap.vTurn) / 2 ? trap.back : HOLDER_BACK_M;
+    const { step, plant } = trapMotion(trap.time);
+    const from = trap.time < TRAP_S / 2 ? trap.back : HOLDER_BACK_M;
     this.figure.position.z = THREE.MathUtils.lerp(from, TRAP_POSE.back + trap.shift, step);
     this.figure.position.y = -TRAP_POSE.drop * plant;
-    if (trap.time >= trapSeconds(trap.vTurn)) this.trapping = null;
+    if (trap.time >= TRAP_S) this.trapping = null;
   }
 
   private poseTrap(): void {
     if (!this.trapping) return;
-    const { side, time, shift, vTurn, ball } = this.trapping;
-    const { receive, plant, balance, sole } = trapMotion(time, vTurn);
+    const { side, time, shift, ball } = this.trapping;
+    const { receive, plant, balance } = trapMotion(time);
     this.group.updateWorldMatrix(true, true);
     const facing = this.group.getWorldQuaternion(new THREE.Quaternion());
     const dir = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(facing);
@@ -894,14 +880,12 @@ class PlayerView {
         aimBone(leg.end, dir(leg.side * 0.25, -0.45, -1), plant);
         continue;
       }
-      const { touch, ankleGap, ankleY, maxReach, soleAnkle } = TRAP_POSE;
+      const { touch, ankleGap, ankleY, maxReach } = TRAP_POSE;
       const target = this.group.worldToLocal(ball());
-      const onTop = new THREE.Vector3(target.x, soleAnkle.y, Math.max(shift - soleAnkle.maxReach, target.z + soleAnkle.back));
       const gap = (BALL_RADIUS / PLAYER_SCALE + ankleGap) / Math.hypot(touch.x, touch.z);
       target.set(target.x + side * touch.x * gap, ankleY, Math.max(shift - maxReach, target.z + touch.z * gap));
-      target.lerp(onTop, sole);
-      reachLimb(leg, this.group.localToWorld(target), dir(side * THREE.MathUtils.lerp(0.7, 0.2, sole), 0, -0.7), receive);
-      aimBone(leg.end, dir(side * 0.8 * (1 - sole), -0.1 - 0.15 * sole, -0.6 - 0.4 * sole), receive);
+      reachLimb(leg, this.group.localToWorld(target), dir(side * 0.7, 0, -0.7), receive);
+      aimBone(leg.end, dir(side * 0.8, -0.1, -0.6), receive);
     }
   }
 
@@ -1496,8 +1480,8 @@ export class Pitch {
   }
 
   /** ボールが 選手の 位置 そのものに 収まる ときは、その 手前に 立てるよう standOff で 体を 下げる */
-  trap(id: string, foot: KickFoot, standOff = 0, vTurn = false): void {
-    this.views.get(id)?.trap(foot, standOff, vTurn, () => toWorld(this.ballPos, BALL_RADIUS));
+  trap(id: string, foot: KickFoot, standOff = 0): void {
+    this.views.get(id)?.trap(foot, standOff, () => toWorld(this.ballPos, BALL_RADIUS));
   }
 
   /** id の 選手に ボールを 頭の 上へ かかげさせ、ほかの 選手は 下ろす */
@@ -1531,14 +1515,6 @@ export class Pitch {
 
   pushNetIsFirstTouch(ball: { x: number; depth: number; height: number }, push: { x: number; depth: number }): boolean {
     return this.net.pressIsFirstTouch(new THREE.Vector3(ball.x, ball.height + BALL_RADIUS, -Math.min(ball.depth, NET_DEPTH_M)), new THREE.Vector3(push.x, 0, -push.depth));
-  }
-
-  setTeams(players: PlayerDef[]): void {
-    for (const { id, team } of players) {
-      if (this.teams.get(id) === team) continue;
-      this.teams.set(id, team);
-      this.views.get(id)?.setTeam(team);
-    }
   }
 
   setHolder(id: string | null): void {

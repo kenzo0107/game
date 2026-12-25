@@ -132,21 +132,7 @@ export interface Trap {
   to: Vec;
   /** 先に 体を 開いて 待って いた。どちらへ 止めても、待って いた 向きで 決めた 足を 使う */
   opened?: boolean;
-  /** 足の うらで ボールを 手前へ 引いてから、to へ 押し出す */
-  vTurn?: boolean;
 }
-
-export const V_TURN = {
-  /** ボールを 引き終わり、押し出しながら 走り始める 時刻 */
-  pulledS: 0.68,
-  /** 押し出した ボールが 走る 先へ 出る 時刻 */
-  outS: 1,
-  endS: 1.15,
-  /** 体から ボールまでの きょり（m）。引く 幅が 短いと、まっすぐ 横へ 止めたのと 見分けが つかない */
-  ballM: { catch: 1, pulled: 0.15 },
-};
-
-export const trapSeconds = (vTurn = false): number => (vTurn ? V_TURN.endS : TRAP_S);
 
 const ramp = (v: number, from: number, to: number): number => smooth(Math.min(1, Math.max(0, (v - from) / (to - from))));
 
@@ -154,8 +140,6 @@ const unit = (v: Vec): Vec => {
   const l = Math.hypot(v.x, v.y);
   return { x: v.x / l, y: v.y / l };
 };
-
-const scale = (v: Vec, m: number): Vec => ({ x: v.x * m, y: v.y * m });
 
 export function trapFor(ballFrom: Vec, at: Vec, next: Vec, opensTo?: Vec): Trap {
   const move = { x: next.x - at.x, y: next.y - at.y };
@@ -167,28 +151,17 @@ export function trapFor(ballFrom: Vec, at: Vec, next: Vec, opensTo?: Vec): Trap 
   return { from: incoming ? unit(come) : to, to };
 }
 
-/** elapsed 秒 たった ときの 体の 向き、ボールが 足に 収まった 割合、体から 見た ボールの 位置（m） */
-export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ball: Vec } {
+/** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
+export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ballM: number } {
   const t = Math.min(1, Math.max(0, elapsed / TRAP_S));
   const start = Math.atan2(trap.from.y, trap.from.x);
   const turn = Math.atan2(trap.from.x * trap.to.y - trap.from.y * trap.to.x, trap.from.x * trap.to.x + trap.from.y * trap.to.y);
-  const caught = Math.min(1, t / TRAP_CATCH);
-  const heading = (angle: number): Vec => ({ x: Math.cos(angle), y: Math.sin(angle) });
-  if (trap.vTurn) {
-    const { pulledS, outS, ballM } = V_TURN;
-    const pulled = scale(trap.from, ballM.catch + (ballM.pulled - ballM.catch) * ramp(elapsed, TRAP_CATCH_S, pulledS));
-    const out = ramp(elapsed, pulledS, outS);
-    return { dir: heading(start + turn * out), caught, ball: lerpVec(pulled, scale(trap.to, TRAP_BALL_M.feet), out) };
-  }
-  const dir = heading(start + turn * smooth(t));
-  return { dir, caught, ball: scale(dir, TRAP_BALL_M.catch + (TRAP_BALL_M.feet - TRAP_BALL_M.catch) * ramp(elapsed, TRAP_CATCH_S, TRAP_CATCH_S + TRAP_CUSHION_S)) };
+  const angle = start + turn * smooth(t);
+  return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH), ballM: TRAP_BALL_M.catch + (TRAP_BALL_M.feet - TRAP_BALL_M.catch) * ramp(elapsed, TRAP_CATCH_S, TRAP_CATCH_S + TRAP_CUSHION_S) };
 }
 
 /** 止める 前に 走り出すと ボールを 追い越すため、ふれてから 進み始める */
-export const trapRunProgress = (elapsed: number, duration: number, vTurn = false): number => {
-  const startS = vTurn ? V_TURN.pulledS : TRAP_CATCH_S;
-  return Math.min(1, Math.max(0, (elapsed - startS) / (duration - startS)));
-};
+export const trapRunProgress = (elapsed: number, duration: number): number => Math.min(1, Math.max(0, (elapsed - TRAP_CATCH_S) / (duration - TRAP_CATCH_S)));
 
 /** ボールから はなれる ほうへ 走る 選手は、背中から 来る ボールを 走りながら 受けるので、止まって むかえない */
 export const meetsBall = (ballFrom: Vec, from: Vec, to: Vec): boolean =>
@@ -217,25 +190,14 @@ export function trapFoot(trap: Trap, at: Vec, defenders: Vec[]): 'left' | 'right
   return leftOf(trap.from, trap.to) > 1e-6 ? 'left' : 'right';
 }
 
-/** receive は 受ける 足、plant は 軸足、step は ボールへの 踏みこみ、balance は 上半身が、それぞれ 形に なっている 割合。sole は 受ける 足の うらが ボールの 上に のっている 割合 */
-export function trapMotion(elapsed: number, vTurn = false): { receive: number; plant: number; step: number; balance: number; sole: number } {
+/** receive は 受ける 足、plant は 軸足、step は ボールへの 踏みこみ、balance は 上半身が、それぞれ 形に なっている 割合 */
+export function trapMotion(elapsed: number): { receive: number; plant: number; step: number; balance: number } {
   const hold = (up: number, down: number, end: number) => ramp(elapsed, 0, up) * (1 - ramp(elapsed, down, end));
-  if (vTurn) {
-    const { pulledS, outS, endS } = V_TURN;
-    return {
-      receive: hold(TRAP_CATCH_S * 0.9, outS - 0.1, endS),
-      plant: hold(TRAP_CATCH_S * 0.7, pulledS, pulledS + 0.2),
-      step: hold(TRAP_CATCH_S, pulledS, endS),
-      balance: hold(TRAP_CATCH_S, pulledS, endS),
-      sole: 1 - ramp(elapsed, pulledS - 0.04, pulledS + 0.1),
-    };
-  }
   return {
     receive: hold(TRAP_CATCH_S * 0.9, 0.46, 0.74),
     plant: hold(TRAP_CATCH_S * 0.7, 0.42, 0.66),
     step: hold(TRAP_CATCH_S, 0.42, TRAP_S),
     balance: hold(TRAP_CATCH_S, 0.44, TRAP_S),
-    sole: 0,
   };
 }
 

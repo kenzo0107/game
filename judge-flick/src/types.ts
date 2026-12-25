@@ -15,7 +15,7 @@ export interface PlayerDef {
 
 export type OptionResult =
   | { type: 'next'; beat: string }
-  | { type: 'lost'; by: string; how?: 'pressed' | 'offside' | 'rule' | 'escaped' | 'late'; /** 味方の ボールを 先に うばって、by へ つなぐ 相手 */ via?: string }
+  | { type: 'lost'; by: string; how?: 'pressed' | 'offside' | 'rule' | 'escaped'; /** 味方の ボールを 先に うばって、by へ つなぐ 相手 */ via?: string }
   | { type: 'clear' }
   | { type: 'shot' };
 
@@ -25,8 +25,6 @@ export interface ActionOption {
   dir?: Vec;
   /** touch で、dir の 側に ある、ボールを 止める 足 */
   foot?: 'left' | 'right';
-  /** touch で、足の うらで ボールを 引いてから、V字に つぎへ 進む ほうへ 押し出す */
-  vTurn?: boolean;
   spot?: Vec;
   /** スルーパスで、受け手の 足元ではなく 走りこむ 先として ねらう 場所 */
   space?: Vec;
@@ -49,10 +47,6 @@ export interface Beat {
   caption: string;
   holder: string;
   mover?: string;
-  /** とられたら 守りが 入れかわる 練習で、この 場面から チームが かわる 選手 */
-  teams?: Record<string, Team>;
-  /** この 場面へ パスで 移る とき、受けた from が つぎの パスを holder に とられるまでを 見せる。positions は from が 受けた ときの 位置 */
-  stolen?: { from: string; caption: string; note: string; positions: Record<string, Vec> };
   /** holder が タッチラインの 外から、両手で 頭の 上から 投げ入れる 場面 */
   throwIn?: boolean;
   /** ういて 飛んで くる ボールに holder が 飛びこみ、頭で シュートする 場面 */

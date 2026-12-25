@@ -9,7 +9,7 @@ import { bubbleAvoid, fingerAvoid, placeBubble, promptFor, type BubbleScene, gla
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, trapSeconds, turnVec, turnsToRun, V_TURN } from './motion';
+import { beforeReaction, BACK_STEP, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -19,7 +19,7 @@ import kickShotRight from './clips/kick-shot-right.json';
 import { DIVE, FOLLOW_THROUGH_S, KICKS, LONG_KICK_M, RECOVER_S, divePose, kickEnded, nearFoot, passStyleFor, type KickStyle } from './kick';
 import { MENU_HASH, stageFromHash, stageHash } from './route';
 import { AREAS, CUT_REACTION_S, STAGES, RONDO_PASSES, SUPPORT_HEIGHT_M, distanceToSegment, fieldDefenders, isOffside, lessonPoints, choiceTargets, shotOnly, shotPoints } from './stages';
-import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, playersAt, shotOutcome, starsFor } from './judge';
+import { GOAL, SHOT_BLOCK_M, SHOT_MIN_POWER, actorOf, cornerShot, flickPower, scoreOf, guideFor, gradeWithScan, holdProgress, holdsDribble, isDefending, matchOption, missReason, missesRun, passTarget, passQuality, shotOutcome, starsFor } from './judge';
 import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
@@ -313,7 +313,7 @@ describe('ステージのデータ', () => {
           const o = b.opening;
           if (!o) continue;
           const inside = (p: Vec) => Math.hypot(p.x - o.at.x, p.y - o.at.y) < o.radius;
-          const away = playersAt(s, b).filter((p) => p.team === 'away').map((p) => p.id);
+          const away = s.players.filter((p) => p.team === 'away').map((p) => p.id);
           expect(away.filter((id) => inside(b.positions[id])), b.id).toEqual([]);
           const through = b.options.filter((x) => x.kind === 'pass' && x.grade !== 'risky' && x.result.type === 'next' && inside(s.beats[x.result.beat].positions[x.to!]));
           expect(through.length, b.id).toBeGreaterThan(0);
@@ -324,7 +324,7 @@ describe('ステージのデータ', () => {
         if (s.id.startsWith('rondo')) return;
         for (const b of Object.values(s.beats)) {
           if (!b.options.some((o) => o.kind === 'pass')) continue;
-          const home = playersAt(s, b).filter((p) => p.team === 'home').map((p) => p.id);
+          const home = s.players.filter((p) => p.team === 'home').map((p) => p.id);
           const reachable = new Set(b.options.map((o) => o.to));
           expect(home.filter((id) => id !== b.holder && !reachable.has(id)), b.id).toEqual([]);
         }
@@ -439,7 +439,7 @@ describe('パスの間の 相手の動き', () => {
     it(`${s.title}：通ったパスに 相手が 追いついたように 見えない`, () => {
       const tooClose: string[] = [];
       for (const b of Object.values(s.beats)) {
-        const away = playersAt(s, b).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+        const away = s.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
         for (const o of b.options) {
           if ((o.kind !== 'pass' && o.kind !== 'support') || (o.result.type !== 'next' && o.result.type !== 'clear')) continue;
           const next = o.result.type === 'next' ? s.beats[o.result.beat] : b;
@@ -776,7 +776,7 @@ describe('ロンドの サポートの 高さ', () => {
   it('とられる ときは 相手が パスの 通り道に いて、通る ときは 通り道から はなれている', () => {
     for (const b of STAGES.flatMap((st) => Object.values(st.beats).filter((x) => x.mover).map((x) => ({ ...x, stage: st })))) {
       const holder = b.positions[b.holder];
-      const away = playersAt(b.stage, b).filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
+      const away = b.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => p.id);
       for (const o of b.options) {
         if (o.result.type === 'next' && b.stage.beats[o.result.beat].holder === b.holder) continue;
         if (o.result.type === 'lost' && o.result.how) continue;
@@ -1453,77 +1453,6 @@ describe('まもる', () => {
   });
 });
 
-describe('2ゾーンの 3対1', () => {
-  const s = stage('ro-control');
-  const steal = s.beats['ro11-6'];
-  const resumed = s.beats['ro11-7'];
-  const corners = [{ x: 12, y: 7 }, { x: 12, y: -7 }];
-  const team = (b: Beat, t: 'home' | 'away') => playersAt(s, b).filter((p) => p.team === t).map((p) => p.id);
-
-  it('さいしょの 相手は 上の 味方への 道を ふさぐので、上へ 止めると つかまり、右へ ぬけると 相手から はなれる', () => {
-    const { positions, holder, options, closes } = s.beats['ro11-1'];
-    const [ball, rival] = [positions[holder], positions.a1];
-    for (const p of [rival, closes!.a1]) expect(distanceToSegment(p, ball, positions.h1)).toBeLessThan(PASS_CLEARANCE_M / 2);
-    const trap = (x: number, y: number) => matchOption(s.beats['ro11-1'], { dir: { x, y }, power: 1, dribble: false });
-    expect(trap(0, 1)!.result).toEqual({ type: 'lost', by: 'a1', how: 'pressed' });
-    expect(trap(1, 0)).toBe(options.find((o) => o.grade === 'cool'));
-    const next = s.beats['ro11-2'].positions;
-    expect(dist(next[holder], next.a1)).toBeGreaterThan(dist(ball, closes!.a1) + 1);
-  });
-
-  it('さいしょの 相手は、出し手へ 寄せてから 向きを かえ、受け手へ 近づきつづける', () => {
-    const { positions, holder, closes } = s.beats['ro11-1'];
-    const { from, to } = s.press!;
-    expect(dist(to.a1, positions.h1)).toBeLessThan(dist(from.a1, positions.h1) - 3);
-    const gaps = [from.a1, to.a1, positions.a1, closes!.a1].map((p) => dist(p, positions[holder]));
-    expect(gaps[2]).toBeLessThan(gaps[1] - 3);
-    expect(gaps[3]).toBeLessThan(gaps[2] - 3);
-    expect(gaps[3]).toBeGreaterThan(BODY_GAP_M);
-    expect(closestApproach(positions.h1, positions[holder], to.a1, positions.a1)).toBeGreaterThan(PASS_CLEARANCE_M);
-  });
-
-  it('左の ゾーンで とられ、右の ゾーンで つづける', () => {
-    expect(steal.positions[steal.holder].x).toBeLessThan(0);
-    for (const { x } of Object.values(resumed.positions)) expect(x).toBeGreaterThan(0);
-  });
-
-  it('とった 人は 攻めに 入り、角に 着けなかった 1人だけが 守りに なる', () => {
-    expect(team(steal, 'away')).toEqual(['a1']);
-    expect(team(resumed, 'home')).toContain('a1');
-    const manned = corners.map((c) => s.players.filter((p) => dist(resumed.positions[p.id], c) < 2).map((p) => p.id));
-    expect(manned.map((ids) => ids.length)).toEqual([1, 1]);
-    expect(team(resumed, 'away')).toEqual(team(steal, 'home').filter((id) => !manned.flat().includes(id)));
-  });
-
-  it('守りに なるのは、右の ゾーンから いちばん 遠かった 味方で、とられた 本人とは かぎらない', () => {
-    const farthest = team(steal, 'home').reduce((a, b) => (steal.positions[a].x < steal.positions[b].x ? a : b));
-    expect(team(resumed, 'away')).toEqual([farthest]);
-    expect(farthest).not.toBe(steal.stolen!.from);
-  });
-
-  it('とられる パスは、守りが 通り道に 入って カットする', () => {
-    const { from, positions } = steal.stolen!;
-    expect(distanceToSegment(steal.positions[steal.holder], positions[from], positions.h2)).toBeLessThan(PASS_CLEARANCE_M);
-  });
-
-  it('味方が いる 角を えらぶと まに 合わず、新しい 守りの いる 角へは 通らない', () => {
-    expect(steal.options.find((o) => o.grade === 'risky')!.result).toMatchObject({ type: 'lost', how: 'late' });
-    expect(resumed.options.find((o) => o.to === 'h3')!.result).toMatchObject({ type: 'lost', by: 'h2' });
-  });
-
-  it('おくれた 味方は、運ぶ 人と ぶつからずに 走る', () => {
-    const at = (id: string, t: number) => lerpVec(steal.positions[id], resumed.positions[id], t);
-    const gaps = Array.from({ length: 101 }, (_, i) => dist(at('a1', i / 100), at('h2', i / 100)));
-    expect(Math.min(...gaps)).toBeGreaterThan(BODY_GAP_M);
-  });
-
-  it('お手本でも、とられる しゅん間を 見せて、入れかわった あとの 色で つづける', () => {
-    const { cuts } = buildDemo(s);
-    expect(cuts.some((c) => dist(c.ballFrom, steal.stolen!.positions.h3) === 0 && dist(c.ballTo, steal.positions.a1) === 0)).toBe(true);
-    expect(cuts.at(-1)!.players).toEqual(playersAt(s, resumed));
-  });
-});
-
 describe('クリア後の 一言', () => {
   const rec = (grade: Grade, note: string): DecisionRecord => ({ beat: 'x', from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, grade, note, scanned: null });
 
@@ -1835,42 +1764,23 @@ describe('トラップと 同時の ターン', () => {
   });
 
   it('ボールに ふれる 瞬間に、受ける 足も 軸足も 踏みこみも 形に なっている', () => {
-    for (const vTurn of [false, true]) {
-      const { sole, ...parts } = trapMotion(TRAP_CATCH_S, vTurn);
-      for (const [part, weight] of Object.entries(parts)) expect(weight, part).toBeCloseTo(1);
-      expect(sole).toBe(vTurn ? 1 : 0);
-    }
+    for (const [part, weight] of Object.entries(trapMotion(TRAP_CATCH_S))) expect(weight, part).toBeCloseTo(1);
   });
 
   it('立ち姿から 始まって 立ち姿へ 戻り、途中で 姿勢が 飛ばない', () => {
-    for (const vTurn of [false, true]) {
-      const steps = Array.from({ length: Math.round(trapSeconds(vTurn) * 60) + 1 }, (_, i) => trapMotion(i / 60, vTurn));
-      for (const part of ['receive', 'plant', 'step', 'balance'] as const) {
-        expect(steps[0][part], part).toBe(0);
-        expect(steps.at(-1)![part], part).toBeCloseTo(0);
-        const jumps = steps.slice(1).map((s, i) => Math.abs(s[part] - steps[i][part]));
-        expect(Math.max(...jumps), part).toBeLessThan(0.15);
-      }
+    const steps = Array.from({ length: Math.round(TRAP_S * 60) + 1 }, (_, i) => trapMotion(i / 60));
+    for (const part of ['receive', 'plant', 'step', 'balance'] as const) {
+      expect(steps[0][part], part).toBe(0);
+      expect(steps.at(-1)![part], part).toBeCloseTo(0);
+      const jumps = steps.slice(1).map((s, i) => Math.abs(s[part] - steps[i][part]));
+      expect(Math.max(...jumps), part).toBeLessThan(0.15);
     }
   });
 
   it('前で ふれた ボールを、足を 引きながら 足元へ 寄せる', () => {
     const trap = trapFor({ x: 0, y: -10 }, at, { x: 2, y: 5 });
-    const reach = (s: number) => Math.hypot(trapPose(trap, s).ball.x, trapPose(trap, s).ball.y);
-    expect(reach(TRAP_CATCH_S)).toBeCloseTo(TRAP_BALL_M.catch);
-    expect(reach(TRAP_S)).toBeCloseTo(TRAP_BALL_M.feet);
-  });
-
-  it('Vターンは、ボールを 来た ほうへ 向いたまま 引き、引き終わってから 横へ 押し出して 走る', () => {
-    const trap = { ...trapFor({ x: at.x, y: at.y + 3 }, at, { x: at.x + 5, y: at.y }), vTurn: true };
-    const [caught, pulled, out] = [TRAP_CATCH_S, V_TURN.pulledS, V_TURN.endS].map((s) => trapPose(trap, s));
-    expect(caught.ball.y - pulled.ball.y).toBeGreaterThan(0.7);
-    expect(Math.abs(pulled.ball.x)).toBeLessThan(0.01);
-    expect(pulled.dir.y).toBeCloseTo(1);
-    expect(out.ball.x).toBeCloseTo(TRAP_BALL_M.feet);
-    expect(out.dir.x).toBeCloseTo(1);
-    expect(trapRunProgress(V_TURN.pulledS, 2, true)).toBe(0);
-    expect(trapRunProgress(2, 2, true)).toBe(1);
+    expect(trapPose(trap, TRAP_CATCH_S).ballM).toBeCloseTo(TRAP_BALL_M.catch);
+    expect(trapPose(trap, TRAP_S).ballM).toBeCloseTo(TRAP_BALL_M.feet);
   });
 
   it('ボールに ふれるまで 走り出さず、時間内に 着く', () => {
@@ -1890,12 +1800,12 @@ describe('トラップと 同時の ターン', () => {
 
   it('トラップから 始まる ステージは、どれも 相手に とられない パスを 受けて 始まる', () => {
     const starts = STAGES.filter((s) => s.beats[s.start].options.some((o) => o.kind === 'touch'));
-    expect(starts.map((s) => s.id)).toEqual(expect.arrayContaining(['body', 'bd-fake', 'ro-hide', 'ro-control']));
+    expect(starts.map((s) => s.id)).toEqual(expect.arrayContaining(['body', 'bd-fake', 'ro-hide']));
     for (const s of starts) {
       const { holder, positions } = s.beats[s.start];
       expect(s.kickFrom, s.id).toBeDefined();
       for (const d of s.players.filter((p) => p.team === 'away')) {
-        expect(closestApproach(positions[s.kickFrom!], positions[holder], s.press?.to[d.id] ?? positions[d.id], positions[d.id]), `${s.id} ${d.id}`).toBeGreaterThan(PASS_CLEARANCE_M);
+        expect(distanceToSegment(positions[d.id], positions[s.kickFrom!], positions[holder]), `${s.id} ${d.id}`).toBeGreaterThan(PASS_CLEARANCE_M);
       }
       expect(dist(buildDemo(s).cuts[0].ballFrom, positions[s.kickFrom!]), s.id).toBe(0);
     }

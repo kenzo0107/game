@@ -3,7 +3,7 @@ import '../../shared/no-zoom.js';
 import './style.css';
 import { Sfx } from './audio';
 import { Bgm } from './bgm';
-import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, playersAt, shotBlocker, shotOutcome, starsFor } from './judge';
+import { FOOT_NAME, footMarks, GOAL, GRADE_POINTS, actorOf, holdProgress, holdsDribble, passTarget, GUIDE_AFTER_FAILS, scoreOf, GUIDE_EXTRA_TIME, METERS_PER_POWER, aimReach, flickPower, gradeWithScan, guideFor, hasHidden, isDefending, matchOption, missReason, missesRun, passQuality, shotBlocker, shotOutcome, starsFor } from './judge';
 import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
@@ -11,7 +11,7 @@ import { arrowAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBu
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, trapSeconds, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -74,10 +74,10 @@ const HOLD_SLOP_PX = 8;
 const ARROW_TIP_EXTRA_M = 2.6;
 /** ボールを 持つ 選手に 寄せた 相手が 体を 重ねずに 立つ きょり */
 const PRESS_GAP_M = 0.9;
-const LOST_EFFECT = { pressed: '受けたけど 寄せられた', offside: 'オフサイド', rule: 'きまり違反', escaped: '相手に つながれた', late: '角に まに 合わなかった' } as const;
+const LOST_EFFECT = { pressed: '受けたけど 寄せられた', offside: 'オフサイド', rule: 'きまり違反', escaped: '相手に つながれた' } as const;
 const SHOT_EFFECT = { goal: 'ゴール！', saved: 'キーパーに 止められた', wide: '外れた', weak: '弱くて 届かなかった', blocked: 'DF に 当たった' } as const;
 const SHOT_ADVICE = { saved: 'キーパーの いない ほうの すみを ねらおう', wide: 'ゴールの 中へ なぞろう', weak: 'もう少し 長く なぞって 強く 蹴ろう', blocked: 'DF の いない コースを ねらおう' } as const;
-const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！', late: 'まに 合わなかった！' } as const;
+const LOST_HEADLINE = { pressed: '寄せられた！', offside: 'オフサイド！', rule: 'きまり違反！', escaped: '相手に つながれた！' } as const;
 
 type LookSide = 'left' | 'right';
 
@@ -492,7 +492,7 @@ class Game {
     legend.replaceChildren(
       ...tags.map(([id, tag]) => {
         const li = document.createElement('li');
-        const team = this.players.find((p) => p.id === id)?.team ?? 'home';
+        const team = this.stage.players.find((p) => p.id === id)?.team ?? 'home';
         li.style.setProperty('--tag', `#${TAG_COLORS[team].toString(16).padStart(6, '0')}`);
         const name = document.createElement('b');
         name.textContent = tag.name;
@@ -514,10 +514,6 @@ class Game {
   }
 
   private goTo(beat: Beat, ballFrom: Vec, opts: { speed: number; carrier?: string; arc?: number }): void {
-    if (beat.stolen) {
-      this.showSteal(beat, beat.stolen, ballFrom, opts);
-      return;
-    }
     this.enterBeat(beat);
     const receiveAt = beat.positions[beat.holder];
     const meetAt = meetingPoint(beat, receiveAt);
@@ -555,41 +551,13 @@ class Game {
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
 
-  private showSteal(beat: Beat, { from, caption, note, positions }: NonNullable<Beat['stolen']>, ballFrom: Vec, { speed }: { speed: number }): void {
-    const then: Beat = { ...beat, stolen: undefined };
-    const before = { caption, mover: undefined, options: [] };
-    this.enterBeat({ ...then, ...before, holder: from, positions });
-    this.phase = 'moving';
-    const at = positions[from];
-    this.startMotion(positions, ballFrom, at, Math.max(0.7, dist(ballFrom, at) / speed), 0, undefined, () => {
-      this.pitch.alert(beat.holder);
-      this.kickNext(from, 2, passStyleFor(dist(at, beat.positions[beat.holder])));
-      // then を そのまま 渡すと、とられる 前に 字幕と 走り先が 出て、結果が 先に わかって しまう
-      this.goTo({ ...then, ...before }, at, { speed: MIN_PASS_SPEED });
-      this.pitch.pointAt(null);
-      // 判断が 始まって から 引くと、せまい 画面では 走り先が しばらく 外に ある
-      const points = [...then.options.flatMap((o) => (o.spot ? [o.spot] : [])), ...Object.values(then.positions)];
-      this.cameraShot = { points, overview: { actor: then.positions[actorOf(then)], points } };
-      if (!this.motion) return;
-      const { onDone } = this.motion;
-      this.motion.onDone = () => {
-        this.enterBeat(then);
-        this.sfx.bad();
-        this.popup('とられた！', '#ff8a8a');
-        this.tell('とられた！', note, false);
-        onDone();
-      };
-    });
-    if (this.motion) this.motion.passing = true;
-  }
-
   private reactSeconds(ids: string[], next: Beat): number {
     return Math.max(0.6, Math.max(...ids.map((id) => dist(this.positions[id], next.positions[id]))) / SUPPORT_RUN_SPEED);
   }
 
   private trapWith(id: string, trap: Trap, foot: 'left' | 'right'): void {
     if (this.motion) this.motion.trap = trap;
-    this.pitch.trap(id, foot, 0, trap.vTurn);
+    this.pitch.trap(id, foot);
   }
 
   private startMotion(to: Record<string, Vec>, ballFrom: Vec, ballTo: Vec, duration: number, arc: number, carrier: string | undefined, onDone: () => void, curves: Record<string, Vec> = {}): void {
@@ -636,8 +604,6 @@ class Game {
   }
 
   private beginDecision(): void {
-    // 移る とちゅうで 色を かえると、だれが おくれたか わかる 前に 守りが 決まって 見えるため、着いてから かえる
-    this.pitch.setTeams(this.players);
     this.pitch.showSight(null);
     this.phase = 'decide';
     // ボールが 宙で 待つのを、故障ではなく 決定的な しゅん間の スローに 見せる
@@ -698,11 +664,7 @@ class Game {
   }
 
   private isHome(id: string): boolean {
-    return this.players.some((p) => p.id === id && p.team === 'home');
-  }
-
-  private get players(): PlayerDef[] {
-    return playersAt(this.stage, this.beat);
+    return this.stage.players.some((p) => p.id === id && p.team === 'home');
   }
 
   private leaveTrail(id: string, at: Vec): void {
@@ -758,7 +720,7 @@ class Game {
       }
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
-        const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration, m.trap.vTurn) : id === m.receiver?.id ? rolled : t);
+        const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
         const next = via ? curvePoint(m.from[id], via, m.to[id], k) : lerp(m.from[id], m.to[id], k);
         const prev = this.positions[id];
         if (dist(prev, next) > 1e-3 && !m.backSteps?.includes(id) && (!m.passing || id === m.carrier || turnsToRun(m.from[id], m.to[id]))) {
@@ -793,9 +755,8 @@ class Game {
         }
         const f = norm(this.facing[m.carrier] ?? { x: 0, y: 1 });
         const c = this.positions[m.carrier];
-        const reach = (m.sideSteps ? -SIDE_STEP_BALL_PULL_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
-        const offset = pose?.ball ?? { x: f.x * reach, y: f.y * reach };
-        const atFeet = { x: c.x + offset.x, y: c.y + offset.y };
+        const reach = pose?.ballM ?? (m.sideSteps ? -SIDE_STEP_BALL_PULL_M * sideStepTuck(m.elapsed, m.duration) : TRAP_BALL_M.feet);
+        const atFeet = { x: c.x + f.x * reach, y: c.y + f.y * reach };
         this.pitch.ballPos = pose ? lerp(m.ballFrom, atFeet, pose.caught) : atFeet;
         this.pitch.ballHeight = 0;
       } else if (m.strike && m.elapsed < 0) {
@@ -929,13 +890,13 @@ class Game {
   }
 
   private nearestDefender(p: Vec): string {
-    const defenders = this.players.filter((d) => d.team === 'away' && !d.keeper && this.pitch.isVisible(d.id));
-    const pool = defenders.length > 0 ? defenders : this.players.filter((d) => d.team === 'away');
+    const defenders = this.stage.players.filter((d) => d.team === 'away' && !d.keeper && this.pitch.isVisible(d.id));
+    const pool = defenders.length > 0 ? defenders : this.stage.players.filter((d) => d.team === 'away');
     return pool.reduce((best, d) => (dist(this.positions[d.id], p) < dist(this.positions[best.id], p) ? d : best)).id;
   }
 
   private opposingKeeper(): PlayerDef | undefined {
-    return this.players.find((p) => p.keeper && p.team === 'away');
+    return this.stage.players.find((p) => p.keeper && p.team === 'away');
   }
 
   private keeperPos(): Vec | null {
@@ -1092,7 +1053,7 @@ class Game {
     this.pitch.look(side);
     this.sfx.look();
     this.looked.add(side);
-    const found = this.players.filter((p) => this.beat.hidden?.[side]?.includes(p.id));
+    const found = this.stage.players.filter((p) => this.beat.hidden?.[side]?.includes(p.id));
     for (const p of found) {
       this.pitch.setVisible(p.id, true);
       if (p.team === 'away') this.pitch.alert(p.id);
@@ -1283,13 +1244,10 @@ class Game {
         const points = [...Object.values(this.positions).map((p) => ({ ...p })), ...Object.values(next.positions)];
         this.cameraShot = { points, overview: { actor: spot, points } };
       }
-      // 1m ほどの ずれは 立ち位置の 直しで、ボールも 動かすと ドリブルに 見える
-      const carries = dist(ballAt, next.positions[holder]) > 1.5;
-      const ballTo = carries ? next.positions[holder] : ballAt;
       const react = () => {
-        this.startMotion(settled, ballTo, ballTo, this.reactSeconds(reacts, next), 0, undefined, () => this.beginDecision());
+        this.startMotion(settled, ballAt, ballAt, this.reactSeconds(reacts, next), 0, undefined, () => this.beginDecision());
       };
-      this.startMotion(beforeReaction(this.positions, settled, reacts), ballAt, ballTo, seconds, 0, carries ? holder : undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
+      this.startMotion(beforeReaction(this.positions, settled, reacts), ballAt, ballAt, seconds, 0, undefined, reacts.length > 0 ? react : () => this.beginDecision(), next.curves);
       if (this.motion) this.motion.shoulderChecks = next.shoulderChecks;
       return;
     }
@@ -1304,11 +1262,6 @@ class Game {
     const wide = this.beat.free || followed ? this.decisionShot() : null;
     if (wide) this.cameraShot = wide;
     if (this.beat.shut === mover) this.showMarks(this.beat, spot);
-    if (result.type === 'lost' && result.how === 'late') {
-      const to = { ...this.positions, ...option.onRun?.positions, [mover]: spot };
-      this.startMotion(to, ballAt, to[holder], seconds, 0, holder, () => this.failLate(LOST_HEADLINE.late));
-      return;
-    }
     this.startMotion({ ...this.positions, ...option.onRun?.positions, [mover]: spot }, ballAt, ballAt, seconds, 0, undefined, () => {
       this.cameraShot = wide;
       this.sendBall(1.5, dist(ballAt, spot));
@@ -1430,7 +1383,7 @@ class Game {
   }
 
   private defendersAt(positions: Record<string, Vec>): Vec[] {
-    return this.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => positions[p.id]);
+    return this.stage.players.filter((p) => p.team === 'away' && !p.keeper).map((p) => positions[p.id]);
   }
 
   private doCarry(option: ActionOption, from: Vec): void {
@@ -1443,11 +1396,11 @@ class Game {
         return;
       }
       this.record(option, next.positions[holder], option.note);
-      this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : option.vTurn ? 'Vターン！' : 'うまく 止めた！') : '運べた！', option.note, true);
+      this.tell(option.kind === 'touch' ? (opensTo ? FAR_FOOT : 'うまく 止めた！') : '運べた！', option.note, true);
       this.enterBeat(next);
       this.phase = 'moving';
       const duration = Math.max(0.9, dist(from, next.positions[holder]) / CARRY_SPEED, backStepDuration(next.backSteps ?? [], this.positions, next.positions), next.sideSteps ? sideStepDuration(from, next.positions[holder]) : 0);
-      const trap = option.kind === 'touch' ? { ...trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo), vTurn: option.vTurn } : undefined;
+      const trap = option.kind === 'touch' ? trapFor(this.pitch.ballPos, from, next.positions[holder], opensTo) : undefined;
       const reacts = option.kind === 'touch' ? (next.reacts ?? []) : [];
       if (reacts.length > 0) {
         const points = [holder, ...reacts].flatMap((id) => [{ ...this.positions[id] }, next.positions[id]]);
@@ -1455,7 +1408,7 @@ class Game {
         this.cameraShot = { points, overview: { actor: next.positions[holder], points } };
         this.showCaption('');
       }
-      this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? trapSeconds(trap.vTurn) / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
+      this.startMotion(beforeReaction(this.positions, next.positions, reacts), trap ? this.pitch.ballPos : from, next.positions[holder], duration + (trap ? TRAP_S / 2 : 0), 0, holder, reacts.length > 0 ? () => this.lure(reacts, next) : () => this.beginDecision(), next.curves);
       if (next.sideSteps) this.stepAside(next.sideSteps, holder, next);
       if (next.backSteps) this.stepBack(next.backSteps, holder, next);
       if (trap) this.trapWith(holder, trap, option.foot ?? trapFoot(trap, from, this.defendersAt(this.positions)));
@@ -1632,12 +1585,6 @@ class Game {
     });
   }
 
-  private failLate(headline: string): void {
-    this.sfx.bad();
-    this.popup(headline, '#ff8a8a');
-    this.finish(false, headline);
-  }
-
   /** 相手に ボールが 渡り、フリーの 相手 by へ つながれる */
   private escape({ by, via }: { by: string; via?: string }, headline: string): void {
     if (!via) {
@@ -1695,13 +1642,6 @@ class Game {
       this.tell(LOST_EFFECT.escaped, late, false);
       this.kickNext(this.beat.holder, 2, passStyleFor(dist(holder, this.positions[escaped.via ?? escaped.by])));
       this.escape(escaped, '時間切れ！');
-      return;
-    }
-    if (this.beat.options.some((o) => o.result.type === 'lost' && o.result.how === 'late')) {
-      const late = '走り出すのが おそくて、角に まに 合わなかった。とられたら すぐ 走ろう';
-      this.record(null, this.positions[actorOf(this.beat)], late);
-      this.tell(LOST_EFFECT.late, late, false);
-      this.failLate('時間切れ！');
       return;
     }
     const note = this.beat.mover ? '受ける 味方が 動かないので、ボールを持つ 味方は 出す 先が なくなった。早めに 行き先を 決めよう' : '考えすぎて 相手に つめられた。受ける前に 次を決めておこう';
