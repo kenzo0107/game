@@ -99,7 +99,7 @@ export interface Stage {
 }
 
 const NAMES: Record<Spec['kind'], string> = {
-    steps: 'ななめいた とび', seesaw: 'プリズム シーソー', hill: 'まるたの おか', screw: 'ねじねじ わたり', bones: 'さかなのほね くぐり',
+    steps: 'ななめいた とび', seesaw: 'ぐらぐら さんかくやま', hill: 'まるたの おか', screw: 'ねじねじ わたり', bones: 'さかなのほね くぐり',
     diamond: 'まわる ひしがた', glider: 'りゅうの すべりわたり', hoist: 'おもかべ くぐり', wall: 'そそりたつ カーブ',
     beam: 'まるた ころがし', ladder: 'バー とびのぼり', spider: 'りょうかべ つっぱり', swim: 'さかながれ およぎ', belt: 'ぎゃくそう ベルト', lift: 'おもかべ もちあげ',
     fly: 'とびうつり バー', pillar: 'まわる つりばしら', swing: 'ロープ スイング', cliff: 'ゆびさき わたり', pipe: 'パイプ すべり',

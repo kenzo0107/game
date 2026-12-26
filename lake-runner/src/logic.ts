@@ -1873,7 +1873,7 @@ export function promptOf(w: World): Prompt | null {
         }
         case 'seesaw': {
             if (w.phase === 'near' || w.phase === 'far') return { text: 'A・B で バランスを とれ', button: 'AB', gauge: { at: 0.5 + w.reach / 2, from: 0.3, to: 0.7 } };
-            if (w.phase !== 'edge') return { text: w.arc?.then === 'near' || w.phase === 'approach' ? 'ゆれる シーソーに とびのれ！' : 'まるたの おかへ！', button: null };
+            if (w.phase !== 'edge') return { text: w.arc?.then === 'near' || w.phase === 'approach' ? 'さんかくやまに とびのれ！' : 'まるたの おかへ！', button: null };
             const at = seesawGauge(w);
             const good = at >= SEESAW.good;
             return { text: good ? 'いまだ！ B で とべ' : 'まて！ みどりに なったら B', button: good ? 'B' : null, gauge: { at, from: SEESAW.good, to: 1, just: SEESAW.just } };

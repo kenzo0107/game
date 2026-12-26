@@ -166,7 +166,7 @@ test('ななめいたは 光った ボタンの がわに ある', () => {
 describe('あたらしい 障害', () => {
     const press = (when: (w: World) => boolean, button: Button) => (w: World) => (when(w) ? pressing(button) : none);
 
-    test('プリズム シーソーは ななめいた とびの つぎに ある', () => {
+    test('ぐらぐら さんかくやまは ななめいた とびの つぎに ある', () => {
         const kinds = STAGES[0].sections.map((sec) => sec.kind);
         expect(kinds[kinds.indexOf('steps') + 1]).toBe('seesaw');
     });
@@ -178,7 +178,7 @@ describe('あたらしい 障害', () => {
         return w;
     };
 
-    test('プリズム シーソーは A で 手前、B で むこうへ かたむく', () => {
+    test('ぐらぐら さんかくやまは A で 手前、B で むこうへ かたむく', () => {
         const near = at('seesaw');
         run(near, () => none, () => near.phase === 'near');
         const far = structuredClone({ ...near, random: undefined }) as unknown as World;
@@ -188,13 +188,13 @@ describe('あたらしい 障害', () => {
         expect(far.reach).toBeGreaterThan(0.1);
     });
 
-    test.each(['A', 'B'] as const)('プリズム シーソーは %s を 押しっぱなしだと バランスを くずして 落ちる', (button) => {
+    test.each(['A', 'B'] as const)('ぐらぐら さんかくやまは %s を 押しっぱなしだと バランスを くずして 落ちる', (button) => {
         const w = at('seesaw');
         run(w, () => ({ a: button === 'A', b: button === 'B', pressed: [] }), lost, 10);
         expect(w.status).toBe('down');
     });
 
-    test('プリズム シーソーは バランスを とる 間、ボタンを 押さなくても 少しずつ 前へ 進む', () => {
+    test('ぐらぐら さんかくやまは バランスを とる 間、ボタンを 押さなくても 少しずつ 前へ 進む', () => {
         const w = at('seesaw');
         const auto = player();
         run(w, auto, () => w.phase === 'near');
@@ -207,7 +207,7 @@ describe('あたらしい 障害', () => {
         expect(w.phase).toBe('edge');
     });
 
-    test.each([0.2, 0.3, 0.4])('プリズム シーソーは 反応が %f 秒 おくれても 渡れて、A・B を 9回 以上 押しかえる', (delay) => {
+    test.each([0.2, 0.3, 0.4])('ぐらぐら さんかくやまは 反応が %f 秒 おくれても 渡れて、A・B を 9回 以上 押しかえる', (delay) => {
         const w = at('seesaw');
         const seen: (Button | null)[] = [];
         let held: Button | null = null;
@@ -225,14 +225,14 @@ describe('あたらしい 障害', () => {
         expect(presses).toBeGreaterThanOrEqual(9);
     });
 
-    test('プリズム シーソーは なにも 押さないと 3秒 以内に くずれる', () => {
+    test('ぐらぐら さんかくやまは なにも 押さないと 3秒 以内に くずれる', () => {
         const w = at('seesaw');
         run(w, () => none, () => w.phase === 'near');
         run(w, () => none, () => w.phase === 'falling', 3);
         expect(w.phase).toBe('falling');
     });
 
-    test('プリズム シーソーの はしでは みどりの ときが 0.5秒より 長く、なんども くる', () => {
+    test('ぐらぐら さんかくやまの はしでは みどりの ときが 0.5秒より 長く、なんども くる', () => {
         const w = toEdge();
         const windows: number[] = [];
         let open = 0;
@@ -248,7 +248,7 @@ describe('あたらしい 障害', () => {
         expect(Math.min(...windows)).toBeGreaterThan(0.5);
     });
 
-    test('プリズム シーソーは みどりで B を 押すと まるたの おかに 着く', () => {
+    test('ぐらぐら さんかくやまは みどりで B を 押すと まるたの おかに 着く', () => {
         const w = toEdge();
         let [x, y] = [w.body.x, w.body.y];
         let widest = 0;
@@ -263,7 +263,7 @@ describe('あたらしい 障害', () => {
         expect(widest).toBeLessThan(0.15);
     });
 
-    test('プリズム シーソーと まるたの おかの 間に 足場は ない', () => {
+    test('ぐらぐら さんかくやまと まるたの おかの 間に 足場は ない', () => {
         const w = at('seesaw');
         const next = STAGES[w.stage].sections[w.index + 1];
         expect(next.kind).toBe('hill');
@@ -290,20 +290,20 @@ describe('あたらしい 障害', () => {
         expect(w.body.x).toBeGreaterThan(sectionOf(w)!.start);
     });
 
-    test('プリズム シーソーは みどりの 外で B を 押すと とどかずに 落ちる', () => {
+    test('ぐらぐら さんかくやまは みどりの 外で B を 押すと とどかずに 落ちる', () => {
         const w = toEdge();
         const events = run(w, press(() => w.phase === 'edge' && w.pt > 1.6 && promptOf(w)?.button === null, 'B'), () => w.phase === 'leave' || lost(w), 10);
         expect(w.status).toBe('down');
         expect(events.some((e) => e.type === 'slide')).toBe(true);
     });
 
-    test('プリズム シーソーは はしに 着いた とたんの、バランスの はずみの B では とばない', () => {
+    test('ぐらぐら さんかくやまは はしに 着いた とたんの、バランスの はずみの B では とばない', () => {
         const w = toEdge();
         step(w, pressing('B'), DT);
         expect(w.phase).toBe('edge');
     });
 
-    test('プリズム シーソーは はしに 着いても かたむきが とばない', () => {
+    test('ぐらぐら さんかくやまは はしに 着いても かたむきが とばない', () => {
         const w = at('seesaw');
         const auto = player();
         let tilt = 0;
