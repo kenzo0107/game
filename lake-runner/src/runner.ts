@@ -71,7 +71,7 @@ const ledgeOf = (w: World, sec: Section) => (sec.kind === 'diamond' ? heldCorner
 const wallAt = (sec: Section, y: number) => sec.start + WALL_DEPTH * THREE.MathUtils.clamp((y - sec.y) / WALL_H, 0, 1) ** (1 / 2.4);
 
 const onPlate = (w: World, sec: Section | undefined) => sec?.kind === 'steps' && w.phase === 'stand' && w.n > 0;
-const onSeesaw = (w: World, sec: Section | undefined) => sec?.kind === 'seesaw' && ['near', 'far', 'edge'].includes(w.phase);
+const onSeesaw = (w: World, sec: Section | undefined) => sec?.kind === 'seesaw' && ['near', 'top'].includes(w.phase);
 const onPerch = (w: World, sec: Section | undefined) => sec?.kind === 'bones' && w.n > 0 && ['stand', 'air'].includes(w.phase);
 const strideOf = (w: World) => (w.arc ? w.arc.t / w.arc.T : 1);
 const leadsRight = (sec: Section, n: number) => plateOf(sec, n).z > 0;

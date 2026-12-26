@@ -164,17 +164,16 @@ test('ななめいたは 光った ボタンの がわに ある', () => {
 });
 
 describe('あたらしい 障害', () => {
-    const press = (when: (w: World) => boolean, button: Button) => (w: World) => (when(w) ? pressing(button) : none);
-
     test('ぐらぐら さんかくやまは ななめいた とびの つぎに ある', () => {
         const kinds = STAGES[0].sections.map((sec) => sec.kind);
         expect(kinds[kinds.indexOf('steps') + 1]).toBe('seesaw');
     });
 
-    const toEdge = () => {
+    const flickB: Input = { a: false, b: true, pressed: [], flicked: ['B'] };
+    const toTop = () => {
         const w = at('seesaw');
-        run(w, player(), () => w.phase === 'edge' || lost(w), 15);
-        expect(w.phase).toBe('edge');
+        run(w, player(), () => w.phase === 'top' || lost(w), 15);
+        expect(w.phase).toBe('top');
         return w;
     };
 
@@ -203,11 +202,11 @@ describe('あたらしい 障害', () => {
             expect(now.lead).toBeGreaterThanOrEqual(lead);
             lead = now.lead;
             return auto(now);
-        }, () => w.phase === 'edge' || lost(w), 15);
-        expect(w.phase).toBe('edge');
+        }, () => w.phase === 'top' || lost(w), 15);
+        expect(w.phase).toBe('top');
     });
 
-    test.each([0.2, 0.3, 0.4])('ぐらぐら さんかくやまは 反応が %f 秒 おくれても 渡れて、A・B を 9回 以上 押しかえる', (delay) => {
+    test.each([0.2, 0.3, 0.4])('ぐらぐら さんかくやまは 反応が %f 秒 おくれても 頂上に 着けて、A・B を 3回 以上 押しかえる', (delay) => {
         const w = at('seesaw');
         const seen: (Button | null)[] = [];
         let held: Button | null = null;
@@ -220,9 +219,9 @@ describe('あたらしい 障害', () => {
             if (hold && hold !== held) presses += 1;
             held = hold;
             return { a: hold === 'A', b: hold === 'B', pressed: [] };
-        }, () => w.phase === 'edge' || lost(w), 15);
-        expect(w.phase).toBe('edge');
-        expect(presses).toBeGreaterThanOrEqual(9);
+        }, () => w.phase === 'top' || lost(w), 15);
+        expect(w.phase).toBe('top');
+        expect(presses).toBeGreaterThanOrEqual(3);
     });
 
     test('ぐらぐら さんかくやまは なにも 押さないと 3秒 以内に くずれる', () => {
@@ -232,32 +231,58 @@ describe('あたらしい 障害', () => {
         expect(w.phase).toBe('falling');
     });
 
-    test('ぐらぐら さんかくやまの はしでは みどりの ときが 0.5秒より 長く、なんども くる', () => {
-        const w = toEdge();
+    /** 反応が delay 秒 おくれる 人の、頂上での バランス */
+    const balancing = (delay: number) => {
+        const seen: (Button | null)[] = [];
+        return (w: World): Input => {
+            const lean = w.reach + w.tiltV * 0.25;
+            seen.push(lean > 0.1 ? 'A' : lean < -0.1 ? 'B' : null);
+            const hold = seen.at(-Math.round(delay / DT)) ?? null;
+            return { a: hold === 'A', b: hold === 'B', pressed: [] };
+        };
+    };
+
+    test.each([0.2, 0.3, 0.4])('ぐらぐら さんかくやまの 頂上では 反応が %f 秒 おくれても バランスを たもてて、0.5秒より 長い みどりが 3回 くる', (delay) => {
+        const w = toTop();
+        const balance = balancing(delay);
         const windows: number[] = [];
         let open = 0;
         run(w, () => {
-            if (promptOf(w)?.button === 'B') open += DT;
-            else if (open) {
+            if (promptOf(w)?.flick) open += DT;
+            else {
                 windows.push(open);
                 open = 0;
             }
-            return none;
-        }, () => windows.length === 3 || lost(w), 20);
-        expect(windows).toHaveLength(3);
-        expect(Math.min(...windows)).toBeGreaterThan(0.5);
+            return balance(w);
+        }, () => windows.filter((sec) => sec > 0.5).length >= 3 || open > 3 || lost(w), 20);
+        expect(w.phase).toBe('top');
+        expect(open > 3 || windows.filter((sec) => sec > 0.5).length >= 3).toBe(true);
     });
 
-    test('ぐらぐら さんかくやまは みどりで B を 押すと まるたの おかに 着く', () => {
-        const w = toEdge();
+    test('ぐらぐら さんかくやまは 頂上で 止まり、とぶまで むこうの 坂へ 進まない', () => {
+        const w = toTop();
+        const balance = balancing(0.2);
+        run(w, balance, () => w.phase !== 'top', 5);
+        expect(w.phase).toBe('top');
+        expect(w.lead).toBe(0);
+    });
+
+    test('ぐらぐら さんかくやまの 頂上で なにも 押さないと くずれる', () => {
+        const w = toTop();
+        run(w, () => none, lost, 8);
+        expect(w.status).toBe('down');
+    });
+
+    test('ぐらぐら さんかくやまは 頂上の みどりで B を 上へ フリックすると まるたの おかに 着く', () => {
+        const w = toTop();
         let [x, y] = [w.body.x, w.body.y];
         let widest = 0;
         const track = () => {
             widest = Math.max(widest, Math.hypot(w.body.x - x, w.body.y - y));
             [x, y] = [w.body.x, w.body.y];
         };
-        const jump = press(() => promptOf(w)?.button === 'B', 'B');
-        run(w, () => { track(); return jump(w); }, () => sectionOf(w)?.kind === 'hill' || lost(w), 10);
+        const auto = player();
+        run(w, () => { track(); return auto(w); }, () => sectionOf(w)?.kind === 'hill' || lost(w), 10);
         run(w, () => { track(); return none; }, () => w.pt > 0.2, 1);
         expect([sectionOf(w)?.kind, w.phase]).toEqual(['hill', 'up']);
         expect(widest).toBeLessThan(0.15);
@@ -290,20 +315,23 @@ describe('あたらしい 障害', () => {
         expect(w.body.x).toBeGreaterThan(sectionOf(w)!.start);
     });
 
-    test('ぐらぐら さんかくやまは みどりの 外で B を 押すと とどかずに 落ちる', () => {
-        const w = toEdge();
-        const events = run(w, press(() => w.phase === 'edge' && w.pt > 1.6 && promptOf(w)?.button === null, 'B'), () => w.phase === 'leave' || lost(w), 10);
+    test('ぐらぐら さんかくやまは みどりの 外で フリックすると とどかずに 落ちる', () => {
+        const w = toTop();
+        const events = run(w, () => (w.phase === 'top' && w.pt > 1.2 && !promptOf(w)?.flick ? flickB : none), () => w.phase === 'leave' || lost(w), 10);
         expect(w.status).toBe('down');
         expect(events.some((e) => e.type === 'slide')).toBe(true);
     });
 
-    test('ぐらぐら さんかくやまは はしに 着いた とたんの、バランスの はずみの B では とばない', () => {
-        const w = toEdge();
+    test('ぐらぐら さんかくやまは 頂上に 着いた とたんの フリックや、ただの B では とばない', () => {
+        const w = toTop();
+        step(w, flickB, DT);
+        expect(w.phase).toBe('top');
+        run(w, player(), () => !!promptOf(w)?.flick, 10);
         step(w, pressing('B'), DT);
-        expect(w.phase).toBe('edge');
+        expect(w.phase).toBe('top');
     });
 
-    test('ぐらぐら さんかくやまは はしに 着いても かたむきが とばない', () => {
+    test('ぐらぐら さんかくやまは 頂上に 着いても かたむきが とばない', () => {
         const w = at('seesaw');
         const auto = player();
         let tilt = 0;
@@ -312,8 +340,8 @@ describe('あたらしい 障害', () => {
             widest = Math.max(widest, Math.abs(now.reach - tilt));
             tilt = now.reach;
             return auto(now);
-        }, () => (w.phase === 'edge' && w.pt > 0.6) || lost(w), 15);
-        expect(w.phase).toBe('edge');
+        }, () => (w.phase === 'top' && w.pt > 0.6) || lost(w), 15);
+        expect(w.phase).toBe('top');
         expect(widest).toBeLessThan(0.12);
     });
 

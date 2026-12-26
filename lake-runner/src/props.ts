@@ -348,7 +348,7 @@ export class Course {
         }
         let tilt = 0;
         this.updaters.push((w, dt) => {
-            const loaded = this.here(w, sec) && (['near', 'far', 'edge', 'falling'].includes(w.phase) || w.arc?.then === 'drown');
+            const loaded = this.here(w, sec) && (['near', 'top', 'falling'].includes(w.phase) || w.arc?.then === 'drown');
             tilt = loaded ? seesawTilt(w) : tilt * Math.exp(-dt * 3);
             prism.rotation.z = -tilt;
         });

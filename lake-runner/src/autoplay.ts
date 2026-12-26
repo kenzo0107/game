@@ -43,6 +43,7 @@ export function player() {
             else turn = prompt.button as Button;
             return press(turn, w.phase === 'pass' ? 6 : 9);
         }
+        if (sec.kind === 'seesaw' && prompt.flick) return { a: false, b: true, pressed: [], flicked: ['B'] };
         if (prompt.button === 'AB') {
             const lean = (sec.kind === 'seesaw' ? w.reach : w.body.tilt) + w.tiltV * 0.25;
             seen.push(lean > 0.08 ? 'A' : lean < -0.08 ? 'B' : null);
