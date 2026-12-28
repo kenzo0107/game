@@ -1829,6 +1829,29 @@ describe('四角形に 着いて 前を 向く', () => {
   });
 });
 
+describe('ブロックの 外で 受けて 前を 向く', () => {
+  const pass = beat('outside-block', 'ob-2');
+  const turn = beat('outside-block', 'ob-3');
+  const me = turn.positions.h8;
+  const toPass = { x: pass.positions.h2.x - me.x, y: pass.positions.h2.y - me.y };
+  const apart = (a: Vec, b: Vec) => Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));
+
+  it('その場で ボールの ほうを 向いて 待ち、止めてから ゴールの ほうを 向く', () => {
+    expect(me).toEqual(pass.positions.h8);
+    const trap = { from: toPass, to: turn.turnsTo! };
+    expect(apart(touchTurn(trap, -1), toPass)).toBeCloseTo(0);
+    expect(apart(touchTurn(trap, TRAP_S), { x: 0, y: 1 })).toBeCloseTo(0);
+  });
+
+  it('お手本でも、ボールの ほうを 向いて 止めてから 前を 向き、そのまま WG へ 出す', () => {
+    const traps = buildDemo(stage('outside-block')).cuts.flatMap((c) => (c.body?.id === 'h8' ? [c.body.trap] : []));
+    const turning = traps.findIndex((t) => t.to === turn.turnsTo);
+    expect(turning).toBeGreaterThanOrEqual(0);
+    expect(apart(traps[turning].from, toPass)).toBeCloseTo(0);
+    expect(traps[turning + 1].from).toEqual(turn.turnsTo);
+  });
+});
+
 describe('下りながら うしろを 確かめる 走り', () => {
   const samples = Array.from({ length: 101 }, (_, i) => shoulderCheckYaw(i / 100));
 
