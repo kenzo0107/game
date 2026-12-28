@@ -2936,6 +2936,28 @@ describe('パスを くり返して 動かす', () => {
   });
 });
 
+describe('中へ 寄せて 外へ', () => {
+  const s = stage('at-same-side');
+  const away = s.players.filter((p) => p.team === 'away').map((p) => p.id);
+
+  it('最初は SB が WG の 前を ふさぎ、中へ パスすると 寄って 外が あく', () => {
+    const [before, after] = [s.beats['at2-1'], s.beats['at2-2']].map((b) => b.positions);
+    expect(before.h7.x - before.a2.x).toBeLessThan(7);
+    expect(after.h7.x - after.a2.x).toBeGreaterThan(14);
+  });
+
+  it('外への パスは、どの 相手からも 足が とどかない 道を 通る', () => {
+    const b = s.beats['at2-2'];
+    const target = passTarget(b.options.find((o) => o.to === 'h7')!, b.positions);
+    for (const id of away) expect(distanceToSegment(b.positions[id], b.positions.h10, target), id).toBeGreaterThan(4);
+  });
+
+  it('外で 受けた WG は、まわりに 相手が いない フリーに なる', () => {
+    const { positions } = s.beats['at2-3'];
+    for (const id of away) expect(dist(positions[id], positions.h7), id).toBeGreaterThan(8);
+  });
+});
+
 describe('5人の 守りに 穴を あける', () => {
   const s = stage('repeat-finish');
   const gap = (b: Beat, a: string, c: string) => dist(b.positions[a], b.positions[c]);

@@ -47,7 +47,7 @@ export const PRAISE: Record<string, string> = {
   'bd-square3': 'まっすぐ 受けて、すぐ 外へ つないだ',
   'at-arrive-square': '走って 着いたから、フリーで 受けた',
   'outside-block': '守りの 外へ 出て、大外を フリーに した',
-  'at-same-side': '中を 見せて、もう一度 外を ついた',
+  'at-same-side': 'SB を 中へ 寄せて、外を あけた',
   pressed: '出てきた 相手の 背中を すぐ ついた',
   wide: '中に 集めてから、外へ 出した',
   'at-direct-wide': '相手が 整う 前に せめきった',
