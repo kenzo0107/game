@@ -454,7 +454,7 @@ function arriveSquareStage(): Stage {
       tags: { h7: { name: 'WG', role: 'サイドの 前' }, h2: { name: 'SB', role: 'サイドの うしろ' }, a3: { name: 'SB', role: 'サイドを 守る' } },
       timeLimit: 4.5,
       options: [
-        { kind: 'support', to: 'h7', spot: { x: 14, y: 20 }, grade: 'cool', result: { type: 'next', beat: 'at9-2' }, note: '外から 中へ 走って、四角形に たどり着いた！ 相手は 急に 入ってきた WG に まよう' },
+        { kind: 'support', to: 'h7', spot: { x: 14, y: 20 }, grade: 'cool', result: { type: 'next', beat: 'at9-2' }, note: '外から 中へ 走って、うしろを 見ながら 四角形に たどり着いた！ 相手は 急に 入ってきた WG に まよう' },
         { kind: 'support', to: 'h7', spot: { x: 10, y: 11 }, grade: 'risky', result: { type: 'lost', by: 'a8', how: 'pressed' }, note: 'ボールに 寄りすぎて、相手の MF の 前に 入った' },
       ],
     },
@@ -462,18 +462,20 @@ function arriveSquareStage(): Stage {
       id: 'at9-2',
       caption: '走りながら 入ってきた！ 出るのが おくれた',
       holder: 'h6',
+      shoulderChecks: ['h7'],
       positions: at({ h6: [4, 4], h7: [14, 20], h2: [26, 10], h9: [4, 34], a8: [6, 13], a3: [18, 25], a4: [8, 29] }),
       opening: { at: { x: 14, y: 21 }, radius: 2.5 },
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'at9-3' }, note: '走って 着いた WG へ！ 相手から 遠い ほうの 足へ 出せば、前を 向ける' },
+        { kind: 'pass', to: 'h7', grade: 'cool', result: { type: 'next', beat: 'at9-3' }, note: 'WG は トラップと 同時に 前を 向いた！ 走りながら うしろを 見て、相手が まだ 遠いと わかっていたから' },
       ],
     },
     {
       id: 'at9-3',
       caption: 'SB が 寄せてくる。外から SB が 上がってきた',
       holder: 'h7',
-      positions: at({ h6: [4, 7], h7: [14, 21], h2: [27, 26], h9: [4, 35], a8: [7, 15], a3: [15.5, 24.5], a4: [8, 30] }),
+      turnsTo: { x: 0, y: 1 },
+      positions: at({ h6: [4, 7], h7: [14, 20.5], h2: [27, 26], h9: [4, 35], a8: [7, 15], a3: [15.5, 24.5], a4: [8, 30] }),
       timeLimit: 3.5,
       options: [
         { kind: 'pass', to: 'h2', grade: 'cool', result: { type: 'clear' }, note: 'SB が 寄せてきたら、その 外を 上がった 味方へ！ スピードに 乗って 前へ 進んだ' },
@@ -485,7 +487,7 @@ function arriveSquareStage(): Stage {
     id: 'at-arrive-square',
     title: '四角形に たどり着く',
     theme: '「いる」より 走って「着く」',
-    tip: 'はじめから 相手の 間の 四角形に 立っていると、相手は マークを 決めやすい。外から 中へ 走って、パスが 出る ときに たどり着こう。相手は 出るのが おくれるし、走りながら 受けるので 前へ スピードが 出る。',
+    tip: 'はじめから 相手の 間の 四角形に 立っていると、相手は マークを 決めやすい。外から 中へ 走って、パスが 出る ときに たどり着こう。相手は 出るのが おくれるし、走りながら うしろを 見て おけば、パスの 来る ほうを 向いて 待ち、トラップと 同時に 前を 向ける。',
     mission: { goal: '四角形に 着いて 前へ！', key: '外から 中へ、走って 着く' },
     book: [
       { pages: '76-77', title: '四角形に「いる」でなく「到着する」', text: 'はじめから 四角形に いると、相手は マークを 合わせやすい。外から 中へ 動いて 四角形に たどり着くと、相手の 反応が おくれ、走りながら スピードを 持って 受けられる。' },

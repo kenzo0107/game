@@ -11,7 +11,7 @@ import { arrowAvoid, ballAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glanceProm
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
-import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backRunDuration, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun } from './motion';
+import { ARRIVAL_SPEED_RATIO, SHOULDER_CHECK, SIDE_ON, backRunDuration, backStepDuration, ballProgress, beforeReaction, bendDuration, bendRun, burstRun, curvePoint, cutPoint, fallHeight, keepClosing, meetsBall, lookBackYaw, motionDuration, receivePass, runOnProgress, shoulderCheckYaw, sideOnPose, sideStepDuration, sideStepTuck, smooth, type RunOn, type Trap, TRAP_S, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, trapFoot, trapFor, trapPose, trapRunProgress, turnsToRun, touchTurn } from './motion';
 import { termsFor } from './glossary';
 import { LESSONS, type Lesson } from './lessons';
 import { FAR_FOOT, farFootNote, firstSentence, praiseFor } from './praise';
@@ -101,7 +101,7 @@ interface Motion {
   /** carrier が ボールを 止めながら 体の 向きを 変える */
   trap?: Trap;
   /** パスを 足で 止める 選手 */
-  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean; opensTo?: Vec };
+  receiver?: { id: string; foot: 'left' | 'right'; trapping: boolean; opensTo?: Vec; turn?: Trap };
   curves: Record<string, Vec>;
   onDone: () => void;
   /** 蹴る 足が 当たるまで。elapsed が 0 に なるまで、ボールも 選手も 動き出さない */
@@ -216,6 +216,8 @@ class Game {
   private aiming: { dir: Vec; length: number } | null = null;
   private readonly demo = new DemoPlayer($<HTMLCanvasElement>('demo'), $('demoSay'));
   private sideOn: SideOn | null = null;
+  /** 止めた あと、場面が 選ぶ 時間に 移っても つづく 向き直り */
+  private turning: { trap: Trap; sinceTouch: number } | null = null;
   private looked = new Set<LookSide>();
   private timeLeft = 0;
   private closing: { from: Record<string, Vec>; elapsed: number; alerted: boolean } | null = null;
@@ -462,6 +464,7 @@ class Game {
 
   private enterBeat(beat: Beat): void {
     this.beat = beat;
+    this.turning = null;
     this.unaware = null;
     this.looked.clear();
     for (const p of this.stage.players) this.pitch.setVisible(p.id, true);
@@ -560,7 +563,7 @@ class Game {
       beat.curves,
     );
     if (this.motion) this.motion.passing = true;
-    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt, beat.opensTo), receiveAt, this.defendersAt(beat.positions)), trapping: false, opensTo: beat.opensTo };
+    if (stops && this.motion) this.motion.receiver = { id: beat.holder, foot: trapFoot(trapFor(ballFrom, receiveAt, receiveAt, beat.opensTo), receiveAt, this.defendersAt(beat.positions)), trapping: false, opensTo: beat.opensTo, turn: beat.turnsTo && { from: trapFor(ballFrom, receiveAt, receiveAt).from, to: beat.turnsTo } };
     if (beat.header && this.motion) this.motion.heightTo = DIVE.ballHeight;
     if (scan && this.practice && this.motion) this.motion.hold = { at: SCAN_HOLD_AT, done: () => this.scannedEnough() };
   }
@@ -733,6 +736,7 @@ class Game {
         else this.pitch.trap(m.receiver.id, m.receiver.foot, TRAP_BALL_M.feet);
         if (m.receiver.opensTo) this.tell(FAR_FOOT, this.beat.opensNote ?? farFootNote(m.receiver.foot), true);
       }
+      if (m.receiver?.turn && !this.turning && m.elapsed >= m.duration - TRAP_CUSHION_S) this.turning = { trap: m.receiver.turn, sinceTouch: 0 };
       for (const id of Object.keys(m.to)) {
         const via = m.curves[id];
         const k = m.runOn?.id === id ? runOnProgress(m.runOn, t) : smooth(m.trap && id === m.carrier ? trapRunProgress(m.elapsed, m.duration) : id === m.receiver?.id ? rolled : t);
@@ -793,6 +797,7 @@ class Game {
     if (this.sideOn) this.tickSideOn(this.sideOn, dt, moving);
     if (this.phase === 'decide' && incoming(this.beat)) rolling = this.rollToReceiver(dt);
     if (this.phase === 'decide') this.tickClosing(dt);
+    if (this.turning) this.turning.sinceTouch += dt;
     this.placeAll(dt, moving);
     if (this.phase === 'decide') {
       this.tickDecision(dt);
@@ -870,13 +875,18 @@ class Game {
     return receiver ? this.positions[receiver] : null;
   }
 
+  private turnedDir(id: string): Vec | null {
+    if (!this.turning || id !== this.beat.holder || (this.phase !== 'decide' && !this.motion?.receiver)) return null;
+    return touchTurn(this.turning.trap, this.turning.sinceTouch);
+  }
+
   private placeAll(dt: number, moving: Set<string>): void {
     for (const p of this.stage.players) {
       const pos = this.positions[p.id];
       const target = this.throwTarget(p.id) ?? this.pitch.ballPos;
       const starts = p.id === this.beat.holder && this.beat.id === this.stage.start && !moving.has(p.id) && dist(target, pos) < 1e-3;
       const face = (starts && startFacing(this.stage)) || (p.id === this.beat.holder && traps(this.beat) && this.beat.opensTo) || (moving.has(p.id) ? this.facing[p.id] : { x: target.x - pos.x, y: target.y - pos.y });
-      this.pitch.placePlayer(p.id, pos, this.driftDir(p.id) ?? face, dt);
+      this.pitch.placePlayer(p.id, pos, this.driftDir(p.id) ?? this.turnedDir(p.id) ?? face, dt);
     }
   }
 

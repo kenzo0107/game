@@ -67,6 +67,8 @@ export interface Beat {
   opensTo?: Vec;
   /** opensTo で 止めた ときに 出す 一文。なければ、とられる リスクを へらした ことを 伝える */
   opensNote?: string;
+  /** holder が パスの 来る ほうを 向いて 待ち、足が ボールに ふれると 同時に 向き直る 向き */
+  turnsTo?: Vec;
   /** holder が 近い ほうの 腕を のばし、手を 胸に 当てて 近づけない 相手。ボールは 遠い ほうの 足の 裏で 止め、蹴るまで ふんで おく。opensTo と 一緒に 使う */
   fendsOff?: string;
   /** この 場面へ 移る あいだ、まっすぐ ではなく この 点に 引かれて 曲がって 走る 選手 */

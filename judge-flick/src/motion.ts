@@ -151,13 +151,18 @@ export function trapFor(ballFrom: Vec, at: Vec, next: Vec, opensTo?: Vec): Trap 
   return { from: incoming ? unit(come) : to, to };
 }
 
+const turned = ({ from, to }: Trap, k: number): Vec => {
+  const angle = Math.atan2(from.y, from.x) + Math.atan2(from.x * to.y - from.y * to.x, from.x * to.x + from.y * to.y) * k;
+  return { x: Math.cos(angle), y: Math.sin(angle) };
+};
+
+/** 足が ボールに ふれてから sinceTouch 秒 たった ときの、向き直る 体の 向き。ふれるまでは パスの 来る ほうを 向いたまま */
+export const touchTurn = (trap: Trap, sinceTouch: number): Vec => turned(trap, ramp(sinceTouch, 0, TRAP_S - TRAP_CATCH_S));
+
 /** elapsed 秒 たった ときの 体の 向きと、ボールが 足元に 収まった 割合 */
 export function trapPose(trap: Trap, elapsed: number): { dir: Vec; caught: number; ballM: number } {
   const t = Math.min(1, Math.max(0, elapsed / TRAP_S));
-  const start = Math.atan2(trap.from.y, trap.from.x);
-  const turn = Math.atan2(trap.from.x * trap.to.y - trap.from.y * trap.to.x, trap.from.x * trap.to.x + trap.from.y * trap.to.y);
-  const angle = start + turn * smooth(t);
-  return { dir: { x: Math.cos(angle), y: Math.sin(angle) }, caught: Math.min(1, t / TRAP_CATCH), ballM: TRAP_BALL_M.catch + (TRAP_BALL_M.feet - TRAP_BALL_M.catch) * ramp(elapsed, TRAP_CATCH_S, TRAP_CATCH_S + TRAP_CUSHION_S) };
+  return { dir: turned(trap, smooth(t)), caught: Math.min(1, t / TRAP_CATCH), ballM: TRAP_BALL_M.catch + (TRAP_BALL_M.feet - TRAP_BALL_M.catch) * ramp(elapsed, TRAP_CATCH_S, TRAP_CATCH_S + TRAP_CUSHION_S) };
 }
 
 /** 止める 前に 走り出すと ボールを 追い越すため、ふれてから 進み始める */

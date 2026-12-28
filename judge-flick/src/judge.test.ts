@@ -9,7 +9,7 @@ import { ballAvoid, bubbleAvoid, fingerAvoid, placeBubble, promptFor, type Bubbl
 import { termsFor } from './glossary';
 import { LESSONS } from './lessons';
 import { PRAISE, farFootNote, firstSentence, praiseFor } from './praise';
-import { beforeReaction, BACK_RUN, BACK_STEP, backRunBounce, backRunFeet, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun } from './motion';
+import { beforeReaction, BACK_RUN, BACK_STEP, backRunBounce, backRunFeet, DASH, SIDE_ON, backStepBounce, backStepFeet, SIDE_STEP, sideStepFeet, sideStepTuck, demoGlance, sideOnPose, bendDuration, bendRun, burstRun, curveDashes, lookBackYaw, runOnProgress, SHOULDER_CHECK, dashCenters, PASS_CLEARANCE_M, PLAYER_MAX_SPEED_MPS, canCut, shoulderCheckYaw, closestApproach, curvePoint, fallHeight, keepClosing, lerpVec, meetsBall, motionDuration, receivePass, smooth, TRAP_BALL_M, TRAP_CATCH_S, TRAP_CUSHION_S, TRAP_S, trapFoot, trapFor, trapMotion, trapPose, trapRunProgress, turnVec, turnsToRun, touchTurn } from './motion';
 import kickLongLeft from './clips/kick-long-left.json';
 import kickLongRight from './clips/kick-long-right.json';
 import kickShortLeft from './clips/kick-short-left.json';
@@ -1783,6 +1783,42 @@ describe('クリア後の 動く お手本', () => {
       for (const c of cuts) for (const v of [c.ballTo.x, c.ballTo.y, c.duration]) expect(Number.isFinite(v), s.id).toBe(true);
     }
     expect(jumps).toEqual([]);
+  });
+});
+
+describe('四角形に 着いて 前を 向く', () => {
+  const s = stage('at-arrive-square');
+  const [run, pass, turn] = ['at9-1', 'at9-2', 'at9-3'].map((id) => beat('at-arrive-square', id));
+  const me = turn.positions.h7;
+  const toPass = { x: pass.positions.h6.x - me.x, y: pass.positions.h6.y - me.y };
+  const trap = { from: toPass, to: turn.turnsTo! };
+  const apart = (a: Vec, b: Vec) => Math.abs(Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y));
+
+  it('四角形へ 走る あいだに、受ける 選手が うしろを 確かめる', () => {
+    expect(pass.shoulderChecks).toEqual([run.mover]);
+    expect(buildDemo(s).cuts[0].shoulderChecks).toEqual([run.mover]);
+  });
+
+  it('走り去らずに 足で 止め、ふれるまでは パスの 来る ほう、ふれて から ゴールの ほうを 向く', () => {
+    expect(meetsBall(pass.positions.h6, pass.positions.h7, me)).toBe(true);
+    expect(apart(touchTurn(trap, -1), toPass)).toBeCloseTo(0);
+    expect(apart(touchTurn(trap, 0.1), toPass)).toBeGreaterThan(0.05);
+    expect(apart(touchTurn(trap, TRAP_S), { x: 0, y: 1 })).toBeCloseTo(0);
+  });
+
+  it('お手本でも、パスの 来る ほうを 向いて 待ち、止めてから 前を 向く', () => {
+    const bodies = buildDemo(s).cuts.flatMap((c) => (c.body ? [c.body] : []));
+    expect(apart(bodies[0].trap.to, toPass)).toBeCloseTo(0);
+    expect(apart(bodies[1].trap.from, toPass)).toBeCloseTo(0);
+    expect(bodies[1].trap.to).toEqual(turn.turnsTo);
+    expect(bodies[2].trap.from).toEqual(turn.turnsTo);
+  });
+
+  it('お手本で、ボールが 着いてから 向き直るまでに 読む 間を おかない', () => {
+    const { cuts } = buildDemo(s);
+    const turning = cuts.findIndex((c) => c.body?.trap.to === turn.turnsTo);
+    expect(cuts[turning].say).toBe(cuts[turning - 1].say);
+    expect(cuts[turning + 1].say).not.toBe(cuts[turning].say);
   });
 });
 

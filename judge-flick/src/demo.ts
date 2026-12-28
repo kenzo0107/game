@@ -131,6 +131,12 @@ export function buildDemo(stage: Stage): Demo {
     }
     const to = next?.positions ?? (option.space ? { ...now, [option.to!]: option.space } : now);
     const carrier = option.kind === 'pass' ? undefined : beat.holder;
+    if (beat.turnsTo && cuts.length > 0) {
+      const { trap } = showTrap(beat.holder, ball, ball);
+      // この 場面の ことばに すると、読む 間が 入り、止めてから おくれて 向き直って 見える
+      const { step: passed, say } = cuts.at(-1)!;
+      cut({ ...shared, step: passed, say, from: now, to: now, ballFrom: ball, ballTo: ball, carrier: beat.holder, body: { id: beat.holder, trap: { from: trap.from, to: beat.turnsTo } } });
+    }
     const turned = cuts.at(-1);
     const body =
       option.kind === 'touch'
