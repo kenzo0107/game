@@ -1814,6 +1814,13 @@ describe('四角形に 着いて 前を 向く', () => {
     expect(bodies[2].trap.from).toEqual(turn.turnsTo);
   });
 
+  it('相手の SB が WG に つられて 中へ 寄り、あいた 外を 味方の SB が 上がる', () => {
+    expect(turn.positions.a3.x).toBeLessThan(run.positions.a3.x - 3);
+    expect(turn.positions.h2.x - turn.positions.a3.x).toBeGreaterThan(10);
+    expect(turn.positions.h2.y).toBeGreaterThan(run.positions.h2.y + 10);
+    expect(turn.options.find((o) => o.grade === 'cool')).toMatchObject({ kind: 'pass', to: 'h2' });
+  });
+
   it('お手本で、ボールが 着いてから 向き直るまでに 読む 間を おかない', () => {
     const { cuts } = buildDemo(s);
     const turning = cuts.findIndex((c) => c.body?.trap.to === turn.turnsTo);
