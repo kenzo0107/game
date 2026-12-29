@@ -8,6 +8,7 @@ import { GRADE_STYLE, drawReview } from './review';
 import { DemoPlayer } from './demo';
 import { DUEL_LEAD_S, duelRate, judgeTap, strikeAt, tapOffset } from './duel';
 import { arrowAvoid, ballAvoid, bubbleAvoid, duelPrompt, fingerAvoid, glancePrompt, placeBubble, promptFor, scanPrompt, type BubblePlace, type Prompt } from './prompt';
+import { QUALITIES, qualityOf } from './quality';
 import { ACTOR_RING_RADIUS, NOTICE_MARK, Pitch, SIDE_STEP_BALL_PULL_M, TAG_COLORS, TAG_HEIGHT_PX, THROW_BALL_HEIGHT_M, loadPlayerAsset, type PlayerAsset } from './scene';
 import { advanceInGoal, enterGoal, netPush, shotHeight, type GoalBall } from './goalNet';
 import { DIVE, KICKS, impactOf, kickDirection, passStyleFor, type KickStyle, type StrikeStyle } from './kick';
@@ -22,6 +23,7 @@ import type { ActionOption, Beat, DecisionRecord, Flick, Grade, PlayerDef, Stage
 const STARS_KEY = 'judge-flick-stars';
 const MUTED_KEY = 'judge-flick-muted';
 const AREA_KEY = 'judge-flick-area';
+const QUALITY_KEY = 'judge-flick-quality';
 const SLOWMO = 2.4;
 const SCAN_HOLD_AT = 0.6;
 const GLANCE_HOLD_AT = 0.7;
@@ -233,7 +235,8 @@ class Game {
 
   constructor(playerAsset: PlayerAsset | null) {
     const canvas = $<HTMLCanvasElement>('pitch');
-    this.pitch = new Pitch(canvas, playerAsset);
+    this.pitch = new Pitch(canvas, playerAsset, qualityOf(localStorage.getItem(QUALITY_KEY)));
+    this.renderQuality();
     this.sfx.muted = localStorage.getItem(MUTED_KEY) === '1';
     // 音は利用者の操作から始めないとブラウザに止められるため、最初に触れたときに流し始める
     addEventListener('pointerdown', () => {
@@ -311,6 +314,27 @@ class Game {
 
   private renderMute(): void {
     $('mute').textContent = this.sfx.muted ? '🔇' : '🔊';
+  }
+
+  private renderQuality(): void {
+    const current = qualityOf(localStorage.getItem(QUALITY_KEY));
+    $('qualityChoices').replaceChildren(
+      ...QUALITIES.map((quality) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'quality-choice';
+        button.textContent = quality.name;
+        button.setAttribute('aria-pressed', String(quality === current));
+        button.addEventListener('click', () => {
+          localStorage.setItem(QUALITY_KEY, quality.id);
+          this.pitch.setQuality(quality);
+          this.coveredAt = performance.now();
+          this.renderQuality();
+        });
+        return button;
+      }),
+    );
+    $('qualityNote').textContent = current.note;
   }
 
   private show(panel: 'menu' | 'intro' | 'highlight' | 'result' | null): void {

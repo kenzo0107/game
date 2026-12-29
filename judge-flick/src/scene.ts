@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
+import type { Quality } from './quality';
 import { alignSkeletons, cloneWithSharedSkeletons } from './skeletonShare';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
@@ -1182,6 +1183,7 @@ function dist2(a: Vec, b: Vec): number {
 
 export class Pitch {
   private readonly renderer: THREE.WebGLRenderer;
+  private readonly sun = new THREE.DirectionalLight(0xffffff, 2.2);
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(50, 1, 0.5, 400);
   private readonly ball: THREE.Mesh;
@@ -1253,9 +1255,8 @@ export class Pitch {
   private waveTime = -1;
   private burstTime = -1;
 
-  constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null) {
+  constructor(canvas: HTMLCanvasElement, private readonly playerAsset: PlayerAsset | null, quality: Quality) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1263,12 +1264,11 @@ export class Pitch {
     this.scene.fog = new THREE.Fog(0x8fc6ef, 90, 220);
 
     this.scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x3a6b2a, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 2.2);
+    const { sun } = this;
     sun.position.set(-30, 60, 20);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 70, bottom: -70, near: 1, far: 200 });
     this.scene.add(sun);
+    this.setQuality(quality);
 
     const field = new THREE.Mesh(new THREE.PlaneGeometry(FIELD.width + 12, FIELD.length + 12), new THREE.MeshStandardMaterial({ map: fieldTexture(), roughness: 0.95 }));
     field.rotation.x = -Math.PI / 2;
@@ -1665,6 +1665,16 @@ export class Pitch {
     const hit = new THREE.Vector3();
     if (!this.raycaster.ray.intersectPlane(this.ground, hit)) return null;
     return { x: hit.x, y: -hit.z };
+  }
+
+  setQuality({ maxPixelRatio, shadowSize }: Quality): void {
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, maxPixelRatio));
+    const { shadow } = this.sun;
+    this.sun.castShadow = shadowSize > 0;
+    if (shadowSize > 0) shadow.mapSize.set(shadowSize, shadowSize);
+    // 影の 画像は 一度 作ると 大きさを 変えても 作り直されないため、捨てて 次の 描画で 作らせる
+    shadow.map?.dispose();
+    shadow.map = null;
   }
 
   resize(): void {

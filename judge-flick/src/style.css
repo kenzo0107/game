@@ -211,6 +211,11 @@ body.slowmo::after {
 }
 @keyframes rise-in { from { opacity: 0; transform: translateY(24px) scale(0.96); } to { opacity: 1; transform: none; } }
 #introTip { max-width: 420px; line-height: 1.7; background: rgba(0,0,0,0.35); padding: 14px 16px; border-radius: 14px; text-align: left; }
+#quality { display: grid; grid-template-columns: auto auto; align-items: center; justify-content: center; gap: 4px 12px; font-size: 14px; font-weight: 700; }
+#qualityChoices { display: flex; border: 2px solid rgba(255,255,255,0.25); border-radius: 999px; overflow: hidden; background: rgba(0,0,0,0.25); }
+#qualityNote { grid-column: 1 / -1; font-size: 12px; font-weight: 400; color: #b9d8c0; }
+.panel button.quality-choice { min-height: 44px; padding: 0 16px; border: 0; border-radius: 0; background: none; color: #fff; }
+.panel button.quality-choice[aria-pressed='true'] { background: #ffd23f; color: #222; }
 #areaTabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(560px, 100%); }
 .area-tab {
   display: grid; justify-items: center; padding: 8px 14px; border-radius: 14px; border: 2px solid rgba(255,255,255,0.25);
@@ -232,7 +237,7 @@ body.slowmo::after {
 .stage-card .stars { grid-area: stars; align-self: center; font-size: 22px; color: #ffd23f; }
 button { font: inherit; cursor: pointer; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-.panel button:not(.stage-card):not(.area-tab) { padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.3); color: #fff; font-weight: 700; }
+.panel button:not(.stage-card):not(.area-tab):not(.quality-choice) { padding: 12px 22px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.3); color: #fff; font-weight: 700; }
 .panel button.primary { background: #ffd23f; color: #222; border-color: #ffd23f; font-size: 18px; }
 #resultStars { display: flex; align-items: flex-end; justify-content: center; gap: 12px; min-height: 76px; }
 #resultStars.retry { font-size: 22px; font-weight: 900; color: #ff8a8a; align-items: center; }
