@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader, SkeletonUtils } from './addons';
+import { alignSkeletons, cloneWithSharedSkeletons } from './skeletonShare';
 import { CAMERA_LEAD, framingFor, overviewFor, toWorld, type Framing } from './framing';
 import type { PlayerDef, Stage, Vec } from './types';
 import { BALL_RADIUS, NET_DEPTH_M } from './goalNet';
@@ -371,6 +372,7 @@ const KICK_CLIPS = [kickShortRight, kickShortLeft, kickLongRight, kickLongLeft, 
 export async function loadPlayerAsset(url: string): Promise<PlayerAsset | null> {
   try {
     const gltf = await new GLTFLoader().loadAsync(url);
+    alignSkeletons(gltf.scene);
     return { scene: gltf.scene, animations: [...gltf.animations, ...KICK_CLIPS] };
   } catch (error) {
     console.error('選手モデルの読み込みエラー:', error);
@@ -604,7 +606,7 @@ class PlayerView {
     this.showsGaze = def.team === 'home';
     this.restClip = def.keeper ? 'Ready' : 'Idle';
     if (asset) {
-      const model = SkeletonUtils.clone(asset.scene);
+      const model = cloneWithSharedSkeletons(asset.scene, SkeletonUtils.clone);
       model.rotation.y = Math.PI;
       model.traverse((child) => {
         const mesh = child as THREE.Mesh;
@@ -1188,6 +1190,7 @@ export class Pitch {
   private readonly guide = new GroundArrow(0x3ee08f, 0.9);
   private guidePulse = 0;
   private readonly stageObjects = new THREE.Group();
+  private props: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   private readonly views = new Map<string, PlayerView>();
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly raycaster = new THREE.Raycaster();
@@ -1326,6 +1329,11 @@ export class Pitch {
 
   setStage(stage: Stage): void {
     for (const view of this.views.values()) view.dispose();
+    for (const prop of this.props) {
+      prop.geometry.dispose();
+      prop.material.dispose();
+    }
+    this.props = [];
     this.stageObjects.clear();
     this.trail.clear();
     this.net.reset();
@@ -1343,12 +1351,14 @@ export class Pitch {
       const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.6, 12), new THREE.MeshStandardMaterial({ color: 0xff7a1a }));
       mesh.position.copy(toWorld(cone, 0.3));
       mesh.castShadow = true;
+      this.props.push(mesh);
       this.stageObjects.add(mesh);
     }
     // 受け手が 上に立つ 目印なので、角の コーンと 同じ 形にすると 足元に 刺さって見える
     for (const marker of stage.markers ?? []) {
       const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 20), new THREE.MeshStandardMaterial({ color: MARKER_COLOR }));
       mesh.position.copy(toWorld(marker, 0.03));
+      this.props.push(mesh);
       this.stageObjects.add(mesh);
     }
     this.setRuns([]);

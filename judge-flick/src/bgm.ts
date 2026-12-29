@@ -7,24 +7,31 @@ export interface BgmTrack {
   loop: string;
 }
 
-/** MP3 は先頭と末尾に無音の詰め物が入り、そのまま繰り返すと継ぎ目で一瞬途切れるため、無音部分を切り落としてから鳴らす */
-function trimSilence(ctx: BaseAudioContext, buffer: AudioBuffer): AudioBuffer {
+/** 元の MP3 は 16kHz より 上を ほぼ 含まない ため、端末の 48kHz で 展開すると 聞こえ方は 同じまま メモリだけ 1.5 倍 使う */
+const DECODE_RATE = 32000;
+
+interface Clip {
+  buffer: AudioBuffer;
+  start: number;
+  end: number;
+}
+
+/** MP3 は先頭と末尾に無音の詰め物が入り、そのまま繰り返すと継ぎ目で一瞬途切れる。切り落とした複製を作ると 展開した曲が 2 つ メモリに 乗るため、鳴らす範囲だけを決める */
+function audibleRange(buffer: AudioBuffer): Clip {
   const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i));
   const loud = (i: number) => channels.some((data) => Math.abs(data[i]) > SILENCE_LEVEL);
   let start = 0;
   while (start < buffer.length && !loud(start)) start++;
   let end = buffer.length;
   while (end > start && !loud(end - 1)) end--;
-  const trimmed = ctx.createBuffer(buffer.numberOfChannels, Math.max(1, end - start), buffer.sampleRate);
-  channels.forEach((data, i) => trimmed.copyToChannel(data.subarray(start, end), i));
-  return trimmed;
+  return { buffer, start: start / buffer.sampleRate, end: end / buffer.sampleRate };
 }
 
 export class Bgm {
   private master: GainNode | null = null;
   private ctx: AudioContext | null = null;
   private sources: AudioBufferSourceNode[] = [];
-  private buffers: Promise<{ intro: AudioBuffer | null; loop: AudioBuffer } | null> | null = null;
+  private buffers: Promise<{ intro: Clip | null; loop: Clip } | null> | null = null;
   private wanted = false;
   private playing = false;
   private generation = 0;
@@ -47,7 +54,7 @@ export class Bgm {
     this.ctx = ctx;
     this.playing = true;
     const generation = ++this.generation;
-    const buffers = await this.load(ctx);
+    const buffers = await this.load();
     if (generation !== this.generation) return;
     if (!buffers) {
       this.playing = false;
@@ -62,7 +69,7 @@ export class Bgm {
     let loopAt = t;
     if (buffers.intro) {
       this.play(ctx, buffers.intro, t, false);
-      loopAt += buffers.intro.duration;
+      loopAt += buffers.intro.end - buffers.intro.start;
     }
     this.play(ctx, buffers.loop, loopAt, true);
   }
@@ -72,12 +79,15 @@ export class Bgm {
     this.halt();
   }
 
-  private play(ctx: AudioContext, buffer: AudioBuffer, at: number, loop: boolean): void {
+  private play(ctx: AudioContext, { buffer, start, end }: Clip, at: number, loop: boolean): void {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.loop = loop;
     source.connect(this.master!);
-    source.start(at);
+    source.loopStart = start;
+    source.loopEnd = end;
+    if (loop) source.start(at, start);
+    else source.start(at, start, end - start);
     this.sources.push(source);
   }
 
@@ -98,8 +108,9 @@ export class Bgm {
     setTimeout(() => master.disconnect(), FADE_S * 1000 + 100);
   }
 
-  private load(ctx: AudioContext): Promise<{ intro: AudioBuffer | null; loop: AudioBuffer } | null> {
-    const decode = async (url: string) => trimSilence(ctx, await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()));
+  private load(): Promise<{ intro: Clip | null; loop: Clip } | null> {
+    const ctx = new OfflineAudioContext(1, 1, DECODE_RATE);
+    const decode = async (url: string) => audibleRange(await ctx.decodeAudioData(await (await fetch(url)).arrayBuffer()));
     this.buffers ??= Promise.all([this.track.intro ? decode(this.track.intro) : null, decode(this.track.loop)])
       .then(([intro, loop]) => ({ intro, loop }))
       .catch((error: unknown) => {

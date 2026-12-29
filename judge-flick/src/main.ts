@@ -158,6 +158,7 @@ interface Duel {
 /** 通り道の 点の 間かく。足あとの ように 1歩ずつ 並ぶ */
 const TRAIL_STEP_M = 0.9;
 
+const COVERED_SETTLE_MS = 1000;
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const lerp = (a: Vec, b: Vec, t: number): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -196,6 +197,8 @@ class Game {
   private positions: Record<string, Vec> = {};
   private facing: Record<string, Vec> = {};
   private phase: Phase = 'menu';
+  private covered = false;
+  private coveredAt = 0;
   private motion: Motion | null = null;
   private duel: Duel | null = null;
   private nextKick: { id: string; style: StrikeStyle; power: number } | null = null;
@@ -237,7 +240,13 @@ class Game {
       if (!this.sfx.muted) void this.bgm.start();
     });
     this.renderMute();
-    addEventListener('resize', () => this.pitch.resize());
+    addEventListener('resize', () => {
+      this.pitch.resize();
+      this.coveredAt = performance.now();
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.coveredAt = performance.now();
+    });
     this.pitch.resize();
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     canvas.addEventListener('pointermove', (e) => this.onMove(e));
@@ -306,7 +315,9 @@ class Game {
 
   private show(panel: 'menu' | 'intro' | 'highlight' | 'result' | null): void {
     for (const id of ['menu', 'intro', 'highlight', 'result']) $(id).hidden = id !== panel;
-    $('hud').hidden = panel === 'menu' || panel === 'highlight' || panel === 'result';
+    this.covered = panel === 'menu' || panel === 'highlight' || panel === 'result';
+    this.coveredAt = performance.now();
+    $('hud').hidden = this.covered;
   }
 
   private showMenu(): void {
@@ -813,7 +824,8 @@ class Game {
     } else {
       this.pitch.setFocus(null);
     }
-    this.pitch.render(dt, rolling);
+    // 画面を 開いた 直後に 止めると、カメラが 動いている 途中の 絵が 背景に 残るため、落ち着くまでは 描く
+    if (!this.covered || performance.now() - this.coveredAt < COVERED_SETTLE_MS) this.pitch.render(dt, rolling);
     this.updateBubble();
     requestAnimationFrame((t) => this.frame(t));
   }
