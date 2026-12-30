@@ -3270,3 +3270,20 @@ describe('下がって 選ばせる', () => {
     expect(blockers(before, away.spot!)).toEqual(['a1']);
   });
 });
+
+describe('ラインを 上げる', () => {
+  const near = beat('line-break', 'lb-1b');
+  const lane = (id: string, to: string) => distanceToSegment(near.positions[id], near.positions.r1, near.positions[to]);
+
+  it('近くで 受けると、1人目が 受けた 味方へ 寄せ、2人目が 縦の 味方への コースに 入る', () => {
+    const start = beat('line-break', 'lb-1');
+    expect(dist(near.positions.d1, near.positions.r1)).toBeLessThan(3);
+    expect(dist(near.positions.d1, near.positions.r1)).toBeLessThan(dist(start.positions.d1, near.positions.r1));
+    for (const id of ['d1', 'd2']) expect(lane(id, 'r2'), id).toBeLessThan(PASS_CLEARANCE_M);
+    expect(near.options.find((o) => o.to === 'r2')).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'd2' } });
+  });
+
+  it('近くで 受けても、戻す パスは 通る', () => {
+    for (const id of ['d1', 'd2']) expect(lane(id, 'r0'), id).toBeGreaterThan(PASS_CLEARANCE_M);
+  });
+});
