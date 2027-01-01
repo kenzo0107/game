@@ -25,6 +25,8 @@ import type { ActionOption, Beat, DecisionRecord, Grade, Vec } from './types';
 const stage = (id: string) => STAGES.find((s) => s.id === id)!;
 const beat = (stageId: string, beatId: string): Beat => stage(stageId).beats[beatId];
 const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y);
+// 近くで 受けると 出す 先が なくなる ことを 教える 場面。逃げ道を 残すと 同じ 場面を くり返せて しまう
+const DEAD_ENDS = new Set(['lb-1b']);
 
 describe('フリックから選択肢を決める', () => {
   it('走る 選手を 動かす 場面では、どの むきに なぞっても 走りか やり直しに なり、ボールの 選手は パスを 出さない', () => {
@@ -332,7 +334,8 @@ describe('ステージのデータ', () => {
 
       it('どの場面にも 失敗しない選択肢がある', () => {
         for (const b of Object.values(s.beats)) {
-          expect(b.options.some((o) => o.grade !== 'risky')).toBe(true);
+          if (DEAD_ENDS.has(b.id)) continue;
+          expect(b.options.some((o) => o.grade !== 'risky'), b.id).toBe(true);
         }
       });
 
@@ -1394,6 +1397,7 @@ describe('ガイド', () => {
   it('ガイドの向きに なぞれば 良い判断の選択肢が選ばれる', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
+        if (DEAD_ENDS.has(b.id)) continue;
         const g = guideFor(b, b.positions.gk ?? null, fieldDefenders(s, b))!;
         const option = matchOption(b, { dir: g.dir, power: 2.5, dribble: g.kind === 'dribble' });
         const best = b.options.some((o) => o.grade === 'cool' || o.grade === 'good') ? ['cool', 'good'] : ['ok'];
@@ -1405,6 +1409,7 @@ describe('ガイド', () => {
   it('どのシュート場面でも ガイドどおりに 蹴れば ゴールになる', () => {
     for (const s of STAGES) {
       for (const b of Object.values(s.beats)) {
+        if (DEAD_ENDS.has(b.id)) continue;
         const g = guideFor(b, b.positions.gk ?? null, fieldDefenders(s, b))!;
         if (g.kind !== 'shoot') continue;
         expect(shotOutcome(b.positions[b.holder], g.dir, 2.5, b.positions.gk, fieldDefenders(s, b)), `${s.id}/${b.id}`).toBe('goal');
@@ -3279,11 +3284,15 @@ describe('ラインを 上げる', () => {
     const start = beat('line-break', 'lb-1');
     expect(dist(near.positions.d1, near.positions.r1)).toBeLessThan(3);
     expect(dist(near.positions.d1, near.positions.r1)).toBeLessThan(dist(start.positions.d1, near.positions.r1));
-    for (const id of ['d1', 'd2']) expect(lane(id, 'r2'), id).toBeLessThan(PASS_CLEARANCE_M);
+    expect(lane('d2', 'r2')).toBeLessThan(PASS_CLEARANCE_M);
     expect(near.options.find((o) => o.to === 'r2')).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'd2' } });
   });
 
-  it('近くで 受けても、戻す パスは 通る', () => {
-    for (const id of ['d1', 'd2']) expect(lane(id, 'r0'), id).toBeGreaterThan(PASS_CLEARANCE_M);
+  it('近くで 受けると、1人目が 左を 切り、戻す パスも 反対への パスも カットされて、最初の 場面へは 戻れない', () => {
+    for (const to of ['r0', 'r3']) {
+      expect(lane('d1', to), to).toBeLessThan(PASS_CLEARANCE_M);
+      expect(near.options.find((o) => o.to === to), to).toMatchObject({ grade: 'risky', result: { type: 'lost', by: 'd1' } });
+    }
+    expect(near.options.every((o) => o.result.type === 'lost')).toBe(true);
   });
 });

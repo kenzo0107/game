@@ -532,18 +532,19 @@ function lineBreakStage(): Stage {
       timeLimit: 4.5,
       options: [
         { kind: 'support', to: 'r1', spot: { x: 8, y: -1.5 }, grade: 'cool', result: { type: 'next', beat: 'lb-2' }, note: '1人目の 相手より 奥まで ラインを 上げて 受けた！ パス 1本で 1人目を こえたので、もう 守りに 戻れない' },
-        { kind: 'support', to: 'r1', spot: { x: 6, y: -8.5 }, grade: 'ok', result: { type: 'next', beat: 'lb-1b' }, note: 'つながったけど、1人目の 相手と 同じ 高さで 受けた。相手は 横に ずれるだけで、つめながら 縦の コースも ふさげる' },
+        { kind: 'support', to: 'r1', spot: { x: 6, y: -8.5 }, grade: 'ok', result: { type: 'next', beat: 'lb-1b' }, note: 'つながったけど、1人目の 相手と 同じ 高さで 受けた。相手は 横に ずれるだけで、戻す コースも 縦の コースも ふさげる' },
       ],
     },
     {
       id: 'lb-1b',
-      caption: 'つめてきた！ 縦も ふさがれた',
+      caption: 'つめてきた！ 左も 縦も ふさがれた',
       holder: 'r1',
-      positions: at({ r0: [0, -8], r1: [6, -8.5], r2: [5, 8], r3: [-8, -7], d1: [4.8, -6.2], d2: [5.2, 1.5] }),
+      positions: at({ r0: [0, -8], r1: [6, -8.5], r2: [5, 8], r3: [-8, -7], d1: [4, -7.4], d2: [5.2, 1.5] }),
       timeLimit: 3.5,
       options: [
-        { kind: 'pass', to: 'r0', grade: 'ok', result: { type: 'next', beat: 'lb-1' }, note: '戻して やり直し。次は 1人目の 相手より 奥まで 上がろう' },
-        { kind: 'pass', to: 'r2', grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '近くで 受けたので、1人目が つめながら、2人目も 縦の コースに 入っていた。いったん 戻して やり直そう' },
+        { kind: 'pass', to: 'r0', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '近くで 受けたので、1人目が 左を 切りながら つめてきて、戻せなかった。次は 1人目の 相手より 奥で 受けよう' },
+        { kind: 'pass', to: 'r3', grade: 'risky', result: { type: 'lost', by: 'd1' }, note: '近くで 受けたので、1人目が 左を 切りながら つめてきて、反対へも 出せなかった。次は 1人目の 相手より 奥で 受けよう' },
+        { kind: 'pass', to: 'r2', grade: 'risky', result: { type: 'lost', by: 'd2' }, note: '近くで 受けたので、1人目に 左を 切られ、2人目も 縦の コースに 入っていた。次は 1人目の 相手より 奥で 受けよう' },
       ],
     },
     {

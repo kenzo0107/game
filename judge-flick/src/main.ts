@@ -1300,8 +1300,9 @@ class Game {
     const escapedTo = option.result.type === 'lost' && option.result.how === 'escaped' ? [option.result.by, option.result.via].flatMap((id) => (id ? [this.positions[id]] : [])) : [];
     if (moved || escapedTo.length > 0) this.runFocus = [{ ...this.positions[mover] }, spot, ...escapedTo];
     const movesAgain = option.result.type === 'next' && this.stage.beats[option.result.beat].mover === mover;
-    const supportOutcome = option.through ? 'つながった！' : option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
-    if (!option.draws) this.tell(supportOutcome, option.note, option.result.type !== 'lost');
+    const trapped = option.result.type === 'next' && this.stage.beats[option.result.beat].options.every((o) => o.result.type === 'lost');
+    const supportOutcome = trapped ? '出す 先が なくなる！' : option.through ? 'つながった！' : option.result.type !== 'lost' ? (moved || movesAgain ? 'いい 動き！' : 'いい 位置で 受けられる！') : option.result.how ? LOST_EFFECT[option.result.how] : 'パスを カットされた';
+    if (!option.draws) this.tell(supportOutcome, option.note, option.result.type !== 'lost' && !trapped);
     this.sfx.hey(voicePitch(mover));
     if (option.through) {
       this.runFocus = [ballAt, { ...this.positions[mover] }, spot];
